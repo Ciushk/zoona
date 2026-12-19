@@ -1,0 +1,140 @@
+import type { Currency } from './types';
+
+export const EUR_TO_RON_RATE = 4.97;
+
+/**
+ * Elimină diacriticele românești (inclusiv variantele vechi ş/ţ) pentru căutare tolerantă.
+ * Exemplu: „mașină Constanța” -> „masina constanta”
+ */
+export function normalizeRo(input: string): string {
+  return (input || '')
+    .toLowerCase()
+    .replace(/[ăâ]/g, 'a')
+    .replace(/[î]/g, 'i')
+    .replace(/[șş]/g, 's')
+    .replace(/[țţ]/g, 't')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+export function slugifyRo(input: string): string {
+  return normalizeRo(input)
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function convertPrice(amount: number, from: Currency, to: Currency): number {
+  if (from === to) return Math.round(amount);
+  if (from === 'EUR' && to === 'RON') return Math.round(amount * EUR_TO_RON_RATE);
+  return Math.round(amount / EUR_TO_RON_RATE);
+}
+
+export function formatPrice(amount: number, currency: Currency): string {
+  const formatted = new Intl.NumberFormat('ro-RO', {
+    maximumFractionDigits: 0,
+  }).format(Math.round(amount));
+  return currency === 'EUR' ? `${formatted} €` : `${formatted} lei`;
+}
+
+export function formatDualPrice(amount: number, currency: Currency, preferred: Currency) {
+  const primary = formatPrice(
+    convertPrice(amount, currency, preferred),
+    preferred
+  );
+  const secondaryCurrency: Currency = preferred === 'RON' ? 'EUR' : 'RON';
+  const secondary = `~${formatPrice(
+    convertPrice(amount, currency, secondaryCurrency),
+    secondaryCurrency
+  )}`;
+  return { primary, secondary };
+}
+
+/**
+ * Timp relativ prietenos în limba română („acum 12 min”, „azi, 14:30”, „ieri”).
+ */
+export function formatRelativeTimeRo(isoDate: string): string {
+  const date = new Date(isoDate);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMin / 60);
+
+  if (diffMin < 2) return 'acum câteva secunde';
+  if (diffMin < 60) return `acum ${diffMin} min`;
+
+  const isSameDay =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear();
+
+  const timeStr = date.toLocaleTimeString('ro-RO', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  if (isSameDay) return `azi, ${timeStr}`;
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const isYesterday =
+    date.getDate() === yesterday.getDate() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getFullYear() === yesterday.getFullYear();
+
+  if (isYesterday) return `ieri, ${timeStr}`;
+
+  if (diffHours < 24 * 7) {
+    const days = Math.max(2, Math.floor(diffHours / 24));
+    return `acum ${days} zile`;
+  }
+
+  return date.toLocaleDateString('ro-RO', {
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+export function formatMemberSinceRo(isoDate: string): string {
+  const date = new Date(isoDate);
+  return date.toLocaleDateString('ro-RO', {
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+export function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+}
+
+export function maskPhone(phone: string): string {
+  const clean = phone.replace(/\s+/g, '');
+  if (clean.length < 7) return phone;
+  return `${clean.slice(0, 4)} ••• ${clean.slice(-3)}`;
+}
+
+export function conditionLabel(cond: string): string {
+  switch (cond) {
+    case 'nou':
+      return 'Nou';
+    case 'ca_nou':
+      return 'Ca nou';
+    case 'folosit':
+      return 'Folosit';
+    case 'defect':
+      return 'Cu defecte / piese';
+    default:
+      return cond;
+  }
+}
+
+export function sellerTypeLabel(type: string): string {
+  return type === 'firma' ? 'Firmă' : 'Persoană fizică';
+}

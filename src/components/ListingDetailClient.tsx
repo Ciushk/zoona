@@ -1,0 +1,671 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Edit3,
+  Eye,
+  Flag,
+  Heart,
+  MapPin,
+  Maximize2,
+  MessageCircle,
+  Phone,
+  Share2,
+  ShieldAlert,
+  ShieldCheck,
+  Star,
+  TrendingUp,
+  Truck,
+  X,
+} from 'lucide-react';
+import { getCategoryById } from '@/lib/categories';
+import {
+  conditionLabel,
+  formatDualPrice,
+  formatMemberSinceRo,
+  formatRelativeTimeRo,
+  getInitials,
+  maskPhone,
+  sellerTypeLabel,
+  slugifyRo,
+} from '@/lib/diacritics';
+import { isListingPromoted } from '@/lib/search';
+import { useMarketplace } from './MarketplaceProvider';
+import { ListingCard } from './ListingCard';
+
+export function ListingDetailClient({ listingId }: { listingId: string }) {
+  const router = useRouter();
+  const {
+    currency,
+    currentUser,
+    getListingById,
+    getUserById,
+    listings,
+    isFavorite,
+    toggleFavorite,
+    sendMessage,
+    addReport,
+    showToast,
+  } = useMarketplace();
+
+  const listing = getListingById(listingId);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [phoneRevealed, setPhoneRevealed] = useState(false);
+  const [msgModalOpen, setMsgModalOpen] = useState(false);
+  const [msgText, setMsgText] = useState('Salut! Mai este valabil anunțul? Putem stabili o întâlnire pentru predare personală?');
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Preț sau descriere suspectă');
+  const [reportDetails, setReportDetails] = useState('');
+
+  const similar = useMemo(() => {
+    if (!listing) return [];
+    return listings
+      .filter(
+        (l) =>
+          l.id !== listing.id &&
+          l.category_id === listing.category_id &&
+          l.is_accessory === listing.is_accessory
+      )
+      .slice(0, 4);
+  }, [listings, listing]);
+
+  if (!listing) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
+          Anunțul nu a fost găsit
+        </h1>
+        <p className="mt-2 text-sm text-[var(--text-muted)]">
+          Este posibil să fi fost șters sau vândut între timp.
+        </p>
+        <Link
+          href="/anunturi"
+          className="mt-6 inline-block rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-bold text-white"
+        >
+          Vezi alte anunțuri
+        </Link>
+      </div>
+    );
+  }
+
+  const category = getCategoryById(listing.category_id);
+  const seller = getUserById(listing.user_id);
+  const fav = isFavorite(listing.id);
+  const promoted = isListingPromoted(listing);
+  const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
+  const isOwner = Boolean(currentUser && currentUser.id === listing.user_id);
+
+  const images = listing.images.length
+    ? listing.images
+    : [{ id: 'fallback', listing_id: listing.id, url: '/images/iphone_14_pro.jpg', alt: listing.title, position: 0 }];
+  const currentImg = images[activeImageIdx] || images[0];
+
+  const specRows: { label: string; value: string }[] = [
+    { label: 'Stare', value: conditionLabel(listing.condition) },
+    { label: 'Vânzător', value: sellerTypeLabel(listing.seller_type) },
+    { label: 'Tip anunț', value: listing.is_accessory ? 'Accesoriu / Piesă' : 'Produs principal' },
+  ];
+
+  if (category) {
+    category.attributes_schema.forEach((field) => {
+      const val = listing.attributes[field.key];
+      if (val !== undefined && val !== '') {
+        specRows.push({
+          label: field.label,
+          value: field.unit ? `${val} ${field.unit}` : String(val),
+        });
+      }
+    });
+  } else {
+    Object.entries(listing.attributes).forEach(([k, v]) => {
+      specRows.push({ label: k, value: String(v) });
+    });
+  }
+
+  const handleShare = async () => {
+    const url = typeof window !== 'undefined' ? window.location.href : '';
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: listing.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        showToast('Linkul anunțului a fost copiat!');
+      }
+    } catch {
+      // cancelled
+    }
+  };
+
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgText.trim()) return;
+    const convId = sendMessage(listing.id, listing.user_id, msgText);
+    setMsgModalOpen(false);
+    router.push(`/mesaje?c=${convId}`);
+  };
+
+  const handleReportSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    addReport({
+      listing_id: listing.id,
+      reporter_id: currentUser?.id || null,
+      reason: reportReason,
+      details: reportDetails,
+    });
+    setReportModalOpen(false);
+    setReportDetails('');
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-3 py-4 pb-28 sm:px-6 sm:py-6 md:pb-10">
+      {/* Local SEO Breadcrumbs */}
+      <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-xs text-[var(--text-muted)]">
+        <Link href="/" className="hover:text-[var(--primary)]">Acasă</Link>
+        {category && (
+          <>
+            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+            <Link href={`/anunturi/${category.slug}`} className="hover:text-[var(--primary)]">
+              {category.name}
+            </Link>
+          </>
+        )}
+        {listing.subcategory && (
+          <>
+            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+            <span className="capitalize">{listing.subcategory.replace(/-/g, ' ')}</span>
+          </>
+        )}
+        <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+        <Link
+          href={`/anunturi/${category?.slug || 'toate'}/${slugifyRo(listing.county)}`}
+          className="hover:text-[var(--primary)]"
+        >
+          {listing.county}
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+        <span className="font-medium text-[var(--text)]">{listing.city}</span>
+      </nav>
+
+      {/* Owner-Only Action Bar (NEVER visible to logged-out visitors or other users) */}
+      {isOwner && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] p-3.5">
+          <div className="text-sm">
+            <span className="font-bold text-[var(--primary)]">Acesta este anunțul tău</span>
+            {promoted && (
+              <span className="ml-2 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold text-white">
+                Promovat activ
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/promoveaza/${listing.id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              Promovează
+            </Link>
+            <Link
+              href={`/cont?edit=${listing.id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              Editează
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+        {/* Left column: Gallery + Main info + Specs + Handover & Safety + Map */}
+        <div className="space-y-5">
+          {/* Gallery */}
+          <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2.5 sm:p-3">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
+              <img
+                src={currentImg.url}
+                alt={currentImg.alt || listing.title}
+                className="h-full w-full object-cover"
+              />
+              {promoted && (
+                <span className="absolute left-3 top-3 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white shadow">
+                  Promovat
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setFullscreen(true)}
+                aria-label="Deschide galeria pe tot ecranul"
+                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/75"
+              >
+                <Maximize2 className="h-4 w-4" />
+              </button>
+
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveImageIdx((i) => (i - 1 + images.length) % images.length)}
+                    aria-label="Imaginea anterioară"
+                    className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[var(--text)] shadow transition hover:bg-white"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveImageIdx((i) => (i + 1) % images.length)}
+                    aria-label="Imaginea următoare"
+                    className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[var(--text)] shadow transition hover:bg-white"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    {activeImageIdx + 1} / {images.length}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {images.length > 1 && (
+              <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
+                {images.map((img, idx) => (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => setActiveImageIdx(idx)}
+                    className={`h-16 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                      idx === activeImageIdx ? 'border-[var(--primary)]' : 'border-transparent opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={img.url} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Title + Price Block */}
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                Publicat {formatRelativeTimeRo(listing.bumped_at)}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Eye className="h-3.5 w-3.5" />
+                {listing.views_count} vizualizări
+              </span>
+            </div>
+
+            <h1 className="mt-2 font-heading text-xl font-extrabold leading-snug text-[var(--text)] sm:text-2xl">
+              {listing.title}
+            </h1>
+
+            <div className="mt-3 flex flex-wrap items-baseline gap-2">
+              <span className="font-heading text-3xl font-extrabold text-[var(--text)]">
+                {primary}
+              </span>
+              <span className="text-sm font-medium text-[var(--text-subtle)]">{secondary}</span>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {listing.negotiable && (
+                <span className="rounded-full bg-[var(--warning-bg)] px-3 py-1 text-xs font-bold text-[#B45309]">
+                  Negociabil
+                </span>
+              )}
+              {listing.market_price_hint === 'pret_bun' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-3 py-1 text-xs font-bold text-[#047857]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" />
+                  Preț bun față de piață
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => toggleFavorite(listing.id)}
+                className={`ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  fav
+                    ? 'border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger)]'
+                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
+                }`}
+              >
+                <Heart className={`h-3.5 w-3.5 ${fav ? 'fill-[var(--danger)]' : ''}`} />
+                <span>{fav ? 'Salvat' : 'Favorite'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Distribuie</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Specs Table */}
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+            <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
+              Specificații
+            </h2>
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {specRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-center justify-between rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
+                >
+                  <dt className="text-[var(--text-muted)]">{row.label}</dt>
+                  <dd className="font-semibold text-[var(--text)]">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          {/* Description */}
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+            <h2 className="mb-2.5 font-heading text-lg font-bold text-[var(--text)]">
+              Descriere
+            </h2>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-muted)] sm:text-[15px]">
+              {listing.description}
+            </p>
+          </div>
+
+          {/* Handover & Safety Block (HONEST: NO integrated courier / escrow claims!) */}
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+            <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
+              Predare și siguranță
+            </h2>
+            <div className="space-y-2.5">
+              <div className="flex items-start gap-3 rounded-2xl border border-[var(--success)]/30 bg-[var(--success-bg)] p-3.5">
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
+                <div>
+                  <p className="text-sm font-bold text-[#065F46]">
+                    Predare personală în {listing.city}
+                    {listing.neighborhood ? ` (${listing.neighborhood})` : ''}
+                  </p>
+                  <p className="text-xs text-[#047857]">
+                    Cea mai sigură metodă: verifici produsul pe loc înainte de plată.
+                  </p>
+                </div>
+              </div>
+
+              {listing.ships_by_courier && (
+                <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+                  <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--text)]">
+                      Trimit și prin curier (la înțelegere între părți)
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Zoona nu intermediază transportul sau plata — stabiliți direct cu vânzătorul
+                      condițiile de expediere.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-start gap-2.5 rounded-2xl bg-[var(--warning-bg)] p-3.5 text-xs leading-relaxed text-[#92400E]">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
+                <ul className="space-y-1">
+                  <li>• Nu trimite niciodată datele cardului, codul CVV sau coduri SMS în chat.</li>
+                  <li>• Evită să trimiți avans necunoscuților și preferă întâlnirile în locuri publice.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Approximate Location Map */}
+          <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-heading text-lg font-bold text-[var(--text)]">
+                Zonă aproximativă
+              </h2>
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                {listing.city}, jud. {listing.county}
+              </span>
+            </div>
+            <div className="h-56 w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
+              <iframe
+                title={`Hartă aproximativă pentru ${listing.city}`}
+                className="h-full w-full border-0"
+                loading="lazy"
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${listing.lng - 0.06}%2C${listing.lat - 0.04}%2C${listing.lng + 0.06}%2C${listing.lat + 0.04}&layer=mapnik&marker=${listing.lat}%2C${listing.lng}`}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Right column: Sticky CTA + Trusted Seller Card */}
+        <aside className="space-y-4">
+          <div className="lg:sticky lg:top-20 lg:space-y-4">
+            {/* Desktop Action Card */}
+            <div className="hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:block">
+              <button
+                type="button"
+                onClick={() => setMsgModalOpen(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Trimite mesaj
+              </button>
+
+              {seller && (
+                <button
+                  type="button"
+                  onClick={() => setPhoneRevealed((v) => !v)}
+                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
+                >
+                  <Phone className="h-4 w-4 text-[var(--primary)]" />
+                  <span>{phoneRevealed ? seller.phone : `Arată telefonul (${maskPhone(seller.phone)})`}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setReportModalOpen(true)}
+                className="mt-3 flex w-full items-center justify-center gap-1.5 text-xs font-medium text-[var(--danger)] transition hover:underline"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                Raportează acest anunț
+              </button>
+            </div>
+
+            {/* Trusted Seller Card */}
+            {seller && (
+              <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] font-heading text-lg font-extrabold text-[var(--primary)]">
+                    {getInitials(seller.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <Link
+                      href={`/profil/${seller.id}`}
+                      className="block truncate font-heading text-base font-bold text-[var(--text)] hover:text-[var(--primary)]"
+                    >
+                      {seller.name}
+                    </Link>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Pe Zoona din {formatMemberSinceRo(seller.created_at)}
+                    </p>
+                    <div className="mt-1 flex items-center gap-1 text-xs">
+                      <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                      <span className="font-bold text-[var(--text)]">{seller.rating_avg.toFixed(1)}</span>
+                      <span className="text-[var(--text-subtle)]">
+                        ({seller.rating_count} recenzii)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {seller.phone_verified && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">
+                      <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
+                      Telefon verificat
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                    <Clock className="h-3 w-3" />
+                    Răspunde în ~{seller.avg_response_minutes} min
+                  </span>
+                </div>
+
+                <Link
+                  href={`/profil/${seller.id}`}
+                  className="mt-4 block w-full rounded-xl border border-[var(--border)] py-2.5 text-center text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                >
+                  Vezi celelalte anunțuri ale vânzătorului →
+                </Link>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Similar listings */}
+      {similar.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-3.5 font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
+            Anunțuri similare
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {similar.map((item) => (
+              <ListingCard key={item.id} listing={item} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Mobile Sticky Bottom CTAs */}
+      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2.5 backdrop-blur-md md:hidden">
+        <div className="mx-auto flex max-w-md items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMsgModalOpen(true)}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-3 py-3 text-xs font-bold text-white"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Trimite mesaj
+          </button>
+          {seller && (
+            <button
+              type="button"
+              onClick={() => setPhoneRevealed((v) => !v)}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-3 text-xs font-bold text-[var(--text)]"
+            >
+              <Phone className="h-4 w-4 text-[var(--primary)]" />
+              {phoneRevealed ? seller.phone : 'Arată telefonul'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setReportModalOpen(true)}
+            aria-label="Raportează anunțul"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--danger-bg)] text-[var(--danger)]"
+          >
+            <Flag className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Fullscreen Lightbox */}
+      {fullscreen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4">
+          <button
+            type="button"
+            onClick={() => setFullscreen(false)}
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          <img
+            src={currentImg.url}
+            alt={listing.title}
+            className="max-h-[88vh] max-w-full rounded-xl object-contain"
+          />
+        </div>
+      )}
+
+      {/* Send Message Modal */}
+      {msgModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
+          <form
+            onSubmit={handleSendMessage}
+            className="w-full max-w-md rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-heading text-lg font-bold text-[var(--text)]">
+                Trimite mesaj către {seller?.name || 'vânzător'}
+              </h3>
+              <button type="button" onClick={() => setMsgModalOpen(false)}>
+                <X className="h-5 w-5 text-[var(--text-subtle)]" />
+              </button>
+            </div>
+            <textarea
+              rows={4}
+              value={msgText}
+              onChange={(e) => setMsgText(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--text)]"
+            />
+            <button
+              type="submit"
+              className="mt-3 w-full rounded-xl bg-[var(--primary)] py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+            >
+              Trimite mesajul
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Report Modal */}
+      {reportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
+          <form
+            onSubmit={handleReportSubmit}
+            className="w-full max-w-md rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-heading text-lg font-bold text-[var(--danger)]">
+                Raportează anunțul
+              </h3>
+              <button type="button" onClick={() => setReportModalOpen(false)}>
+                <X className="h-5 w-5 text-[var(--text-subtle)]" />
+              </button>
+            </div>
+            <select
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="mb-3 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm"
+            >
+              <option>Preț sau descriere suspectă</option>
+              <option>Tentativă de înșelătorie</option>
+              <option>Produs deja vândut</option>
+              <option>Categorie greșită / spam</option>
+            </select>
+            <textarea
+              rows={3}
+              value={reportDetails}
+              onChange={(e) => setReportDetails(e.target.value)}
+              placeholder="Detalii opționale..."
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm"
+            />
+            <button
+              type="submit"
+              className="mt-3 w-full rounded-xl bg-[var(--danger)] py-3 text-sm font-bold text-white"
+            >
+              Trimite raportarea
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

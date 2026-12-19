@@ -1,0 +1,198 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import {
+  ChevronDown,
+  Heart,
+  MapPin,
+  MessageCircle,
+  Moon,
+  Plus,
+  Sun,
+  User,
+} from 'lucide-react';
+import { ROMANIAN_CITIES } from '@/lib/locations';
+import { useMarketplace } from './MarketplaceProvider';
+
+export function Header() {
+  const {
+    currency,
+    setCurrency,
+    selectedCity,
+    setSelectedCity,
+    theme,
+    toggleTheme,
+    favorites,
+    conversations,
+    currentUser,
+    openAuthModal,
+  } = useMarketplace();
+  const [cityOpen, setCityOpen] = useState(false);
+
+  const unreadCount = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+        {/* Left: Logo + City selector */}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2 font-heading text-xl font-extrabold tracking-tight text-[var(--primary)]"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-sm">
+              Z
+            </span>
+            <span className="text-[var(--text)]">
+              zoona<span className="text-[var(--primary)]">.</span>
+            </span>
+          </Link>
+
+          {/* City Selector */}
+          <div className="relative">
+            <button
+              type="button"
+              id="header-city-selector"
+              onClick={() => setCityOpen((v) => !v)}
+              className="flex max-w-[140px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[190px] sm:px-3 sm:text-sm"
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+              <span className="truncate">{selectedCity}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+            </button>
+
+            {cityOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setCityOpen(false)}
+                />
+                <div className="absolute left-0 top-full z-40 mt-2 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl">
+                  <p className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                    Alege zona ta
+                  </p>
+                  <div className="max-h-64 overflow-y-auto">
+                    {ROMANIAN_CITIES.map((city) => {
+                      const active = city.name === selectedCity;
+                      return (
+                        <button
+                          key={city.slug}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCity(city.name);
+                            setCityOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm transition ${
+                            active
+                              ? 'bg-[var(--primary-soft)] font-semibold text-[var(--primary)]'
+                              : 'text-[var(--text)] hover:bg-[var(--surface-muted)]'
+                          }`}
+                        >
+                          <span>{city.name}</span>
+                          <span className="text-xs text-[var(--text-subtle)]">
+                            {city.county}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Currency, Theme, Desktop Nav & CTA */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Quick Currency Switch */}
+          <button
+            type="button"
+            id="header-currency-toggle"
+            onClick={() => setCurrency(currency === 'RON' ? 'EUR' : 'RON')}
+            title="Schimbă moneda afișată"
+            className="flex h-8 items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
+          >
+            <span className={currency === 'RON' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
+              lei
+            </span>
+            <span className="mx-1 text-[var(--text-subtle)]">/</span>
+            <span className={currency === 'EUR' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
+              €
+            </span>
+          </button>
+
+          {/* Optional Dark Mode Toggle */}
+          <button
+            type="button"
+            id="header-theme-toggle"
+            onClick={toggleTheme}
+            aria-label="Comută modul luminos / întunecat"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          {/* Desktop links */}
+          <nav className="hidden items-center gap-1 md:flex">
+            <Link
+              href="/favorite"
+              className="relative flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            >
+              <Heart className="h-4 w-4" />
+              <span>Favorite</span>
+              {favorites.length > 0 && (
+                <span className="rounded-full bg-[var(--primary-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
+                  {favorites.length}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/mesaje"
+              className="relative flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>Mesaje</span>
+              {unreadCount > 0 && (
+                <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
+
+            {currentUser ? (
+              <Link
+                href="/cont"
+                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[11px] font-bold text-[var(--primary)]">
+                  {currentUser.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="max-w-[90px] truncate">{currentUser.name.split(' ')[0]}</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal()}
+                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              >
+                <User className="h-4 w-4" />
+                <span>Cont</span>
+              </button>
+            )}
+
+            <Link
+              href="/publica"
+              id="header-publish-cta"
+              className="ml-2 flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+              <span>Publică gratuit</span>
+            </Link>
+          </nav>
+        </div>
+      </div>
+    </header>
+  );
+}

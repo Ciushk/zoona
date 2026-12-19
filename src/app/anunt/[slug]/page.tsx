@@ -1,0 +1,101 @@
+import type { Metadata } from 'next';
+import { getCategoryById } from '@/lib/categories';
+import { SEED_LISTINGS } from '@/lib/seed-data';
+import { ListingDetailClient } from '@/components/ListingDetailClient';
+
+function extractListingId(slugParam: string): string {
+  const match = slugParam.match(/(lst-[a-zA-Z0-9-]+)$/);
+  return match ? match[1] : slugParam;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const id = extractListingId(slug);
+  const listing = SEED_LISTINGS.find((l) => l.id === id);
+  if (!listing) {
+    return { title: 'Detalii anunț' };
+  }
+  return {
+    title: `${listing.title} — ${listing.city}`,
+    description: listing.description.slice(0, 155),
+    openGraph: {
+      title: listing.title,
+      description: listing.description.slice(0, 155),
+      images: listing.images[0]?.url ? [listing.images[0].url] : [],
+    },
+  };
+}
+
+export default async function ListingDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const id = extractListingId(slug);
+  const listing = SEED_LISTINGS.find((l) => l.id === id);
+  const category = listing ? getCategoryById(listing.category_id) : undefined;
+
+  // Schema.org JSON-LD (Product, Offer, BreadcrumbList)
+  const jsonLd = listing
+    ? [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: listing.title,
+          description: listing.description,
+          image: listing.images.map((i) => i.url),
+          offers: {
+            '@type': 'Offer',
+            price: listing.price,
+            priceCurrency: listing.currency,
+            availability: 'https://schema.org/InStock',
+            itemCondition:
+              listing.condition === 'nou'
+                ? 'https://schema.org/NewCondition'
+                : 'https://schema.org/UsedCondition',
+            url: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+          },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Acasă', item: 'https://zoona.ro/' },
+            ...(category
+              ? [
+                  {
+                    '@type': 'ListItem',
+                    position: 2,
+                    name: category.name,
+                    item: `https://zoona.ro/anunturi/${category.slug}`,
+                  },
+                ]
+              : []),
+            {
+              '@type': 'ListItem',
+              position: category ? 3 : 2,
+              name: listing.city,
+              item: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+            },
+          ],
+        },
+      ]
+    : null;
+
+  return (
+    <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
+      <ListingDetailClient listingId={id} />
+    </>
+  );
+}
