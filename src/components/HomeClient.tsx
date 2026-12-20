@@ -541,14 +541,9 @@ export function HomeClient() {
       {/* Adăugate recent (max 2 promoted discretely marked) */}
       <section className="mt-8">
         <div className="mb-3.5 flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
-              Adăugate recent
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Maxim 2 anunțuri promovate discret în primele poziții
-            </p>
-          </div>
+          <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
+            Adăugate recent
+          </h2>
           <Link
             href="/anunturi?sort=noi"
             className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
