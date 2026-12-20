@@ -14,9 +14,15 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { CATEGORIES, getCategoryBySlug } from '@/lib/categories';
+import { CATEGORIES, getCategoryBySlug, getSubcategoryBySlug } from '@/lib/categories';
 import { formatPrice } from '@/lib/diacritics';
-import { findCityByNameOrSlug, RADIUS_OPTIONS, ROMANIAN_CITIES } from '@/lib/locations';
+import {
+  findCityByNameOrSlug,
+  getCitiesByCounty,
+  RADIUS_OPTIONS,
+  ROMANIAN_CITIES,
+  ROMANIAN_COUNTIES,
+} from '@/lib/locations';
 import { filterAndSortListings } from '@/lib/search';
 import type { ListingCondition, SearchFilters, SellerType, SortOption } from '@/lib/types';
 import { ListingCard } from './ListingCard';
@@ -44,6 +50,12 @@ export function SearchCatalogClient({
   const [categorySlug, setCategorySlug] = useState(
     initialCategorySlug || searchParams.get('categorie') || ''
   );
+  const [subcategorySlug, setSubcategorySlug] = useState(
+    searchParams.get('subcategorie') || ''
+  );
+  const [county, setCounty] = useState(
+    searchParams.get('judet') || initialCityObj?.county || ''
+  );
   const [city, setCity] = useState(initialCityObj?.name || searchParams.get('oras') || 'Toată țara');
   const [radiusKm, setRadiusKm] = useState<number>(
     searchParams.get('raza') ? Number(searchParams.get('raza')) : initialCityObj ? 25 : -1
@@ -65,7 +77,18 @@ export function SearchCatalogClient({
     (searchParams.get('sort') as SortOption) || 'relevanta'
   );
 
-  // Dynamic category-specific filters
+  // Dynamic subcategory-specific attributes (attr_<key>=val)
+  const [dynamicAttrs, setDynamicAttrs] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    searchParams.forEach((v, k) => {
+      if (k.startsWith('attr_') && v) {
+        initial[k.slice(5)] = v;
+      }
+    });
+    return initial;
+  });
+
+  // Legacy quick category filters (used when no specific subcategory is chosen)
   const [brand, setBrand] = useState(searchParams.get('brand') || '');
   const [storage, setStorage] = useState(searchParams.get('stocare') || '');
   const [batteryMin, setBatteryMin] = useState(searchParams.get('baterie') || '');
@@ -91,6 +114,8 @@ export function SearchCatalogClient({
 
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
+    if (categorySlug && subcategorySlug) params.set('subcategorie', subcategorySlug);
+    if (county) params.set('judet', county);
     if (city && city !== 'Toată țara') {
       params.set('oras', city);
       if (radiusKm > 0) params.set('raza', String(radiusKm));
@@ -111,6 +136,9 @@ export function SearchCatalogClient({
     if (kmMax) params.set('km_max', kmMax);
     if (fuel) params.set('combustibil', fuel);
     if (gearbox) params.set('cutie', gearbox);
+    Object.entries(dynamicAttrs).forEach(([k, v]) => {
+      if (v) params.set(`attr_${k}`, v);
+    });
 
     const basePath = categorySlug ? `/anunturi/${categorySlug}` : '/anunturi';
     const qs = params.toString();
@@ -124,6 +152,8 @@ export function SearchCatalogClient({
   }, [
     q,
     categorySlug,
+    subcategorySlug,
+    county,
     city,
     radiusKm,
     minPrice,
@@ -142,23 +172,37 @@ export function SearchCatalogClient({
     kmMax,
     fuel,
     gearbox,
+    dynamicAttrs,
     pathname,
     router,
     searchParams,
   ]);
 
   const activeCategory = getCategoryBySlug(categorySlug);
+  const activeSubcategory = getSubcategoryBySlug(categorySlug, subcategorySlug);
+  const filterableSubAttrs = useMemo(
+    () => (activeSubcategory?.attributes_schema || []).filter((f) => f.filterable),
+    [activeSubcategory]
+  );
+  const availableCities = useMemo(
+    () => (county ? getCitiesByCounty(county) : ROMANIAN_CITIES),
+    [county]
+  );
+
   const isElectronics =
-    categorySlug === 'electronice-telefoane' ||
-    q.toLowerCase().includes('iphone') ||
-    q.toLowerCase().includes('samsung') ||
-    q.toLowerCase().includes('macbook');
-  const isAuto = categorySlug === 'auto-moto';
+    !activeSubcategory &&
+    (categorySlug === 'electronice-telefoane' ||
+      q.toLowerCase().includes('iphone') ||
+      q.toLowerCase().includes('samsung') ||
+      q.toLowerCase().includes('macbook'));
+  const isAuto = !activeSubcategory && categorySlug === 'auto-moto';
 
   const filters: SearchFilters = useMemo(
     () => ({
       q,
       category: categorySlug || undefined,
+      subcategory: subcategorySlug || undefined,
+      county: county || undefined,
       city: city && city !== 'Toată țara' ? city : undefined,
       radiusKm: city && city !== 'Toată țara' ? radiusKm : -1,
       minPrice: minPrice ? Number(minPrice) : undefined,
@@ -170,6 +214,7 @@ export function SearchCatalogClient({
       shipsByCourier,
       withPhotosOnly,
       sort,
+      dynamicAttributes: Object.keys(dynamicAttrs).length > 0 ? dynamicAttrs : undefined,
       brand: brand || undefined,
       storage: storage || undefined,
       batteryMin: batteryMin ? Number(batteryMin) : undefined,
@@ -182,6 +227,8 @@ export function SearchCatalogClient({
     [
       q,
       categorySlug,
+      subcategorySlug,
+      county,
       city,
       radiusKm,
       minPrice,
@@ -193,6 +240,7 @@ export function SearchCatalogClient({
       shipsByCourier,
       withPhotosOnly,
       sort,
+      dynamicAttrs,
       brand,
       storage,
       batteryMin,
@@ -222,6 +270,9 @@ export function SearchCatalogClient({
   }, [filters]);
 
   const resetFilters = () => {
+    setSubcategorySlug('');
+    setCounty('');
+    setDynamicAttrs({});
     setMinPrice('');
     setMaxPrice('');
     setCondition('');
@@ -265,6 +316,8 @@ export function SearchCatalogClient({
 
   const handleCategoryChange = (slug: string) => {
     setCategorySlug(slug);
+    setSubcategorySlug('');
+    setDynamicAttrs({});
     setBrand('');
     setStorage('');
     setBatteryMin('');
@@ -276,6 +329,8 @@ export function SearchCatalogClient({
   };
 
   const activeFilterCount = [
+    subcategorySlug,
+    county,
     minPrice,
     maxPrice,
     condition,
@@ -290,6 +345,7 @@ export function SearchCatalogClient({
     kmMax,
     fuel,
     gearbox,
+    ...Object.values(dynamicAttrs),
   ].filter(Boolean).length;
 
   const mapCenter = findCityByNameOrSlug(city !== 'Toată țara' ? city : 'București') || ROMANIAN_CITIES[0];
@@ -314,6 +370,117 @@ export function SearchCatalogClient({
           ))}
         </select>
       </div>
+
+      {/* Subcategory */}
+      {activeCategory && activeCategory.subcategories.length > 0 && (
+        <div>
+          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+            Subcategorie
+          </label>
+          <select
+            value={subcategorySlug}
+            onChange={(e) => {
+              setSubcategorySlug(e.target.value);
+              setDynamicAttrs({});
+            }}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
+          >
+            <option value="">Toate subcategoriile</option>
+            {activeCategory.subcategories.map((sub) => (
+              <option key={sub.slug} value={sub.slug}>
+                {sub.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* County */}
+      <div>
+        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+          Județ
+        </label>
+        <select
+          value={county}
+          onChange={(e) => {
+            const nextCounty = e.target.value;
+            setCounty(nextCounty);
+            setCity('Toată țara');
+            setRadiusKm(-1);
+          }}
+          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
+        >
+          <option value="">Toate județele</option>
+          {ROMANIAN_COUNTIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Dynamic subcategory filterable attributes */}
+      {filterableSubAttrs.length > 0 && (
+        <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/40 p-3">
+          <p className="text-xs font-bold text-[var(--primary)]">
+            Filtre {activeSubcategory?.name}
+          </p>
+          <div className="space-y-2.5">
+            {filterableSubAttrs.map((field) => {
+              const val = dynamicAttrs[field.key] || '';
+              if (field.options && field.options.length > 0) {
+                return (
+                  <div key={field.key}>
+                    <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
+                      {field.label}
+                    </label>
+                    <select
+                      value={val}
+                      onChange={(e) =>
+                        setDynamicAttrs((prev) => {
+                          const next = { ...prev };
+                          if (e.target.value) next[field.key] = e.target.value;
+                          else delete next[field.key];
+                          return next;
+                        })
+                      }
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
+                    >
+                      <option value="">Oricare</option>
+                      {field.options.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              }
+              return (
+                <div key={field.key}>
+                  <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
+                    {field.label}{field.unit ? ` (${field.unit})` : ''}
+                  </label>
+                  <input
+                    type={field.type === 'number' ? 'number' : 'text'}
+                    value={val}
+                    placeholder={field.placeholder || field.label}
+                    onChange={(e) =>
+                      setDynamicAttrs((prev) => {
+                        const next = { ...prev };
+                        if (e.target.value) next[field.key] = e.target.value;
+                        else delete next[field.key];
+                        return next;
+                      })
+                    }
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Price */}
       <div>
@@ -561,7 +728,7 @@ export function SearchCatalogClient({
               className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-2 text-sm font-medium text-[var(--text)]"
             >
               <option value="Toată țara">Toată țara</option>
-              {ROMANIAN_CITIES.map((c) => (
+              {availableCities.map((c) => (
                 <option key={c.slug} value={c.name}>{c.name}</option>
               ))}
             </select>

@@ -22,14 +22,36 @@ export interface UserProfile {
   created_at: string;
 }
 
-export interface CategoryAttributeField {
+export type SubcategoryPriceMode =
+  | 'sale'
+  | 'sale_or_free'
+  | 'rent'
+  | 'salary'
+  | 'service'
+  | 'adoption';
+
+export type PriceType = 'fixed' | 'negotiable' | 'free' | 'exchange' | 'on_request';
+
+export interface AttributeField {
   key: string;
   label: string;
-  type: 'select' | 'number' | 'text' | 'boolean';
+  type: 'select' | 'chips' | 'multiselect' | 'number' | 'text' | 'boolean';
   options?: string[];
   unit?: string;
-  required?: boolean;
   placeholder?: string;
+  required?: boolean;
+  filterable?: boolean;
+  showOnCard?: boolean;
+}
+
+export type CategoryAttributeField = AttributeField;
+
+export interface Subcategory {
+  slug: string;
+  name: string;
+  priceMode?: SubcategoryPriceMode;
+  conditionRequired?: boolean;
+  attributes_schema: AttributeField[];
 }
 
 export interface Category {
@@ -40,8 +62,8 @@ export interface Category {
   shortName: string;
   icon: string;
   description: string;
-  attributes_schema: CategoryAttributeField[];
-  subcategories?: { slug: string; name: string }[];
+  attributes_schema?: AttributeField[];
+  subcategories: Subcategory[];
 }
 
 export interface ListingImage {
@@ -57,25 +79,32 @@ export interface Listing {
   user_id: string;
   category_id: string;
   subcategory?: string;
+  subcategorySlug?: string;
   title: string;
   slug: string;
   description: string;
   price: number;
   currency: Currency;
+  priceType?: PriceType;
+  salaryFrom?: number;
+  salaryTo?: number;
   negotiable: boolean;
   condition: ListingCondition;
   seller_type: SellerType;
   is_accessory: boolean;
-  attributes: Record<string, string | number | boolean>;
+  attributes: Record<string, string | number | boolean | string[]>;
   county: string;
   city: string;
   neighborhood?: string;
+  streetAddress?: string;
+  showExactAddress?: boolean;
   lat: number;
   lng: number;
   local_pickup_only: boolean;
   ships_by_courier: boolean;
   contact_phone?: string;
   whatsapp_phone?: string;
+  hidePhone?: boolean;
   status: ListingStatus;
   promoted_until?: string | null;
   promotion_tier: PromotionTier;
@@ -196,6 +225,8 @@ export type SortOption = 'relevanta' | 'noi' | 'pret_asc' | 'pret_desc' | 'aproa
 export interface SearchFilters {
   q?: string;
   category?: string;
+  subcategory?: string;
+  county?: string;
   city?: string;
   radiusKm?: number;
   minPrice?: number;
@@ -208,7 +239,8 @@ export interface SearchFilters {
   shipsByCourier?: boolean;
   withPhotosOnly?: boolean;
   sort?: SortOption;
-  // Dynamic category attributes
+  dynamicAttributes?: Record<string, string>;
+  // Dynamic category attributes (kept for backward compatibility)
   brand?: string;
   model?: string;
   storage?: string;

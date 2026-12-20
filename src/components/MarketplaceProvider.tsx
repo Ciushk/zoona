@@ -144,6 +144,7 @@ const STORAGE_KEY = 'zoona_state_v2';
 interface PersistedSlice {
   currency?: Currency;
   selectedCity?: string;
+  cityManuallySelected?: boolean;
   theme?: 'light' | 'dark';
   isLoggedIn?: boolean;
   favorites?: string[];
@@ -180,6 +181,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [ready, setReady] = useState(false);
   const [currency, setCurrencyState] = useState<Currency>('RON');
   const [selectedCity, setSelectedCityState] = useState<string>('Constanța');
+  const [cityManuallySelected, setCityManuallySelected] = useState<boolean>(false);
   const [gpsCity, setGpsCity] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -221,6 +223,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             const nearest = findNearestCity(pos.coords.latitude, pos.coords.longitude);
             setGpsCity(nearest.name);
             setSelectedCityState(nearest.name);
+            setCityManuallySelected(false);
             setGpsLoading(false);
             if (!silent) showToast(`Locația detectată: ${nearest.name}`);
             resolve(nearest.name);
@@ -237,9 +240,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     [showToast]
   );
 
-  // Hydrate from localStorage on client mount & request GPS if no city chosen yet
+  // Hydrate from localStorage on client mount & request GPS location on entry
   useEffect(() => {
-    let hasSavedCity = false;
+    let manualCity = false;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -247,7 +250,10 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         if (parsed.currency) setCurrencyState(parsed.currency);
         if (parsed.selectedCity) {
           setSelectedCityState(parsed.selectedCity);
-          hasSavedCity = true;
+        }
+        if (parsed.cityManuallySelected) {
+          setCityManuallySelected(true);
+          manualCity = true;
         }
         if (parsed.theme) {
           setTheme(parsed.theme);
@@ -273,7 +279,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       // Ignore storage errors
     } finally {
       setReady(true);
-      if (!hasSavedCity) {
+      if (!manualCity) {
         requestGpsLocation(true);
       }
     }
@@ -360,6 +366,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       const payload: PersistedSlice = {
         currency,
         selectedCity,
+        cityManuallySelected,
         theme,
         isLoggedIn: Boolean(currentUser),
         favorites,
@@ -381,6 +388,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     ready,
     currency,
     selectedCity,
+    cityManuallySelected,
     theme,
     currentUser,
     favorites,
@@ -406,6 +414,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const setSelectedCity = useCallback(
     (city: string) => {
       setSelectedCityState(city);
+      setCityManuallySelected(true);
       showToast(`Zona selectată: ${city}`);
     },
     [showToast]

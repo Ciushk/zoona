@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, MapPin, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, MapPin, Search, Sparkles } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
 import { RADIUS_OPTIONS, ROMANIAN_CITIES } from '@/lib/locations';
 import { filterAndSortListings, isListingPromoted } from '@/lib/search';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
+
+const HOME_SEARCH_SESSION_KEY = 'zoona_home_search_draft';
 
 export function HomeClient() {
   const router = useRouter();
@@ -25,6 +27,69 @@ export function HomeClient() {
   const [query, setQuery] = useState('');
   const [cityChoice, setCityChoice] = useState<string>('__gps__');
   const [radius, setRadius] = useState('25');
+  const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+  const searchSectionRef = useRef<HTMLElement | null>(null);
+  const hydratedDraftRef = useRef(false);
+
+  // Restore typed search draft for the lifetime of the browser tab/page
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(HOME_SEARCH_SESSION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          query?: string;
+          cityChoice?: string;
+          radius?: string;
+        };
+        if (typeof parsed.query === 'string') setQuery(parsed.query);
+        if (typeof parsed.cityChoice === 'string') setCityChoice(parsed.cityChoice);
+        if (typeof parsed.radius === 'string') setRadius(parsed.radius);
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      hydratedDraftRef.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedDraftRef.current) return;
+    try {
+      window.sessionStorage.setItem(
+        HOME_SEARCH_SESSION_KEY,
+        JSON.stringify({ query, cityChoice, radius })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [query, cityChoice, radius]);
+
+  // Collapse when clicking/tapping outside the search section without clearing user input
+  useEffect(() => {
+    if (!isSearchExpanded) return;
+
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      if (
+        searchSectionRef.current &&
+        !searchSectionRef.current.contains(event.target as Node)
+      ) {
+        setIsSearchExpanded(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsSearchExpanded(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDownOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDownOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSearchExpanded]);
 
   const resolvedCity =
     cityChoice === '__gps__' ? gpsCity || selectedCity : cityChoice;
@@ -35,7 +100,9 @@ export function HomeClient() {
     if (query.trim()) params.set('q', query.trim());
     if (resolvedCity && resolvedCity !== 'Toată țara') {
       params.set('oras', resolvedCity);
-      setSelectedCity(resolvedCity);
+      if (cityChoice !== '__gps__') {
+        setSelectedCity(resolvedCity);
+      }
       if (radius && radius !== '-1') params.set('raza', radius);
     }
     router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
@@ -85,116 +152,129 @@ export function HomeClient() {
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
       {/* Compact Hero with Search right at the top (NO ads above search) */}
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-7">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
-              Găsește aproape de tine, pe zonă
-            </h1>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Caută rapid fără diacritice · Predare personală · Publicare 100% gratuită
-            </p>
-          </div>
-          <div className="hidden items-center gap-2 rounded-full bg-[var(--success-bg)] px-3 py-1.5 text-xs font-medium text-[#047857] sm:inline-flex">
-            <ShieldCheck className="h-4 w-4 text-[var(--success)]" />
-            <span>Zero comisioane la publicare</span>
-          </div>
-        </div>
+      <section
+        ref={searchSectionRef}
+        className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm transition-all duration-300 sm:p-7"
+      >
+        <h1 className="font-heading text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
+          Găsește aproape de tine, pe zonă
+        </h1>
 
-        <form
-          onSubmit={handleSearch}
-          className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_220px_140px_auto]"
-        >
+        <form onSubmit={handleSearch} className="mt-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
             <input
               type="text"
               id="home-search-input"
               value={query}
+              onFocus={() => setIsSearchExpanded(true)}
+              onClick={() => setIsSearchExpanded(true)}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Ce cauți azi? (ex. iphone 14, masina, canapea)"
-              className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:bg-[var(--surface)]"
+              aria-expanded={isSearchExpanded}
+              className={`w-full rounded-xl border bg-[var(--surface-muted)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] transition-all duration-300 focus:bg-[var(--surface)] ${
+                isSearchExpanded
+                  ? 'h-14 border-[var(--primary)] bg-[var(--surface)] ring-2 ring-[var(--primary)]/15'
+                  : 'h-12 border-[var(--border)]'
+              }`}
             />
           </div>
 
-          <div className="relative">
-            <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--primary)]" />
-            <select
-              id="home-city-select"
-              value={cityChoice}
-              onChange={async (e) => {
-                const nextCity = e.target.value;
-                setCityChoice(nextCity);
-                if (nextCity === '__gps__') {
-                  if (radius === '-1') setRadius('25');
-                  await requestGpsLocation(false);
-                } else if (nextCity === 'Toată țara') {
-                  setRadius('-1');
-                } else if (radius === '-1') {
-                  setRadius('25');
-                }
-              }}
-              aria-label="Oraș"
-              className="h-12 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-3 text-sm font-medium text-[var(--text)]"
-            >
-              <option value="__gps__">
-                {gpsLoading
-                  ? 'Se detectează locația...'
-                  : `Folosește locația mea (${gpsCity || selectedCity})`}
-              </option>
-              <option value="Toată țara">Toată țara</option>
-              {ROMANIAN_CITIES.map((c) => (
-                <option key={c.slug} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          <div
+            className={`grid transition-all duration-300 ease-out ${
+              isSearchExpanded
+                ? 'mt-3 grid-rows-[1fr] opacity-100'
+                : 'mt-0 grid-rows-[0fr] opacity-0'
+            }`}
+            aria-hidden={!isSearchExpanded}
+          >
+            <div className="overflow-hidden">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_160px_auto]">
+                <div className="relative">
+                  <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--primary)]" />
+                  <select
+                    id="home-city-select"
+                    tabIndex={isSearchExpanded ? 0 : -1}
+                    value={cityChoice}
+                    onChange={async (e) => {
+                      const nextCity = e.target.value;
+                      setCityChoice(nextCity);
+                      if (nextCity === '__gps__') {
+                        if (radius === '-1') setRadius('25');
+                        await requestGpsLocation(false);
+                      } else if (nextCity === 'Toată țara') {
+                        setRadius('-1');
+                      } else if (radius === '-1') {
+                        setRadius('25');
+                      }
+                    }}
+                    aria-label="Oraș"
+                    className="h-12 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-3 text-sm font-medium text-[var(--text)]"
+                  >
+                    <option value="__gps__">
+                      {gpsLoading
+                        ? 'Se detectează locația...'
+                        : `Folosește locația mea (${gpsCity || selectedCity})`}
+                    </option>
+                    <option value="Toată țara">Toată țara</option>
+                    {ROMANIAN_CITIES.map((c) => (
+                      <option key={c.slug} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <select
+                  id="home-radius-select"
+                  tabIndex={isSearchExpanded ? 0 : -1}
+                  value={radius}
+                  onChange={(e) => setRadius(e.target.value)}
+                  disabled={cityChoice === 'Toată țara'}
+                  aria-label="Rază kilometri"
+                  className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
+                >
+                  {RADIUS_OPTIONS.map((r) => (
+                    <option key={r.value} value={String(r.value)}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="submit"
+                  id="home-search-submit"
+                  tabIndex={isSearchExpanded ? 0 : -1}
+                  className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+                >
+                  <Search className="h-4 w-4" />
+                  <span>Caută</span>
+                </button>
+              </div>
+
+              {/* Subtle quick search chips */}
+              <div className="no-scrollbar mt-3 flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+                <span className="shrink-0 font-medium text-[var(--text-subtle)]">Căutări rapide:</span>
+                {[
+                  { label: 'iphone 14', href: '/anunturi?q=iphone+14' },
+                  { label: 'masina constanta', href: '/anunturi?q=volkswagen&oras=Constanța&raza=100' },
+                  { label: 'apartament 2 camere', href: '/anunturi/imobiliare' },
+                  { label: 'bicicleta mtb', href: '/anunturi/sport-timp-liber' },
+                  { label: 'macbook', href: '/anunturi?q=macbook' },
+                ].map((chip) => (
+                  <Link
+                    key={chip.label}
+                    href={chip.href}
+                    tabIndex={isSearchExpanded ? 0 : -1}
+                    className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-medium text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                  >
+                    {chip.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
-
-          <select
-            id="home-radius-select"
-            value={radius}
-            onChange={(e) => setRadius(e.target.value)}
-            disabled={cityChoice === 'Toată țara'}
-            aria-label="Rază kilometri"
-            className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
-          >
-            {RADIUS_OPTIONS.map((r) => (
-              <option key={r.value} value={String(r.value)}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="submit"
-            id="home-search-submit"
-            className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
-          >
-            <Search className="h-4 w-4" />
-            <span>Caută</span>
-          </button>
         </form>
-
-        {/* Subtle quick search chips */}
-        <div className="no-scrollbar mt-3 flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-          <span className="shrink-0 font-medium text-[var(--text-subtle)]">Căutări rapide:</span>
-          {[
-            { label: 'iphone 14', href: '/anunturi?q=iphone+14' },
-            { label: 'masina constanta', href: '/anunturi?q=volkswagen&oras=Constanța&raza=100' },
-            { label: 'apartament 2 camere', href: '/anunturi/imobiliare' },
-            { label: 'bicicleta mtb', href: '/anunturi/sport-timp-liber' },
-            { label: 'macbook', href: '/anunturi?q=macbook' },
-          ].map((chip) => (
-            <Link
-              key={chip.label}
-              href={chip.href}
-              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-medium text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-            >
-              {chip.label}
-            </Link>
-          ))}
-        </div>
       </section>
 
       {/* 12 Categories Grid (NO ads mixed in) */}

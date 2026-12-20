@@ -1026,7 +1026,8 @@ export const SEED_LISTINGS: Listing[] = [
     id: 'lst-904',
     user_id: 'usr-6',
     category_id: 'cat-munca',
-    subcategory: 'full-time',
+    subcategory: 'meseriasi-constructori',
+    subcategorySlug: 'meseriasi-constructori',
     title: 'Angajăm Tehnician service / instalator echipamente cafea — Brașov',
     slug: 'tehnician-service-espressoare-brasov',
     description:
@@ -1038,9 +1039,9 @@ export const SEED_LISTINGS: Listing[] = [
     seller_type: 'firma',
     is_accessory: false,
     attributes: {
-      job_type: 'Full-time',
-      experience: '1-2 ani',
-      work_mode: 'La sediu',
+      program: 'Full-time',
+      mod_lucru: 'La sediu / Teren',
+      experienta: 'Entry < 2 ani',
     },
     county: 'Brașov',
     city: 'Brașov',

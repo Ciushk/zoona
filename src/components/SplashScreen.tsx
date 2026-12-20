@@ -25,7 +25,7 @@ export function SplashScreen() {
       aria-hidden="true"
       className="zoona-splash pointer-events-none fixed inset-0 z-[200] overflow-hidden"
     >
-      {/* Expanding circular portal centered on screen: reveals the live site through the orange circle */}
+      {/* Solid white (#FFFFFF) surround that opens via the expanding central circle */}
       <div className="zoona-splash-portal" />
 
       {/* Official icon-512.png positioned so its orange circle sits at exact viewport center (50%, 50%) */}
@@ -38,6 +38,9 @@ export function SplashScreen() {
           className="zoona-splash-logo"
         />
       </div>
+
+      {/* Only the orange dot expands to cover the whole screen while gradually fading to 0% opacity */}
+      <div className="zoona-splash-dot" />
     </div>
   );
 }

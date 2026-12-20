@@ -24,7 +24,11 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { getCategoryById } from '@/lib/categories';
+import {
+  getCategoryById,
+  getSubcategoryBySlug,
+  getSubcategorySchema,
+} from '@/lib/categories';
 import {
   conditionLabel,
   formatDualPrice,
@@ -100,6 +104,9 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   }
 
   const category = getCategoryById(listing.category_id);
+  const subSlug = listing.subcategorySlug || listing.subcategory;
+  const subcategory = getSubcategoryBySlug(category?.slug, subSlug);
+  const subSchema = getSubcategorySchema(category?.slug, subSlug);
   const seller = getUserById(listing.user_id);
   const fav = isFavorite(listing.id);
   const promoted = isListingPromoted(listing);
@@ -107,8 +114,12 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const isOwner = Boolean(currentUser && currentUser.id === listing.user_id);
   const hasExplicitContact =
     listing.contact_phone !== undefined || listing.whatsapp_phone !== undefined;
-  const callPhone = hasExplicitContact ? listing.contact_phone : seller?.phone;
-  const whatsappPhone = listing.whatsapp_phone;
+  const callPhone = listing.hidePhone
+    ? undefined
+    : hasExplicitContact
+    ? listing.contact_phone
+    : seller?.phone;
+  const whatsappPhone = listing.hidePhone ? undefined : listing.whatsapp_phone;
 
   const images = listing.images.length
     ? listing.images
@@ -118,22 +129,32 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const specRows: { label: string; value: string }[] = [
     { label: 'Stare', value: conditionLabel(listing.condition) },
     { label: 'Vânzător', value: sellerTypeLabel(listing.seller_type) },
-    { label: 'Tip anunț', value: listing.is_accessory ? 'Accesoriu / Piesă' : 'Produs principal' },
   ];
 
-  if (category) {
-    category.attributes_schema.forEach((field) => {
+  if (subSchema.length > 0) {
+    subSchema.forEach((field) => {
       const val = listing.attributes[field.key];
-      if (val !== undefined && val !== '') {
+      if (val !== undefined && val !== '' && (!Array.isArray(val) || val.length > 0)) {
+        const formatted = Array.isArray(val)
+          ? val.join(', ')
+          : typeof val === 'boolean'
+          ? val
+            ? 'Da'
+            : 'Nu'
+          : field.type === 'number' && !Number.isNaN(Number(val)) && field.unit === 'km'
+          ? `${new Intl.NumberFormat('ro-RO').format(Number(val))} ${field.unit}`
+          : field.unit
+          ? `${val}${field.unit === '%' ? '%' : ` ${field.unit}`}`
+          : String(val);
         specRows.push({
           label: field.label,
-          value: field.unit ? `${val} ${field.unit}` : String(val),
+          value: formatted,
         });
       }
     });
   } else {
     Object.entries(listing.attributes).forEach(([k, v]) => {
-      specRows.push({ label: k, value: String(v) });
+      specRows.push({ label: k, value: Array.isArray(v) ? v.join(', ') : String(v) });
     });
   }
 
@@ -184,10 +205,15 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             </Link>
           </>
         )}
-        {listing.subcategory && (
+        {subcategory && (
           <>
             <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-            <span className="capitalize">{listing.subcategory.replace(/-/g, ' ')}</span>
+            <Link
+              href={`/anunturi/${category?.slug || 'toate'}?subcategorie=${subcategory.slug}`}
+              className="hover:text-[var(--primary)]"
+            >
+              {subcategory.name}
+            </Link>
           </>
         )}
         <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
@@ -436,12 +462,15 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
           {/* Approximate Location Map */}
           <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-heading text-lg font-bold text-[var(--text)]">
-                Zonă aproximativă
+                {listing.showExactAddress ? 'Locație' : 'Zonă aproximativă (~700 m)'}
               </h2>
               <span className="text-xs font-medium text-[var(--text-muted)]">
-                {listing.city}, jud. {listing.county}
+                {listing.showExactAddress && listing.streetAddress
+                  ? `${listing.streetAddress}, `
+                  : ''}
+                {listing.city}, {listing.county}
               </span>
             </div>
             <div className="h-56 w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">

@@ -43,6 +43,15 @@ export function filterAndSortListings(
 
     if (targetCategory && item.category_id !== targetCategory.id) return false;
 
+    if (filters.subcategory) {
+      const itemSub = item.subcategorySlug || item.subcategory || '';
+      if (itemSub !== filters.subcategory) return false;
+    }
+
+    if (filters.county) {
+      if (normalizeRo(item.county) !== normalizeRo(filters.county)) return false;
+    }
+
     // Diacritic-insensitive token matching
     if (tokens.length > 0) {
       const haystack = normalizeRo(
@@ -52,8 +61,10 @@ export function filterAndSortListings(
           item.city,
           item.county,
           item.neighborhood || '',
-          item.subcategory || '',
-          Object.values(item.attributes).join(' '),
+          item.subcategorySlug || item.subcategory || '',
+          Object.values(item.attributes)
+            .map((v) => (Array.isArray(v) ? v.join(' ') : String(v)))
+            .join(' '),
         ].join(' ')
       );
       const matchesAll = tokens.every((tok) => haystack.includes(tok));
@@ -127,6 +138,20 @@ export function filterAndSortListings(
     if (filters.gearbox) {
       const val = normalizeRo(String(item.attributes.gearbox || ''));
       if (val !== normalizeRo(filters.gearbox)) return false;
+    }
+
+    if (filters.dynamicAttributes) {
+      for (const [key, filterVal] of Object.entries(filters.dynamicAttributes)) {
+        if (!filterVal) continue;
+        const raw = item.attributes[key];
+        if (raw === undefined || raw === null) return false;
+        const target = normalizeRo(filterVal);
+        if (Array.isArray(raw)) {
+          if (!raw.some((v) => normalizeRo(String(v)) === target)) return false;
+        } else {
+          if (normalizeRo(String(raw)) !== target) return false;
+        }
+      }
     }
 
     return true;
