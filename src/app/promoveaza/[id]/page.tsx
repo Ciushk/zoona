@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Check, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
 import { PROMOTION_PACKAGES } from '@/lib/pricing';
 import { formatPrice } from '@/lib/diacritics';
+import { LEGAL_CONFIG } from '@/lib/legal';
 import type { PromotionTier } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 
@@ -21,6 +22,7 @@ export default function PromoteListingPage({
   const { getListingById, promoteListing, showToast } = useMarketplace();
   const listing = getListingById(id);
   const [selectedTier, setSelectedTier] = useState<Exclude<PromotionTier, 'none'>>(initialTier);
+  const [acceptWaiver, setAcceptWaiver] = useState(false);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -38,6 +40,10 @@ export default function PromoteListingPage({
   const chosen = PROMOTION_PACKAGES.find((p) => p.id === selectedTier) || PROMOTION_PACKAGES[1];
 
   const handleCheckout = async () => {
+    if (!acceptWaiver) {
+      showToast('Bifează acordul pentru activarea imediată a promovării.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch('/api/checkout', {
@@ -166,29 +172,54 @@ export default function PromoteListingPage({
         })}
       </div>
 
-      <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row">
-        <div className="flex items-center gap-2.5 text-xs text-[var(--text-muted)]">
-          <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--success)]" />
+      <div className="mt-6 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5 text-xs leading-relaxed text-[var(--text)]">
+          <input
+            type="checkbox"
+            id="promote-waiver-checkbox"
+            checked={acceptWaiver}
+            onChange={(e) => setAcceptWaiver(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
+          />
           <span>
-            Plată unică, fără abonament · Activare imediată după confirmare.
+            Sunt de acord cu{' '}
+            <Link href="/termeni" className="font-semibold text-[var(--primary)] hover:underline">
+              Termenii și condițiile
+            </Link>
+            , solicit activarea imediată a promovării și confirm că înțeleg că îmi pierd dreptul de
+            retragere de 14 zile odată cu începerea prestării serviciului digital (OUG 34/2014 art.
+            16 lit. m).
           </span>
-        </div>
+        </label>
 
-        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
-          <Link
-            href={`/anunt/${listing.slug}-${listing.id}`}
-            className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--text-muted)]"
-          >
-            Nu acum
-          </Link>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleCheckout}
-            className="flex-1 rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:flex-none"
-          >
-            {loading ? 'Se activează...' : `Activează (${chosen.priceRon} lei)`}
-          </button>
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-muted)]">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
+            <div>
+              <p>Plată unică prin Stripe, fără abonament · Activare imediată după confirmare.</p>
+              <p className="mt-0.5 font-medium text-[var(--text)]">
+                Preț final ({LEGAL_CONFIG.companyName} — {LEGAL_CONFIG.vatStatus}).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+            <Link
+              href={`/anunt/${listing.slug}-${listing.id}`}
+              className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--text-muted)]"
+            >
+              Nu acum
+            </Link>
+            <button
+              type="button"
+              id="promote-submit-btn"
+              disabled={loading || !acceptWaiver}
+              onClick={handleCheckout}
+              className="flex-1 rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            >
+              {loading ? 'Se activează...' : `Activează (${chosen.priceRon} lei)`}
+            </button>
+          </div>
         </div>
       </div>
     </div>

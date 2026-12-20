@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Check, Mail, ShieldCheck, X } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -39,6 +40,7 @@ export function AuthModal() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export function AuthModal() {
     setError(null);
     setInfo(null);
     setConfirmPassword('');
+    setAcceptTerms(false);
     setRecaptchaToken(null);
     setHumanChecked(false);
     setChallengeAnswer('');
@@ -129,6 +132,11 @@ export function AuthModal() {
     if (mode === 'email-register') {
       if (password !== confirmPassword) {
         setError('Parolele introduse nu coincid.');
+        return;
+      }
+
+      if (!acceptTerms) {
+        setError('Te rugăm să accepți Termenii și condițiile și Politica de confidențialitate.');
         return;
       }
 
@@ -257,6 +265,25 @@ export function AuthModal() {
               </span>
               Continuă cu Google
             </button>
+            <p className="px-1 text-center text-[11px] leading-relaxed text-[var(--text-subtle)]">
+              Prin continuare, confirmi că ai citit{' '}
+              <Link
+                href="/termeni"
+                onClick={closeAuthModal}
+                className="font-semibold text-[var(--primary)] hover:underline"
+              >
+                Termenii și condițiile
+              </Link>{' '}
+              și{' '}
+              <Link
+                href="/confidentialitate"
+                onClick={closeAuthModal}
+                className="font-semibold text-[var(--primary)] hover:underline"
+              >
+                Politica de confidențialitate
+              </Link>
+              .
+            </p>
 
             <button
               type="button"
@@ -420,10 +447,41 @@ export function AuthModal() {
               </>
             )}
 
+            {mode === 'email-register' && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-xs leading-relaxed text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  id="auth-accept-terms"
+                  checked={acceptTerms}
+                  onChange={(e) => setAcceptTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
+                />
+                <span>
+                  Am citit și sunt de acord cu{' '}
+                  <Link
+                    href="/termeni"
+                    onClick={closeAuthModal}
+                    className="font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Termenii și condițiile
+                  </Link>{' '}
+                  și{' '}
+                  <Link
+                    href="/confidentialitate"
+                    onClick={closeAuthModal}
+                    className="font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Politica de confidențialitate
+                  </Link>
+                  .
+                </span>
+              </label>
+            )}
+
             <button
               type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+              disabled={loading || (mode === 'email-register' && !acceptTerms)}
+              className="w-full rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading
                 ? 'Se procesează...'

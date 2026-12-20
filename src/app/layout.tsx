@@ -8,6 +8,7 @@ import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { AuthModal } from '@/components/AuthModal';
 import { PwaRegister } from '@/components/PwaRegister';
 import { SplashScreen } from '@/components/SplashScreen';
+import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 
 const inter = Inter({
   subsets: ['latin', 'latin-ext'],
@@ -94,6 +95,7 @@ export default function RootLayout({
             <MobileBottomNav />
           </div>
           <AuthModal />
+          <CookieConsentBanner />
         </MarketplaceProvider>
       </body>
     </html>

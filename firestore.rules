@@ -61,5 +61,21 @@ service cloud.firestore {
       allow update: if isSignedIn() &&
         (resource.data.reviewer_id == request.auth.uid || resource.data.reviewee_id == request.auth.uid);
     }
+
+    // Raportări DSA / conținut ilegal: creare validată, fără citire sau modificare publică
+    match /reports/{reportId} {
+      allow create: if request.resource.data.keys().hasAll([
+          'id', 'target', 'reason', 'details', 'reporterEmail', 'goodFaithConfirmed', 'status', 'source', 'createdAt'
+        ])
+        && request.resource.data.target is string
+        && request.resource.data.target.size() > 0
+        && request.resource.data.target.size() <= 500
+        && request.resource.data.details is string
+        && request.resource.data.details.size() >= 20
+        && request.resource.data.details.size() <= 2000
+        && request.resource.data.goodFaithConfirmed == true
+        && request.resource.data.status == 'open';
+      allow read, update, delete: if false;
+    }
   }
 }

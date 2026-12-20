@@ -9,6 +9,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/`, changeFrequency: 'daily', priority: 1 },
     { url: `${baseUrl}/anunturi`, changeFrequency: 'hourly', priority: 0.9 },
     { url: `${baseUrl}/publica`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${baseUrl}/termeni`, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/confidentialitate`, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/cookies`, changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${baseUrl}/reguli`, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/raporteaza`, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/siguranta`, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/contact`, changeFrequency: 'monthly', priority: 0.5 },
   ];
 
   const categoryRoutes: MetadataRoute.Sitemap = CATEGORIES.map((cat) => ({
