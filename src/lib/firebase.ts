@@ -83,11 +83,17 @@ export function mapFirebaseAuthError(error: unknown): string {
       return 'Browserul a blocat fereastra de autentificare. Permite pop-up-urile și încearcă din nou.';
     case 'auth/account-exists-with-different-credential':
       return 'Există deja un cont cu acest email folosind altă metodă de autentificare.';
+    case 'auth/unauthorized-domain':
+      return 'Acest domeniu nu este autorizat în Firebase Console → Authentication → Settings → Authorized domains.';
+    case 'auth/network-request-failed':
+      return 'Eroare de rețea la conectarea cu Firebase. Verifică conexiunea și încearcă din nou.';
     case 'auth/operation-not-allowed':
-      return 'Această metodă de autentificare nu este activată încă în Firebase Console.';
+      return 'Această metodă de autentificare nu este activată în Firebase Console → Authentication → Sign-in method.';
     case 'auth/too-many-requests':
       return 'Prea multe încercări. Te rugăm să încerci din nou peste câteva minute.';
     default:
-      return 'Nu am putut finaliza autentificarea. Încearcă din nou.';
+      return code
+        ? `Nu am putut finaliza autentificarea (${code}). Încearcă din nou.`
+        : 'Nu am putut finaliza autentificarea. Încearcă din nou.';
   }
 }

@@ -3,10 +3,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   type User as FirebaseUser,
@@ -262,6 +264,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       });
 
     if (!auth) return;
+    getRedirectResult(auth).catch((err) => {
+      if (err) showToast(mapFirebaseAuthError(err));
+    });
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         setCurrentUser(null);
@@ -433,6 +438,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       const cred = await signInWithPopup(auth, googleProvider);
       return await syncFirebaseUser(cred.user);
     } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, googleProvider);
+        throw new Error('Se redirecționează către Google...');
+      }
       throw new Error(mapFirebaseAuthError(err));
     }
   }, [loginDemo, syncFirebaseUser]);
@@ -445,6 +458,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       const cred = await signInWithPopup(auth, facebookProvider);
       return await syncFirebaseUser(cred.user);
     } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, facebookProvider);
+        throw new Error('Se redirecționează către Facebook...');
+      }
       throw new Error(mapFirebaseAuthError(err));
     }
   }, [loginDemo, syncFirebaseUser]);

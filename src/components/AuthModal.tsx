@@ -1,8 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Mail, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Mail, ShieldCheck, X } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
+
+declare global {
+  interface Window {
+    grecaptcha?: {
+      render: (
+        container: HTMLElement,
+        params: {
+          sitekey: string;
+          callback: (token: string) => void;
+          'expired-callback': () => void;
+        }
+      ) => number;
+      reset: (widgetId?: number) => void;
+    };
+  }
+}
+
+const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || '';
 
 export function AuthModal() {
   const {
@@ -19,15 +37,70 @@ export function AuthModal() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  // reCAPTCHA state
+  const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
+  const recaptchaWidgetId = useRef<number | null>(null);
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
+
+  // Fallback interactive anti-bot check when NEXT_PUBLIC_RECAPTCHA_SITE_KEY is not set
+  const [humanChecked, setHumanChecked] = useState(false);
+  const [challengeNums, setChallengeNums] = useState<[number, number]>([3, 4]);
+  const [challengeAnswer, setChallengeAnswer] = useState('');
+
+  useEffect(() => {
+    if (!authModalOpen || mode !== 'email-register') return;
+    setRecaptchaToken(null);
+    setHumanChecked(false);
+    setChallengeAnswer('');
+    setChallengeNums([
+      Math.floor(Math.random() * 6) + 2,
+      Math.floor(Math.random() * 6) + 2,
+    ]);
+
+    if (!RECAPTCHA_SITE_KEY) return;
+
+    const renderWidget = () => {
+      if (!window.grecaptcha || !recaptchaContainerRef.current) return;
+      if (recaptchaContainerRef.current.childElementCount > 0) return;
+      recaptchaWidgetId.current = window.grecaptcha.render(recaptchaContainerRef.current, {
+        sitekey: RECAPTCHA_SITE_KEY,
+        callback: (token: string) => setRecaptchaToken(token),
+        'expired-callback': () => setRecaptchaToken(null),
+      });
+    };
+
+    if (window.grecaptcha) {
+      renderWidget();
+      return;
+    }
+
+    const existingScript = document.querySelector('script[src*="google.com/recaptcha/api.js"]');
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.src = 'https://www.google.com/recaptcha/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      script.onload = renderWidget;
+      document.head.appendChild(script);
+    } else {
+      existingScript.addEventListener('load', renderWidget, { once: true });
+    }
+  }, [authModalOpen, mode]);
 
   if (!authModalOpen) return null;
 
   const resetFormState = () => {
     setError(null);
     setInfo(null);
+    setConfirmPassword('');
+    setRecaptchaToken(null);
+    setHumanChecked(false);
+    setChallengeAnswer('');
   };
 
   const handleOAuth = async (provider: 'google' | 'facebook') => {
@@ -49,7 +122,48 @@ export function AuthModal() {
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    resetFormState();
+    setError(null);
+    setInfo(null);
+
+    if (mode === 'email-register') {
+      if (password !== confirmPassword) {
+        setError('Parolele introduse nu coincid.');
+        return;
+      }
+
+      if (RECAPTCHA_SITE_KEY) {
+        if (!recaptchaToken) {
+          setError('Te rugăm să bifezi verificarea reCAPTCHA.');
+          return;
+        }
+        try {
+          const verifyRes = await fetch('/api/verify-recaptcha', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: recaptchaToken }),
+          });
+          const verifyData = (await verifyRes.json()) as { success?: boolean; error?: string };
+          if (!verifyData.success) {
+            setError(verifyData.error || 'Verificarea reCAPTCHA a eșuat.');
+            if (window.grecaptcha && recaptchaWidgetId.current !== null) {
+              window.grecaptcha.reset(recaptchaWidgetId.current);
+            }
+            setRecaptchaToken(null);
+            return;
+          }
+        } catch {
+          setError('Nu am putut verifica reCAPTCHA. Încearcă din nou.');
+          return;
+        }
+      } else {
+        const expected = challengeNums[0] + challengeNums[1];
+        if (!humanChecked || Number(challengeAnswer.trim()) !== expected) {
+          setError('Confirmă verificarea reCAPTCHA („Nu sunt robot”) și răspunsul corect.');
+          return;
+        }
+      }
+    }
+
     setLoading(true);
     try {
       if (mode === 'email-login') {
@@ -76,7 +190,7 @@ export function AuthModal() {
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-md rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:rounded-3xl">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:rounded-3xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
             <h2 id="auth-modal-title" className="font-heading text-xl font-bold text-[var(--text)]">
@@ -211,6 +325,80 @@ export function AuthModal() {
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]"
                 />
               </div>
+            )}
+
+            {mode === 'email-register' && (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
+                    Reintrodu parola
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirmă parola"
+                    className={`w-full rounded-xl border bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)] ${
+                      confirmPassword && confirmPassword !== password
+                        ? 'border-[var(--danger)]'
+                        : 'border-[var(--border)]'
+                    }`}
+                  />
+                </div>
+
+                {/* reCAPTCHA verification */}
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/70 p-3">
+                  {RECAPTCHA_SITE_KEY ? (
+                    <div ref={recaptchaContainerRef} className="flex justify-center" />
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[var(--text)]">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={humanChecked}
+                            onClick={() => setHumanChecked((v) => !v)}
+                            className={`flex h-5 w-5 items-center justify-center rounded border transition ${
+                              humanChecked
+                                ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                                : 'border-[var(--text-subtle)] bg-[var(--surface)]'
+                            }`}
+                          >
+                            {humanChecked && <Check className="h-3.5 w-3.5" />}
+                          </button>
+                          <span>Nu sunt robot</span>
+                        </label>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                          reCAPTCHA
+                        </span>
+                      </div>
+
+                      {humanChecked && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <span className="text-xs text-[var(--text-muted)]">
+                            Verificare rapidă: cât face{' '}
+                            <strong>
+                              {challengeNums[0]} + {challengeNums[1]}
+                            </strong>
+                            ?
+                          </span>
+                          <input
+                            type="number"
+                            required
+                            value={challengeAnswer}
+                            onChange={(e) => setChallengeAnswer(e.target.value)}
+                            placeholder="?"
+                            className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-center text-xs font-bold text-[var(--text)]"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </>
             )}
 
             <button
