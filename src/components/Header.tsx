@@ -7,6 +7,7 @@ import {
   Bell,
   ChevronDown,
   Heart,
+  LocateFixed,
   MapPin,
   MessageCircle,
   Moon,
@@ -23,6 +24,9 @@ export function Header() {
     setCurrency,
     selectedCity,
     setSelectedCity,
+    gpsCity,
+    gpsLoading,
+    requestGpsLocation,
     theme,
     toggleTheme,
     favorites,
@@ -46,8 +50,8 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
-        {/* Left: Logo + City selector */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        {/* Left: Logo */}
+        <div className="flex min-w-0 items-center">
           <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
             <Image
               src="/logo/zoona-logo-horizontal.png"
@@ -66,17 +70,20 @@ export function Header() {
               className="hidden h-7 w-auto object-contain sm:h-9 dark:block"
             />
           </Link>
+        </div>
 
-          {/* City Selector */}
+        {/* Right: City selector, Currency, Theme, Desktop Nav & CTA */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* City Selector (right, next to lei/€) */}
           <div className="relative">
             <button
               type="button"
               id="header-city-selector"
               onClick={() => setCityOpen((v) => !v)}
-              className="flex max-w-[140px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[190px] sm:px-3 sm:text-sm"
+              className="flex h-8 max-w-[130px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-              <span className="truncate">{selectedCity}</span>
+              <span className="truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
             </button>
 
@@ -86,11 +93,28 @@ export function Header() {
                   className="fixed inset-0 z-30"
                   onClick={() => setCityOpen(false)}
                 />
-                <div className="absolute left-0 top-full z-40 mt-2 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl">
-                  <p className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
-                    Alege zona ta
+                <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await requestGpsLocation(false);
+                      setCityOpen(false);
+                    }}
+                    className="mb-1.5 flex w-full items-center gap-2 rounded-xl bg-[var(--primary-soft)] px-2.5 py-2 text-left text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                  >
+                    <LocateFixed className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {gpsLoading
+                        ? 'Se detectează locația...'
+                        : gpsCity
+                        ? `Folosește locația mea (${gpsCity})`
+                        : 'Folosește locația mea'}
+                    </span>
+                  </button>
+                  <p className="border-t border-[var(--border)] px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                    Sau alege orașul
                   </p>
-                  <div className="max-h-64 overflow-y-auto">
+                  <div className="max-h-60 overflow-y-auto">
                     {ROMANIAN_CITIES.map((city) => {
                       const active = city.name === selectedCity;
                       return (
@@ -119,10 +143,7 @@ export function Header() {
               </>
             )}
           </div>
-        </div>
 
-        {/* Right: Currency, Theme, Desktop Nav & CTA */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {/* Quick Currency Switch */}
           <button
             type="button"

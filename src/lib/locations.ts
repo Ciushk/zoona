@@ -73,3 +73,16 @@ export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: numbe
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return Math.round(R * c * 10) / 10;
 }
+
+export function findNearestCity(lat: number, lng: number): RomanianCity {
+  let best = ROMANIAN_CITIES[0];
+  let bestDist = Infinity;
+  for (const city of ROMANIAN_CITIES) {
+    const d = distanceKm(lat, lng, city.lat, city.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = city;
+    }
+  }
+  return best;
+}

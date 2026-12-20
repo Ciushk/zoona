@@ -54,6 +54,7 @@ import {
   isTransactionWindowOpen,
   REVIEW_WINDOW_DAYS,
 } from '@/lib/ratings';
+import { findNearestCity } from '@/lib/locations';
 import type {
   AppNotification,
   Conversation,
@@ -75,6 +76,9 @@ interface MarketplaceState {
   setCurrency: (c: Currency) => void;
   selectedCity: string;
   setSelectedCity: (city: string) => void;
+  gpsCity: string | null;
+  gpsLoading: boolean;
+  requestGpsLocation: (silent?: boolean) => Promise<string | null>;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
 
@@ -176,6 +180,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [ready, setReady] = useState(false);
   const [currency, setCurrencyState] = useState<Currency>('RON');
   const [selectedCity, setSelectedCityState] = useState<string>('Constanța');
+  const [gpsCity, setGpsCity] = useState<string | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
@@ -202,14 +208,47 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }, 3200);
   }, []);
 
-  // Hydrate from localStorage on client mount
+  const requestGpsLocation = useCallback(
+    async (silent = false): Promise<string | null> => {
+      if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+        if (!silent) showToast('Dispozitivul nu suportă localizarea GPS.');
+        return null;
+      }
+      setGpsLoading(true);
+      return new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const nearest = findNearestCity(pos.coords.latitude, pos.coords.longitude);
+            setGpsCity(nearest.name);
+            setSelectedCityState(nearest.name);
+            setGpsLoading(false);
+            if (!silent) showToast(`Locația detectată: ${nearest.name}`);
+            resolve(nearest.name);
+          },
+          () => {
+            setGpsLoading(false);
+            if (!silent) showToast('Permisiunea GPS a fost refuzată. Poți alege orașul manual.');
+            resolve(null);
+          },
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+        );
+      });
+    },
+    [showToast]
+  );
+
+  // Hydrate from localStorage on client mount & request GPS if no city chosen yet
   useEffect(() => {
+    let hasSavedCity = false;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as PersistedSlice;
         if (parsed.currency) setCurrencyState(parsed.currency);
-        if (parsed.selectedCity) setSelectedCityState(parsed.selectedCity);
+        if (parsed.selectedCity) {
+          setSelectedCityState(parsed.selectedCity);
+          hasSavedCity = true;
+        }
         if (parsed.theme) {
           setTheme(parsed.theme);
           document.documentElement.classList.toggle('dark', parsed.theme === 'dark');
@@ -234,8 +273,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       // Ignore storage errors
     } finally {
       setReady(true);
+      if (!hasSavedCity) {
+        requestGpsLocation(true);
+      }
     }
-  }, []);
+  }, [requestGpsLocation]);
 
   // Load Firestore listings & subscribe to Firebase Auth state
   useEffect(() => {
@@ -1100,6 +1142,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         setCurrency,
         selectedCity,
         setSelectedCity,
+        gpsCity,
+        gpsLoading,
+        requestGpsLocation,
         theme,
         toggleTheme,
         currentUser,

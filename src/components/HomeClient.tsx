@@ -13,18 +13,29 @@ import { useMarketplace } from './MarketplaceProvider';
 
 export function HomeClient() {
   const router = useRouter();
-  const { listings, selectedCity, setSelectedCity, currency } = useMarketplace();
+  const {
+    listings,
+    selectedCity,
+    setSelectedCity,
+    gpsCity,
+    gpsLoading,
+    requestGpsLocation,
+    currency,
+  } = useMarketplace();
   const [query, setQuery] = useState('');
-  const [city, setCity] = useState('Toată țara');
-  const [radius, setRadius] = useState('-1');
+  const [cityChoice, setCityChoice] = useState<string>('__gps__');
+  const [radius, setRadius] = useState('25');
+
+  const resolvedCity =
+    cityChoice === '__gps__' ? gpsCity || selectedCity : cityChoice;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
-    if (city && city !== 'Toată țara') {
-      params.set('oras', city);
-      setSelectedCity(city);
+    if (resolvedCity && resolvedCity !== 'Toată țara') {
+      params.set('oras', resolvedCity);
+      setSelectedCity(resolvedCity);
       if (radius && radius !== '-1') params.set('raza', radius);
     }
     router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
@@ -92,7 +103,7 @@ export function HomeClient() {
 
         <form
           onSubmit={handleSearch}
-          className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_200px_140px_auto]"
+          className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_220px_140px_auto]"
         >
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
@@ -110,16 +121,27 @@ export function HomeClient() {
             <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--primary)]" />
             <select
               id="home-city-select"
-              value={city}
-              onChange={(e) => {
+              value={cityChoice}
+              onChange={async (e) => {
                 const nextCity = e.target.value;
-                setCity(nextCity);
-                if (nextCity === 'Toată țara') setRadius('-1');
-                else if (radius === '-1') setRadius('25');
+                setCityChoice(nextCity);
+                if (nextCity === '__gps__') {
+                  if (radius === '-1') setRadius('25');
+                  await requestGpsLocation(false);
+                } else if (nextCity === 'Toată țara') {
+                  setRadius('-1');
+                } else if (radius === '-1') {
+                  setRadius('25');
+                }
               }}
               aria-label="Oraș"
               className="h-12 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-3 text-sm font-medium text-[var(--text)]"
             >
+              <option value="__gps__">
+                {gpsLoading
+                  ? 'Se detectează locația...'
+                  : `Folosește locația mea (${gpsCity || selectedCity})`}
+              </option>
               <option value="Toată țara">Toată țara</option>
               {ROMANIAN_CITIES.map((c) => (
                 <option key={c.slug} value={c.name}>
@@ -133,7 +155,7 @@ export function HomeClient() {
             id="home-radius-select"
             value={radius}
             onChange={(e) => setRadius(e.target.value)}
-            disabled={city === 'Toată țara'}
+            disabled={cityChoice === 'Toată țara'}
             aria-label="Rază kilometri"
             className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
           >
