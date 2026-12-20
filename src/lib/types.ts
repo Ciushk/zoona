@@ -74,6 +74,8 @@ export interface Listing {
   lng: number;
   local_pickup_only: boolean;
   ships_by_courier: boolean;
+  contact_phone?: string;
+  whatsapp_phone?: string;
   status: ListingStatus;
   promoted_until?: string | null;
   promotion_tier: PromotionTier;

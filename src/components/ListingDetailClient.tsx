@@ -30,6 +30,7 @@ import {
   formatDualPrice,
   formatMemberSinceRo,
   formatRelativeTimeRo,
+  formatWhatsAppUrl,
   getInitials,
   maskPhone,
   sellerTypeLabel,
@@ -104,6 +105,10 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const promoted = isListingPromoted(listing);
   const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
   const isOwner = Boolean(currentUser && currentUser.id === listing.user_id);
+  const hasExplicitContact =
+    listing.contact_phone !== undefined || listing.whatsapp_phone !== undefined;
+  const callPhone = hasExplicitContact ? listing.contact_phone : seller?.phone;
+  const whatsappPhone = listing.whatsapp_phone;
 
   const images = listing.images.length
     ? listing.images
@@ -464,15 +469,37 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 Trimite mesaj
               </button>
 
-              {seller && (
-                <button
-                  type="button"
-                  onClick={() => setPhoneRevealed((v) => !v)}
-                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
+              {callPhone && (
+                phoneRevealed ? (
+                  <a
+                    href={`tel:${callPhone.replace(/\s+/g, '')}`}
+                    className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                  >
+                    <Phone className="h-4 w-4" />
+                    <span>Sună: {callPhone}</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPhoneRevealed(true)}
+                    className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
+                  >
+                    <Phone className="h-4 w-4 text-[var(--primary)]" />
+                    <span>Arată telefonul ({maskPhone(callPhone)})</span>
+                  </button>
+                )
+              )}
+
+              {whatsappPhone && (
+                <a
+                  href={formatWhatsAppUrl(whatsappPhone, listing.title)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#15803D]"
                 >
-                  <Phone className="h-4 w-4 text-[var(--primary)]" />
-                  <span>{phoneRevealed ? seller.phone : `Arată telefonul (${maskPhone(seller.phone)})`}</span>
-                </button>
+                  <MessageCircle className="h-4 w-4" />
+                  <span>Scrie pe WhatsApp</span>
+                </a>
               )}
 
               <button
@@ -571,15 +598,36 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             <MessageCircle className="h-4 w-4" />
             Trimite mesaj
           </button>
-          {seller && (
-            <button
-              type="button"
-              onClick={() => setPhoneRevealed((v) => !v)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-3 text-xs font-bold text-[var(--text)]"
+          {callPhone && (
+            phoneRevealed ? (
+              <a
+                href={`tel:${callPhone.replace(/\s+/g, '')}`}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-2.5 py-3 text-xs font-bold text-[var(--primary)]"
+              >
+                <Phone className="h-4 w-4 shrink-0" />
+                <span className="truncate">{callPhone}</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPhoneRevealed(true)}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-3 text-xs font-bold text-[var(--text)]"
+              >
+                <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                <span>Telefon</span>
+              </button>
+            )
+          )}
+          {whatsappPhone && (
+            <a
+              href={formatWhatsAppUrl(whatsappPhone, listing.title)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-2.5 py-3 text-xs font-bold text-white"
             >
-              <Phone className="h-4 w-4 text-[var(--primary)]" />
-              {phoneRevealed ? seller.phone : 'Arată telefonul'}
-            </button>
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              <span>WhatsApp</span>
+            </a>
           )}
           <button
             type="button"

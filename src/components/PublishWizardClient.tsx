@@ -38,6 +38,8 @@ interface DraftData {
   neighborhood: string;
   shipsByCourier: boolean;
   phone: string;
+  whatsappSameAsPhone: boolean;
+  whatsappPhone: string;
 }
 
 function isValidRomanianPhone(raw: string): boolean {
@@ -85,6 +87,8 @@ export function PublishWizardClient() {
     neighborhood: '',
     shipsByCourier: false,
     phone: '',
+    whatsappSameAsPhone: true,
+    whatsappPhone: '',
   });
 
   // Load saved draft from localStorage
@@ -186,6 +190,8 @@ export function PublishWizardClient() {
       lng: cityObj.lng,
       local_pickup_only: !draft.shipsByCourier,
       ships_by_courier: draft.shipsByCourier,
+      contact_phone: draft.phone.trim() || undefined,
+      whatsapp_phone: (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim() || undefined,
       status: 'active',
       promoted_until: null,
       promotion_tier: 'none',
@@ -211,9 +217,18 @@ export function PublishWizardClient() {
       return;
     }
 
-    if (!isValidRomanianPhone(draft.phone)) {
-      setPhoneError('Introdu un număr de telefon românesc valid (ex. 0722 123 456).');
-      showToast('Completează un număr de telefon valid (07xx xxx xxx).');
+    const callVal = draft.phone.trim();
+    const waVal = (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim();
+
+    if (!callVal && !waVal) {
+      setPhoneError('Introdu cel puțin un număr de telefon pentru apeluri sau WhatsApp (ex. 0722 123 456).');
+      showToast('Completează un număr de telefon sau WhatsApp valid.');
+      setStep(3);
+      return;
+    }
+    if ((callVal && !isValidRomanianPhone(callVal)) || (waVal && !isValidRomanianPhone(waVal))) {
+      setPhoneError('Numărul de telefon / WhatsApp trebuie să fie în format românesc valid (07xx xxx xxx).');
+      showToast('Verifică formatul numărului de telefon (07xx xxx xxx).');
       setStep(3);
       return;
     }
@@ -688,30 +703,70 @@ export function PublishWizardClient() {
               </label>
             </div>
 
-            <div>
-              <label htmlFor="pub-phone" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                Telefon de contact *
+            <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
+              <div>
+                <label htmlFor="pub-phone" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
+                  Telefon pentru apeluri
+                </label>
+                <input
+                  id="pub-phone"
+                  type="tel"
+                  value={draft.phone}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateDraft({ phone: val });
+                    if (phoneError && isValidRomanianPhone(val)) {
+                      setPhoneError(null);
+                    }
+                  }}
+                  placeholder="07xx xxx xxx"
+                  aria-invalid={Boolean(phoneError)}
+                  className={`w-full rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-sm ${
+                    phoneError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                  }`}
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  checked={draft.whatsappSameAsPhone}
+                  onChange={(e) => updateDraft({ whatsappSameAsPhone: e.target.checked })}
+                  className="h-4 w-4 accent-[#16A34A]"
+                />
+                <span>Folosește același număr și pentru <strong>WhatsApp</strong></span>
               </label>
-              <input
-                id="pub-phone"
-                type="tel"
-                required
-                value={draft.phone}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  updateDraft({ phone: val });
-                  if (phoneError && isValidRomanianPhone(val)) {
-                    setPhoneError(null);
-                  }
-                }}
-                placeholder="07xx xxx xxx"
-                aria-invalid={Boolean(phoneError)}
-                className={`w-full rounded-xl border bg-[var(--surface-muted)] px-3.5 py-3 text-sm ${
-                  phoneError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
-                }`}
-              />
+
+              {!draft.whatsappSameAsPhone && (
+                <div>
+                  <label htmlFor="pub-whatsapp" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
+                    Număr WhatsApp
+                  </label>
+                  <input
+                    id="pub-whatsapp"
+                    type="tel"
+                    value={draft.whatsappPhone}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateDraft({ whatsappPhone: val });
+                      if (phoneError && isValidRomanianPhone(val)) {
+                        setPhoneError(null);
+                      }
+                    }}
+                    placeholder="07xx xxx xxx"
+                    className={`w-full rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-sm ${
+                      phoneError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                    }`}
+                  />
+                </div>
+              )}
+
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Completează cel puțin un număr (pentru apeluri și/sau WhatsApp) ca să poți fi contactat.
+              </p>
+
               {phoneError && (
-                <p className="mt-1 text-xs font-medium text-[var(--danger)]">{phoneError}</p>
+                <p className="text-xs font-medium text-[var(--danger)]">{phoneError}</p>
               )}
             </div>
 

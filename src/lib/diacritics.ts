@@ -138,3 +138,16 @@ export function conditionLabel(cond: string): string {
 export function sellerTypeLabel(type: string): string {
   return type === 'firma' ? 'Firmă' : 'Persoană fizică';
 }
+
+export function formatWhatsAppUrl(phone: string, listingTitle?: string): string {
+  const digits = phone.replace(/[^\d]/g, '');
+  const intl = digits.startsWith('07')
+    ? `4${digits}`
+    : digits.startsWith('40')
+    ? digits
+    : `40${digits.replace(/^0+/, '')}`;
+  const text = listingTitle
+    ? `Salut! Te contactez pentru anunțul „${listingTitle}” de pe Zoona.`
+    : 'Salut! Te contactez pentru anunțul tău de pe Zoona.';
+  return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
+}

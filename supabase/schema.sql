@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS public.listings (
   lng double precision NOT NULL,
   local_pickup_only boolean NOT NULL DEFAULT true,
   ships_by_courier boolean NOT NULL DEFAULT false,
+  contact_phone text,
+  whatsapp_phone text,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold', 'paused', 'draft')),
   promoted_until timestamptz,
   promotion_tier text NOT NULL DEFAULT 'none' CHECK (promotion_tier IN ('none', 'bump', 'promoted_7d', 'boost_14d')),
