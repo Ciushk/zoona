@@ -45,16 +45,21 @@ export type PriceType = 'fixed' | 'negotiable' | 'free' | 'exchange' | 'on_reque
 export interface AttributeField {
   key: string;
   label: string;
-  type: 'select' | 'chips' | 'multiselect' | 'number' | 'text' | 'boolean';
+  type: 'select' | 'chips' | 'multiselect' | 'number' | 'range' | 'text' | 'boolean';
+  filterType?: 'multiselect' | 'range' | 'select' | 'boolean';
   options?: string[];
   unit?: string;
   placeholder?: string;
   required?: boolean;
   filterable?: boolean;
+  showAtCategoryLevel?: boolean;
   showOnCard?: boolean;
+  presets?: { label: string; min?: number; max?: number }[];
+  conditionalOn?: { key: string; values: string[] };
 }
 
 export type CategoryAttributeField = AttributeField;
+export type CategoryAttribute = AttributeField;
 
 export interface Subcategory {
   slug: string;
@@ -246,6 +251,7 @@ export type SortOption = 'relevanta' | 'noi' | 'pret_asc' | 'pret_desc' | 'aproa
 
 export interface SearchFilters {
   q?: string;
+  searchInDescription?: boolean;
   category?: string;
   subcategory?: string;
   county?: string;
@@ -254,7 +260,10 @@ export interface SearchFilters {
   minPrice?: number;
   maxPrice?: number;
   currency?: Currency;
+  includeFreeOrNegotiable?: boolean;
+  withPriceOnly?: boolean;
   condition?: ListingCondition | '';
+  conditions?: ListingCondition[];
   sellerType?: SellerType | '';
   productScope?: 'all' | 'main' | 'accessory';
   localPickup?: boolean;
@@ -262,6 +271,8 @@ export interface SearchFilters {
   withPhotosOnly?: boolean;
   sort?: SortOption;
   dynamicAttributes?: Record<string, string>;
+  dynamicMultiAttributes?: Record<string, string[]>;
+  dynamicRangeAttributes?: Record<string, { min?: number; max?: number }>;
   // Dynamic category attributes (kept for backward compatibility)
   brand?: string;
   model?: string;

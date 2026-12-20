@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ChevronUp, LayoutGrid, MapPin, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronUp, LayoutGrid, MapPin, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
 import { getCitiesByCounty, RADIUS_OPTIONS, ROMANIAN_COUNTIES } from '@/lib/locations';
 import { filterAndSortListings, isListingPromoted } from '@/lib/search';
@@ -192,23 +192,43 @@ export function HomeClient() {
         </h1>
 
         <form onSubmit={handleSearch} className="mt-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
-            <input
-              type="text"
-              id="home-search-input"
-              value={query}
-              onFocus={() => setIsSearchExpanded(true)}
-              onClick={() => setIsSearchExpanded(true)}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ce cauți azi? (ex. iphone 14, masina, canapea)"
-              aria-expanded={isSearchExpanded}
-              className={`w-full rounded-xl border bg-[var(--surface-muted)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] transition-all duration-300 focus:bg-[var(--surface)] ${
-                isSearchExpanded
-                  ? 'h-14 border-[var(--primary)] bg-[var(--surface)] ring-2 ring-[var(--primary)]/15'
-                  : 'h-12 border-[var(--border)]'
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
+              <input
+                type="text"
+                id="home-search-input"
+                value={query}
+                onFocus={() => setIsSearchExpanded(true)}
+                onClick={() => setIsSearchExpanded(true)}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Ce cauți azi? (ex. iphone 14, masina, canapea)"
+                aria-expanded={isSearchExpanded}
+                className={`w-full rounded-xl border bg-[var(--surface-muted)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] transition-all duration-300 focus:bg-[var(--surface)] ${
+                  isSearchExpanded
+                    ? 'h-14 border-[var(--primary)] bg-[var(--surface)] ring-2 ring-[var(--primary)]/15'
+                    : 'h-12 border-[var(--border)]'
+                }`}
+              />
+            </div>
+            <button
+              type="button"
+              id="home-advanced-search-btn"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent('zoona:open-advanced-search', {
+                    detail: { q: query },
+                  })
+                )
+              }
+              title="Căutare avansată"
+              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] ${
+                isSearchExpanded ? 'h-14 sm:px-4' : 'h-12 sm:px-4'
               }`}
-            />
+            >
+              <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
+              <span className="hidden sm:inline">Căutare avansată</span>
+            </button>
           </div>
 
           <div

@@ -1,5 +1,5 @@
 import { convertPrice, normalizeRo } from './diacritics';
-import { getCategoryBySlug } from './categories';
+import { getCategoryBySlug, normalizeSubcategorySlug } from './categories';
 import { getEffectiveListingStatus, isListingPromoted } from './listing-lifecycle';
 import { distanceKm, findCityByNameOrSlug } from './locations';
 import type { Listing, SearchFilters } from './types';
@@ -14,9 +14,21 @@ export interface SearchResult {
   distances: Record<string, number>;
 }
 
+function parseNumericAttr(raw: unknown): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string') {
+    const cleaned = raw.replace(/\s+/g, '').replace(',', '.');
+    const match = cleaned.match(/-?\d+(\.\d+)?/);
+    if (match) {
+      const n = Number(match[0]);
+      return Number.isFinite(n) ? n : null;
+    }
+  }
+  return null;
+}
+
 /**
- * Motor de căutare tolerant la diacritice, pregătit pentru Meilisearch / Typesense
- * cu fallback complet funcțional pe date locale / PostgreSQL FTS.
+ * Motor unificat de căutare și filtrare tolerant la diacritice.
  */
 export function filterAndSortListings(
   allListings: Listing[],
@@ -31,6 +43,7 @@ export function filterAndSortListings(
       ? -1
       : Number(filters.radiusKm);
   const preferredCurrency = filters.currency || 'RON';
+  const includeDesc = filters.searchInDescription !== false;
 
   const distances: Record<string, number> = {};
 
@@ -42,7 +55,9 @@ export function filterAndSortListings(
 
     if (filters.subcategory) {
       const itemSub = item.subcategorySlug || item.subcategory || '';
-      if (itemSub !== filters.subcategory) return false;
+      const normItemSub = normalizeSubcategorySlug(itemSub);
+      const normFilterSub = normalizeSubcategorySlug(filters.subcategory);
+      if (itemSub !== filters.subcategory && normItemSub !== normFilterSub) return false;
     }
 
     if (filters.county) {
@@ -54,7 +69,7 @@ export function filterAndSortListings(
       const haystack = normalizeRo(
         [
           item.title,
-          item.description,
+          includeDesc ? item.description : '',
           item.city,
           item.county,
           item.neighborhood || '',
@@ -82,24 +97,42 @@ export function filterAndSortListings(
       }
     }
 
-    // Price range (normalized to preferred currency)
-    const priceInPreferred = convertPrice(item.price, item.currency, preferredCurrency);
-    if (filters.minPrice !== undefined && filters.minPrice !== null && !Number.isNaN(filters.minPrice) && filters.minPrice > 0) {
-      if (priceInPreferred < filters.minPrice) return false;
-    }
-    if (filters.maxPrice !== undefined && filters.maxPrice !== null && !Number.isNaN(filters.maxPrice) && filters.maxPrice > 0) {
-      if (priceInPreferred > filters.maxPrice) return false;
+    // Price filters
+    if (filters.withPriceOnly && (item.price <= 0 || item.priceType === 'free')) {
+      return false;
     }
 
-    if (filters.condition && item.condition !== filters.condition) return false;
-    if (filters.sellerType && item.seller_type !== filters.sellerType) return false;
-    if (filters.localPickup && item.ships_by_courier && !item.local_pickup_only) {
-      // Every listing on Zoona allows local pickup unless explicitly filtered to courier
+    const priceInPreferred = convertPrice(item.price, item.currency, preferredCurrency);
+    const hasMin =
+      filters.minPrice !== undefined &&
+      filters.minPrice !== null &&
+      !Number.isNaN(filters.minPrice) &&
+      filters.minPrice > 0;
+    const hasMax =
+      filters.maxPrice !== undefined &&
+      filters.maxPrice !== null &&
+      !Number.isNaN(filters.maxPrice) &&
+      filters.maxPrice > 0;
+
+    if (hasMin || hasMax) {
+      const isFreeOrNeg = item.priceType === 'free' || item.price === 0 || item.negotiable;
+      if (!(filters.includeFreeOrNegotiable && isFreeOrNeg)) {
+        if (hasMin && priceInPreferred < (filters.minPrice as number)) return false;
+        if (hasMax && priceInPreferred > (filters.maxPrice as number)) return false;
+      }
     }
+
+    if (filters.conditions && filters.conditions.length > 0) {
+      if (!filters.conditions.includes(item.condition)) return false;
+    } else if (filters.condition && item.condition !== filters.condition) {
+      return false;
+    }
+
+    if (filters.sellerType && item.seller_type !== filters.sellerType) return false;
     if (filters.shipsByCourier && !item.ships_by_courier) return false;
     if (filters.withPhotosOnly && item.images.length === 0) return false;
 
-    // Dynamic category attributes
+    // Legacy quick filters (kept for backward compatibility)
     if (filters.brand) {
       const val = normalizeRo(String(item.attributes.brand || ''));
       if (!val.includes(normalizeRo(filters.brand))) return false;
@@ -113,7 +146,7 @@ export function filterAndSortListings(
       if (val !== normalizeRo(filters.storage)) return false;
     }
     if (filters.batteryMin && Number(filters.batteryMin) > 0) {
-      const bh = Number(item.attributes.battery_health || 0);
+      const bh = parseNumericAttr(item.attributes.battery_health) ?? 0;
       if (bh < Number(filters.batteryMin)) return false;
     }
     if (filters.warranty) {
@@ -121,11 +154,11 @@ export function filterAndSortListings(
       if (val !== normalizeRo(filters.warranty)) return false;
     }
     if (filters.yearMin && Number(filters.yearMin) > 0) {
-      const yr = Number(item.attributes.year || 0);
+      const yr = parseNumericAttr(item.attributes.year) ?? 0;
       if (yr < Number(filters.yearMin)) return false;
     }
     if (filters.kmMax && Number(filters.kmMax) > 0) {
-      const km = Number(item.attributes.km || Infinity);
+      const km = parseNumericAttr(item.attributes.km) ?? Infinity;
       if (km > Number(filters.kmMax)) return false;
     }
     if (filters.fuel) {
@@ -137,16 +170,50 @@ export function filterAndSortListings(
       if (val !== normalizeRo(filters.gearbox)) return false;
     }
 
+    // Unified dynamic multi-select attributes
+    if (filters.dynamicMultiAttributes) {
+      for (const [key, selectedList] of Object.entries(filters.dynamicMultiAttributes)) {
+        if (!selectedList || selectedList.length === 0) continue;
+        const raw = item.attributes[key];
+        if (raw === undefined || raw === null) return false;
+        const targets = selectedList.map((v) => normalizeRo(v));
+        if (Array.isArray(raw)) {
+          if (!raw.some((v) => targets.includes(normalizeRo(String(v))))) return false;
+        } else {
+          if (!targets.includes(normalizeRo(String(raw)))) return false;
+        }
+      }
+    }
+
+    // Unified dynamic range attributes (Min-Max)
+    if (filters.dynamicRangeAttributes) {
+      for (const [key, range] of Object.entries(filters.dynamicRangeAttributes)) {
+        if (!range) continue;
+        const hasRangeMin = range.min !== undefined && !Number.isNaN(range.min);
+        const hasRangeMax = range.max !== undefined && !Number.isNaN(range.max);
+        if (!hasRangeMin && !hasRangeMax) continue;
+        const num = parseNumericAttr(item.attributes[key]);
+        if (num === null) return false;
+        if (hasRangeMin && num < (range.min as number)) return false;
+        if (hasRangeMax && num > (range.max as number)) return false;
+      }
+    }
+
+    // Single or comma-separated dynamicAttributes (backward compatible)
     if (filters.dynamicAttributes) {
       for (const [key, filterVal] of Object.entries(filters.dynamicAttributes)) {
         if (!filterVal) continue;
         const raw = item.attributes[key];
         if (raw === undefined || raw === null) return false;
-        const target = normalizeRo(filterVal);
+        const targets = filterVal
+          .split(',')
+          .map((s) => normalizeRo(s.trim()))
+          .filter(Boolean);
+        if (targets.length === 0) continue;
         if (Array.isArray(raw)) {
-          if (!raw.some((v) => normalizeRo(String(v)) === target)) return false;
+          if (!raw.some((v) => targets.includes(normalizeRo(String(v))))) return false;
         } else {
-          if (normalizeRo(String(raw)) !== target) return false;
+          if (!targets.includes(normalizeRo(String(raw)))) return false;
         }
       }
     }

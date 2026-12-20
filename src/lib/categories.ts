@@ -56,15 +56,149 @@ const UTILITY_BRANDS = [
 const CLOTHING_COLORS = [
   'Negru',
   'Alb',
+  'Bej / Crem',
   'Gri',
-  'Bleumarin',
-  'Albastru',
-  'Bej',
-  'Maro',
-  'Verde',
-  'Roșu',
+  'Albastru / Bleumarin',
+  'Roșu / Vișiniu',
   'Roz',
+  'Verde',
+  'Galben / Muștar',
+  'Maro',
+  'Mov',
+  'Portocaliu',
   'Multicolor',
+];
+
+const CLOTHING_MATERIALS = [
+  'Bumbac',
+  'In',
+  'Lână / Cașmir',
+  'Mătase / Satin',
+  'Piele naturală',
+  'Piele ecologică',
+  'Denim',
+  'Poliester / Sintetic',
+  'Vâscoză',
+  'Altul',
+];
+
+const CLOTHING_SEASONS = [
+  'Primăvară / Toamnă',
+  'Vară',
+  'Iarnă',
+  'Toate sezoanele',
+];
+
+const FASHION_STATES = [
+  'Nou cu etichetă',
+  'Nou fără etichetă',
+  'Ca nou',
+  'Foarte bună',
+  'Bună',
+];
+
+const WOMEN_CLOTHING_BRANDS = [
+  'Zara',
+  'H&M',
+  'Mango',
+  'Bershka',
+  'Pull&Bear',
+  'Stradivarius',
+  'Massimo Dutti',
+  'Reserved',
+  'Mohito',
+  'Nike',
+  'Adidas',
+  'Puma',
+  'Guess',
+  'Tommy Hilfiger',
+  'Calvin Klein',
+  'Ralph Lauren',
+  "Levi's",
+  'Michael Kors',
+  'Pinko',
+  'Alt brand',
+];
+
+const MEN_CLOTHING_BRANDS = [
+  'Zara',
+  'H&M',
+  'Massimo Dutti',
+  'Reserved',
+  'Pull&Bear',
+  'Bershka',
+  'Nike',
+  'Adidas',
+  'Puma',
+  'Tommy Hilfiger',
+  'Calvin Klein',
+  'Ralph Lauren',
+  "Levi's",
+  'Hugo Boss',
+  'Lacoste',
+  'Guess',
+  'The North Face',
+  'Columbia',
+  'Alt brand',
+];
+
+const SHOE_BRANDS = [
+  'Nike',
+  'Adidas',
+  'New Balance',
+  'Puma',
+  'Converse',
+  'Vans',
+  'Skechers',
+  'Dr. Martens',
+  'UGG',
+  'Timberland',
+  'Zara',
+  'Guess',
+  'Musette',
+  'Alt brand',
+];
+
+const KIDS_BRANDS = [
+  'H&M',
+  'Zara Kids',
+  'Next',
+  "Carter's",
+  'Sinsay',
+  'Pepco',
+  'Nike',
+  'Adidas',
+  'Geox',
+  'Primigi',
+  'Alt brand',
+];
+
+const KIDS_CLOTHING_SIZES = [
+  '50–56 cm (0–2 luni)',
+  '62–68 cm (2–6 luni)',
+  '74–80 cm (6–12 luni)',
+  '86–92 cm (1–2 ani)',
+  '98–104 cm (2–4 ani)',
+  '110–116 cm (4–6 ani)',
+  '122–128 cm (6–8 ani)',
+  '134–140 cm (8–10 ani)',
+  '146–152 cm (10–12 ani)',
+  '158–164 cm (12–14 ani)',
+  '170–176 cm (14–16 ani)',
+];
+
+const KIDS_SHOE_SIZES = [
+  '16–18',
+  '19–20',
+  '21–22',
+  '23–24',
+  '25–26',
+  '27–28',
+  '29–30',
+  '31–32',
+  '33–34',
+  '35–36',
+  '37–38',
 ];
 
 const JOB_COMMON_SCHEMA: AttributeField[] = [
@@ -143,19 +277,19 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'brand', label: 'Marcă', type: 'select', options: POPULAR_AUTO_BRANDS, required: true, filterable: true, showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'select', options: POPULAR_AUTO_BRANDS, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. Golf, Duster, Seria 3', required: true },
-          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2018', required: true, filterable: true, showOnCard: true },
-          { key: 'km', label: 'Kilometraj', type: 'number', unit: 'km', placeholder: '125000', required: true, filterable: true, showOnCard: true },
-          { key: 'fuel', label: 'Combustibil', type: 'chips', options: ['Benzină', 'Diesel', 'Hibrid', 'Plug-in Hybrid', 'Electric', 'GPL'], required: true, filterable: true },
-          { key: 'gearbox', label: 'Cutie de viteze', type: 'chips', options: ['Manuală', 'Automată'], required: true, filterable: true },
-          { key: 'body_type', label: 'Caroserie', type: 'select', options: ['Sedan', 'Hatchback', 'Break', 'SUV', 'Coupe', 'Cabrio', 'Monovolum', 'Pickup'], required: true, filterable: true },
-          { key: 'engine_cc', label: 'Capacitate cilindrică', type: 'number', unit: 'cm³', placeholder: '1598' },
-          { key: 'power_hp', label: 'Putere', type: 'number', unit: 'CP', placeholder: '115' },
-          { key: 'emission_norm', label: 'Normă poluare', type: 'select', options: ['Euro 6', 'Euro 5', 'Euro 4', 'Euro 3', 'Electric'], filterable: true },
-          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true },
+          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2018', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'km', label: 'Kilometraj', type: 'number', unit: 'km', placeholder: '125000', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'fuel', label: 'Combustibil', type: 'chips', options: ['Benzină', 'Diesel', 'Hibrid', 'Plug-in Hybrid', 'Electric', 'GPL'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'gearbox', label: 'Cutie de viteze', type: 'chips', options: ['Manuală', 'Automată'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'body_type', label: 'Caroserie', type: 'select', options: ['Sedan', 'Hatchback', 'Break', 'SUV', 'Coupe', 'Cabrio', 'Monovolum', 'Pickup'], required: true, filterable: true, filterType: 'multiselect' },
+          { key: 'engine_cc', label: 'Capacitate cilindrică', type: 'number', unit: 'cmc', placeholder: '1598', filterable: true, filterType: 'range' },
+          { key: 'power_hp', label: 'Putere', type: 'number', unit: 'CP', placeholder: '115', filterable: true, filterType: 'range' },
+          { key: 'emission_norm', label: 'Normă poluare', type: 'select', options: ['Euro 6', 'Euro 5', 'Euro 4', 'Euro 3', 'Electric'], filterable: true, filterType: 'multiselect' },
+          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true, filterType: 'multiselect' },
           { key: 'steering_wheel', label: 'Volan', type: 'chips', options: ['Stânga', 'Dreapta'] },
-          { key: 'registered_ro', label: 'Înmatriculat RO', type: 'chips', options: ['Înmatriculat', 'Neînmatriculat'], filterable: true },
+          { key: 'registered_ro', label: 'Înmatriculat RO', type: 'chips', options: ['Înmatriculat', 'Neînmatriculat'], filterable: true, filterType: 'multiselect' },
           { key: 'vin', label: 'Serie șasiu VIN (opțional)', type: 'text', placeholder: 'Crește încrederea cumpărătorilor' },
         ],
       },
@@ -165,16 +299,16 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'moto_type', label: 'Tip', type: 'select', options: ['Motocicletă', 'Scuter', 'ATV / UTV', 'Enduro / Cross'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Marcă', type: 'select', options: MOTO_BRANDS, required: true, filterable: true, showOnCard: true },
+          { key: 'moto_type', label: 'Tip', type: 'select', options: ['Motocicletă', 'Scuter', 'ATV / UTV', 'Enduro / Cross'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'select', options: MOTO_BRANDS, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. MT-07, CBR600RR, CForce 520', required: true },
-          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2020', required: true, filterable: true, showOnCard: true },
-          { key: 'km', label: 'Kilometraj', type: 'number', unit: 'km', placeholder: '14000', required: true, filterable: true },
-          { key: 'engine_cc', label: 'Capacitate motor', type: 'number', unit: 'cm³', placeholder: '689' },
-          { key: 'power_hp', label: 'Putere', type: 'number', unit: 'CP', placeholder: '73' },
-          { key: 'fuel', label: 'Combustibil', type: 'chips', options: ['Benzină', 'Electric'], filterable: true },
-          { key: 'transmission', label: 'Transmisie', type: 'select', options: ['Manuală', 'Automată', 'CVT'] },
-          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true },
+          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2020', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'km', label: 'Kilometraj', type: 'number', unit: 'km', placeholder: '14000', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true },
+          { key: 'engine_cc', label: 'Capacitate motor', type: 'number', unit: 'cmc', placeholder: '689', filterable: true, filterType: 'range' },
+          { key: 'power_hp', label: 'Putere', type: 'number', unit: 'CP', placeholder: '73', filterable: true, filterType: 'range' },
+          { key: 'fuel', label: 'Combustibil', type: 'chips', options: ['Benzină', 'Electric'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'transmission', label: 'Transmisie', type: 'select', options: ['Manuală', 'Automată', 'CVT'], filterable: true, filterType: 'multiselect' },
+          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true, filterType: 'multiselect' },
           { key: 'registered_ro', label: 'Înmatriculat', type: 'chips', options: ['Da', 'Nu'] },
           { key: 'features', label: 'Dotări', type: 'multiselect', options: ['ABS', 'Control tracțiune', 'Far LED', 'Keyless', 'Pilot automat', 'Topcase/Genți'] },
         ],
@@ -185,17 +319,55 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'vehicle_type', label: 'Tip vehicul', type: 'select', options: ['Dubă / Van', 'Camionetă 3.5t', 'Camion', 'Rulotă / Autorulotă', 'Remorcă'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Marcă', type: 'select', options: UTILITY_BRANDS, required: true, filterable: true, showOnCard: true },
+          { key: 'vehicle_type', label: 'Tip vehicul', type: 'select', options: ['Dubă / Van', 'Camionetă 3.5t', 'Camion', 'Rulotă / Autorulotă', 'Remorcă'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'select', options: UTILITY_BRANDS, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. Sprinter, Transit, Daily' },
-          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2019', required: true, filterable: true, showOnCard: true },
-          { key: 'km', label: 'Kilometraj', type: 'number', unit: 'km', placeholder: '210000', required: true, filterable: true },
-          { key: 'fuel', label: 'Combustibil', type: 'select', options: ['Diesel', 'Benzină', 'Electric', 'Hibrid', 'GPL'], required: true, filterable: true },
-          { key: 'gearbox', label: 'Cutie de viteze', type: 'chips', options: ['Manuală', 'Automată'], filterable: true },
+          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2019', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'km', label: 'Kilometraj', type: 'number', unit: 'km', placeholder: '210000', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true },
+          { key: 'fuel', label: 'Combustibil', type: 'select', options: ['Diesel', 'Benzină', 'Electric', 'Hibrid', 'GPL'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'gearbox', label: 'Cutie de viteze', type: 'chips', options: ['Manuală', 'Automată'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'payload_kg', label: 'Sarcină utilă', type: 'number', unit: 'kg', placeholder: '1300' },
           { key: 'max_weight_kg', label: 'Masă maximă autorizată', type: 'number', unit: 'kg', placeholder: '3500' },
-          { key: 'emission_norm', label: 'Normă poluare', type: 'select', options: ['Euro 6', 'Euro 5', 'Euro 4', 'Euro 3', 'Electric'] },
-          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true },
+          { key: 'emission_norm', label: 'Normă poluare', type: 'select', options: ['Euro 6', 'Euro 5', 'Euro 4', 'Euro 3', 'Electric'], filterable: true, filterType: 'multiselect' },
+          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'trotinete-scutere',
+        name: 'Trotinete electrice & Scutere',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'moto_type', label: 'Tip', type: 'chips', options: ['Trotinetă electrică', 'Scuter 49 cmc', 'Scuter electric', 'Moped'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. Xiaomi, Segway, Vespa, Aprilia', required: true, filterable: true, showOnCard: true },
+          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2023', filterable: true, filterType: 'range', showOnCard: true },
+          { key: 'range_km', label: 'Autonomie', type: 'number', unit: 'km', placeholder: '45', filterable: true, filterType: 'range' },
+          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'remorci-rulote',
+        name: 'Remorci & Rulote',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'trailer_type', label: 'Tip', type: 'select', options: ['Rulotă', 'Autorulotă', 'Remorcă auto', 'Platformă auto'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. Hobby, Knaus, Pongratz' },
+          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2017', filterable: true, filterType: 'range', showOnCard: true },
+          { key: 'max_weight_kg', label: 'Masă maximă autorizată', type: 'number', unit: 'kg', placeholder: '750', filterable: true, filterType: 'range' },
+          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'barci-ambarcatiuni',
+        name: 'Bărci & Ambarcațiuni',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'boat_type', label: 'Tip ambarcațiune', type: 'select', options: ['Barcă cu motor', 'Barcă pneumatică / RIB', 'Skijet / Jetski', 'Caiac / Canoe', 'Velier'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2019', filterable: true, filterType: 'range', showOnCard: true },
+          { key: 'power_hp', label: 'Putere motor', type: 'number', unit: 'CP', placeholder: '60', filterable: true, filterType: 'range' },
+          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true, filterType: 'multiselect' },
         ],
       },
     ],
@@ -215,15 +387,16 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, showOnCard: true },
-          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'm²', placeholder: '56', required: true, filterable: true, showOnCard: true },
-          { key: 'compartment', label: 'Compartimentare', type: 'select', options: ['Decomandat', 'Semidecomandat', 'Nedecomandat', 'Circular', 'Vagon'], required: true, filterable: true },
-          { key: 'floor', label: 'Etaj', type: 'select', options: ['Demisol', 'Parter', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '10+', 'Mansardă', 'Ultimul etaj'], required: true, filterable: true },
-          { key: 'year_built', label: 'An construcție', type: 'number', placeholder: '2018' },
-          { key: 'furnished', label: 'Mobilat / Utilat', type: 'chips', options: ['Nemobilat', 'Parțial mobilat', 'Complet mobilat'], filterable: true },
-          { key: 'heating', label: 'Încălzire', type: 'select', options: ['Centrală proprie', 'Termoficare', 'Încălzire în pardoseală', 'Electric'] },
-          { key: 'parking', label: 'Loc de parcare', type: 'chips', options: ['Da', 'Nu'], filterable: true },
-          { key: 'commission', label: 'Comision cumpărător', type: 'chips', options: ['0% / Proprietar', 'Cu comision'], filterable: true },
+          { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Vânzare'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '56', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'compartment', label: 'Compartimentare', type: 'select', options: ['Decomandat', 'Semidecomandat', 'Nedecomandat', 'Circular', 'Vagon'], required: true, filterable: true, filterType: 'multiselect' },
+          { key: 'floor', label: 'Etaj', type: 'select', options: ['Demisol', 'Parter', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '10+', 'Mansardă', 'Ultimul etaj'], required: true, filterable: true, filterType: 'multiselect' },
+          { key: 'year_built', label: 'An construcție', type: 'number', placeholder: '2018', filterable: true, filterType: 'range' },
+          { key: 'furnished', label: 'Mobilat / Utilat', type: 'chips', options: ['Nemobilat', 'Parțial mobilat', 'Complet mobilat'], filterable: true, filterType: 'multiselect' },
+          { key: 'heating', label: 'Încălzire', type: 'select', options: ['Centrală proprie', 'Termoficare', 'Încălzire în pardoseală', 'Electric'], filterable: true, filterType: 'multiselect' },
+          { key: 'parking', label: 'Loc de parcare', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
+          { key: 'commission', label: 'Comision cumpărător', type: 'chips', options: ['0% / Proprietar', 'Cu comision'], filterable: true, filterType: 'multiselect' },
         ],
       },
       {
@@ -232,15 +405,16 @@ export const CATEGORIES: Category[] = [
         priceMode: 'rent',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, showOnCard: true },
-          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'm²', placeholder: '52', required: true, filterable: true, showOnCard: true },
-          { key: 'compartment', label: 'Compartimentare', type: 'select', options: ['Decomandat', 'Semidecomandat', 'Nedecomandat', 'Circular', 'Vagon'], required: true, filterable: true },
-          { key: 'floor', label: 'Etaj', type: 'select', options: ['Demisol', 'Parter', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '10+', 'Mansardă', 'Ultimul etaj'], required: true },
-          { key: 'furnished', label: 'Mobilat / Utilat', type: 'chips', options: ['Nemobilat', 'Parțial mobilat', 'Complet mobilat'], required: true, filterable: true },
-          { key: 'heating', label: 'Încălzire', type: 'select', options: ['Centrală proprie', 'Termoficare', 'Încălzire în pardoseală', 'Electric'] },
-          { key: 'parking', label: 'Loc de parcare', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Închiriere'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '52', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'compartment', label: 'Compartimentare', type: 'select', options: ['Decomandat', 'Semidecomandat', 'Nedecomandat', 'Circular', 'Vagon'], required: true, filterable: true, filterType: 'multiselect' },
+          { key: 'floor', label: 'Etaj', type: 'select', options: ['Demisol', 'Parter', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '10+', 'Mansardă', 'Ultimul etaj'], required: true, filterable: true, filterType: 'multiselect' },
+          { key: 'furnished', label: 'Mobilat / Utilat', type: 'chips', options: ['Nemobilat', 'Parțial mobilat', 'Complet mobilat'], required: true, filterable: true, filterType: 'multiselect' },
+          { key: 'heating', label: 'Încălzire', type: 'select', options: ['Centrală proprie', 'Termoficare', 'Încălzire în pardoseală', 'Electric'], filterable: true, filterType: 'multiselect' },
+          { key: 'parking', label: 'Loc de parcare', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
           { key: 'deposit', label: 'Garanție', type: 'select', options: ['1 lună', '2 luni', 'Fără garanție'] },
-          { key: 'pets_allowed', label: 'Animale de companie permise', type: 'chips', options: ['Da', 'Nu', 'Negociabil'], filterable: true },
+          { key: 'pets_allowed', label: 'Animale de companie permise', type: 'chips', options: ['Da', 'Nu', 'Negociabil'], filterable: true, filterType: 'multiselect' },
           { key: 'available_from', label: 'Disponibil de la', type: 'text', placeholder: 'ex. Imediat / 1 martie' },
         ],
       },
@@ -250,13 +424,14 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'rooms', label: 'Număr camere', type: 'select', options: ['2', '3', '4', '5', '6+'], required: true, filterable: true, showOnCard: true },
-          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'm²', placeholder: '140', required: true, filterable: true, showOnCard: true },
-          { key: 'land_sqm', label: 'Suprafață teren', type: 'number', unit: 'm²', placeholder: '450', required: true, showOnCard: true },
-          { key: 'height_regime', label: 'Regim înălțime', type: 'select', options: ['Parter', 'P+1', 'P+M', 'P+1+M', 'P+2'] },
-          { key: 'year_built', label: 'An construcție', type: 'number', placeholder: '2021' },
+          { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Vânzare'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'rooms', label: 'Număr camere', type: 'select', options: ['2', '3', '4', '5', '6+'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '140', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'land_sqm', label: 'Suprafață teren', type: 'number', unit: 'mp', placeholder: '450', required: true, filterable: true, filterType: 'range', showOnCard: true },
+          { key: 'height_regime', label: 'Regim înălțime', type: 'select', options: ['Parter', 'P+1', 'P+M', 'P+1+M', 'P+2'], filterable: true, filterType: 'multiselect' },
+          { key: 'year_built', label: 'An construcție', type: 'number', placeholder: '2021', filterable: true, filterType: 'range' },
           { key: 'utilities', label: 'Utilități', type: 'multiselect', options: ['Apă', 'Canalizare', 'Gaz', 'Curent', 'Asfalt'] },
-          { key: 'furnished', label: 'Mobilat', type: 'chips', options: ['Nemobilat', 'Parțial', 'Complet'], filterable: true },
+          { key: 'furnished', label: 'Mobilat', type: 'chips', options: ['Nemobilat', 'Parțial', 'Complet'], filterable: true, filterType: 'multiselect' },
         ],
       },
       {
@@ -265,12 +440,13 @@ export const CATEGORIES: Category[] = [
         priceMode: 'rent',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'rooms', label: 'Număr camere', type: 'select', options: ['2', '3', '4', '5', '6+'], required: true, filterable: true, showOnCard: true },
-          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'm²', placeholder: '130', required: true, showOnCard: true },
-          { key: 'land_sqm', label: 'Suprafață teren', type: 'number', unit: 'm²', placeholder: '350' },
-          { key: 'furnished', label: 'Mobilat / Utilat', type: 'chips', options: ['Nemobilat', 'Parțial', 'Complet'], required: true, filterable: true },
+          { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Închiriere'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'rooms', label: 'Număr camere', type: 'select', options: ['2', '3', '4', '5', '6+'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '130', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'land_sqm', label: 'Suprafață teren', type: 'number', unit: 'mp', placeholder: '350', filterable: true, filterType: 'range' },
+          { key: 'furnished', label: 'Mobilat / Utilat', type: 'chips', options: ['Nemobilat', 'Parțial', 'Complet'], required: true, filterable: true, filterType: 'multiselect' },
           { key: 'deposit', label: 'Garanție', type: 'select', options: ['1 lună', '2 luni', 'Fără garanție'] },
-          { key: 'pets_allowed', label: 'Animale permise', type: 'chips', options: ['Da', 'Nu', 'Negociabil'], filterable: true },
+          { key: 'pets_allowed', label: 'Animale permise', type: 'chips', options: ['Da', 'Nu', 'Negociabil'], filterable: true, filterType: 'multiselect' },
         ],
       },
       {
@@ -279,23 +455,46 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'land_type', label: 'Tip teren', type: 'chips', options: ['Construcții', 'Agricol', 'Pădure', 'Industrial'], required: true, filterable: true, showOnCard: true },
-          { key: 'classification', label: 'Clasificare', type: 'chips', options: ['Intravilan', 'Extravilan'], required: true, filterable: true, showOnCard: true },
-          { key: 'surface_sqm', label: 'Suprafață', type: 'number', unit: 'm²', placeholder: '600', required: true, filterable: true, showOnCard: true },
-          { key: 'street_front_m', label: 'Front stradal', type: 'number', unit: 'm', placeholder: '18' },
+          { key: 'land_type', label: 'Tip teren', type: 'chips', options: ['Construcții', 'Agricol', 'Pădure', 'Industrial'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'classification', label: 'Clasificare', type: 'chips', options: ['Intravilan', 'Extravilan'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață', type: 'number', unit: 'mp', placeholder: '600', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'street_front_m', label: 'Front stradal', type: 'number', unit: 'm', placeholder: '18', filterable: true, filterType: 'range' },
           { key: 'utilities', label: 'Utilități la teren', type: 'multiselect', options: ['Curent', 'Gaz', 'Apă', 'Canalizare', 'Drum asfaltat'] },
         ],
       },
       {
         slug: 'spatii-comerciale',
-        name: 'Birouri, Spații comerciale & Garaje',
+        name: 'Birouri & Spații comerciale',
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'offer_type', label: 'Tip ofertă', type: 'chips', options: ['Vânzare', 'Închiriere'], required: true, filterable: true, showOnCard: true },
-          { key: 'space_type', label: 'Tip spațiu', type: 'select', options: ['Spațiu comercial', 'Birou', 'Hală / Depozit', 'Garaj / Loc parcare'], required: true, filterable: true, showOnCard: true },
-          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'm²', placeholder: '85', required: true, showOnCard: true },
-          { key: 'floor', label: 'Etaj / Acces stradal', type: 'select', options: ['Parter / Stradal', 'Demisol', 'Etaj 1', 'Etaj 2+', 'Clădire independentă'] },
+          { key: 'transaction_type', label: 'Tip ofertă', type: 'chips', options: ['Vânzare', 'Închiriere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'space_type', label: 'Tip spațiu', type: 'select', options: ['Spațiu comercial', 'Birou', 'Hală / Depozit', 'Teren industrial'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '85', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'floor', label: 'Etaj / Acces stradal', type: 'select', options: ['Parter / Stradal', 'Demisol', 'Etaj 1', 'Etaj 2+', 'Clădire independentă'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'cazare-regim-hotelier',
+        name: 'Cazare / Regim hotelier',
+        priceMode: 'rent',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'accommodation_type', label: 'Tip cazare', type: 'select', options: ['Apartament / Garsonieră', 'Cameră pensiune', 'Vilă / Cabană', 'Casa de vacanță'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'guests', label: 'Capacitate persoane', type: 'number', placeholder: '4', filterable: true, filterType: 'range' },
+          { key: 'parking', label: 'Loc de parcare', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'garaje-parcari',
+        name: 'Garaje & Locuri de parcare',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'transaction_type', label: 'Tip ofertă', type: 'chips', options: ['Vânzare', 'Închiriere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'parking_type', label: 'Tip', type: 'chips', options: ['Garaj închis', 'Loc parcare subteran', 'Loc parcare exterior'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață', type: 'number', unit: 'mp', placeholder: '18', filterable: true, filterType: 'range' },
         ],
       },
     ],
@@ -307,7 +506,7 @@ export const CATEGORIES: Category[] = [
     name: 'Electronice & Telefoane',
     shortName: 'Electronice',
     icon: 'Smartphone',
-    description: 'Telefoane, laptopuri, tablete, console, TV și accesorii testate local.',
+    description: 'Telefoane, laptopuri, tablete, console, componente PC, TV și audio testate local.',
     subcategories: [
       {
         slug: 'telefoane',
@@ -315,14 +514,14 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Samsung', 'Xiaomi', 'Google', 'OnePlus', 'Huawei', 'Motorola', 'Altul'], required: true, filterable: true, showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Samsung', 'Xiaomi', 'Google', 'OnePlus', 'Huawei', 'Motorola', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. iPhone 14 Pro, Galaxy S24', required: true },
-          { key: 'storage', label: 'Stocare', type: 'chips', options: ['64 GB', '128 GB', '256 GB', '512 GB', '1 TB'], required: true, filterable: true, showOnCard: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou sigilat', 'Ca nou', 'Utilizat', 'Pentru piese'], required: true, filterable: true, showOnCard: true },
-          { key: 'battery_health', label: 'Sănătate baterie (opțional)', type: 'number', unit: '%', placeholder: '93' },
-          { key: 'unlocked', label: 'Liber de rețea', type: 'chips', options: ['Da', 'Blocat'], filterable: true },
-          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Cu garanție', 'Fără garanție'], filterable: true },
-          { key: 'color', label: 'Culoare', type: 'text', placeholder: 'ex. Space Black, Albastru' },
+          { key: 'storage', label: 'Stocare', type: 'chips', options: ['64 GB', '128 GB', '256 GB', '512 GB', '1 TB'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou sigilat', 'Ca nou', 'Utilizat', 'Pentru piese'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'battery_health', label: 'Sănătate baterie (opțional)', type: 'number', unit: '%', placeholder: '93', filterable: true, filterType: 'range' },
+          { key: 'unlocked', label: 'Liber de rețea', type: 'chips', options: ['Da', 'Blocat'], filterable: true, filterType: 'multiselect' },
+          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Cu garanție', 'Fără garanție'], filterable: true, filterType: 'multiselect' },
+          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true, filterType: 'multiselect' },
         ],
       },
       {
@@ -331,15 +530,27 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'pc_type', label: 'Tip', type: 'chips', options: ['Laptop', 'PC Desktop', 'All-in-One', 'Mini PC'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Lenovo', 'Dell', 'HP', 'Asus', 'Acer', 'MSI', 'Custom/Altul'], required: true, filterable: true, showOnCard: true },
+          { key: 'pc_type', label: 'Tip', type: 'chips', options: ['Laptop', 'PC Desktop', 'All-in-One', 'Mini PC'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Lenovo', 'Dell', 'HP', 'Asus', 'Acer', 'MSI', 'Custom/Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'cpu', label: 'Procesor', type: 'text', placeholder: 'ex. M3, Intel i7-13700H, Ryzen 7' },
-          { key: 'ram', label: 'Memorie RAM', type: 'chips', options: ['8 GB', '16 GB', '32 GB', '64 GB+'], required: true, filterable: true, showOnCard: true },
-          { key: 'storage', label: 'Stocare', type: 'select', options: ['256 GB SSD', '512 GB SSD', '1 TB SSD', '2 TB+'], required: true, filterable: true },
+          { key: 'ram', label: 'Memorie RAM', type: 'chips', options: ['8 GB', '16 GB', '32 GB', '64 GB+'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'storage', label: 'Stocare', type: 'select', options: ['256 GB SSD', '512 GB SSD', '1 TB SSD', '2 TB+'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'gpu', label: 'Placă video (opțional)', type: 'text', placeholder: 'ex. RTX 4060, Integrată' },
-          { key: 'screen_size', label: 'Diagonală ecran', type: 'select', options: ['13"', '14"', '15.6"', '16"', '17"+', 'Fără ecran'], filterable: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true },
-          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true },
+          { key: 'screen_size', label: 'Diagonală ecran', type: 'select', options: ['13"', '14"', '15.6"', '16"', '17"+', 'Fără ecran'], filterable: true, filterType: 'multiselect' },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'componente-pc',
+        name: 'Componente PC',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'component_type', label: 'Tip componentă', type: 'select', options: ['Placă video (GPU)', 'Procesor (CPU)', 'Placă de bază', 'Memorie RAM', 'SSD / HDD', 'Sursă', 'Carcasă / Răcire'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['NVIDIA', 'AMD', 'Intel', 'ASUS', 'MSI', 'Gigabyte', 'Corsair', 'Kingston', 'Samsung', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou sigilat', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
         ],
       },
       {
@@ -348,12 +559,24 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Samsung', 'Lenovo', 'Xiaomi', 'Amazon Kindle', 'Kobo', 'Huawei', 'Altul'], required: true, filterable: true, showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Samsung', 'Lenovo', 'Xiaomi', 'Amazon Kindle', 'Kobo', 'Huawei', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. iPad Air M1, Galaxy Tab S9', required: true },
-          { key: 'storage', label: 'Stocare', type: 'chips', options: ['32 GB', '64 GB', '128 GB', '256 GB', '512 GB+'], filterable: true, showOnCard: true },
-          { key: 'connectivity', label: 'Conectivitate', type: 'chips', options: ['Doar Wi-Fi', 'Wi-Fi + Cellular/5G'], filterable: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true },
-          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'storage', label: 'Stocare', type: 'chips', options: ['32 GB', '64 GB', '128 GB', '256 GB', '512 GB+'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'connectivity', label: 'Conectivitate', type: 'chips', options: ['Doar Wi-Fi', 'Wi-Fi + Cellular/5G'], filterable: true, filterType: 'multiselect' },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'smartwatch-wearables',
+        name: 'Smartwatch & Wearables',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Samsung', 'Garmin', 'Huawei', 'Xiaomi', 'Amazfit', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. Apple Watch Series 9, Garmin Fenix 7', required: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou sigilat', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
         ],
       },
       {
@@ -362,34 +585,45 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'platform', label: 'Platformă', type: 'select', options: ['PlayStation 5', 'PlayStation 4', 'Xbox Series X/S', 'Nintendo Switch', 'PC Gaming', 'VR'], required: true, filterable: true, showOnCard: true },
-          { key: 'item_type', label: 'Tip produs', type: 'chips', options: ['Consolă', 'Joc', 'Controller / Accesoriu'], required: true, filterable: true, showOnCard: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true },
-          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'platform', label: 'Platformă', type: 'select', options: ['PlayStation 5', 'PlayStation 4', 'Xbox Series X/S', 'Nintendo Switch', 'PC Gaming', 'VR'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_type', label: 'Tip produs', type: 'chips', options: ['Consolă', 'Joc', 'Controller / Accesoriu'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
         ],
       },
       {
         slug: 'tv-audio-foto',
-        name: 'TV, Audio & Foto-Video',
+        name: 'TV & Foto-Video',
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'item_type', label: 'Tip produs', type: 'select', options: ['Televizor', 'Boxă / Sistem audio', 'Căști', 'Cameră foto/video', 'Dronă', 'Videoproiector'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. LG, Sony, JBL, Canon, DJI', required: true, filterable: true, showOnCard: true },
+          { key: 'item_type', label: 'Tip produs', type: 'select', options: ['Televizor', 'Cameră foto/video', 'Dronă', 'Videoproiector', 'Obiectiv foto'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['LG', 'Samsung', 'Sony', 'Philips', 'Canon', 'Nikon', 'DJI', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'key_spec', label: 'Diagonală / Specificație cheie', type: 'text', placeholder: 'ex. 139 cm 4K OLED, 24 MP' },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true },
-          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'audio-hifi',
+        name: 'Audio, Boxe & Căști',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'audio_type', label: 'Tip produs', type: 'select', options: ['Căști wireless / Over-ear', 'Boxă portabilă', 'Soundbar', 'Sistem Hi-Fi / Amplificator', 'Microfon'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Sony', 'JBL', 'Bose', 'Sennheiser', 'Marshall', 'Bang & Olufsen', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
       {
         slug: 'accesorii-telefoane',
-        name: 'Accesorii, Componente & Periferice',
+        name: 'Accesorii & Periferice',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'accessory_type', label: 'Tip accesoriu', type: 'select', options: ['Husă / Folie', 'Încărcător / Cablu', 'Smartwatch', 'Monitor', 'Tastatură / Mouse', 'Componentă PC', 'Rețelistică'], required: true, filterable: true, showOnCard: true },
+          { key: 'accessory_type', label: 'Tip accesoriu', type: 'select', options: ['Husă / Folie', 'Încărcător / Cablu', 'Monitor', 'Tastatură / Mouse', 'Rețelistică', 'Baterie externă'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'compatibility', label: 'Compatibilitate', type: 'text', placeholder: 'ex. iPhone 14 Pro, USB-C, Universal' },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
         ],
       },
     ],
@@ -401,7 +635,7 @@ export const CATEGORIES: Category[] = [
     name: 'Casă & Grădină',
     shortName: 'Casă & Grădină',
     icon: 'Sofa',
-    description: 'Mobilier, electrocasnice, decorațiuni și unelte pentru casa și grădina ta.',
+    description: 'Mobilier, electrocasnice, textile, materiale și unelte pentru casa și grădina ta.',
     subcategories: [
       {
         slug: 'mobilier',
@@ -409,11 +643,11 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'room', label: 'Cameră', type: 'select', options: ['Living', 'Dormitor', 'Bucătărie', 'Baie', 'Birou', 'Hol', 'Grădină/Terasă'], required: true, filterable: true, showOnCard: true },
+          { key: 'room', label: 'Cameră', type: 'select', options: ['Living', 'Dormitor', 'Bucătărie', 'Baie', 'Birou', 'Hol', 'Grădină/Terasă'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'piece_type', label: 'Tip piesă', type: 'text', placeholder: 'ex. Canapea extensibilă, Dulap' },
           { key: 'material', label: 'Material', type: 'text', placeholder: 'ex. Catifea, Lemn masiv, PAL' },
           { key: 'dimensions', label: 'Dimensiuni L×l×H', type: 'text', placeholder: 'ex. 220×90×85 cm' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'disassembly', label: 'Necesită demontare', type: 'chips', options: ['Da', 'Nu'] },
         ],
       },
@@ -423,22 +657,42 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'appliance_type', label: 'Tip aparat', type: 'select', options: ['Mașină de spălat rufe', 'Uscător', 'Frigider / Combină', 'Aragaz / Cuptor', 'Mașină de spălat vase', 'Espressor', 'Aspirator', 'Aer condiționat', 'Altele'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'select', options: ['Bosch', 'Samsung', 'LG', 'Whirlpool', 'Arctic', 'Beko', 'Electrolux', 'DeLonghi', 'Altul'], required: true, filterable: true, showOnCard: true },
-          { key: 'energy_class', label: 'Clasă energetică', type: 'select', options: ['A', 'B', 'C', 'D', 'E', 'F', 'Necunoscută'], filterable: true },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true },
+          { key: 'appliance_type', label: 'Tip aparat', type: 'select', options: ['Mașină de spălat rufe', 'Uscător', 'Frigider / Combină', 'Aragaz / Cuptor', 'Mașină de spălat vase', 'Espressor', 'Aspirator', 'Aer condiționat', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Bosch', 'Samsung', 'LG', 'Whirlpool', 'Arctic', 'Beko', 'Electrolux', 'DeLonghi', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'energy_class', label: 'Clasă energetică', type: 'select', options: ['A', 'B', 'C', 'D', 'E', 'F', 'Necunoscută'], filterable: true, filterType: 'multiselect' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'] },
         ],
       },
       {
-        slug: 'gradina',
-        name: 'Grădină, Bricolaj & Materiale',
+        slug: 'textile-decoratiuni',
+        name: 'Textile & Decorațiuni',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'garden_type', label: 'Tip', type: 'select', options: ['Mobilier grădină', 'Unelte & Scule', 'Materiale construcții', 'Instalații electrice/sanitare', 'Plante & Semințe'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Karcher, Dedeman, IKEA' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+          { key: 'decor_type', label: 'Tip', type: 'select', options: ['Covoare & Mochete', 'Perdele & Draperii', 'Lenjerii & Pilote', 'Corpuri de iluminat', 'Tablouri & Oglinzi', 'Veselă & Bucătărie'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'materiale-constructii',
+        name: 'Materiale de construcții',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'material_type', label: 'Tip material', type: 'select', options: ['Gresie & Faianță', 'Parchet & Podele', 'Uși & Ferestre', 'Sanitare', 'Izolații & Rigips', 'Fier / Cherestea'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Recuperat / Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'gradina',
+        name: 'Grădină, Bricolaj & Unelte',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'garden_type', label: 'Tip', type: 'select', options: ['Mobilier grădină', 'Unelte & Scule', 'Mașini de tuns iarba', 'Instalații electrice/sanitare', 'Plante & Semințe'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Karcher, Bosch, IKEA' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
         ],
       },
     ],
@@ -450,47 +704,125 @@ export const CATEGORIES: Category[] = [
     name: 'Modă & Frumusețe',
     shortName: 'Modă',
     icon: 'Shirt',
-    description: 'Îmbrăcăminte, încălțăminte, ceasuri, genți și accesorii.',
+    description: 'Haine și încălțăminte pentru femei, bărbați și copii, genți, ceasuri, bijuterii și parfumuri.',
     subcategories: [
       {
-        slug: 'imbracaminte',
-        name: 'Îmbrăcăminte',
+        slug: 'haine-femei',
+        name: 'Haine Femei',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Damă', 'Bărbați', 'Unisex'], required: true, filterable: true, showOnCard: true },
-          { key: 'clothing_type', label: 'Categorie articol', type: 'select', options: ['Geacă / Palton', 'Rochie', 'Tricou / Cămașă', 'Pantaloni / Blugi', 'Hanorac / Pulover', 'Costum', 'Sport'], required: true, filterable: true },
-          { key: 'size', label: 'Mărime', type: 'chips', options: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Zara, Nike, Tommy Hilfiger' },
-          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true },
-          { key: 'season', label: 'Sezon', type: 'select', options: ['Primăvară/Vară', 'Toamnă/Iarnă', 'Toate sezoanele'] },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou cu etichetă', 'Nou fără etichetă', 'Foarte bună', 'Utilizat'], required: true, filterable: true },
+          { key: 'clothing_type', label: 'Tip articol', type: 'select', options: ['Rochii', 'Bluze & Cămăși', 'Tricouri & Topuri', 'Pulovere & Hanorace', 'Geci & Paltoane', 'Pantaloni & Blugi', 'Fuste', 'Costume & Sacouri', 'Lenjerie & Pijamale', 'Haine sport', 'Haine gravide', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'size', label: 'Mărime', type: 'select', options: ['XXS (32)', 'XS (34)', 'S (36)', 'M (38)', 'L (40)', 'XL (42)', 'XXL (44)', '3XL (46)', '4XL+ (48+)', 'Mărime unică'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: WOMEN_CLOTHING_BRANDS, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand_custom', label: 'Alt brand (specifică)', type: 'text', placeholder: 'Scrie numele brandului', conditionalOn: { key: 'brand', values: ['Alt brand'] } },
+          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true, filterType: 'multiselect' },
+          { key: 'material', label: 'Material', type: 'select', options: CLOTHING_MATERIALS, filterable: true, filterType: 'multiselect' },
+          { key: 'season', label: 'Sezon', type: 'select', options: CLOTHING_SEASONS, filterable: true, filterType: 'multiselect' },
+          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
         ],
       },
       {
-        slug: 'incaltaminte',
-        name: 'Încălțăminte',
+        slug: 'haine-barbati',
+        name: 'Haine Bărbați',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Damă', 'Bărbați', 'Unisex'], required: true, filterable: true, showOnCard: true },
-          { key: 'shoe_type', label: 'Tip', type: 'select', options: ['Adidași / Sneakers', 'Ghete / Cizme', 'Pantofi', 'Sandale', 'Papuci'], required: true, filterable: true },
-          { key: 'size', label: 'Mărime EU', type: 'select', options: ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Nike, Adidas, Timberland' },
-          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou cu etichetă', 'Foarte bună', 'Utilizat'], required: true, filterable: true },
+          { key: 'clothing_type', label: 'Tip articol', type: 'select', options: ['Tricouri & Polo', 'Cămăși', 'Hanorace & Pulovere', 'Geci & Paltoane', 'Blugi & Pantaloni', 'Pantaloni scurți', 'Costume & Sacouri', 'Treninguri & Sport', 'Lenjerie', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'size', label: 'Mărime', type: 'select', options: ['XS (44)', 'S (46)', 'M (48)', 'L (50)', 'XL (52)', 'XXL (54)', '3XL (56)', '4XL+ (58+)'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'jeans_size', label: 'Mărime blugi (opțional)', type: 'select', options: ['W28', 'W29', 'W30', 'W31', 'W32', 'W33', 'W34', 'W36', 'W38', 'W40', 'W42'], filterable: true, filterType: 'multiselect' },
+          { key: 'brand', label: 'Brand', type: 'select', options: MEN_CLOTHING_BRANDS, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand_custom', label: 'Alt brand (specifică)', type: 'text', placeholder: 'Scrie numele brandului', conditionalOn: { key: 'brand', values: ['Alt brand'] } },
+          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true, filterType: 'multiselect' },
+          { key: 'material', label: 'Material', type: 'select', options: CLOTHING_MATERIALS, filterable: true, filterType: 'multiselect' },
+          { key: 'season', label: 'Sezon', type: 'select', options: CLOTHING_SEASONS, filterable: true, filterType: 'multiselect' },
+          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
         ],
       },
       {
-        slug: 'ceasuri-bijuterii',
-        name: 'Ceasuri, Genți & Accesorii',
+        slug: 'incaltaminte-femei',
+        name: 'Încălțăminte Femei',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'acc_type', label: 'Tip', type: 'select', options: ['Ceas', 'Geantă / Rucsac', 'Bijuterii', 'Ochelari de soare', 'Parfum / Cosmetice'], required: true, filterable: true, showOnCard: true },
-          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Damă', 'Bărbați', 'Unisex'], filterable: true },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Seiko, Michael Kors, Ray-Ban' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+          { key: 'shoe_type', label: 'Tip', type: 'select', options: ['Adidași & Sneakers', 'Ghete & Cizme', 'Botine', 'Pantofi cu toc', 'Balerini & Mocasini', 'Sandale & Papuci', 'Încălțăminte sport'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'size', label: 'Mărime EU', type: 'select', options: ['35', '35.5', '36', '36.5', '37', '37.5', '38', '38.5', '39', '39.5', '40', '40.5', '41', '42', '43'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: SHOE_BRANDS, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand_custom', label: 'Alt brand (specifică)', type: 'text', placeholder: 'Scrie numele brandului', conditionalOn: { key: 'brand', values: ['Alt brand'] } },
+          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true, filterType: 'multiselect' },
+          { key: 'material', label: 'Material', type: 'select', options: ['Piele naturală', 'Piele întoarsă', 'Piele eco', 'Textil', 'Sintetic'], filterable: true, filterType: 'multiselect' },
+          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'incaltaminte-barbati',
+        name: 'Încălțăminte Bărbați',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'shoe_type', label: 'Tip', type: 'select', options: ['Adidași & Sneakers', 'Ghete & Bocanci', 'Pantofi eleganți', 'Mocasini', 'Sandale & Papuci', 'Încălțăminte sport / alergare'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'size', label: 'Mărime EU', type: 'select', options: ['38', '39', '40', '40.5', '41', '41.5', '42', '42.5', '43', '43.5', '44', '44.5', '45', '45.5', '46', '47', '48'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: SHOE_BRANDS, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand_custom', label: 'Alt brand (specifică)', type: 'text', placeholder: 'Scrie numele brandului', conditionalOn: { key: 'brand', values: ['Alt brand'] } },
+          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true, filterType: 'multiselect' },
+          { key: 'material', label: 'Material', type: 'select', options: ['Piele naturală', 'Piele întoarsă', 'Piele eco', 'Textil', 'Sintetic'], filterable: true, filterType: 'multiselect' },
+          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'haine-incaltaminte-copii',
+        name: 'Haine & Încălțăminte Copii',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'gender', label: 'Pentru', type: 'select', options: ['Fete', 'Băieți', 'Unisex', 'Bebeluși (0–2 ani)'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'clothing_type', label: 'Tip', type: 'select', options: ['Body & Salopete', 'Tricouri & Bluze', 'Hanorace & Pulovere', 'Pantaloni & Blugi', 'Rochii & Fuste', 'Geci & Combinezoane', 'Încălțăminte copii', 'Costumașe / Serbare', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'size', label: 'Mărime haine (înălțime / vârstă)', type: 'select', options: KIDS_CLOTHING_SIZES, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'shoe_size', label: 'Mărime încălțăminte copii (opțional)', type: 'select', options: KIDS_SHOE_SIZES, filterable: true, filterType: 'multiselect', conditionalOn: { key: 'clothing_type', values: ['Încălțăminte copii'] } },
+          { key: 'season', label: 'Sezon', type: 'select', options: CLOTHING_SEASONS, filterable: true, filterType: 'multiselect' },
+          { key: 'brand', label: 'Brand', type: 'select', options: KIDS_BRANDS, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'brand_custom', label: 'Alt brand (specifică)', type: 'text', placeholder: 'Scrie numele brandului', conditionalOn: { key: 'brand', values: ['Alt brand'] } },
+          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'genti-rucsacuri',
+        name: 'Genți & Rucsacuri',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Femei', 'Bărbați', 'Unisex'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'bag_type', label: 'Tip', type: 'select', options: ['Geantă de mână', 'Geantă de umăr / Crossbody', 'Rucsac', 'Baniere / Borsetă', 'Geantă laptop', 'Troler / Valiză', 'Portofel'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: WOMEN_CLOTHING_BRANDS, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'brand_custom', label: 'Alt brand (specifică)', type: 'text', placeholder: 'Scrie numele brandului', conditionalOn: { key: 'brand', values: ['Alt brand'] } },
+          { key: 'color', label: 'Culoare', type: 'select', options: CLOTHING_COLORS, filterable: true, filterType: 'multiselect' },
+          { key: 'material', label: 'Material', type: 'select', options: ['Piele naturală', 'Piele ecologică', 'Textil / Canvas', 'Sintetic'], filterable: true, filterType: 'multiselect' },
+          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'ceasuri-bijuterii-accesorii',
+        name: 'Ceasuri, Bijuterii & Accesorii',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Femei', 'Bărbați', 'Unisex'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'acc_type', label: 'Tip', type: 'select', options: ['Ceas de mână', 'Inel', 'Colier / Lanț', 'Brățară', 'Cercei', 'Ochelari de soare', 'Curele', 'Pălării / Șepci / Eșarfe'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'material', label: 'Material', type: 'select', options: ['Aur', 'Argint', 'Oțel inoxidabil', 'Piele', 'Placat', 'Altul'], filterable: true, filterType: 'multiselect' },
+          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Seiko, Tissot, Pandora, Ray-Ban', filterable: true },
+          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'cosmetice-parfumuri',
+        name: 'Cosmetice, Parfumuri & Îngrijire',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Femei', 'Bărbați', 'Unisex'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'cosmetic_type', label: 'Tip', type: 'select', options: ['Parfum / Apă de parfum', 'Machiaj', 'Îngrijire ten', 'Îngrijire păr', 'Aparate de îngrijire / Styling', 'Seturi cadou'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Dior, Chanel, Dyson, La Roche-Posay', filterable: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Sigilat / Nou', 'Testat 1–2 ori', 'Desigilat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
         ],
       },
     ],
@@ -589,14 +921,17 @@ export const CATEGORIES: Category[] = [
       },
       {
         slug: 'hainute',
-        name: 'Haine & Încălțăminte copii',
+        name: 'Haine & Încălțăminte bebeluși & copii',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Fete', 'Băieți', 'Unisex'], required: true, filterable: true, showOnCard: true },
-          { key: 'age_group', label: 'Vârstă / Mărime', type: 'select', options: ['0–6 luni', '6–12 luni', '1–2 ani', '2–4 ani', '4–6 ani', '6–10 ani', '10+ ani'], required: true, filterable: true, showOnCard: true },
-          { key: 'item_type', label: 'Tip', type: 'select', options: ['Haine', 'Încălțăminte', 'Pachet haine'], filterable: true },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou cu etichetă', 'Foarte bună', 'Utilizat'], required: true, filterable: true },
+          { key: 'gender', label: 'Pentru', type: 'chips', options: ['Fete', 'Băieți', 'Unisex'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'item_type', label: 'Tip', type: 'select', options: ['Haine', 'Încălțăminte', 'Pachet haine', 'Combinezon / Geacă'], filterable: true, filterType: 'multiselect' },
+          { key: 'size', label: 'Mărime haine (înălțime / vârstă)', type: 'select', options: KIDS_CLOTHING_SIZES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'shoe_size', label: 'Mărime încălțăminte (16–38, opțional)', type: 'select', options: KIDS_SHOE_SIZES, filterable: true, filterType: 'multiselect' },
+          { key: 'age_group', label: 'Vârstă', type: 'select', options: ['0–6 luni', '6–12 luni', '1–2 ani', '2–4 ani', '4–6 ani', '6–10 ani', '10+ ani'], filterable: true, filterType: 'multiselect' },
+          { key: 'season', label: 'Sezon', type: 'select', options: CLOTHING_SEASONS, filterable: true, filterType: 'multiselect' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou cu etichetă', 'Foarte bună', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
       {
@@ -605,9 +940,9 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'age_group', label: 'Vârstă recomandată', type: 'select', options: ['0–1 an', '1–3 ani', '3–6 ani', '6–10 ani', '10+ ani'], filterable: true, showOnCard: true },
+          { key: 'age_group', label: 'Vârstă recomandată', type: 'select', options: ['0–1 an', '1–3 ani', '3–6 ani', '6–10 ani', '10+ ani'], filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. LEGO, Playmobil' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
         ],
       },
     ],
@@ -619,7 +954,7 @@ export const CATEGORIES: Category[] = [
     name: 'Sport & Timp liber',
     shortName: 'Sport & Timp liber',
     icon: 'Bike',
-    description: 'Biciclete, trotinete, fitness, camping, cărți și instrumente muzicale.',
+    description: 'Biciclete, trotinete, fitness, camping, pescuit, bilete, cărți și instrumente muzicale.',
     subcategories: [
       {
         slug: 'biciclete',
@@ -627,11 +962,11 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'bike_type', label: 'Tip', type: 'select', options: ['MTB', 'Șosea / Gravel', 'Oraș / Trekking', 'Bicicletă electrică', 'Bicicletă copii', 'Trotinetă electrică', 'Trotinetă clasică'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Rockrider, Cube, Scott, Xiaomi' },
-          { key: 'wheel_size', label: 'Dimensiune roți', type: 'select', options: ['16"-20"', '24"', '26"', '27.5"', '28"', '29"'], filterable: true },
-          { key: 'frame_size', label: 'Mărime cadru', type: 'chips', options: ['S', 'M', 'L', 'XL', 'Universal'], filterable: true, showOnCard: true },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true },
+          { key: 'bike_type', label: 'Tip', type: 'select', options: ['MTB', 'Șosea / Gravel', 'Oraș / Trekking', 'Bicicletă electrică', 'Bicicletă copii', 'Trotinetă electrică', 'Trotinetă clasică'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Rockrider, Cube, Scott, Xiaomi', filterable: true },
+          { key: 'wheel_size', label: 'Dimensiune roți', type: 'select', options: ['16"-20"', '24"', '26"', '27.5"', '28"', '29"'], filterable: true, filterType: 'multiselect' },
+          { key: 'frame_size', label: 'Mărime cadru', type: 'chips', options: ['S', 'M', 'L', 'XL', 'Universal'], filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
       {
@@ -640,9 +975,19 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'sport_domain', label: 'Sport / Domeniu', type: 'select', options: ['Fitness & Haltere', 'Camping & Drumeții', 'Pescuit', 'Ski & Snowboard', 'Fotbal / Tenis', 'Sporturi de apă'], required: true, filterable: true, showOnCard: true },
+          { key: 'sport_domain', label: 'Sport / Domeniu', type: 'select', options: ['Fitness & Haltere', 'Camping & Drumeții', 'Ski & Snowboard', 'Fotbal / Tenis', 'Sporturi de apă'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Decathlon, Salomon, Quechua' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'pescuit-vanatoare',
+        name: 'Pescuit & Vânătoare',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'gear_type', label: 'Tip echipament', type: 'select', options: ['Lansete & Mulinete', 'Bărci de nădit / Sonare', 'Corturi & Scaune pescuit', 'Accesorii & Momeli', 'Optică & Echipament outdoor'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
       {
@@ -651,8 +996,18 @@ export const CATEGORIES: Category[] = [
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'media_type', label: 'Tip', type: 'chips', options: ['Cărți', 'Instrumente muzicale', 'Viniluri / CD', 'Artă & Colecții', 'Bilete evenimente'], required: true, filterable: true, showOnCard: true },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+          { key: 'media_type', label: 'Tip', type: 'chips', options: ['Cărți', 'Instrumente muzicale', 'Viniluri / CD', 'Artă & Colecții'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'bilete-vouchere',
+        name: 'Bilete & Vouchere',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'event_type', label: 'Tip bilet / voucher', type: 'select', options: ['Concerte & Festivaluri', 'Meciuri sportive', 'Teatru & Spectacole', 'Vouchere cadou / Turism'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'event_date', label: 'Data / Valabilitate', type: 'text', placeholder: 'ex. 15 august 2027' },
         ],
       },
     ],
@@ -664,7 +1019,7 @@ export const CATEGORIES: Category[] = [
     name: 'Servicii',
     shortName: 'Servicii',
     icon: 'Sparkles',
-    description: 'Meseriași, reparații, transport, meditații și servicii locale.',
+    description: 'Meseriași, reparații, transport, IT, beauty, evenimente, meditații și servicii locale.',
     subcategories: [
       {
         slug: 'reparatii',
@@ -672,11 +1027,11 @@ export const CATEGORIES: Category[] = [
         priceMode: 'service',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'specialization', label: 'Specializare', type: 'multiselect', options: ['Instalații electrice', 'Tablouri electrice', 'Fotovoltaice', 'Instalații sanitare', 'Centrale termice', 'Zugrăveli & Finisaje', 'Rigips', 'Acoperișuri', 'Tâmplărie / Termopane', 'Aer condiționat', 'Altele'], required: true, filterable: true, showOnCard: true },
-          { key: 'coverage', label: 'Deplasare în județ', type: 'chips', options: ['Doar în oraș', 'Tot județul', 'Național'], filterable: true, showOnCard: true },
-          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true },
+          { key: 'specialization', label: 'Specializare', type: 'multiselect', options: ['Instalații electrice', 'Tablouri electrice', 'Fotovoltaice', 'Instalații sanitare', 'Centrale termice', 'Zugrăveli & Finisaje', 'Rigips', 'Acoperișuri', 'Tâmplărie / Termopane', 'Aer condiționat', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'coverage', label: 'Deplasare în județ', type: 'chips', options: ['Doar în oraș', 'Tot județul', 'Național'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'availability', label: 'Program', type: 'text', placeholder: 'ex. L–S 08:00–19:00' },
-          { key: 'emergency_24_7', label: 'Urgențe 24/7', type: 'boolean' },
+          { key: 'emergency_24_7', label: 'Urgențe 24/7', type: 'boolean', filterable: true, filterType: 'boolean' },
         ],
       },
       {
@@ -685,9 +1040,41 @@ export const CATEGORIES: Category[] = [
         priceMode: 'service',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'service_type', label: 'Tip serviciu', type: 'select', options: ['Transport marfă / Mutări', 'Tractări auto', 'Mecanică / Diagnoză', 'Detailing auto', 'Vulcanizare'], required: true, filterable: true, showOnCard: true },
-          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true },
+          { key: 'service_type', label: 'Tip serviciu', type: 'select', options: ['Transport marfă / Mutări', 'Tractări auto', 'Mecanică / Diagnoză', 'Detailing auto', 'Vulcanizare'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'availability', label: 'Program', type: 'text', placeholder: 'ex. Non-stop / L–V 08:00–18:00' },
+        ],
+      },
+      {
+        slug: 'it-web-design',
+        name: 'IT, Web & Design',
+        priceMode: 'service',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'it_service', label: 'Specializare', type: 'select', options: ['Creare site / Magazin online', 'Aplicații mobile / Software', 'Design grafic & Branding', 'Reparații laptop / PC', 'Marketing online / SEO'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'format', label: 'Format', type: 'chips', options: ['Remote / Online', 'La sediu / Local', 'Ambele'], filterable: true, filterType: 'multiselect' },
+          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'beauty-ingrijire',
+        name: 'Beauty & Îngrijire',
+        priceMode: 'service',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'beauty_service', label: 'Tip serviciu', type: 'select', options: ['Coafor / Frizerie', 'Manichiură / Pedichiură', 'Cosmetică & Tratamente', 'Machiaj profesional', 'Masaj / Remodelare'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'location_type', label: 'Unde se oferă', type: 'chips', options: ['La salon', 'La domiciliul clientului', 'Ambele'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'evenimente-foto-video',
+        name: 'Evenimente, Foto & Video',
+        priceMode: 'service',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'event_service', label: 'Tip serviciu', type: 'select', options: ['Fotograf nuntă / botez', 'Videograf / Dronă', 'DJ / Formație live', 'Cabină foto / Candy bar', 'Organizare evenimente'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'coverage', label: 'Deplasare', type: 'chips', options: ['Doar în oraș', 'Tot județul', 'Național'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
       {
@@ -696,19 +1083,19 @@ export const CATEGORIES: Category[] = [
         priceMode: 'service',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'subject', label: 'Domeniu', type: 'select', options: ['Matematică', 'Română', 'Limbi străine', 'Informatică', 'Muzică', 'Evaluare / BAC', 'Traduceri'], required: true, filterable: true, showOnCard: true },
-          { key: 'format', label: 'Format', type: 'chips', options: ['Față în față', 'Online', 'Ambele'], required: true, filterable: true, showOnCard: true },
-          { key: 'level', label: 'Nivel', type: 'multiselect', options: ['Primar', 'Gimnaziu', 'Liceu', 'Adulți'] },
+          { key: 'subject', label: 'Domeniu', type: 'select', options: ['Matematică', 'Română', 'Limbi străine', 'Informatică', 'Muzică', 'Evaluare / BAC', 'Traduceri'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'format', label: 'Format', type: 'chips', options: ['Față în față', 'Online', 'Ambele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'level', label: 'Nivel', type: 'multiselect', options: ['Primar', 'Gimnaziu', 'Liceu', 'Adulți'], filterable: true, filterType: 'multiselect' },
         ],
       },
       {
         slug: 'curatenie',
-        name: 'Curățenie, Evenimente & Alte servicii',
+        name: 'Curățenie & Alte servicii',
         priceMode: 'service',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'service_type', label: 'Tip serviciu', type: 'select', options: ['Curățenie locuințe/birouri', 'Foto / Video evenimente', 'DJ / Formație', 'Contabilitate / Juridic', 'Web / IT', 'Altele'], required: true, filterable: true, showOnCard: true },
-          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true },
+          { key: 'service_type', label: 'Tip serviciu', type: 'select', options: ['Curățenie locuințe/birouri', 'Curățare canapele / covoare', 'Contabilitate / Juridic', 'Îngrijire persoane / Bone', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
     ],
@@ -818,19 +1205,35 @@ export function getCategoryById(id: string): Category | undefined {
   return CATEGORIES.find((c) => c.id === id);
 }
 
+export const LEGACY_SUBCATEGORY_ALIASES: Record<string, string> = {
+  imbracaminte: 'haine-femei',
+  incaltaminte: 'incaltaminte-femei',
+  'ceasuri-bijuterii': 'ceasuri-bijuterii-accesorii',
+};
+
+export function normalizeSubcategorySlug(subcategorySlug?: string | null): string {
+  if (!subcategorySlug) return '';
+  return LEGACY_SUBCATEGORY_ALIASES[subcategorySlug] || subcategorySlug;
+}
+
 export function getSubcategoryBySlug(
   categorySlugOrId?: string | null,
   subcategorySlug?: string | null
 ): Subcategory | undefined {
   if (!subcategorySlug) return undefined;
+  const resolvedSlug = normalizeSubcategorySlug(subcategorySlug);
   if (categorySlugOrId) {
     const cat =
       CATEGORIES.find((c) => c.slug === categorySlugOrId || c.id === categorySlugOrId);
-    const found = cat?.subcategories.find((s) => s.slug === subcategorySlug);
+    const found = cat?.subcategories.find(
+      (s) => s.slug === subcategorySlug || s.slug === resolvedSlug
+    );
     if (found) return found;
   }
   for (const cat of CATEGORIES) {
-    const found = cat.subcategories.find((s) => s.slug === subcategorySlug);
+    const found = cat.subcategories.find(
+      (s) => s.slug === subcategorySlug || s.slug === resolvedSlug
+    );
     if (found) return found;
   }
   return undefined;
@@ -848,6 +1251,48 @@ export function getSubcategorySchema(
   return cat?.subcategories[0]?.attributes_schema || cat?.attributes_schema || [];
 }
 
+export function getCategoryLevelFilterFields(
+  categorySlugOrId?: string | null
+): AttributeField[] {
+  if (!categorySlugOrId) return [];
+  const cat = CATEGORIES.find(
+    (c) => c.slug === categorySlugOrId || c.id === categorySlugOrId
+  );
+  if (!cat) return [];
+
+  const map = new Map<string, AttributeField>();
+  for (const sub of cat.subcategories) {
+    for (const field of sub.attributes_schema) {
+      if (!field.filterable || !field.showAtCategoryLevel) continue;
+      const existing = map.get(field.key);
+      if (!existing) {
+        map.set(field.key, {
+          ...field,
+          options: field.options ? [...field.options] : undefined,
+        });
+      } else if (field.options && field.options.length > 0) {
+        const merged = new Set([...(existing.options || []), ...field.options]);
+        existing.options = Array.from(merged);
+      }
+    }
+  }
+  return Array.from(map.values());
+}
+
+export function getFilterFieldsForSelection(
+  categorySlugOrId?: string | null,
+  subcategorySlug?: string | null
+): AttributeField[] {
+  if (!categorySlugOrId) return [];
+  if (subcategorySlug) {
+    const sub = getSubcategoryBySlug(categorySlugOrId, subcategorySlug);
+    if (sub) {
+      return sub.attributes_schema.filter((f) => f.filterable);
+    }
+  }
+  return getCategoryLevelFilterFields(categorySlugOrId);
+}
+
 export interface CategorySuggestion {
   categorySlug: string;
   categoryName: string;
@@ -861,6 +1306,10 @@ const KEYWORD_SUGGESTIONS: {
   subcategorySlug: string;
 }[] = [
   { pattern: /\b(iphone|samsung|galaxy|xiaomi|redmi|pixel|oneplus|huawei|telefon|smartphone)\b/, categorySlug: 'electronice-telefoane', subcategorySlug: 'telefoane' },
+  { pattern: /\b(rochie|fusta|bluza|poseta|geanta dama|palton dama)\b/, categorySlug: 'moda-frumusete', subcategorySlug: 'haine-femei' },
+  { pattern: /\b(costum barbati|camasa barbati|sacou barbati|geaca barbati)\b/, categorySlug: 'moda-frumusete', subcategorySlug: 'haine-barbati' },
+  { pattern: /\b(adidasi|sneakers|ghete|botine|pantofi|sandale|bocanci)\b/, categorySlug: 'moda-frumusete', subcategorySlug: 'incaltaminte-femei' },
+  { pattern: /\b(parfum|machiaj|cosmetice|crema)\b/, categorySlug: 'moda-frumusete', subcategorySlug: 'cosmetice-parfumuri' },
   { pattern: /\b(macbook|laptop|thinkpad|ideapad|notebook|ultrabook|pc gaming|desktop)\b/, categorySlug: 'electronice-telefoane', subcategorySlug: 'laptopuri' },
   { pattern: /\b(ipad|tableta|kindle|ereader)\b/, categorySlug: 'electronice-telefoane', subcategorySlug: 'tablete-ereadere' },
   { pattern: /\b(ps5|ps4|playstation|xbox|nintendo|switch|consola)\b/, categorySlug: 'electronice-telefoane', subcategorySlug: 'console-gaming' },

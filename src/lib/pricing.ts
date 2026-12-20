@@ -209,6 +209,7 @@ export const CATEGORY_TIER_LABELS: Record<CategoryPriceTier, string> = {
 
 export interface ContextualPromoRecommendation {
   tier: ActivePromotionTier;
+  recommendedPackageId: ActivePromotionTier;
   badge: string;
   headline: string;
   description: string;
@@ -227,6 +228,7 @@ export function getContextualPromoRecommendation(
   if (priceType === 'free') {
     return {
       tier: 'bump',
+      recommendedPackageId: 'bump',
       badge: 'Opțional pentru donații',
       headline: 'Publicarea gratuită este suficientă pentru majoritatea donațiilor',
       description:
@@ -238,6 +240,7 @@ export function getContextualPromoRecommendation(
     case 'auto-moto':
       return {
         tier: 'standard_7d',
+        recommendedPackageId: 'standard_7d',
         badge: 'Recomandat pentru Auto & Moto',
         headline: 'Vinde mașina mai repede în topul categoriei',
         description:
@@ -245,15 +248,17 @@ export function getContextualPromoRecommendation(
       };
     case 'imobiliare':
       return {
-        tier: 'pro_30d',
+        tier: 'standard_7d',
+        recommendedPackageId: 'standard_7d',
         badge: 'Recomandat pentru Imobiliare',
-        headline: 'Vizibilitate maximă timp de 30 de zile + Prima Pagină',
+        headline: 'Vizibilitate prioritară în topul categoriei timp de 7 zile',
         description:
-          'Pachetul Pro oferă 30 de zile în topul categoriei, 9 reactualizări automate și 7 zile pe Prima Pagină pe mobil & desktop.',
+          'Pachetul Standard oferă 7 zile în topul listei și 3 reactualizări automate pentru a atrage rapid cumpărători sau chiriași.',
       };
     case 'locuri-de-munca':
       return {
         tier: 'standard_7d',
+        recommendedPackageId: 'standard_7d',
         badge: 'Recomandat pentru Locuri de muncă',
         headline: 'Atrage candidați rapid din zona ta',
         description:
@@ -265,6 +270,7 @@ export function getContextualPromoRecommendation(
       if (price > 500) {
         return {
           tier: 'standard_7d',
+          recommendedPackageId: 'standard_7d',
           badge: `Recomandat pentru ${bySlug?.name || byId?.name || 'această categorie'}`,
           headline: 'Ideal pentru produse și servicii cu cerere mare',
           description:
@@ -273,6 +279,7 @@ export function getContextualPromoRecommendation(
       }
       return {
         tier: 'start_3d',
+        recommendedPackageId: 'start_3d',
         badge: `Recomandat pentru ${bySlug?.name || byId?.name || 'această categorie'}`,
         headline: 'Impuls rapid de 3 zile în topul listei',
         description:
@@ -283,6 +290,7 @@ export function getContextualPromoRecommendation(
       if (price > 0 && price < 150) {
         return {
           tier: 'bump',
+          recommendedPackageId: 'bump',
           badge: 'Recomandat pentru preț mic',
           headline: 'O ridicare rapidă în top la un preț minim',
           description:
@@ -291,6 +299,7 @@ export function getContextualPromoRecommendation(
       }
       return {
         tier: 'start_3d',
+        recommendedPackageId: 'start_3d',
         badge: `Recomandat pentru ${bySlug?.name || byId?.name || 'Zoona'}`,
         headline: '3 zile în topul listei pentru vânzare rapidă',
         description:

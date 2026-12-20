@@ -14,7 +14,12 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { CATEGORIES, getCategoryBySlug, getSubcategoryBySlug } from '@/lib/categories';
+import {
+  CATEGORIES,
+  getCategoryBySlug,
+  getFilterFieldsForSelection,
+  getSubcategoryBySlug,
+} from '@/lib/categories';
 import { formatPrice } from '@/lib/diacritics';
 import {
   findCityByNameOrSlug,
@@ -34,6 +39,13 @@ interface SearchCatalogClientProps {
 }
 
 const PAGE_SIZE = 12;
+
+const CONDITION_LABELS: Record<ListingCondition, string> = {
+  nou: 'Nou',
+  ca_nou: 'Ca nou',
+  folosit: 'Folosit',
+  defect: 'Pentru piese',
+};
 
 export function SearchCatalogClient({
   initialCategorySlug,
@@ -59,6 +71,9 @@ export function SearchCatalogClient({
   const initialCityObj = findCityByNameOrSlug(initialCitySlug || searchParams.get('oras'));
 
   const [q, setQ] = useState(searchParams.get('q') || '');
+  const [searchInDescription, setSearchInDescription] = useState(
+    searchParams.get('desc') !== '0'
+  );
   const [categorySlug, setCategorySlug] = useState(
     initialCategorySlug || searchParams.get('categorie') || ''
   );
@@ -84,11 +99,21 @@ export function SearchCatalogClient({
       setRadiusKm(25);
     }
   }, [ready, selectedCity]);
+
   const [minPrice, setMinPrice] = useState(searchParams.get('min') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('max') || '');
-  const [condition, setCondition] = useState<ListingCondition | ''>(
-    (searchParams.get('stare') as ListingCondition | '') || ''
+  const [includeFreeOrNegotiable, setIncludeFreeOrNegotiable] = useState(
+    searchParams.get('neg_gratuit') === '1'
   );
+  const [withPriceOnly, setWithPriceOnly] = useState(searchParams.get('cu_pret') === '1');
+  const [conditions, setConditions] = useState<ListingCondition[]>(() => {
+    const multi = searchParams.get('stari');
+    if (multi) {
+      return multi.split(',').filter(Boolean) as ListingCondition[];
+    }
+    const single = searchParams.get('stare');
+    return single ? [single as ListingCondition] : [];
+  });
   const [sellerType, setSellerType] = useState<SellerType | ''>(
     (searchParams.get('vanzator') as SellerType | '') || ''
   );
@@ -101,26 +126,60 @@ export function SearchCatalogClient({
     (searchParams.get('sort') as SortOption) || 'relevanta'
   );
 
-  // Dynamic subcategory-specific attributes (attr_<key>=val)
-  const [dynamicAttrs, setDynamicAttrs] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
+  // Unified dynamic multi-select & text attributes (attr_<key>=val1,val2)
+  const [dynamicMultiAttrs, setDynamicMultiAttrs] = useState<Record<string, string[]>>(() => {
+    const initial: Record<string, string[]> = {};
     searchParams.forEach((v, k) => {
-      if (k.startsWith('attr_') && v) {
-        initial[k.slice(5)] = v;
+      if (k.startsWith('attr_') && !k.endsWith('_min') && !k.endsWith('_max') && v) {
+        initial[k.slice(5)] = v.split(',').map((s) => s.trim()).filter(Boolean);
       }
     });
+    // Legacy URL parameter compatibility
+    const legacyBrand = searchParams.get('brand');
+    if (legacyBrand && !initial.brand) initial.brand = [legacyBrand];
+    const legacyStorage = searchParams.get('stocare');
+    if (legacyStorage && !initial.storage) initial.storage = [legacyStorage];
+    const legacyWarranty = searchParams.get('garantie');
+    if (legacyWarranty && !initial.warranty) initial.warranty = [legacyWarranty];
+    const legacyFuel = searchParams.get('combustibil');
+    if (legacyFuel && !initial.fuel) initial.fuel = [legacyFuel];
+    const legacyGearbox = searchParams.get('cutie');
+    if (legacyGearbox && !initial.gearbox) initial.gearbox = [legacyGearbox];
     return initial;
   });
 
-  // Legacy quick category filters (used when no specific subcategory is chosen)
-  const [brand, setBrand] = useState(searchParams.get('brand') || '');
-  const [storage, setStorage] = useState(searchParams.get('stocare') || '');
-  const [batteryMin, setBatteryMin] = useState(searchParams.get('baterie') || '');
-  const [warranty, setWarranty] = useState(searchParams.get('garantie') || '');
-  const [yearMin, setYearMin] = useState(searchParams.get('an_min') || '');
-  const [kmMax, setKmMax] = useState(searchParams.get('km_max') || '');
-  const [fuel, setFuel] = useState(searchParams.get('combustibil') || '');
-  const [gearbox, setGearbox] = useState(searchParams.get('cutie') || '');
+  // Unified dynamic range attributes (attr_<key>_min, attr_<key>_max)
+  const [dynamicRangeAttrs, setDynamicRangeAttrs] = useState<
+    Record<string, { min?: string; max?: string }>
+  >(() => {
+    const initial: Record<string, { min?: string; max?: string }> = {};
+    searchParams.forEach((v, k) => {
+      if (!v) return;
+      if (k.startsWith('attr_') && k.endsWith('_min')) {
+        const key = k.slice(5, -4);
+        initial[key] = { ...initial[key], min: v };
+      } else if (k.startsWith('attr_') && k.endsWith('_max')) {
+        const key = k.slice(5, -4);
+        initial[key] = { ...initial[key], max: v };
+      }
+    });
+    // Legacy range URL params
+    const legacyBat = searchParams.get('baterie');
+    if (legacyBat && !initial.battery_health?.min) {
+      initial.battery_health = { ...initial.battery_health, min: legacyBat };
+    }
+    const legacyYearMin = searchParams.get('an_min');
+    if (legacyYearMin && !initial.year?.min) {
+      initial.year = { ...initial.year, min: legacyYearMin };
+    }
+    const legacyKmMax = searchParams.get('km_max');
+    if (legacyKmMax && !initial.km?.max) {
+      initial.km = { ...initial.km, max: legacyKmMax };
+    }
+    return initial;
+  });
+
+  const [optionSearch, setOptionSearch] = useState<Record<string, string>>({});
 
   // UI state
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
@@ -138,30 +197,30 @@ export function SearchCatalogClient({
 
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
+    if (!searchInDescription) params.set('desc', '0');
     if (categorySlug && subcategorySlug) params.set('subcategorie', subcategorySlug);
     if (county) params.set('judet', county);
     if (city && city !== 'Toată țara') {
       params.set('oras', city);
-      if (radiusKm > 0) params.set('raza', String(radiusKm));
+      if (radiusKm >= 0) params.set('raza', String(radiusKm));
     }
     if (minPrice) params.set('min', minPrice);
     if (maxPrice) params.set('max', maxPrice);
-    if (condition) params.set('stare', condition);
+    if (includeFreeOrNegotiable) params.set('neg_gratuit', '1');
+    if (withPriceOnly) params.set('cu_pret', '1');
+    if (conditions.length > 0) params.set('stari', conditions.join(','));
     if (sellerType) params.set('vanzator', sellerType);
     if (productScope !== 'all') params.set('tip', productScope);
     if (shipsByCourier) params.set('curier', '1');
     if (withPhotosOnly) params.set('poze', '1');
     if (sort && sort !== 'relevanta') params.set('sort', sort);
-    if (brand) params.set('brand', brand);
-    if (storage) params.set('stocare', storage);
-    if (batteryMin) params.set('baterie', batteryMin);
-    if (warranty) params.set('garantie', warranty);
-    if (yearMin) params.set('an_min', yearMin);
-    if (kmMax) params.set('km_max', kmMax);
-    if (fuel) params.set('combustibil', fuel);
-    if (gearbox) params.set('cutie', gearbox);
-    Object.entries(dynamicAttrs).forEach(([k, v]) => {
-      if (v) params.set(`attr_${k}`, v);
+
+    Object.entries(dynamicMultiAttrs).forEach(([k, vals]) => {
+      if (vals && vals.length > 0) params.set(`attr_${k}`, vals.join(','));
+    });
+    Object.entries(dynamicRangeAttrs).forEach(([k, r]) => {
+      if (r?.min) params.set(`attr_${k}_min`, r.min);
+      if (r?.max) params.set(`attr_${k}_max`, r.max);
     });
 
     const basePath = categorySlug ? `/anunturi/${categorySlug}` : '/anunturi';
@@ -175,6 +234,7 @@ export function SearchCatalogClient({
     }
   }, [
     q,
+    searchInDescription,
     categorySlug,
     subcategorySlug,
     county,
@@ -182,21 +242,16 @@ export function SearchCatalogClient({
     radiusKm,
     minPrice,
     maxPrice,
-    condition,
+    includeFreeOrNegotiable,
+    withPriceOnly,
+    conditions,
     sellerType,
     productScope,
     shipsByCourier,
     withPhotosOnly,
     sort,
-    brand,
-    storage,
-    batteryMin,
-    warranty,
-    yearMin,
-    kmMax,
-    fuel,
-    gearbox,
-    dynamicAttrs,
+    dynamicMultiAttrs,
+    dynamicRangeAttrs,
     pathname,
     router,
     searchParams,
@@ -204,26 +259,27 @@ export function SearchCatalogClient({
 
   const activeCategory = getCategoryBySlug(categorySlug);
   const activeSubcategory = getSubcategoryBySlug(categorySlug, subcategorySlug);
-  const filterableSubAttrs = useMemo(
-    () => (activeSubcategory?.attributes_schema || []).filter((f) => f.filterable),
-    [activeSubcategory]
+  const unifiedFilterFields = useMemo(
+    () => getFilterFieldsForSelection(categorySlug, subcategorySlug),
+    [categorySlug, subcategorySlug]
   );
   const availableCities = useMemo(
     () => (county ? getCitiesByCounty(county) : ROMANIAN_CITIES),
     [county]
   );
 
-  const isElectronics =
-    !activeSubcategory &&
-    (categorySlug === 'electronice-telefoane' ||
-      q.toLowerCase().includes('iphone') ||
-      q.toLowerCase().includes('samsung') ||
-      q.toLowerCase().includes('macbook'));
-  const isAuto = !activeSubcategory && categorySlug === 'auto-moto';
-
-  const filters: SearchFilters = useMemo(
-    () => ({
+  const filters: SearchFilters = useMemo(() => {
+    const parsedRanges: Record<string, { min?: number; max?: number }> = {};
+    for (const [k, r] of Object.entries(dynamicRangeAttrs)) {
+      const min = r?.min ? Number(r.min) : undefined;
+      const max = r?.max ? Number(r.max) : undefined;
+      if ((min !== undefined && !Number.isNaN(min)) || (max !== undefined && !Number.isNaN(max))) {
+        parsedRanges[k] = { min, max };
+      }
+    }
+    return {
       q,
+      searchInDescription,
       category: categorySlug || undefined,
       subcategory: subcategorySlug || undefined,
       county: county || undefined,
@@ -232,49 +288,41 @@ export function SearchCatalogClient({
       minPrice: minPrice ? Number(minPrice) : undefined,
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
       currency,
-      condition,
+      includeFreeOrNegotiable,
+      withPriceOnly,
+      conditions: conditions.length > 0 ? conditions : undefined,
       sellerType,
       productScope,
       shipsByCourier,
       withPhotosOnly,
       sort,
-      dynamicAttributes: Object.keys(dynamicAttrs).length > 0 ? dynamicAttrs : undefined,
-      brand: brand || undefined,
-      storage: storage || undefined,
-      batteryMin: batteryMin ? Number(batteryMin) : undefined,
-      warranty: warranty || undefined,
-      yearMin: yearMin ? Number(yearMin) : undefined,
-      kmMax: kmMax ? Number(kmMax) : undefined,
-      fuel: fuel || undefined,
-      gearbox: gearbox || undefined,
-    }),
-    [
-      q,
-      categorySlug,
-      subcategorySlug,
-      county,
-      city,
-      radiusKm,
-      minPrice,
-      maxPrice,
-      currency,
-      condition,
-      sellerType,
-      productScope,
-      shipsByCourier,
-      withPhotosOnly,
-      sort,
-      dynamicAttrs,
-      brand,
-      storage,
-      batteryMin,
-      warranty,
-      yearMin,
-      kmMax,
-      fuel,
-      gearbox,
-    ]
-  );
+      dynamicMultiAttributes:
+        Object.keys(dynamicMultiAttrs).length > 0 ? dynamicMultiAttrs : undefined,
+      dynamicRangeAttributes:
+        Object.keys(parsedRanges).length > 0 ? parsedRanges : undefined,
+    };
+  }, [
+    q,
+    searchInDescription,
+    categorySlug,
+    subcategorySlug,
+    county,
+    city,
+    radiusKm,
+    minPrice,
+    maxPrice,
+    currency,
+    includeFreeOrNegotiable,
+    withPriceOnly,
+    conditions,
+    sellerType,
+    productScope,
+    shipsByCourier,
+    withPhotosOnly,
+    sort,
+    dynamicMultiAttrs,
+    dynamicRangeAttrs,
+  ]);
 
   const result = useMemo(() => filterAndSortListings(listings, filters), [listings, filters]);
   const extraNationwide = useMemo(() => {
@@ -296,22 +344,20 @@ export function SearchCatalogClient({
   const resetFilters = () => {
     setSubcategorySlug('');
     setCounty('');
-    setDynamicAttrs({});
+    setCity('Toată țara');
+    setRadiusKm(-1);
+    setDynamicMultiAttrs({});
+    setDynamicRangeAttrs({});
+    setOptionSearch({});
     setMinPrice('');
     setMaxPrice('');
-    setCondition('');
+    setIncludeFreeOrNegotiable(false);
+    setWithPriceOnly(false);
+    setConditions([]);
     setSellerType('');
     setProductScope('all');
     setShipsByCourier(false);
     setWithPhotosOnly(false);
-    setBrand('');
-    setStorage('');
-    setBatteryMin('');
-    setWarranty('');
-    setYearMin('');
-    setKmMax('');
-    setFuel('');
-    setGearbox('');
   };
 
   const handleSaveSearch = () => {
@@ -348,51 +394,70 @@ export function SearchCatalogClient({
     if (sort && sort !== 'relevanta') {
       summaryParts.push(sortLabels[sort]);
     }
-    if (condition) summaryParts.push(`Stare: ${condition}`);
+    if (conditions.length > 0) {
+      summaryParts.push(`Stare: ${conditions.map((c) => CONDITION_LABELS[c]).join(', ')}`);
+    }
     if (sellerType) summaryParts.push(sellerType === 'firma' ? 'Firmă' : 'Persoană fizică');
     if (withPhotosOnly) summaryParts.push('Doar cu poze');
+    if (withPriceOnly) summaryParts.push('Doar cu preț');
     if (shipsByCourier) summaryParts.push('Trimite prin curier');
-    Object.entries(dynamicAttrs).forEach(([, v]) => {
-      if (v) summaryParts.push(v);
+
+    Object.entries(dynamicMultiAttrs).forEach(([k, vals]) => {
+      if (!vals || vals.length === 0) return;
+      const field = unifiedFilterFields.find((f) => f.key === k);
+      summaryParts.push(`${field?.label || k}: ${vals.join(', ')}`);
+    });
+    Object.entries(dynamicRangeAttrs).forEach(([k, r]) => {
+      if (!r?.min && !r?.max) return;
+      const field = unifiedFilterFields.find((f) => f.key === k);
+      const unit = field?.unit ? ` ${field.unit}` : '';
+      const rangeStr = r.min && r.max ? `${r.min}–${r.max}${unit}` : r.min ? `min ${r.min}${unit}` : `max ${r.max}${unit}`;
+      summaryParts.push(`${field?.label || k}: ${rangeStr}`);
     });
 
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
+    if (!searchInDescription) params.set('desc', '0');
     if (categorySlug && subcategorySlug) params.set('subcategorie', subcategorySlug);
     if (county) params.set('judet', county);
     if (city && city !== 'Toată țara') {
       params.set('oras', city);
-      if (radiusKm > 0) params.set('raza', String(radiusKm));
+      if (radiusKm >= 0) params.set('raza', String(radiusKm));
     }
     if (minPrice) params.set('min', minPrice);
     if (maxPrice) params.set('max', maxPrice);
-    if (condition) params.set('stare', condition);
+    if (includeFreeOrNegotiable) params.set('neg_gratuit', '1');
+    if (withPriceOnly) params.set('cu_pret', '1');
+    if (conditions.length > 0) params.set('stari', conditions.join(','));
     if (sellerType) params.set('vanzator', sellerType);
     if (productScope !== 'all') params.set('tip', productScope);
     if (shipsByCourier) params.set('curier', '1');
     if (withPhotosOnly) params.set('poze', '1');
     if (sort && sort !== 'relevanta') params.set('sort', sort);
-    if (brand) params.set('brand', brand);
-    if (storage) params.set('stocare', storage);
-    if (batteryMin) params.set('baterie', batteryMin);
-    if (warranty) params.set('garantie', warranty);
-    if (yearMin) params.set('an_min', yearMin);
-    if (kmMax) params.set('km_max', kmMax);
-    if (fuel) params.set('combustibil', fuel);
-    if (gearbox) params.set('cutie', gearbox);
-    Object.entries(dynamicAttrs).forEach(([k, v]) => {
-      if (v) params.set(`attr_${k}`, v);
+
+    const serializedDynamic: Record<string, string> = {};
+    Object.entries(dynamicMultiAttrs).forEach(([k, vals]) => {
+      if (vals && vals.length > 0) {
+        const joined = vals.join(',');
+        params.set(`attr_${k}`, joined);
+        serializedDynamic[`attr_${k}`] = joined;
+      }
     });
+    Object.entries(dynamicRangeAttrs).forEach(([k, r]) => {
+      if (r?.min) {
+        params.set(`attr_${k}_min`, r.min);
+        serializedDynamic[`attr_${k}_min`] = r.min;
+      }
+      if (r?.max) {
+        params.set(`attr_${k}_max`, r.max);
+        serializedDynamic[`attr_${k}_max`] = r.max;
+      }
+    });
+
     const qs = params.toString();
     const fullUrl = categorySlug
       ? `/anunturi/${categorySlug}${qs ? `?${qs}` : ''}`
       : `/anunturi${qs ? `?${qs}` : ''}`;
-
-    const serializedDynamic = Object.fromEntries(
-      Object.entries(dynamicAttrs)
-        .filter(([, v]) => Boolean(v))
-        .map(([k, v]) => [`attr_${k}`, v])
-    );
 
     saveSearch({
       label: summaryParts.join(' · '),
@@ -408,13 +473,13 @@ export function SearchCatalogClient({
         currency,
         sort,
         productScope,
-        storage,
-        condition,
+        stari: conditions.join(','),
         sellerType,
         minPrice,
         maxPrice,
         shipsByCourier: shipsByCourier ? '1' : '',
         withPhotosOnly: withPhotosOnly ? '1' : '',
+        withPriceOnly: withPriceOnly ? '1' : '',
         ...serializedDynamic,
       },
     });
@@ -423,36 +488,142 @@ export function SearchCatalogClient({
   const handleCategoryChange = (slug: string) => {
     setCategorySlug(slug);
     setSubcategorySlug('');
-    setDynamicAttrs({});
-    setBrand('');
-    setStorage('');
-    setBatteryMin('');
-    setWarranty('');
-    setYearMin('');
-    setKmMax('');
-    setFuel('');
-    setGearbox('');
+    setDynamicMultiAttrs({});
+    setDynamicRangeAttrs({});
+    setOptionSearch({});
   };
 
-  const activeFilterCount = [
-    subcategorySlug,
+  const activeChips = useMemo(() => {
+    const chips: { id: string; label: string; onRemove: () => void }[] = [];
+    if (activeSubcategory) {
+      chips.push({
+        id: 'subcat',
+        label: activeSubcategory.name,
+        onRemove: () => {
+          setSubcategorySlug('');
+          setDynamicMultiAttrs({});
+          setDynamicRangeAttrs({});
+        },
+      });
+    }
+    if (city && city !== 'Toată țara') {
+      chips.push({
+        id: 'city',
+        label: `${city}${radiusKm > 0 ? ` +${radiusKm} km` : ''}`,
+        onRemove: () => {
+          setCity('Toată țara');
+          setCounty('');
+          setRadiusKm(-1);
+        },
+      });
+    } else if (county) {
+      chips.push({
+        id: 'county',
+        label: `Jud. ${county}`,
+        onRemove: () => setCounty(''),
+      });
+    }
+    if (minPrice || maxPrice) {
+      const sym = currency === 'EUR' ? '€' : 'RON';
+      chips.push({
+        id: 'price',
+        label: `${minPrice || '0'}–${maxPrice || '∞'} ${sym}`,
+        onRemove: () => {
+          setMinPrice('');
+          setMaxPrice('');
+        },
+      });
+    }
+    conditions.forEach((c) => {
+      chips.push({
+        id: `cond-${c}`,
+        label: `Stare: ${CONDITION_LABELS[c]}`,
+        onRemove: () => setConditions((prev) => prev.filter((item) => item !== c)),
+      });
+    });
+    if (sellerType) {
+      chips.push({
+        id: 'seller',
+        label: sellerType === 'firma' ? 'Firmă' : 'Persoană fizică',
+        onRemove: () => setSellerType(''),
+      });
+    }
+    if (withPhotosOnly) {
+      chips.push({
+        id: 'photos',
+        label: 'Doar cu poze',
+        onRemove: () => setWithPhotosOnly(false),
+      });
+    }
+    if (withPriceOnly) {
+      chips.push({
+        id: 'with-price',
+        label: 'Doar cu preț',
+        onRemove: () => setWithPriceOnly(false),
+      });
+    }
+    if (shipsByCourier) {
+      chips.push({
+        id: 'courier',
+        label: 'Trimite prin curier',
+        onRemove: () => setShipsByCourier(false),
+      });
+    }
+    Object.entries(dynamicMultiAttrs).forEach(([k, vals]) => {
+      if (!vals || vals.length === 0) return;
+      const field = unifiedFilterFields.find((f) => f.key === k);
+      chips.push({
+        id: `multi-${k}`,
+        label: `${field?.label || k}: ${vals.join(', ')}`,
+        onRemove: () =>
+          setDynamicMultiAttrs((prev) => {
+            const next = { ...prev };
+            delete next[k];
+            return next;
+          }),
+      });
+    });
+    Object.entries(dynamicRangeAttrs).forEach(([k, r]) => {
+      if (!r?.min && !r?.max) return;
+      const field = unifiedFilterFields.find((f) => f.key === k);
+      const unit = field?.unit ? ` ${field.unit}` : '';
+      const rangeStr =
+        r.min && r.max
+          ? `${r.min}–${r.max}${unit}`
+          : r.min
+          ? `min ${r.min}${unit}`
+          : `max ${r.max}${unit}`;
+      chips.push({
+        id: `range-${k}`,
+        label: `${field?.label || k}: ${rangeStr}`,
+        onRemove: () =>
+          setDynamicRangeAttrs((prev) => {
+            const next = { ...prev };
+            delete next[k];
+            return next;
+          }),
+      });
+    });
+    return chips;
+  }, [
+    activeSubcategory,
+    city,
     county,
+    radiusKm,
     minPrice,
     maxPrice,
-    condition,
+    currency,
+    conditions,
     sellerType,
-    shipsByCourier ? '1' : '',
-    withPhotosOnly ? '1' : '',
-    brand,
-    storage,
-    batteryMin,
-    warranty,
-    yearMin,
-    kmMax,
-    fuel,
-    gearbox,
-    ...Object.values(dynamicAttrs),
-  ].filter(Boolean).length;
+    withPhotosOnly,
+    withPriceOnly,
+    shipsByCourier,
+    dynamicMultiAttrs,
+    dynamicRangeAttrs,
+    unifiedFilterFields,
+  ]);
+
+  const activeFilterCount = activeChips.length;
 
   const mapCenter = useMemo(() => {
     if (city && city !== 'Toată țara') {
@@ -476,6 +647,27 @@ export function SearchCatalogClient({
     return { name: 'România', lat: 45.9432, lng: 24.9668, latSpan: 2.2, lngSpan: 3.4 };
   }, [city, county]);
 
+  const toggleCondition = (val: ListingCondition) => {
+    setConditions((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    );
+  };
+
+  const toggleDynamicMulti = (key: string, opt: string) => {
+    setDynamicMultiAttrs((prev) => {
+      const current = prev[key] || [];
+      const next = current.includes(opt)
+        ? current.filter((v) => v !== opt)
+        : [...current, opt];
+      if (next.length === 0) {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      }
+      return { ...prev, [key]: next };
+    });
+  };
+
   const filterControls = (
     <div className="space-y-5">
       {/* Category */}
@@ -497,17 +689,19 @@ export function SearchCatalogClient({
         </select>
       </div>
 
-      {/* Subcategory */}
+      {/* Subcategory (dropdown + quick pills) */}
       {activeCategory && activeCategory.subcategories.length > 0 && (
-        <div>
-          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+        <div className="space-y-2">
+          <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
             Subcategorie
           </label>
           <select
             value={subcategorySlug}
             onChange={(e) => {
               setSubcategorySlug(e.target.value);
-              setDynamicAttrs({});
+              setDynamicMultiAttrs({});
+              setDynamicRangeAttrs({});
+              setOptionSearch({});
             }}
             className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
           >
@@ -518,13 +712,36 @@ export function SearchCatalogClient({
               </option>
             ))}
           </select>
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {activeCategory.subcategories.map((sub) => {
+              const active = subcategorySlug === sub.slug;
+              return (
+                <button
+                  key={sub.slug}
+                  type="button"
+                  onClick={() => {
+                    setSubcategorySlug(active ? '' : sub.slug);
+                    setDynamicMultiAttrs({});
+                    setDynamicRangeAttrs({});
+                  }}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    active
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]/40'
+                  }`}
+                >
+                  {sub.name}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {/* County */}
-      <div>
-        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-          Județ
+      {/* Location & Radius (2-step) */}
+      <div className="space-y-2">
+        <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+          Zonă & Rază
         </label>
         <select
           value={county}
@@ -534,6 +751,7 @@ export function SearchCatalogClient({
             setCity('Toată țara');
             setRadiusKm(-1);
           }}
+          aria-label="Județ"
           className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
         >
           <option value="">Toate județele</option>
@@ -543,74 +761,51 @@ export function SearchCatalogClient({
             </option>
           ))}
         </select>
+
+        {county && (
+          <select
+            value={city === 'Toată țara' ? '' : city}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (!val) {
+                setCity('Toată țara');
+                setRadiusKm(-1);
+              } else {
+                setCity(val);
+                if (radiusKm < 0) setRadiusKm(25);
+              }
+            }}
+            aria-label="Oraș / Sector"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
+          >
+            <option value="">Tot județul {county}</option>
+            {availableCities.map((c) => (
+              <option key={c.slug} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {city && city !== 'Toată țara' && (
+          <select
+            value={String(radiusKm)}
+            onChange={(e) => setRadiusKm(Number(e.target.value))}
+            aria-label="Rază km"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--text)]"
+          >
+            {RADIUS_OPTIONS.map((r) => (
+              <option key={r.value} value={String(r.value)}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
-      {/* Dynamic subcategory filterable attributes */}
-      {filterableSubAttrs.length > 0 && (
-        <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/40 p-3">
-          <p className="text-xs font-bold text-[var(--primary)]">
-            Filtre {activeSubcategory?.name}
-          </p>
-          <div className="space-y-2.5">
-            {filterableSubAttrs.map((field) => {
-              const val = dynamicAttrs[field.key] || '';
-              if (field.options && field.options.length > 0) {
-                return (
-                  <div key={field.key}>
-                    <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                      {field.label}
-                    </label>
-                    <select
-                      value={val}
-                      onChange={(e) =>
-                        setDynamicAttrs((prev) => {
-                          const next = { ...prev };
-                          if (e.target.value) next[field.key] = e.target.value;
-                          else delete next[field.key];
-                          return next;
-                        })
-                      }
-                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
-                    >
-                      <option value="">Oricare</option>
-                      {field.options.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              }
-              return (
-                <div key={field.key}>
-                  <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                    {field.label}{field.unit ? ` (${field.unit})` : ''}
-                  </label>
-                  <input
-                    type={field.type === 'number' ? 'number' : 'text'}
-                    value={val}
-                    placeholder={field.placeholder || field.label}
-                    onChange={(e) =>
-                      setDynamicAttrs((prev) => {
-                        const next = { ...prev };
-                        if (e.target.value) next[field.key] = e.target.value;
-                        else delete next[field.key];
-                        return next;
-                      })
-                    }
-                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Price */}
-      <div>
-        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+      <div className="space-y-2">
+        <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
           Preț ({currency === 'EUR' ? '€' : 'lei'})
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -631,129 +826,214 @@ export function SearchCatalogClient({
             className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
           />
         </div>
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+          <input
+            type="checkbox"
+            checked={includeFreeOrNegotiable}
+            onChange={(e) => setIncludeFreeOrNegotiable(e.target.checked)}
+            className="h-3.5 w-3.5 rounded accent-[var(--primary)]"
+          />
+          <span>Include negociabil / gratuit</span>
+        </label>
       </div>
 
-      {/* Dynamic Electronics / Phones filters */}
-      {isElectronics && (
-        <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/50 p-3">
-          <p className="text-xs font-bold text-[var(--primary)]">Filtre Telefoane & Electronice</p>
-          <div className="space-y-2.5">
-            <select
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-            >
-              <option value="">Toate brandurile</option>
-              {['Apple', 'Samsung', 'Xiaomi', 'Microsoft', 'Sony', 'Lenovo'].map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
+      {/* Unified Dynamic Category & Subcategory Filters */}
+      {unifiedFilterFields.length > 0 && (
+        <div className="space-y-3.5 rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/40 p-3">
+          <p className="text-xs font-bold text-[var(--primary)]">
+            Filtre {activeSubcategory?.name || activeCategory?.name}
+          </p>
+          <div className="space-y-3">
+            {unifiedFilterFields.map((field) => {
+              const isRange =
+                field.filterType === 'range' ||
+                field.type === 'range' ||
+                field.type === 'number';
 
-            <select
-              value={storage}
-              onChange={(e) => setStorage(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-            >
-              <option value="">Orice stocare</option>
-              {['64 GB', '128 GB', '256 GB', '512 GB', '1 TB'].map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
+              if (isRange) {
+                const currentRange = dynamicRangeAttrs[field.key] || {};
+                return (
+                  <div key={field.key} className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-[var(--text-muted)]">
+                      {field.label}
+                      {field.unit ? ` (${field.unit})` : ''}
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="number"
+                        value={currentRange.min || ''}
+                        onChange={(e) =>
+                          setDynamicRangeAttrs((prev) => ({
+                            ...prev,
+                            [field.key]: { ...prev[field.key], min: e.target.value },
+                          }))
+                        }
+                        placeholder="Min"
+                        aria-label={`${field.label} minim`}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-xs text-[var(--text)]"
+                      />
+                      <input
+                        type="number"
+                        value={currentRange.max || ''}
+                        onChange={(e) =>
+                          setDynamicRangeAttrs((prev) => ({
+                            ...prev,
+                            [field.key]: { ...prev[field.key], max: e.target.value },
+                          }))
+                        }
+                        placeholder="Max"
+                        aria-label={`${field.label} maxim`}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-xs text-[var(--text)]"
+                      />
+                    </div>
+                  </div>
+                );
+              }
 
-            <select
-              value={batteryMin}
-              onChange={(e) => setBatteryMin(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-            >
-              <option value="">Sănătate baterie (oricare)</option>
-              <option value="85">Minim 85%</option>
-              <option value="90">Minim 90%</option>
-              <option value="95">Minim 95%</option>
-            </select>
+              if (field.type === 'boolean' || field.filterType === 'boolean') {
+                const checked = (dynamicMultiAttrs[field.key] || []).includes('true');
+                return (
+                  <label
+                    key={field.key}
+                    className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text)]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setDynamicMultiAttrs((prev) => {
+                          const next = { ...prev };
+                          if (e.target.checked) next[field.key] = ['true'];
+                          else delete next[field.key];
+                          return next;
+                        })
+                      }
+                      className="h-4 w-4 accent-[var(--primary)]"
+                    />
+                    <span>{field.label}</span>
+                  </label>
+                );
+              }
 
-            <select
-              value={warranty}
-              onChange={(e) => setWarranty(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-            >
-              <option value="">Garanție (oricare)</option>
-              <option value="Da, valabilă">Da, valabilă</option>
-              <option value="Expirată">Expirată</option>
-            </select>
+              if (field.options && field.options.length > 0) {
+                const selected = dynamicMultiAttrs[field.key] || [];
+                const filterTxt = (optionSearch[field.key] || '').toLowerCase();
+                const visibleOpts = filterTxt
+                  ? field.options.filter((o) => o.toLowerCase().includes(filterTxt))
+                  : field.options;
+
+                return (
+                  <div key={field.key} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-semibold text-[var(--text-muted)]">
+                        {field.label}
+                        {selected.length > 0 ? ` (${selected.length})` : ''}
+                      </label>
+                      {selected.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDynamicMultiAttrs((prev) => {
+                              const next = { ...prev };
+                              delete next[field.key];
+                              return next;
+                            })
+                          }
+                          className="text-[10px] font-bold text-[var(--primary)] hover:underline"
+                        >
+                          Șterge
+                        </button>
+                      )}
+                    </div>
+                    {field.options.length > 10 && (
+                      <input
+                        type="text"
+                        value={optionSearch[field.key] || ''}
+                        onChange={(e) =>
+                          setOptionSearch((prev) => ({
+                            ...prev,
+                            [field.key]: e.target.value,
+                          }))
+                        }
+                        placeholder={`Caută ${field.label.toLowerCase()}...`}
+                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                      />
+                    )}
+                    <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto py-0.5">
+                      {visibleOpts.map((opt) => {
+                        const active = selected.includes(opt);
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => toggleDynamicMulti(field.key, opt)}
+                            className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                              active
+                                ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]/50'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              }
+
+              const val = (dynamicMultiAttrs[field.key] || [])[0] || '';
+              return (
+                <div key={field.key}>
+                  <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
+                    {field.label}
+                    {field.unit ? ` (${field.unit})` : ''}
+                  </label>
+                  <input
+                    type="text"
+                    value={val}
+                    placeholder={field.placeholder || field.label}
+                    onChange={(e) =>
+                      setDynamicMultiAttrs((prev) => {
+                        const next = { ...prev };
+                        if (e.target.value) next[field.key] = [e.target.value];
+                        else delete next[field.key];
+                        return next;
+                      })
+                    }
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]"
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* Dynamic Auto filters */}
-      {isAuto && (
-        <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/50 p-3">
-          <p className="text-xs font-bold text-[var(--primary)]">Filtre Auto & Moto</p>
-          <div className="space-y-2.5">
-            <select
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-            >
-              <option value="">Toate mărcile</option>
-              {['Volkswagen', 'Seat', 'Dacia', 'Skoda', 'BMW', 'Audi'].map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                placeholder="An min"
-                value={yearMin}
-                onChange={(e) => setYearMin(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-              />
-              <input
-                type="number"
-                placeholder="Km max"
-                value={kmMax}
-                onChange={(e) => setKmMax(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-              />
-            </div>
-            <select
-              value={fuel}
-              onChange={(e) => setFuel(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-            >
-              <option value="">Combustibil (oricare)</option>
-              {['Benzină', 'Diesel', 'Hibrid', 'Electric'].map((f) => (
-                <option key={f} value={f}>{f}</option>
-              ))}
-            </select>
-            <select
-              value={gearbox}
-              onChange={(e) => setGearbox(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-            >
-              <option value="">Cutie viteze (oricare)</option>
-              <option value="Manuală">Manuală</option>
-              <option value="Automată">Automată</option>
-            </select>
-          </div>
-        </div>
-      )}
-
-      {/* Condition */}
+      {/* Condition (multi-select) */}
       <div>
         <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
           Stare produs
         </label>
-        <select
-          value={condition}
-          onChange={(e) => setCondition(e.target.value as ListingCondition | '')}
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
-        >
-          <option value="">Oricare</option>
-          <option value="nou">Nou</option>
-          <option value="ca_nou">Ca nou</option>
-          <option value="folosit">Folosit</option>
-          <option value="defect">Cu defecte / piese</option>
-        </select>
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(CONDITION_LABELS) as ListingCondition[]).map((c) => {
+            const active = conditions.includes(c);
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => toggleCondition(c)}
+                className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                  active
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
+                }`}
+              >
+                {active ? `✓ ${CONDITION_LABELS[c]}` : CONDITION_LABELS[c]}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Seller Type */}
@@ -777,20 +1057,29 @@ export function SearchCatalogClient({
         <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
           <input
             type="checkbox"
-            checked={shipsByCourier}
-            onChange={(e) => setShipsByCourier(e.target.checked)}
-            className="h-4 w-4 rounded accent-[var(--primary)]"
-          />
-          <span>Trimite și prin curier (la înțelegere)</span>
-        </label>
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
-          <input
-            type="checkbox"
             checked={withPhotosOnly}
             onChange={(e) => setWithPhotosOnly(e.target.checked)}
             className="h-4 w-4 rounded accent-[var(--primary)]"
           />
           <span>Doar anunțuri cu poze</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+          <input
+            type="checkbox"
+            checked={withPriceOnly}
+            onChange={(e) => setWithPriceOnly(e.target.checked)}
+            className="h-4 w-4 rounded accent-[var(--primary)]"
+          />
+          <span>Doar cu preț afișat</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+          <input
+            type="checkbox"
+            checked={shipsByCourier}
+            onChange={(e) => setShipsByCourier(e.target.checked)}
+            className="h-4 w-4 rounded accent-[var(--primary)]"
+          />
+          <span>Trimite și prin curier (la înțelegere)</span>
         </label>
       </div>
 
@@ -1084,6 +1373,29 @@ export function SearchCatalogClient({
               {result.total} {result.total === 1 ? 'anunț' : 'anunțuri'}
             </span>
           </div>
+
+          {activeChips.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-1.5" id="active-filter-chips">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                >
+                  <span>{chip.label}</span>
+                  <X className="h-3 w-3" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="rounded-full px-2.5 py-1 text-xs font-bold text-[var(--text-muted)] underline hover:text-[var(--text)]"
+              >
+                Resetează tot
+              </button>
+            </div>
+          )}
 
           {/* Toggleable Map View */}
           {showMap && (

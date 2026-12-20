@@ -97,11 +97,25 @@ export function PublishWizardClient() {
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
   const [stripePendingNotice, setStripePendingNotice] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [catSearch, setCatSearch] = useState('');
-  const [countyFilter, setCountyFilter] = useState('');
   const [stepError, setStepError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+
+  const getDefaultLocation = () => {
+    const headerCityObj =
+      selectedCity && selectedCity !== 'Toată țara'
+        ? findCityByNameOrSlug(selectedCity)
+        : undefined;
+    if (headerCityObj) return { county: headerCityObj.county, city: headerCityObj.name };
+    if (currentUser?.county && currentUser?.city) {
+      return { county: currentUser.county, city: currentUser.city };
+    }
+    const profileCityObj = currentUser?.city ? findCityByNameOrSlug(currentUser.city) : undefined;
+    if (profileCityObj) return { county: profileCityObj.county, city: profileCityObj.name };
+    return { county: 'București', city: 'Sector 1' };
+  };
 
   const initialCityObj = findCityByNameOrSlug(selectedCity);
   const [draft, setDraft] = useState<DraftData>({
@@ -119,54 +133,73 @@ export function PublishWizardClient() {
     currency: 'RON',
     description: '',
     attributes: {},
-    county: initialCityObj?.county || 'Constanța',
-    city: initialCityObj?.name || 'Constanța',
+    county: initialCityObj?.county || currentUser?.county || 'București',
+    city: initialCityObj?.name || currentUser?.city || 'Sector 1',
     customCity: '',
     streetAddress: '',
     approximateOnly: true,
     shipsByCourier: false,
-    phone: '',
+    phone: currentUser?.phone || '',
     whatsappSameAsPhone: true,
     whatsappPhone: '',
     hidePhone: false,
   });
 
+  const hasMeaningfulDraft = (d: Partial<DraftData>) =>
+    Boolean(
+      (d.title && d.title.trim()) ||
+        (d.description && d.description.trim()) ||
+        (d.price && d.price.trim()) ||
+        (d.images && d.images.length > 0) ||
+        (d.attributes && Object.keys(d.attributes).length > 0)
+    );
+
   useEffect(() => {
+    let restored = false;
     let hasSavedLocation = false;
     let hasSavedPhone = false;
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<DraftData>;
-        hasSavedLocation = Boolean(parsed.county && parsed.city);
-        hasSavedPhone = Boolean(parsed.phone);
-        setDraft((prev) => ({ ...prev, ...parsed }));
+        if (hasMeaningfulDraft(parsed)) {
+          restored = true;
+          hasSavedLocation = Boolean(parsed.county && parsed.city);
+          hasSavedPhone = Boolean(parsed.phone);
+          setDraft((prev) => ({ ...prev, ...parsed }));
+        } else {
+          localStorage.removeItem(DRAFT_KEY);
+        }
       }
     } catch {
       // ignore
     } finally {
+      setDraftRestored(restored);
       if (!hasSavedLocation) {
-        const headerCityObj =
-          selectedCity && selectedCity !== 'Toată țara'
-            ? findCityByNameOrSlug(selectedCity)
-            : undefined;
-        const fallbackCityObj =
-          headerCityObj ||
-          (currentUser?.city ? findCityByNameOrSlug(currentUser.city) : undefined);
-        if (fallbackCityObj) {
-          setDraft((prev) => ({
-            ...prev,
-            county: fallbackCityObj.county,
-            city: fallbackCityObj.name,
-          }));
-        }
+        const loc = getDefaultLocation();
+        setDraft((prev) => ({
+          ...prev,
+          county: loc.county,
+          city: loc.city,
+        }));
       }
       if (!hasSavedPhone && currentUser?.phone) {
         setDraft((prev) => ({ ...prev, phone: currentUser.phone }));
       }
       setHydrated(true);
     }
-  }, [currentUser?.city, currentUser?.phone, selectedCity]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!draftRestored && selectedCity && selectedCity !== 'Toată țara') {
+      const matched = findCityByNameOrSlug(selectedCity);
+      if (matched) {
+        setDraft((prev) => ({ ...prev, county: matched.county, city: matched.name }));
+      }
+    }
+  }, [hydrated, draftRestored, selectedCity]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -178,11 +211,55 @@ export function PublishWizardClient() {
   useEffect(() => {
     if (!hydrated || publishedId) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      if (hasMeaningfulDraft(draft)) {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      } else {
+        localStorage.removeItem(DRAFT_KEY);
+      }
     } catch {
       // ignore quota
     }
   }, [draft, hydrated, publishedId]);
+
+  const handleResetDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore
+    }
+    const loc = getDefaultLocation();
+    setDraft({
+      title: '',
+      categorySlug: 'electronice-telefoane',
+      subcategorySlug: 'telefoane',
+      isAccessory: false,
+      images: [],
+      condition: 'ca_nou',
+      sellerType: 'persoana_fizica',
+      price: '',
+      priceType: 'negotiable',
+      salaryFrom: '',
+      salaryTo: '',
+      currency: 'RON',
+      description: '',
+      attributes: {},
+      county: loc.county,
+      city: loc.city,
+      customCity: '',
+      streetAddress: '',
+      approximateOnly: true,
+      shipsByCourier: false,
+      phone: currentUser?.phone || '',
+      whatsappSameAsPhone: true,
+      whatsappPhone: '',
+      hidePhone: false,
+    });
+    setDraftRestored(false);
+    setStep(1);
+    setStepError(null);
+    setPhoneError(null);
+    showToast('Am curățat draftul. Poți începe un anunț nou.');
+  };
 
   const activeCategory = getCategoryBySlug(draft.categorySlug) || CATEGORIES[2];
   const activeSubcategory =
@@ -227,12 +304,6 @@ export function PublishWizardClient() {
     }
     return results.slice(0, 6);
   }, [catSearch]);
-
-  const filteredCounties = useMemo(() => {
-    const q = normalizeRo(countyFilter);
-    if (!q) return ROMANIAN_COUNTIES;
-    return ROMANIAN_COUNTIES.filter((c) => normalizeRo(c).includes(q));
-  }, [countyFilter]);
 
   const citiesInCounty = useMemo(
     () => getCitiesByCounty(draft.county),
@@ -590,6 +661,12 @@ export function PublishWizardClient() {
   };
 
   const renderDynamicField = (field: AttributeField) => {
+    if (field.conditionalOn) {
+      const parentVal = draft.attributes[field.conditionalOn.key];
+      if (!field.conditionalOn.values.includes(String(parentVal || ''))) {
+        return null;
+      }
+    }
     const val = draft.attributes[field.key];
 
     if (field.type === 'chips' && field.options) {
@@ -772,6 +849,24 @@ export function PublishWizardClient() {
           Publicarea este 100% gratuită în toate categoriile.
         </p>
       </div>
+
+      {/* Restored Draft Banner */}
+      {draftRestored && (
+        <div
+          id="draft-restored-banner"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs text-[var(--text)]"
+        >
+          <span className="font-semibold">Am recuperat draftul tău salvat.</span>
+          <button
+            type="button"
+            id="reset-draft-btn"
+            onClick={handleResetDraft}
+            className="rounded-lg bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--primary)] shadow-sm transition hover:bg-[var(--primary)] hover:text-white"
+          >
+            Începe un anunț nou
+          </button>
+        </div>
+      )}
 
       {/* Header & Stepper */}
       <div className="mb-5">
@@ -1268,13 +1363,6 @@ export function PublishWizardClient() {
                 <label htmlFor="pub-county" className="mb-1 block text-xs font-bold text-[var(--text)]">
                   1. Județ *
                 </label>
-                <input
-                  type="text"
-                  value={countyFilter}
-                  onChange={(e) => setCountyFilter(e.target.value)}
-                  placeholder="Filtrează județ (ex. Constanta, Bucuresti, Cluj)..."
-                  className="mb-1.5 min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)]"
-                />
                 <select
                   id="pub-county"
                   value={draft.county}
@@ -1286,11 +1374,10 @@ export function PublishWizardClient() {
                       city: nextCities[0]?.name || nextCounty,
                       customCity: '',
                     });
-                    setCountyFilter('');
                   }}
                   className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--text)]"
                 >
-                  {filteredCounties.map((c) => (
+                  {ROMANIAN_COUNTIES.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -1637,7 +1724,7 @@ export function PublishWizardClient() {
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {packages.map((pkg) => {
                       const isSelected = selectedPromo === pkg.id;
-                      const isRecommended = pkg.id === recommendation.tier;
+                      const isRecommended = pkg.id === recommendation.recommendedPackageId;
                       return (
                         <button
                           key={pkg.id}
