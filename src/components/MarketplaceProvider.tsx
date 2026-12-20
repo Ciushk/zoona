@@ -2,15 +2,52 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import {
+  auth,
+  facebookProvider,
+  googleProvider,
+  isFirebaseConfigured,
+  mapFirebaseAuthError,
+} from '@/lib/firebase';
+import {
+  addFirestoreMessage,
+  createFirestoreConversation,
+  createFirestoreListing,
+  deleteFirestoreListing,
+  fetchFirestoreListings,
+  fetchUserConversations,
+  fetchUserPreferences,
+  fetchUserProfile,
+  saveUserPreferences,
+  updateFirestoreListing,
+  upsertUserProfile,
+} from '@/lib/firestore-service';
+import {
   DEMO_CURRENT_USER_ID,
   SEED_CONVERSATIONS,
   SEED_LISTINGS,
   SEED_MESSAGES,
   SEED_REVIEWS,
+  SEED_TRANSACTIONS,
   SEED_USERS,
 } from '@/lib/seed-data';
 import { getPromotionPackage } from '@/lib/pricing';
+import {
+  computeOverallScore,
+  isTransactionWindowOpen,
+  REVIEW_WINDOW_DAYS,
+} from '@/lib/ratings';
 import type {
+  AppNotification,
   Conversation,
   Currency,
   Listing,
@@ -18,7 +55,9 @@ import type {
   PromotionTier,
   Report,
   Review,
+  ReviewScores,
   SavedSearch,
+  Transaction,
   UserProfile,
 } from '@/lib/types';
 
@@ -34,15 +73,22 @@ interface MarketplaceState {
   // Auth
   currentUser: UserProfile | null;
   loginDemo: (method?: string, customName?: string, customPhone?: string) => UserProfile;
+  loginWithGoogle: () => Promise<UserProfile>;
+  loginWithFacebook: () => Promise<UserProfile>;
+  loginWithEmail: (email: string, password: string) => Promise<UserProfile>;
+  registerWithEmail: (name: string, email: string, password: string) => Promise<UserProfile>;
+  sendPasswordReset: (email: string) => Promise<void>;
   logout: () => void;
   authModalOpen: boolean;
-  openAuthModal: (onSuccess?: () => void) => void;
+  openAuthModal: (onSuccess?: (user: UserProfile) => void) => void;
   closeAuthModal: () => void;
 
   // Data
   listings: Listing[];
   users: UserProfile[];
+  transactions: Transaction[];
   reviews: Review[];
+  notifications: AppNotification[];
   favorites: string[];
   savedSearches: SavedSearch[];
   conversations: Conversation[];
@@ -55,10 +101,23 @@ interface MarketplaceState {
   isFavorite: (listingId: string) => boolean;
   saveSearch: (search: Omit<SavedSearch, 'id' | 'user_id' | 'created_at'>) => void;
   removeSavedSearch: (id: string) => void;
-  addListing: (listing: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'>) => Listing;
+  addListing: (
+    listing: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'>
+  ) => Listing;
   updateListing: (id: string, patch: Partial<Listing>) => void;
   deleteListing: (id: string) => void;
   promoteListing: (listingId: string, tier: Exclude<PromotionTier, 'none'>) => void;
+  markListingAsSold: (listingId: string, buyerId: string | null) => Transaction | null;
+  assignTransactionBuyer: (transactionId: string, buyerId: string) => void;
+  submitReview: (
+    transactionId: string,
+    scores: ReviewScores,
+    comment: string
+  ) => { ok: boolean; error?: string; publishedNow?: boolean };
+  replyToReview: (reviewId: string, replyText: string) => { ok: boolean; error?: string };
+  deleteReview: (reviewId: string) => void;
+  reportReview: (reviewId: string, reason: string, details?: string) => void;
+  markNotificationsRead: () => void;
   sendMessage: (listingId: string, sellerId: string, text: string) => string;
   sendReplyInConversation: (conversationId: string, text: string) => void;
   addReport: (report: Omit<Report, 'id' | 'created_at'>) => void;
@@ -68,7 +127,7 @@ interface MarketplaceState {
 
 const MarketplaceContext = createContext<MarketplaceState | null>(null);
 
-const STORAGE_KEY = 'zoona_state_v1';
+const STORAGE_KEY = 'zoona_state_v2';
 
 interface PersistedSlice {
   currency?: Currency;
@@ -82,6 +141,27 @@ interface PersistedSlice {
   deletedListingIds?: string[];
   conversations?: Conversation[];
   messages?: Message[];
+  transactions?: Transaction[];
+  reviews?: Review[];
+  notifications?: AppNotification[];
+}
+
+function buildProfileFromFirebaseUser(fbUser: FirebaseUser, fallbackCity: string): UserProfile {
+  return {
+    id: fbUser.uid,
+    name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Utilizator Zoona',
+    avatar_url: fbUser.photoURL || null,
+    phone: fbUser.phoneNumber || '',
+    email: fbUser.email || '',
+    phone_verified: Boolean(fbUser.phoneNumber),
+    id_verified: false,
+    avg_response_minutes: 15,
+    rating_avg: 10.0,
+    rating_count: 0,
+    city: fallbackCity || 'Constanța',
+    county: fallbackCity || 'Constanța',
+    created_at: new Date().toISOString(),
+  };
 }
 
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
@@ -92,27 +172,19 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authCallback, setAuthCallback] = useState<(() => void) | null>(null);
+  const [authCallback, setAuthCallback] = useState<((user: UserProfile) => void) | null>(null);
 
+  const [firestoreListings, setFirestoreListings] = useState<Listing[]>([]);
   const [customListings, setCustomListings] = useState<Listing[]>([]);
   const [listingPatches, setListingPatches] = useState<Record<string, Partial<Listing>>>({});
   const [deletedListingIds, setDeletedListingIds] = useState<string[]>([]);
-  const [favorites, setFavorites] = useState<string[]>(['lst-101']);
-  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([
-    {
-      id: 'ss-1',
-      user_id: DEMO_CURRENT_USER_ID,
-      label: 'iPhone 14 în Constanța (+25 km)',
-      query: 'iphone 14',
-      category_slug: 'electronice-telefoane',
-      city: 'Constanța',
-      radius_km: 25,
-      filters: { productScope: 'main' },
-      created_at: new Date().toISOString(),
-    },
-  ]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>(SEED_CONVERSATIONS);
   const [messages, setMessages] = useState<Message[]>(SEED_MESSAGES);
+  const [transactions, setTransactions] = useState<Transaction[]>(SEED_TRANSACTIONS);
+  const [reviews, setReviews] = useState<Review[]>(SEED_REVIEWS);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -135,7 +207,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           document.documentElement.classList.toggle('dark', parsed.theme === 'dark');
           document.documentElement.setAttribute('data-theme', parsed.theme);
         }
-        if (parsed.isLoggedIn) {
+        if (!isFirebaseConfigured && parsed.isLoggedIn) {
           const demo = SEED_USERS.find((u) => u.id === DEMO_CURRENT_USER_ID) || null;
           setCurrentUser(demo);
         }
@@ -146,6 +218,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         if (Array.isArray(parsed.deletedListingIds)) setDeletedListingIds(parsed.deletedListingIds);
         if (Array.isArray(parsed.conversations)) setConversations(parsed.conversations);
         if (Array.isArray(parsed.messages)) setMessages(parsed.messages);
+        if (Array.isArray(parsed.transactions)) setTransactions(parsed.transactions);
+        if (Array.isArray(parsed.reviews)) setReviews(parsed.reviews);
+        if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
       }
     } catch {
       // Ignore storage errors
@@ -154,7 +229,53 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
   }, []);
 
-  // Persist changes
+  // Load Firestore listings & subscribe to Firebase Auth state
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+
+    fetchFirestoreListings()
+      .then((items) => {
+        if (items.length > 0) setFirestoreListings(items);
+      })
+      .catch(() => {
+        // Ignore if Firestore rules/network unavailable
+      });
+
+    if (!auth) return;
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setCurrentUser(null);
+        return;
+      }
+      try {
+        let profile = await fetchUserProfile(fbUser.uid);
+        if (!profile) {
+          profile = buildProfileFromFirebaseUser(fbUser, selectedCity);
+          await upsertUserProfile(profile);
+        }
+        setCurrentUser(profile);
+
+        const prefs = await fetchUserPreferences(fbUser.uid);
+        if (prefs) {
+          setFavorites(prefs.favorites);
+          setSavedSearches(prefs.savedSearches);
+        }
+
+        const convData = await fetchUserConversations(fbUser.uid);
+        if (convData.conversations.length > 0) {
+          setConversations(convData.conversations);
+          setMessages(convData.messages);
+        }
+      } catch {
+        setCurrentUser(buildProfileFromFirebaseUser(fbUser, selectedCity));
+      }
+    });
+
+    return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist changes to localStorage
   useEffect(() => {
     if (!ready) return;
     try {
@@ -170,6 +291,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         deletedListingIds,
         conversations,
         messages,
+        transactions,
+        reviews,
+        notifications,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -188,17 +312,26 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     deletedListingIds,
     conversations,
     messages,
+    transactions,
+    reviews,
+    notifications,
   ]);
 
-  const setCurrency = useCallback((c: Currency) => {
-    setCurrencyState(c);
-    showToast(`Afișare prețuri în ${c === 'RON' ? 'lei (RON)' : 'euro (€)'}`);
-  }, [showToast]);
+  const setCurrency = useCallback(
+    (c: Currency) => {
+      setCurrencyState(c);
+      showToast(`Afișare prețuri în ${c === 'RON' ? 'lei (RON)' : 'euro (€)'}`);
+    },
+    [showToast]
+  );
 
-  const setSelectedCity = useCallback((city: string) => {
-    setSelectedCityState(city);
-    showToast(`Zona selectată: ${city}`);
-  }, [showToast]);
+  const setSelectedCity = useCallback(
+    (city: string) => {
+      setSelectedCityState(city);
+      showToast(`Zona selectată: ${city}`);
+    },
+    [showToast]
+  );
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -209,7 +342,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     });
   }, []);
 
-  const openAuthModal = useCallback((onSuccess?: () => void) => {
+  const openAuthModal = useCallback((onSuccess?: (user: UserProfile) => void) => {
     setAuthCallback(() => onSuccess || null);
     setAuthModalOpen(true);
   }, []);
@@ -219,6 +352,20 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     setAuthCallback(null);
   }, []);
 
+  const finishAuthSuccess = useCallback(
+    (user: UserProfile) => {
+      setCurrentUser(user);
+      setAuthModalOpen(false);
+      showToast(`Bine ai venit, ${user.name}!`);
+      if (authCallback) {
+        const cb = authCallback;
+        setAuthCallback(null);
+        setTimeout(() => cb(user), 50);
+      }
+    },
+    [authCallback, showToast]
+  );
+
   const loginDemo = useCallback(
     (_method?: string, customName?: string, customPhone?: string) => {
       const base = SEED_USERS.find((u) => u.id === DEMO_CURRENT_USER_ID)!;
@@ -227,33 +374,117 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         name: customName?.trim() || base.name,
         phone: customPhone?.trim() || base.phone,
       };
-      setCurrentUser(user);
-      setAuthModalOpen(false);
-      showToast(`Bine ai venit, ${user.name}!`);
-      if (authCallback) {
-        const cb = authCallback;
-        setAuthCallback(null);
-        setTimeout(() => cb(), 50);
-      }
+      finishAuthSuccess(user);
       return user;
     },
-    [authCallback, showToast]
+    [finishAuthSuccess]
   );
 
+  const syncFirebaseUser = useCallback(
+    async (fbUser: FirebaseUser, explicitName?: string): Promise<UserProfile> => {
+      let profile = await fetchUserProfile(fbUser.uid).catch(() => null);
+      if (!profile) {
+        profile = buildProfileFromFirebaseUser(fbUser, selectedCity);
+        if (explicitName) profile.name = explicitName;
+        await upsertUserProfile(profile).catch(() => {});
+      }
+      finishAuthSuccess(profile);
+      return profile;
+    },
+    [finishAuthSuccess, selectedCity]
+  );
+
+  const loginWithGoogle = useCallback(async (): Promise<UserProfile> => {
+    if (!isFirebaseConfigured || !auth) {
+      return loginDemo('google');
+    }
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      return await syncFirebaseUser(cred.user);
+    } catch (err) {
+      throw new Error(mapFirebaseAuthError(err));
+    }
+  }, [loginDemo, syncFirebaseUser]);
+
+  const loginWithFacebook = useCallback(async (): Promise<UserProfile> => {
+    if (!isFirebaseConfigured || !auth) {
+      return loginDemo('facebook');
+    }
+    try {
+      const cred = await signInWithPopup(auth, facebookProvider);
+      return await syncFirebaseUser(cred.user);
+    } catch (err) {
+      throw new Error(mapFirebaseAuthError(err));
+    }
+  }, [loginDemo, syncFirebaseUser]);
+
+  const loginWithEmail = useCallback(
+    async (email: string, password: string): Promise<UserProfile> => {
+      if (!isFirebaseConfigured || !auth) {
+        return loginDemo('email', email.split('@')[0]);
+      }
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        return await syncFirebaseUser(cred.user);
+      } catch (err) {
+        throw new Error(mapFirebaseAuthError(err));
+      }
+    },
+    [loginDemo, syncFirebaseUser]
+  );
+
+  const registerWithEmail = useCallback(
+    async (name: string, email: string, password: string): Promise<UserProfile> => {
+      if (!isFirebaseConfigured || !auth) {
+        return loginDemo('email', name || email.split('@')[0]);
+      }
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        if (name.trim()) {
+          await updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
+        }
+        return await syncFirebaseUser(cred.user, name.trim() || undefined);
+      } catch (err) {
+        throw new Error(mapFirebaseAuthError(err));
+      }
+    },
+    [loginDemo, syncFirebaseUser]
+  );
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<void> => {
+    if (!isFirebaseConfigured || !auth) return;
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (err) {
+      throw new Error(mapFirebaseAuthError(err));
+    }
+  }, []);
+
   const logout = useCallback(() => {
+    if (isFirebaseConfigured && auth) {
+      signOut(auth).catch(() => {});
+    }
     setCurrentUser(null);
     showToast('Te-ai deconectat din contul Zoona.');
   }, [showToast]);
 
-  // Combined listings
-  const listings: Listing[] = [...customListings, ...SEED_LISTINGS]
+  // Combined listings: Firestore > customListings > SEED_LISTINGS (deduplicated by id)
+  const listingsMap = new Map<string, Listing>();
+  for (const item of SEED_LISTINGS) listingsMap.set(item.id, item);
+  for (const item of customListings) listingsMap.set(item.id, item);
+  for (const item of firestoreListings) listingsMap.set(item.id, item);
+
+  const listings: Listing[] = Array.from(listingsMap.values())
     .filter((l) => !deletedListingIds.includes(l.id))
     .map((l) => (listingPatches[l.id] ? { ...l, ...listingPatches[l.id] } : l));
 
-  const getUserById = useCallback((id: string) => {
-    if (currentUser && currentUser.id === id) return currentUser;
-    return SEED_USERS.find((u) => u.id === id);
-  }, [currentUser]);
+  const getUserById = useCallback(
+    (id: string) => {
+      if (currentUser && currentUser.id === id) return currentUser;
+      return SEED_USERS.find((u) => u.id === id);
+    },
+    [currentUser]
+  );
 
   const getListingById = useCallback(
     (id: string) => listings.find((l) => l.id === id),
@@ -265,15 +496,21 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const toggleFavorite = useCallback(
     (listingId: string) => {
       setFavorites((prev) => {
-        if (prev.includes(listingId)) {
-          showToast('Anunțul a fost scos de la favorite.');
-          return prev.filter((id) => id !== listingId);
+        const next = prev.includes(listingId)
+          ? prev.filter((id) => id !== listingId)
+          : [listingId, ...prev];
+        showToast(
+          prev.includes(listingId)
+            ? 'Anunțul a fost scos de la favorite.'
+            : 'Anunțul a fost adăugat la favorite.'
+        );
+        if (isFirebaseConfigured && currentUser) {
+          saveUserPreferences(currentUser.id, next, savedSearches).catch(() => {});
         }
-        showToast('Anunțul a fost adăugat la favorite.');
-        return [listingId, ...prev];
+        return next;
       });
     },
-    [showToast]
+    [currentUser, savedSearches, showToast]
   );
 
   const saveSearch = useCallback(
@@ -284,18 +521,30 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         user_id: currentUser?.id || 'guest',
         created_at: new Date().toISOString(),
       };
-      setSavedSearches((prev) => [entry, ...prev]);
+      setSavedSearches((prev) => {
+        const next = [entry, ...prev];
+        if (isFirebaseConfigured && currentUser) {
+          saveUserPreferences(currentUser.id, favorites, next).catch(() => {});
+        }
+        return next;
+      });
       showToast('Căutarea a fost salvată în Favorite.');
     },
-    [currentUser, showToast]
+    [currentUser, favorites, showToast]
   );
 
   const removeSavedSearch = useCallback(
     (id: string) => {
-      setSavedSearches((prev) => prev.filter((s) => s.id !== id));
+      setSavedSearches((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        if (isFirebaseConfigured && currentUser) {
+          saveUserPreferences(currentUser.id, favorites, next).catch(() => {});
+        }
+        return next;
+      });
       showToast('Căutarea salvată a fost ștearsă.');
     },
-    [showToast]
+    [currentUser, favorites, showToast]
   );
 
   const addListing = useCallback(
@@ -313,6 +562,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         updated_at: now,
       };
       setCustomListings((prev) => [created, ...prev]);
+      if (isFirebaseConfigured) {
+        createFirestoreListing(created).catch(() => {});
+      }
       return created;
     },
     []
@@ -320,14 +572,17 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   const updateListing = useCallback(
     (id: string, patch: Partial<Listing>) => {
+      const updatedPatch = { ...patch, updated_at: new Date().toISOString() };
       setListingPatches((prev) => ({
         ...prev,
         [id]: {
           ...prev[id],
-          ...patch,
-          updated_at: new Date().toISOString(),
+          ...updatedPatch,
         },
       }));
+      if (isFirebaseConfigured) {
+        updateFirestoreListing(id, updatedPatch).catch(() => {});
+      }
       showToast('Modificările au fost salvate.');
     },
     [showToast]
@@ -336,6 +591,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const deleteListing = useCallback(
     (id: string) => {
       setDeletedListingIds((prev) => [...prev, id]);
+      if (isFirebaseConfigured) {
+        deleteFirestoreListing(id).catch(() => {});
+      }
       showToast('Anunțul a fost șters.');
     },
     [showToast]
@@ -347,16 +605,22 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       if (!pkg) return;
       const now = new Date();
       const until = new Date(now.getTime() + pkg.durationDays * 86400 * 1000).toISOString();
+      const patch: Partial<Listing> = {
+        promotion_tier: tier,
+        promoted_until: tier === 'bump' ? null : until,
+        bumped_at: now.toISOString(),
+        updated_at: now.toISOString(),
+      };
       setListingPatches((prev) => ({
         ...prev,
         [listingId]: {
           ...prev[listingId],
-          promotion_tier: tier,
-          promoted_until: tier === 'bump' ? null : until,
-          bumped_at: now.toISOString(),
-          updated_at: now.toISOString(),
+          ...patch,
         },
       }));
+      if (isFirebaseConfigured) {
+        updateFirestoreListing(listingId, patch).catch(() => {});
+      }
       showToast(`Promovare activată: ${pkg.name}!`);
     },
     [showToast]
@@ -371,6 +635,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       const convId = existing?.id || `conv-${Date.now()}`;
       const now = new Date().toISOString();
 
+      const newMsg: Message = {
+        id: `msg-${Date.now()}`,
+        conversation_id: convId,
+        sender_id: senderId,
+        text: text.trim(),
+        created_at: now,
+        read: true,
+      };
+
       if (!existing) {
         const newConv: Conversation = {
           id: convId,
@@ -381,20 +654,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           unread_count: 0,
         };
         setConversations((prev) => [newConv, ...prev]);
+        if (isFirebaseConfigured && currentUser) {
+          createFirestoreConversation(newConv, newMsg).catch(() => {});
+        }
       } else {
         setConversations((prev) =>
           prev.map((c) => (c.id === convId ? { ...c, last_message_at: now } : c))
         );
+        if (isFirebaseConfigured && currentUser) {
+          addFirestoreMessage(convId, newMsg).catch(() => {});
+        }
       }
 
-      const newMsg: Message = {
-        id: `msg-${Date.now()}`,
-        conversation_id: convId,
-        sender_id: senderId,
-        text: text.trim(),
-        created_at: now,
-        read: true,
-      };
       setMessages((prev) => [...prev, newMsg]);
       showToast('Mesaj trimis vânzătorului!');
       return convId;
@@ -417,14 +688,338 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       setMessages((prev) => [...prev, newMsg]);
       setConversations((prev) =>
         prev.map((c) =>
-          c.id === conversationId
-            ? { ...c, last_message_at: now, unread_count: 0 }
-            : c
+          c.id === conversationId ? { ...c, last_message_at: now, unread_count: 0 } : c
         )
       );
+      if (isFirebaseConfigured && currentUser) {
+        addFirestoreMessage(conversationId, newMsg).catch(() => {});
+      }
     },
     [currentUser]
   );
+
+  const markListingAsSold = useCallback(
+    (listingId: string, buyerId: string | null): Transaction | null => {
+      const listing = listings.find((l) => l.id === listingId);
+      if (!listing) return null;
+      const now = new Date();
+      const windowEnd = new Date(
+        now.getTime() + REVIEW_WINDOW_DAYS * 86400 * 1000
+      ).toISOString();
+
+      const updatedPatch: Partial<Listing> = {
+        status: 'sold',
+        updated_at: now.toISOString(),
+      };
+      setListingPatches((prev) => ({
+        ...prev,
+        [listingId]: { ...prev[listingId], ...updatedPatch },
+      }));
+      if (isFirebaseConfigured) {
+        updateFirestoreListing(listingId, updatedPatch).catch(() => {});
+      }
+
+      const tx: Transaction = {
+        id: `tx-${Date.now()}`,
+        listing_id: listingId,
+        listing_title: listing.title,
+        seller_id: listing.user_id,
+        buyer_id: buyerId,
+        marked_sold_at: now.toISOString(),
+        review_window_ends_at: windowEnd,
+        status: 'completed',
+      };
+      setTransactions((prev) => [tx, ...prev]);
+
+      if (buyerId) {
+        const buyerUser = SEED_USERS.find((u) => u.id === buyerId);
+        const sellerUser =
+          (currentUser && currentUser.id === listing.user_id ? currentUser : null) ||
+          SEED_USERS.find((u) => u.id === listing.user_id);
+
+        // Send automatic invitation in chat conversation if one exists
+        const conv = conversations.find(
+          (c) =>
+            c.listing_id === listingId &&
+            c.buyer_id === buyerId &&
+            c.seller_id === listing.user_id
+        );
+        if (conv) {
+          const inviteMsg: Message = {
+            id: `msg-invite-${Date.now()}`,
+            conversation_id: conv.id,
+            sender_id: listing.user_id,
+            text: `Anunțul „${listing.title}” a fost marcat ca vândut! Acum vă puteți evalua reciproc în termen de 21 de zile din Contul meu → Evaluările mele.`,
+            created_at: now.toISOString(),
+            read: false,
+          };
+          setMessages((prev) => [...prev, inviteMsg]);
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === conv.id ? { ...c, last_message_at: now.toISOString() } : c
+            )
+          );
+        }
+
+        // Create review invite notifications for both seller and buyer
+        const sellerNotif: AppNotification = {
+          id: `notif-s-${Date.now()}`,
+          user_id: listing.user_id,
+          type: 'review_invite',
+          transaction_id: tx.id,
+          listing_id: listingId,
+          title: 'Evaluează cumpărătorul',
+          body: `Ai marcat „${listing.title}” ca vândut către ${buyerUser?.name || 'cumpărător'}. Lasă o evaluare în 21 de zile.`,
+          href: '/cont/evaluari',
+          read: false,
+          created_at: now.toISOString(),
+        };
+        const buyerNotif: AppNotification = {
+          id: `notif-b-${Date.now() + 1}`,
+          user_id: buyerId,
+          type: 'review_invite',
+          transaction_id: tx.id,
+          listing_id: listingId,
+          title: 'Evaluează vânzătorul',
+          body: `${sellerUser?.name || 'Vânzătorul'} a marcat „${listing.title}” ca vândut către tine. Lasă o evaluare în 21 de zile.`,
+          href: '/cont/evaluari',
+          read: false,
+          created_at: now.toISOString(),
+        };
+        setNotifications((prev) => [sellerNotif, buyerNotif, ...prev]);
+        showToast('Anunț marcat ca vândut! Invitația de evaluare a fost trimisă.');
+      } else {
+        showToast('Anunț marcat ca vândut. Poți alege cumpărătorul mai târziu din Evaluările mele.');
+      }
+
+      return tx;
+    },
+    [conversations, currentUser, listings, showToast]
+  );
+
+  const assignTransactionBuyer = useCallback(
+    (transactionId: string, buyerId: string) => {
+      const tx = transactions.find((t) => t.id === transactionId);
+      if (!tx) return;
+      const now = new Date();
+      const windowEnd = new Date(
+        now.getTime() + REVIEW_WINDOW_DAYS * 86400 * 1000
+      ).toISOString();
+
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === transactionId
+            ? { ...t, buyer_id: buyerId, review_window_ends_at: windowEnd }
+            : t
+        )
+      );
+
+      const buyerUser = SEED_USERS.find((u) => u.id === buyerId);
+      const listingTitle = tx.listing_title || listings.find((l) => l.id === tx.listing_id)?.title || 'Anunț Zoona';
+
+      const conv = conversations.find(
+        (c) => c.listing_id === tx.listing_id && c.buyer_id === buyerId && c.seller_id === tx.seller_id
+      );
+      if (conv) {
+        const inviteMsg: Message = {
+          id: `msg-invite-${Date.now()}`,
+          conversation_id: conv.id,
+          sender_id: tx.seller_id,
+          text: `Anunțul „${listingTitle}” a fost marcat ca vândut! Acum vă puteți evalua reciproc în termen de 21 de zile din Contul meu → Evaluările mele.`,
+          created_at: now.toISOString(),
+          read: false,
+        };
+        setMessages((prev) => [...prev, inviteMsg]);
+      }
+
+      const sellerNotif: AppNotification = {
+        id: `notif-s-${Date.now()}`,
+        user_id: tx.seller_id,
+        type: 'review_invite',
+        transaction_id: tx.id,
+        listing_id: tx.listing_id,
+        title: 'Evaluează cumpărătorul',
+        body: `Ai selectat cumpărătorul (${buyerUser?.name || 'cumpărător'}) pentru „${listingTitle}”.`,
+        href: '/cont/evaluari',
+        read: false,
+        created_at: now.toISOString(),
+      };
+      const buyerNotif: AppNotification = {
+        id: `notif-b-${Date.now() + 1}`,
+        user_id: buyerId,
+        type: 'review_invite',
+        transaction_id: tx.id,
+        listing_id: tx.listing_id,
+        title: 'Evaluează vânzătorul',
+        body: `Poți evalua tranzacția pentru „${listingTitle}” în termen de 21 de zile.`,
+        href: '/cont/evaluari',
+        read: false,
+        created_at: now.toISOString(),
+      };
+      setNotifications((prev) => [sellerNotif, buyerNotif, ...prev]);
+      showToast('Cumpărătorul a fost asociat! Evaluarea este acum deblocată.');
+    },
+    [conversations, listings, showToast, transactions]
+  );
+
+  const submitReview = useCallback(
+    (
+      transactionId: string,
+      scores: ReviewScores,
+      comment: string
+    ): { ok: boolean; error?: string; publishedNow?: boolean } => {
+      if (!currentUser) {
+        return { ok: false, error: 'Trebuie să fii autentificat.' };
+      }
+      const tx = transactions.find((t) => t.id === transactionId);
+      if (!tx || !tx.buyer_id) {
+        return { ok: false, error: 'Tranzacția nu este validă.' };
+      }
+      if (tx.seller_id !== currentUser.id && tx.buyer_id !== currentUser.id) {
+        return { ok: false, error: 'Nu ești participant la această tranzacție.' };
+      }
+      if (!isTransactionWindowOpen(tx)) {
+        return { ok: false, error: 'Fereastra de 21 de zile pentru evaluare a expirat.' };
+      }
+
+      // Enforce UNIQUE(transaction_id, reviewer_id) — even if previously deleted
+      const alreadySubmitted = reviews.some(
+        (r) => r.transaction_id === transactionId && r.reviewer_id === currentUser.id
+      );
+      if (alreadySubmitted) {
+        return {
+          ok: false,
+          error: 'Ai trimis deja o evaluare pentru această tranzacție.',
+        };
+      }
+
+      const reviewerRole = currentUser.id === tx.buyer_id ? 'buyer' : 'seller';
+      const revieweeId = reviewerRole === 'buyer' ? tx.seller_id : tx.buyer_id;
+      const overallScore = computeOverallScore(scores, reviewerRole);
+      const cleanComment = comment.trim().slice(0, 400);
+
+      const counterpart = reviews.find(
+        (r) =>
+          r.transaction_id === transactionId &&
+          r.reviewer_id !== currentUser.id &&
+          !r.deleted_by_author_at
+      );
+      const publishedNow = Boolean(counterpart);
+
+      const listingTitle =
+        tx.listing_title ||
+        listings.find((l) => l.id === tx.listing_id)?.title ||
+        'Anunț Zoona';
+
+      const newReview: Review = {
+        id: `rev-${Date.now()}`,
+        transaction_id: transactionId,
+        listing_id: tx.listing_id,
+        listing_title: listingTitle,
+        reviewer_id: currentUser.id,
+        reviewer_name: currentUser.name,
+        reviewee_id: revieweeId,
+        reviewer_role: reviewerRole,
+        scores,
+        overall_score: overallScore,
+        comment: cleanComment,
+        reply_text: null,
+        reply_at: null,
+        is_published: publishedNow,
+        deleted_by_author_at: null,
+        created_at: new Date().toISOString(),
+      };
+
+      setReviews((prev) => {
+        const updated = publishedNow
+          ? prev.map((r) =>
+              r.transaction_id === transactionId && !r.deleted_by_author_at
+                ? { ...r, is_published: true }
+                : r
+            )
+          : prev;
+        return [newReview, ...updated];
+      });
+
+      if (publishedNow) {
+        const pubNotif: AppNotification = {
+          id: `notif-pub-${Date.now()}`,
+          user_id: revieweeId,
+          type: 'review_published',
+          transaction_id: tx.id,
+          listing_id: tx.listing_id,
+          title: 'Evaluări publicate',
+          body: `Ambele evaluări pentru „${listingTitle}” au fost publicate pe profil.`,
+          href: '/cont/evaluari',
+          read: false,
+          created_at: new Date().toISOString(),
+        };
+        setNotifications((prev) => [pubNotif, ...prev]);
+        showToast('Evaluarea a fost publicată! Ambele părți au evaluat tranzacția.');
+      } else {
+        showToast('Evaluarea a fost trimisă! Devine vizibilă când evaluează și cealaltă parte.');
+      }
+
+      return { ok: true, publishedNow };
+    },
+    [currentUser, listings, reviews, showToast, transactions]
+  );
+
+  const replyToReview = useCallback(
+    (reviewId: string, replyText: string): { ok: boolean; error?: string } => {
+      if (!currentUser) return { ok: false, error: 'Trebuie să fii autentificat.' };
+      const target = reviews.find((r) => r.id === reviewId);
+      if (!target) return { ok: false, error: 'Evaluarea nu a fost găsită.' };
+      if (target.reviewee_id !== currentUser.id) {
+        return { ok: false, error: 'Poți răspunde doar la evaluările primite.' };
+      }
+      if (target.reply_text) {
+        return { ok: false, error: 'Ai postat deja un răspuns public la această evaluare.' };
+      }
+      const trimmed = replyText.trim().slice(0, 400);
+      if (!trimmed) return { ok: false, error: 'Scrie un mesaj înainte de trimitere.' };
+
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === reviewId
+            ? { ...r, reply_text: trimmed, reply_at: new Date().toISOString() }
+            : r
+        )
+      );
+      showToast('Răspunsul tău public a fost adăugat.');
+      return { ok: true };
+    },
+    [currentUser, reviews, showToast]
+  );
+
+  const deleteReview = useCallback(
+    (reviewId: string) => {
+      if (!currentUser) return;
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === reviewId && r.reviewer_id === currentUser.id
+            ? { ...r, deleted_by_author_at: new Date().toISOString(), is_published: false }
+            : r
+        )
+      );
+      showToast('Evaluarea a fost ștearsă definitiv.');
+    },
+    [currentUser, showToast]
+  );
+
+  const reportReview = useCallback(
+    (_reviewId: string, _reason: string, _details?: string) => {
+      showToast('Raportarea evaluării a fost înregistrată. Echipa Zoona o va verifica.');
+    },
+    [showToast]
+  );
+
+  const markNotificationsRead = useCallback(() => {
+    if (!currentUser) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.user_id === currentUser.id ? { ...n, read: true } : n))
+    );
+  }, [currentUser]);
 
   const addReport = useCallback(
     (_report: Omit<Report, 'id' | 'created_at'>) => {
@@ -445,13 +1040,20 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         toggleTheme,
         currentUser,
         loginDemo,
+        loginWithGoogle,
+        loginWithFacebook,
+        loginWithEmail,
+        registerWithEmail,
+        sendPasswordReset,
         logout,
         authModalOpen,
         openAuthModal,
         closeAuthModal,
         listings,
         users: SEED_USERS,
-        reviews: SEED_REVIEWS,
+        transactions,
+        reviews,
+        notifications,
         favorites,
         savedSearches,
         conversations,
@@ -466,6 +1068,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         updateListing,
         deleteListing,
         promoteListing,
+        markListingAsSold,
+        assignTransactionBuyer,
+        submitReview,
+        replyToReview,
+        deleteReview,
+        reportReview,
+        markNotificationsRead,
         sendMessage,
         sendReplyInConversation,
         addReport,

@@ -1,0 +1,137 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { db } from './firebase';
+import type { Conversation, Listing, Message, SavedSearch, UserProfile } from './types';
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+}
+
+export async function fetchUserProfile(uid: string): Promise<UserProfile | null> {
+  if (!db) return null;
+  const snap = await getDoc(doc(db, 'users', uid));
+  return snap.exists() ? (snap.data() as UserProfile) : null;
+}
+
+export async function upsertUserProfile(profile: UserProfile): Promise<void> {
+  if (!db) return;
+  await setDoc(doc(db, 'users', profile.id), stripUndefined(profile as unknown as Record<string, unknown>), {
+    merge: true,
+  });
+}
+
+export async function fetchFirestoreListings(): Promise<Listing[]> {
+  if (!db) return [];
+  const q = query(collection(db, 'listings'), orderBy('created_at', 'desc'));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => d.data() as Listing);
+}
+
+export async function createFirestoreListing(listing: Listing): Promise<void> {
+  if (!db) return;
+  await setDoc(doc(db, 'listings', listing.id), stripUndefined(listing as unknown as Record<string, unknown>));
+}
+
+export async function updateFirestoreListing(id: string, patch: Partial<Listing>): Promise<void> {
+  if (!db) return;
+  await updateDoc(doc(db, 'listings', id), stripUndefined(patch as unknown as Record<string, unknown>));
+}
+
+export async function deleteFirestoreListing(id: string): Promise<void> {
+  if (!db) return;
+  await deleteDoc(doc(db, 'listings', id));
+}
+
+export async function fetchUserPreferences(
+  uid: string
+): Promise<{ favorites: string[]; savedSearches: SavedSearch[] } | null> {
+  if (!db) return null;
+  const snap = await getDoc(doc(db, 'user_preferences', uid));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    favorites: Array.isArray(data.favorites) ? data.favorites : [],
+    savedSearches: Array.isArray(data.savedSearches) ? data.savedSearches : [],
+  };
+}
+
+export async function saveUserPreferences(
+  uid: string,
+  favorites: string[],
+  savedSearches: SavedSearch[]
+): Promise<void> {
+  if (!db) return;
+  await setDoc(
+    doc(db, 'user_preferences', uid),
+    {
+      favorites,
+      savedSearches,
+      updated_at: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+export async function fetchUserConversations(
+  uid: string
+): Promise<{ conversations: Conversation[]; messages: Message[] }> {
+  if (!db) return { conversations: [], messages: [] };
+
+  const buyerSnap = await getDocs(
+    query(collection(db, 'conversations'), where('buyer_id', '==', uid))
+  );
+  const sellerSnap = await getDocs(
+    query(collection(db, 'conversations'), where('seller_id', '==', uid))
+  );
+
+  const convMap = new Map<string, Conversation>();
+  for (const d of [...buyerSnap.docs, ...sellerSnap.docs]) {
+    convMap.set(d.id, d.data() as Conversation);
+  }
+
+  const conversations = Array.from(convMap.values());
+  const messages: Message[] = [];
+
+  for (const conv of conversations) {
+    const msgsSnap = await getDocs(
+      query(collection(db, 'conversations', conv.id, 'messages'), orderBy('created_at', 'asc'))
+    );
+    msgsSnap.forEach((m) => messages.push(m.data() as Message));
+  }
+
+  return { conversations, messages };
+}
+
+export async function createFirestoreConversation(
+  conv: Conversation,
+  firstMessage: Message
+): Promise<void> {
+  if (!db) return;
+  await setDoc(doc(db, 'conversations', conv.id), stripUndefined(conv as unknown as Record<string, unknown>));
+  await setDoc(
+    doc(db, 'conversations', conv.id, 'messages', firstMessage.id),
+    stripUndefined(firstMessage as unknown as Record<string, unknown>)
+  );
+}
+
+export async function addFirestoreMessage(convId: string, msg: Message): Promise<void> {
+  if (!db) return;
+  await setDoc(
+    doc(db, 'conversations', convId, 'messages', msg.id),
+    stripUndefined(msg as unknown as Record<string, unknown>)
+  );
+  await updateDoc(doc(db, 'conversations', convId), {
+    last_message_at: msg.created_at,
+    unread_count: 0,
+  });
+}

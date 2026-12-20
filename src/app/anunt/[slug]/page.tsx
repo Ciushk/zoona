@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getCategoryById } from '@/lib/categories';
 import { SEED_LISTINGS } from '@/lib/seed-data';
 import { ListingDetailClient } from '@/components/ListingDetailClient';
@@ -17,7 +18,7 @@ export async function generateMetadata({
   const id = extractListingId(slug);
   const listing = SEED_LISTINGS.find((l) => l.id === id);
   if (!listing) {
-    return { title: 'Detalii anunț' };
+    return { title: 'Anunț negăsit' };
   }
   return {
     title: `${listing.title} — ${listing.city}`,
@@ -38,7 +39,10 @@ export default async function ListingDetailPage({
   const { slug } = await params;
   const id = extractListingId(slug);
   const listing = SEED_LISTINGS.find((l) => l.id === id);
-  const category = listing ? getCategoryById(listing.category_id) : undefined;
+  if (!listing) {
+    notFound();
+  }
+  const category = getCategoryById(listing.category_id);
 
   // Schema.org JSON-LD (Product, Offer, BreadcrumbList)
   const jsonLd = listing

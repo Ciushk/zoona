@@ -36,6 +36,7 @@ import {
   slugifyRo,
 } from '@/lib/diacritics';
 import { isListingPromoted } from '@/lib/search';
+import { computeUserRatingStats, formatScore10 } from '@/lib/ratings';
 import { useMarketplace } from './MarketplaceProvider';
 import { ListingCard } from './ListingCard';
 
@@ -47,6 +48,8 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     getListingById,
     getUserById,
     listings,
+    reviews,
+    transactions,
     isFavorite,
     toggleFavorite,
     sendMessage,
@@ -284,7 +287,11 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                       idx === activeImageIdx ? 'border-[var(--primary)]' : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <img src={img.url} alt="" className="h-full w-full object-cover" />
+                    <img
+                      src={img.url}
+                      alt={img.alt || `${listing.title} — imagine ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
                   </button>
                 ))}
               </div>
@@ -497,10 +504,19 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                     </p>
                     <div className="mt-1 flex items-center gap-1 text-xs">
                       <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                      <span className="font-bold text-[var(--text)]">{seller.rating_avg.toFixed(1)}</span>
-                      <span className="text-[var(--text-subtle)]">
-                        ({seller.rating_count} recenzii)
-                      </span>
+                      {(() => {
+                        const stats = computeUserRatingStats(seller, reviews, transactions);
+                        return (
+                          <>
+                            <span className="font-bold text-[var(--text)]">
+                              {formatScore10(stats.avg)} / 10
+                            </span>
+                            <span className="text-[var(--text-subtle)]">
+                              · {stats.count} {stats.count === 1 ? 'evaluare' : 'evaluări'}
+                            </span>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>

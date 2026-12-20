@@ -127,14 +127,56 @@ export interface Message {
   read: boolean;
 }
 
+export type RatingStepValue = 2.5 | 5 | 7.5 | 10;
+export type ReviewerRole = 'buyer' | 'seller';
+export type TransactionStatus = 'completed' | 'cancelled';
+
+export interface Transaction {
+  id: string;
+  listing_id: string;
+  listing_title?: string;
+  seller_id: string;
+  buyer_id: string | null;
+  marked_sold_at: string;
+  review_window_ends_at: string;
+  status: TransactionStatus;
+}
+
+export interface ReviewScores {
+  communication: RatingStepValue;
+  reliability: RatingStepValue;
+  item_as_described?: RatingStepValue;
+}
+
 export interface Review {
   id: string;
-  seller_id: string;
-  author_id: string;
-  author_name: string;
-  rating: number;
-  comment: string;
+  transaction_id: string;
+  listing_id: string;
   listing_title?: string;
+  reviewer_id: string;
+  reviewer_name?: string;
+  reviewee_id: string;
+  reviewer_role: ReviewerRole;
+  scores: ReviewScores;
+  overall_score: number;
+  comment: string;
+  reply_text?: string | null;
+  reply_at?: string | null;
+  is_published: boolean;
+  deleted_by_author_at?: string | null;
+  created_at: string;
+}
+
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  type: 'review_invite' | 'review_published';
+  transaction_id: string;
+  listing_id: string;
+  title: string;
+  body: string;
+  href: string;
+  read: boolean;
   created_at: string;
 }
 

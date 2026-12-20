@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Bookmark,
   ChevronRight,
@@ -34,6 +34,7 @@ export function SearchCatalogClient({
   initialCitySlug,
 }: SearchCatalogClientProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { listings, currency, saveSearch } = useMarketplace();
 
@@ -49,44 +50,102 @@ export function SearchCatalogClient({
   );
   const [minPrice, setMinPrice] = useState(searchParams.get('min') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('max') || '');
-  const [condition, setCondition] = useState<ListingCondition | ''>('');
-  const [sellerType, setSellerType] = useState<SellerType | ''>('');
-  const [productScope, setProductScope] = useState<'all' | 'main' | 'accessory'>('all');
-  const [shipsByCourier, setShipsByCourier] = useState(false);
-  const [withPhotosOnly, setWithPhotosOnly] = useState(false);
+  const [condition, setCondition] = useState<ListingCondition | ''>(
+    (searchParams.get('stare') as ListingCondition | '') || ''
+  );
+  const [sellerType, setSellerType] = useState<SellerType | ''>(
+    (searchParams.get('vanzator') as SellerType | '') || ''
+  );
+  const [productScope, setProductScope] = useState<'all' | 'main' | 'accessory'>(
+    (searchParams.get('tip') as 'all' | 'main' | 'accessory') || 'all'
+  );
+  const [shipsByCourier, setShipsByCourier] = useState(searchParams.get('curier') === '1');
+  const [withPhotosOnly, setWithPhotosOnly] = useState(searchParams.get('poze') === '1');
   const [sort, setSort] = useState<SortOption>(
     (searchParams.get('sort') as SortOption) || 'relevanta'
   );
 
   // Dynamic category-specific filters
-  const [brand, setBrand] = useState('');
-  const [storage, setStorage] = useState('');
-  const [batteryMin, setBatteryMin] = useState('');
-  const [warranty, setWarranty] = useState('');
-  const [yearMin, setYearMin] = useState('');
-  const [kmMax, setKmMax] = useState('');
-  const [fuel, setFuel] = useState('');
-  const [gearbox, setGearbox] = useState('');
+  const [brand, setBrand] = useState(searchParams.get('brand') || '');
+  const [storage, setStorage] = useState(searchParams.get('stocare') || '');
+  const [batteryMin, setBatteryMin] = useState(searchParams.get('baterie') || '');
+  const [warranty, setWarranty] = useState(searchParams.get('garantie') || '');
+  const [yearMin, setYearMin] = useState(searchParams.get('an_min') || '');
+  const [kmMax, setKmMax] = useState(searchParams.get('km_max') || '');
+  const [fuel, setFuel] = useState(searchParams.get('combustibil') || '');
+  const [gearbox, setGearbox] = useState(searchParams.get('cutie') || '');
 
   // UI state
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [showMap, setShowMap] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const isFirstRender = useRef(true);
 
-  // Sync URL query params if navigating between quick links
+  // Sync state -> URL query params without scroll jump
   useEffect(() => {
-    const paramQ = searchParams.get('q');
-    if (paramQ !== null && paramQ !== q) setQ(paramQ);
-    const paramOras = searchParams.get('oras');
-    if (paramOras && !initialCitySlug) {
-      const c = findCityByNameOrSlug(paramOras);
-      setCity(c?.name || paramOras);
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
     }
-    const paramSort = searchParams.get('sort') as SortOption | null;
-    if (paramSort) setSort(paramSort);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (city && city !== 'Toată țara') {
+      params.set('oras', city);
+      if (radiusKm > 0) params.set('raza', String(radiusKm));
+    }
+    if (minPrice) params.set('min', minPrice);
+    if (maxPrice) params.set('max', maxPrice);
+    if (condition) params.set('stare', condition);
+    if (sellerType) params.set('vanzator', sellerType);
+    if (productScope !== 'all') params.set('tip', productScope);
+    if (shipsByCourier) params.set('curier', '1');
+    if (withPhotosOnly) params.set('poze', '1');
+    if (sort && sort !== 'relevanta') params.set('sort', sort);
+    if (brand) params.set('brand', brand);
+    if (storage) params.set('stocare', storage);
+    if (batteryMin) params.set('baterie', batteryMin);
+    if (warranty) params.set('garantie', warranty);
+    if (yearMin) params.set('an_min', yearMin);
+    if (kmMax) params.set('km_max', kmMax);
+    if (fuel) params.set('combustibil', fuel);
+    if (gearbox) params.set('cutie', gearbox);
+
+    const basePath = categorySlug ? `/anunturi/${categorySlug}` : '/anunturi';
+    const qs = params.toString();
+    const targetUrl = qs ? `${basePath}?${qs}` : basePath;
+    const currentQs = searchParams.toString();
+    const currentUrl = currentQs ? `${pathname}?${currentQs}` : pathname;
+
+    if (targetUrl !== currentUrl) {
+      router.replace(targetUrl, { scroll: false });
+    }
+  }, [
+    q,
+    categorySlug,
+    city,
+    radiusKm,
+    minPrice,
+    maxPrice,
+    condition,
+    sellerType,
+    productScope,
+    shipsByCourier,
+    withPhotosOnly,
+    sort,
+    brand,
+    storage,
+    batteryMin,
+    warranty,
+    yearMin,
+    kmMax,
+    fuel,
+    gearbox,
+    pathname,
+    router,
+    searchParams,
+  ]);
 
   const activeCategory = getCategoryBySlug(categorySlug);
   const isElectronics =
@@ -146,6 +205,15 @@ export function SearchCatalogClient({
   );
 
   const result = useMemo(() => filterAndSortListings(listings, filters), [listings, filters]);
+  const extraNationwide = useMemo(() => {
+    if (!city || city === 'Toată țara') return 0;
+    const nationwide = filterAndSortListings(listings, {
+      ...filters,
+      city: undefined,
+      radiusKm: -1,
+    });
+    return Math.max(0, nationwide.total - result.total);
+  }, [listings, filters, city, result.total]);
   const totalPages = Math.max(1, Math.ceil(result.items.length / PAGE_SIZE));
   const paginatedItems = result.items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -713,6 +781,25 @@ export function SearchCatalogClient({
                   distance={result.distances[item.id]}
                 />
               ))}
+            </div>
+          )}
+
+          {city !== 'Toată țara' && extraNationwide > 0 && result.total < 6 && (
+            <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-4 py-3.5 sm:flex-row sm:items-center">
+              <p className="text-sm font-medium text-[var(--text)]">
+                Încă <strong>{extraNationwide}</strong>{' '}
+                {extraNationwide === 1 ? 'anunț' : 'anunțuri'} în toată țara
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCity('Toată țara');
+                  setRadiusKm(-1);
+                }}
+                className="shrink-0 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+              >
+                Extinde căutarea
+              </button>
             </div>
           )}
 

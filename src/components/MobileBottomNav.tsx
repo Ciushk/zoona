@@ -7,8 +7,10 @@ import { useMarketplace } from './MarketplaceProvider';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { favorites, conversations } = useMarketplace();
-  const unreadCount = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+  const { favorites, conversations, currentUser } = useMarketplace();
+  const unreadCount = currentUser
+    ? conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0)
+    : 0;
 
   const isHome = pathname === '/';
   const isFav = pathname.startsWith('/favorite');

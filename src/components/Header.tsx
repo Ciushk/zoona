@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
+  Bell,
   ChevronDown,
   Heart,
   MapPin,
@@ -25,12 +26,21 @@ export function Header() {
     toggleTheme,
     favorites,
     conversations,
+    notifications,
+    markNotificationsRead,
     currentUser,
     openAuthModal,
   } = useMarketplace();
   const [cityOpen, setCityOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
-  const unreadCount = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+  const unreadCount = currentUser
+    ? conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0)
+    : 0;
+  const myNotifications = currentUser
+    ? notifications.filter((n) => n.user_id === currentUser.id)
+    : [];
+  const unreadNotifCount = myNotifications.filter((n) => !n.read).length;
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
@@ -132,6 +142,71 @@ export function Header() {
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
+
+          {/* Notification Bell for logged-in users */}
+          {currentUser && (
+            <div className="relative">
+              <button
+                type="button"
+                id="header-notifications-btn"
+                onClick={() => {
+                  const next = !notifOpen;
+                  setNotifOpen(next);
+                  if (next && unreadNotifCount > 0) markNotificationsRead();
+                }}
+                aria-label="Notificări"
+                className="relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotifCount > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">
+                    {unreadNotifCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setNotifOpen(false)} />
+                  <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl">
+                    <div className="flex items-center justify-between px-2.5 py-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                        Notificări
+                      </p>
+                      <Link
+                        href="/cont/evaluari"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-[11px] font-bold text-[var(--primary)] hover:underline"
+                      >
+                        Evaluări →
+                      </Link>
+                    </div>
+                    {myNotifications.length === 0 ? (
+                      <p className="px-2.5 py-4 text-center text-xs text-[var(--text-muted)]">
+                        Nu ai notificări noi.
+                      </p>
+                    ) : (
+                      <div className="max-h-64 space-y-1 overflow-y-auto">
+                        {myNotifications.slice(0, 6).map((n) => (
+                          <Link
+                            key={n.id}
+                            href={n.href}
+                            onClick={() => setNotifOpen(false)}
+                            className="block rounded-xl p-2.5 transition hover:bg-[var(--surface-muted)]"
+                          >
+                            <p className="text-xs font-bold text-[var(--text)]">{n.title}</p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-muted)]">
+                              {n.body}
+                            </p>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Desktop links */}
           <nav className="hidden items-center gap-1 md:flex">

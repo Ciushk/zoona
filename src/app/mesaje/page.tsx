@@ -3,10 +3,12 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { MessageCircle, Send, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, MessageCircle, Send, ShieldAlert, Star } from 'lucide-react';
 import { formatPrice, formatRelativeTimeRo, getInitials } from '@/lib/diacritics';
+import { isTransactionWindowOpen } from '@/lib/ratings';
 import { DEMO_CURRENT_USER_ID } from '@/lib/seed-data';
 import { useMarketplace } from '@/components/MarketplaceProvider';
+import { MarkSoldModal } from '@/components/MarkSoldModal';
 
 function MessagesContent() {
   const searchParams = useSearchParams();
@@ -15,11 +17,16 @@ function MessagesContent() {
   const {
     conversations,
     messages,
+    transactions,
     getListingById,
     getUserById,
     currentUser,
+    openAuthModal,
     sendReplyInConversation,
   } = useMarketplace();
+
+  const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
+  const [markSoldBuyerId, setMarkSoldBuyerId] = useState<string | null>(null);
 
   const sortedConvs = useMemo(
     () =>
@@ -45,6 +52,31 @@ function MessagesContent() {
     sendReplyInConversation(activeConv.id, draft);
     setDraft('');
   };
+
+  if (!currentUser) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-14 text-center">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
+            <MessageCircle className="h-7 w-7" />
+          </span>
+          <h1 className="mt-4 font-heading text-2xl font-extrabold text-[var(--text)]">
+            Intră în cont pentru a vedea mesajele
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            Conversațiile tale cu vânzătorii și cumpărătorii sunt disponibile după autentificare.
+          </p>
+          <button
+            type="button"
+            onClick={() => openAuthModal()}
+            className="mt-6 w-full rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+          >
+            Intră în cont
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (sortedConvs.length === 0) {
     return (
@@ -73,9 +105,6 @@ function MessagesContent() {
     <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">Mesaje</h1>
-        <span className="rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
-          Pregătit pentru Supabase Realtime
-        </span>
       </div>
 
       <div className="grid min-h-[540px] grid-cols-1 overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm md:grid-cols-[320px_1fr]">
@@ -126,11 +155,11 @@ function MessagesContent() {
         <div className="flex flex-col">
           {/* Header */}
           {activeListing && (
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
                 <img
                   src={activeListing.images[0]?.url || '/images/iphone_14_pro.jpg'}
-                  alt=""
+                  alt={activeListing.title}
                   className="h-11 w-14 shrink-0 rounded-lg object-cover"
                 />
                 <div className="min-w-0">
@@ -145,8 +174,51 @@ function MessagesContent() {
                   </p>
                 </div>
               </div>
+
+              {activeConv &&
+                currentUser.id === activeListing.user_id &&
+                activeListing.status === 'active' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMarkSoldListingId(activeListing.id);
+                      setMarkSoldBuyerId(activeConv.buyer_id);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Marchează vândut
+                  </button>
+                )}
             </div>
           )}
+
+          {/* Review invitation banner if transaction exists */}
+          {activeListing &&
+            activeConv &&
+            (() => {
+              const tx = transactions.find(
+                (t) =>
+                  t.listing_id === activeListing.id &&
+                  t.buyer_id === activeConv.buyer_id &&
+                  isTransactionWindowOpen(t)
+              );
+              if (!tx) return null;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--primary-soft)] px-4 py-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary)]">
+                    <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                    Tranzacție finalizată — acum vă puteți evalua reciproc (21 zile).
+                  </span>
+                  <Link
+                    href="/cont/evaluari"
+                    className="font-bold text-[var(--primary)] underline"
+                  >
+                    Evaluează acum →
+                  </Link>
+                </div>
+              );
+            })()}
 
           {/* Safety tip */}
           <div className="flex items-center gap-2 bg-[var(--warning-bg)] px-4 py-2 text-[11px] text-[#92400E]">
@@ -204,6 +276,15 @@ function MessagesContent() {
           </form>
         </div>
       </div>
+
+      <MarkSoldModal
+        listingId={markSoldListingId}
+        preselectedBuyerId={markSoldBuyerId}
+        onClose={() => {
+          setMarkSoldListingId(null);
+          setMarkSoldBuyerId(null);
+        }}
+      />
     </div>
   );
 }

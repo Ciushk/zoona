@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   phone_verified boolean NOT NULL DEFAULT false,
   id_verified boolean NOT NULL DEFAULT false,
   avg_response_minutes integer NOT NULL DEFAULT 30,
-  rating_avg numeric(2,1) NOT NULL DEFAULT 5.0,
+  rating_avg numeric(3,1) NOT NULL DEFAULT 10.0,
   rating_count integer NOT NULL DEFAULT 0,
   city text NOT NULL DEFAULT 'București',
   county text NOT NULL DEFAULT 'București',
@@ -139,17 +139,136 @@ CREATE TABLE IF NOT EXISTS public.messages (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- 9. Recenzii vânzători
-CREATE TABLE IF NOT EXISTS public.reviews (
+-- 9. Tranzacții (deblochează evaluarea reciprocă timp de 21 de zile)
+CREATE TABLE IF NOT EXISTS public.transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  listing_id uuid NOT NULL REFERENCES public.listings(id) ON DELETE CASCADE,
   seller_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  author_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  rating integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
-  comment text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  buyer_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  marked_sold_at timestamptz NOT NULL DEFAULT now(),
+  review_window_ends_at timestamptz NOT NULL DEFAULT (now() + interval '21 days'),
+  status text NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'cancelled'))
 );
 
--- 10. Raportări abuz / anunțuri suspecte
+CREATE INDEX IF NOT EXISTS idx_transactions_participants ON public.transactions (seller_id, buyer_id, listing_id);
+
+-- 10. Evaluări reciproce (scară 10 puncte: 2.5 / 5.0 / 7.5 / 10.0, publicare oarbă)
+CREATE TABLE IF NOT EXISTS public.reviews (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  transaction_id uuid NOT NULL REFERENCES public.transactions(id) ON DELETE CASCADE,
+  listing_id uuid NOT NULL REFERENCES public.listings(id) ON DELETE CASCADE,
+  reviewer_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  reviewee_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  reviewer_role text NOT NULL CHECK (reviewer_role IN ('buyer', 'seller')),
+  scores jsonb NOT NULL,
+  overall_score numeric(3,1) NOT NULL CHECK (overall_score >= 2.5 AND overall_score <= 10.0),
+  comment text NOT NULL DEFAULT '' CHECK (char_length(comment) <= 400),
+  reply_text text,
+  reply_at timestamptz,
+  is_published boolean NOT NULL DEFAULT false,
+  deleted_by_author_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (transaction_id, reviewer_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_reviews_reviewee_published ON public.reviews (reviewee_id, is_published, deleted_by_author_at);
+
+-- Funcție recalculare scor mediu (scară 10) pe public.users
+CREATE OR REPLACE FUNCTION public.recalculate_user_rating(target_user_id uuid)
+RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  v_avg numeric(3,1);
+  v_cnt integer;
+BEGIN
+  SELECT
+    coalesce(round(avg(overall_score), 1), 10.0),
+    count(*)::integer
+  INTO v_avg, v_cnt
+  FROM public.reviews
+  WHERE reviewee_id = target_user_id
+    AND is_published = true
+    AND deleted_by_author_at IS NULL;
+
+  UPDATE public.users
+  SET rating_avg = v_avg,
+      rating_count = v_cnt
+  WHERE id = target_user_id;
+END;
+$$;
+
+-- Trigger publicare simultană „oarbă” (Double-Blind) + recalculare scor
+CREATE OR REPLACE FUNCTION public.handle_review_double_blind()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v_window_end timestamptz;
+  v_other_exists boolean;
+BEGIN
+  SELECT review_window_ends_at INTO v_window_end
+  FROM public.transactions
+  WHERE id = NEW.transaction_id;
+
+  SELECT exists(
+    SELECT 1 FROM public.reviews
+    WHERE transaction_id = NEW.transaction_id
+      AND reviewer_id <> NEW.reviewer_id
+      AND deleted_by_author_at IS NULL
+  ) INTO v_other_exists;
+
+  IF (v_other_exists OR (v_window_end IS NOT NULL AND now() > v_window_end))
+     AND NEW.deleted_by_author_at IS NULL THEN
+    NEW.is_published := true;
+    UPDATE public.reviews
+    SET is_published = true
+    WHERE transaction_id = NEW.transaction_id
+      AND id <> NEW.id
+      AND deleted_by_author_at IS NULL
+      AND is_published = false;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER trg_review_double_blind
+  BEFORE INSERT ON public.reviews
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_review_double_blind();
+
+CREATE OR REPLACE FUNCTION public.trg_after_review_change()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM public.recalculate_user_rating(NEW.reviewee_id);
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER trg_review_recalc_rating
+  AFTER INSERT OR UPDATE OF is_published, deleted_by_author_at ON public.reviews
+  FOR EACH ROW
+  EXECUTE FUNCTION public.trg_after_review_change();
+
+-- Publică automat evaluările ale căror ferestre de 21 de zile au expirat (rulabil prin pg_cron)
+CREATE OR REPLACE FUNCTION public.publish_expired_reviews()
+RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    UPDATE public.reviews rv
+    SET is_published = true
+    FROM public.transactions tx
+    WHERE rv.transaction_id = tx.id
+      AND rv.is_published = false
+      AND rv.deleted_by_author_at IS NULL
+      AND now() > tx.review_window_ends_at
+    RETURNING rv.reviewee_id
+  LOOP
+    PERFORM public.recalculate_user_rating(r.reviewee_id);
+  END LOOP;
+END;
+$$;
+
+-- 11. Raportări abuz / anunțuri / recenzii suspecte
 CREATE TABLE IF NOT EXISTS public.reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   listing_id uuid NOT NULL REFERENCES public.listings(id) ON DELETE CASCADE,
@@ -167,11 +286,13 @@ ALTER TABLE public.saved_searches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.promotion_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
 
 -- Politici de bază
 CREATE POLICY "Anunțurile active sunt publice" ON public.listings
-  FOR SELECT USING (status = 'active' OR auth.uid() = user_id);
+  FOR SELECT USING (status = 'active' OR status = 'sold' OR auth.uid() = user_id);
 CREATE POLICY "Proprietarul gestionează propriile anunțuri" ON public.listings
   FOR ALL USING (auth.uid() = user_id);
 CREATE POLICY "Imaginile sunt publice" ON public.listing_images
@@ -187,5 +308,15 @@ CREATE POLICY "Participanții își văd mesajele" ON public.messages
       WHERE c.id = conversation_id AND (c.buyer_id = auth.uid() OR c.seller_id = auth.uid())
     )
   );
-CREATE POLICY "Oricine poate raporta un anunț" ON public.reports
+CREATE POLICY "Participanții își văd tranzacțiile" ON public.transactions
+  FOR SELECT USING (auth.uid() = seller_id OR auth.uid() = buyer_id);
+CREATE POLICY "Vânzătorul creează și actualizează tranzacția" ON public.transactions
+  FOR ALL USING (auth.uid() = seller_id);
+CREATE POLICY "Recenziile publicate sunt vizibile, autorul își vede propriile recenzii" ON public.reviews
+  FOR SELECT USING ((is_published = true AND deleted_by_author_at IS NULL) OR auth.uid() = reviewer_id);
+CREATE POLICY "Participanții pot trimite o singură evaluare în fereastra de 21 de zile" ON public.reviews
+  FOR INSERT WITH CHECK (auth.uid() = reviewer_id);
+CREATE POLICY "Persoana evaluată poate răspunde sau autorul poate șterge definitiv" ON public.reviews
+  FOR UPDATE USING (auth.uid() = reviewee_id OR auth.uid() = reviewer_id);
+CREATE POLICY "Oricine poate raporta un anunț sau o recenzie" ON public.reports
   FOR INSERT WITH CHECK (true);

@@ -40,14 +40,10 @@ interface DraftData {
   phone: string;
 }
 
-const SAMPLE_PHOTOS = [
-  { label: 'iPhone', url: '/images/iphone_14_pro.jpg' },
-  { label: 'Husă', url: '/images/iphone_case_accessory.jpg' },
-  { label: 'Laptop', url: '/images/macbook_laptop.jpg' },
-  { label: 'Bicicletă', url: '/images/mountain_bike.jpg' },
-  { label: 'Auto', url: '/images/vw_golf_auto.jpg' },
-  { label: 'Canapea', url: '/images/modern_sofa_home.jpg' },
-];
+function isValidRomanianPhone(raw: string): boolean {
+  const digits = raw.replace(/[\s.-]/g, '');
+  return /^07\d{8}$/.test(digits);
+}
 
 function suggestCategoryFromTitle(title: string): string | null {
   const n = normalizeRo(title);
@@ -70,6 +66,8 @@ export function PublishWizardClient() {
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   const [draft, setDraft] = useState<DraftData>({
     title: '',
@@ -125,20 +123,32 @@ export function PublishWizardClient() {
     setDraft((prev) => ({ ...prev, ...patch }));
   };
 
+  const processImageFiles = (files: File[]) => {
+    files
+      .filter((f) => f.type.startsWith('image/'))
+      .slice(0, Math.max(0, 8 - draft.images.length))
+      .forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            setDraft((prev) => ({
+              ...prev,
+              images: [...prev.images, reader.result as string].slice(0, 8),
+            }));
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    files.slice(0, 6 - draft.images.length).forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setDraft((prev) => ({
-            ...prev,
-            images: [...prev.images, reader.result as string].slice(0, 8),
-          }));
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+    processImageFiles(Array.from(e.target.files || []));
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    processImageFiles(Array.from(e.dataTransfer.files || []));
   };
 
   const moveImageLeft = (idx: number) => {
@@ -201,10 +211,18 @@ export function PublishWizardClient() {
       return;
     }
 
+    if (!isValidRomanianPhone(draft.phone)) {
+      setPhoneError('Introdu un număr de telefon românesc valid (ex. 0722 123 456).');
+      showToast('Completează un număr de telefon valid (07xx xxx xxx).');
+      setStep(3);
+      return;
+    }
+    setPhoneError(null);
+
     // ONLY ask for login at final publish click, NEVER on entry!
     if (!currentUser) {
-      openAuthModal(() => {
-        finalizePublish('usr-demo-eu');
+      openAuthModal((user) => {
+        finalizePublish(user.id);
       });
       return;
     }
@@ -333,10 +351,22 @@ export function PublishWizardClient() {
               <label className="mb-2 block text-sm font-bold text-[var(--text)]">
                 Poze produs (prima poză va fi coperta)
               </label>
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] px-4 py-6 text-center transition hover:border-[var(--primary)]">
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition ${
+                  isDragging
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                    : 'border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--primary)]'
+                }`}
+              >
                 <Camera className="h-7 w-7 text-[var(--primary)]" />
                 <span className="mt-2 text-sm font-semibold text-[var(--text)]">
-                  Adaugă poze de pe telefon sau computer
+                  Adaugă poze de pe telefon sau computer (sau trage-le aici)
                 </span>
                 <span className="mt-0.5 text-xs text-[var(--text-subtle)]">
                   JPG/PNG · maxim 8 fotografii
@@ -350,32 +380,11 @@ export function PublishWizardClient() {
                 />
               </label>
 
-              {/* Quick sample photos for fast demo testing */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-[var(--text-subtle)]">Sau adaugă rapid o poză demo:</span>
-                {SAMPLE_PHOTOS.map((sp) => (
-                  <button
-                    key={sp.label}
-                    type="button"
-                    onClick={() =>
-                      updateDraft({
-                        images: draft.images.includes(sp.url)
-                          ? draft.images
-                          : [...draft.images, sp.url].slice(0, 8),
-                      })
-                    }
-                    className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-medium text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                  >
-                    + {sp.label}
-                  </button>
-                ))}
-              </div>
-
               {draft.images.length > 0 && (
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {draft.images.map((url, idx) => (
                     <div key={`${idx}-${url.slice(-10)}`} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--border)]">
-                      <img src={url} alt="" className="h-full w-full object-cover" />
+                      <img src={url} alt={`Fotografie produs ${idx + 1}`} className="h-full w-full object-cover" />
                       {idx === 0 && (
                         <span className="absolute left-1 top-1 rounded bg-[var(--primary)] px-1.5 py-0.5 text-[10px] font-bold text-white">
                           Copertă
@@ -681,16 +690,29 @@ export function PublishWizardClient() {
 
             <div>
               <label htmlFor="pub-phone" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                Telefon de contact
+                Telefon de contact *
               </label>
               <input
                 id="pub-phone"
                 type="tel"
+                required
                 value={draft.phone}
-                onChange={(e) => updateDraft({ phone: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  updateDraft({ phone: val });
+                  if (phoneError && isValidRomanianPhone(val)) {
+                    setPhoneError(null);
+                  }
+                }}
                 placeholder="07xx xxx xxx"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-3 text-sm"
+                aria-invalid={Boolean(phoneError)}
+                className={`w-full rounded-xl border bg-[var(--surface-muted)] px-3.5 py-3 text-sm ${
+                  phoneError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                }`}
               />
+              {phoneError && (
+                <p className="mt-1 text-xs font-medium text-[var(--danger)]">{phoneError}</p>
+              )}
             </div>
 
             <div className="flex gap-2.5 pt-2">

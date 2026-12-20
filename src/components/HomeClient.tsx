@@ -15,13 +15,8 @@ export function HomeClient() {
   const router = useRouter();
   const { listings, selectedCity, setSelectedCity, currency } = useMarketplace();
   const [query, setQuery] = useState('');
-  const [city, setCity] = useState(selectedCity);
-  const [radius, setRadius] = useState('25');
-
-  // Keep search bar synced when user changes city from header
-  React.useEffect(() => {
-    setCity(selectedCity);
-  }, [selectedCity]);
+  const [city, setCity] = useState('Toată țara');
+  const [radius, setRadius] = useState('-1');
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,16 +25,16 @@ export function HomeClient() {
     if (city && city !== 'Toată țara') {
       params.set('oras', city);
       setSelectedCity(city);
+      if (radius && radius !== '-1') params.set('raza', radius);
     }
-    if (radius && radius !== '-1') params.set('raza', radius);
-    router.push(`/anunturi?${params.toString()}`);
+    router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
   };
 
-  // Near you (strictly filtered around selectedCity with fallback up to 100 km)
+  // Near you (filtered around selectedCity with 25 km default, fallback nationwide)
   const nearYou = useMemo(() => {
     const exact = filterAndSortListings(listings, {
       city: selectedCity,
-      radiusKm: 50,
+      radiusKm: 25,
       sort: 'aproape',
       currency,
     });
@@ -116,7 +111,12 @@ export function HomeClient() {
             <select
               id="home-city-select"
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={(e) => {
+                const nextCity = e.target.value;
+                setCity(nextCity);
+                if (nextCity === 'Toată țara') setRadius('-1');
+                else if (radius === '-1') setRadius('25');
+              }}
               aria-label="Oraș"
               className="h-12 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-3 text-sm font-medium text-[var(--text)]"
             >
@@ -133,8 +133,9 @@ export function HomeClient() {
             id="home-radius-select"
             value={radius}
             onChange={(e) => setRadius(e.target.value)}
+            disabled={city === 'Toată țara'}
             aria-label="Rază kilometri"
-            className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
+            className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
           >
             {RADIUS_OPTIONS.map((r) => (
               <option key={r.value} value={String(r.value)}>
@@ -218,7 +219,7 @@ export function HomeClient() {
             </p>
           </div>
           <Link
-            href={`/anunturi?oras=${encodeURIComponent(selectedCity)}&raza=50&sort=aproape`}
+            href={`/anunturi?oras=${encodeURIComponent(selectedCity)}&raza=25&sort=aproape`}
             className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
           >
             Vezi toate <ArrowRight className="h-3.5 w-3.5" />

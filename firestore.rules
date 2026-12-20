@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Profiluri utilizatori: citire publică (pentru pagina vânzătorului), scriere doar de către proprietar
+    match /users/{userId} {
+      allow read: if true;
+      allow create, update: if isOwner(userId);
+      allow delete: if false;
+    }
+
+    // Anunțuri: citire publică, creare autentificată cu user_id == auth.uid, modificare/ștergere doar de către proprietar
+    match /listings/{listingId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    // Favorite și căutări salvate: private per utilizator
+    match /user_preferences/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Conversații: accesibile doar participanților (buyer_id sau seller_id)
+    match /conversations/{convId} {
+      allow read: if isSignedIn() &&
+        (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
+      allow create: if isSignedIn() &&
+        (request.resource.data.buyer_id == request.auth.uid || request.resource.data.seller_id == request.auth.uid);
+      allow update: if isSignedIn() &&
+        (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
+
+      match /messages/{msgId} {
+        allow read, create: if isSignedIn() &&
+          (get(/databases/$(database)/documents/conversations/$(convId)).data.buyer_id == request.auth.uid ||
+           get(/databases/$(database)/documents/conversations/$(convId)).data.seller_id == request.auth.uid);
+      }
+    }
+  }
+}

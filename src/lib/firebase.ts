@@ -1,0 +1,72 @@
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import {
+  FacebookAuthProvider,
+  getAuth,
+  GoogleAuthProvider,
+  type Auth,
+} from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
+
+const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
+
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey && firebaseConfig.projectId
+);
+
+let app: FirebaseApp | null = null;
+let auth: Auth | null = null;
+let db: Firestore | null = null;
+
+if (isFirebaseConfigured) {
+  app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+}
+
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export const facebookProvider = new FacebookAuthProvider();
+facebookProvider.addScope('email');
+
+export { app as firebaseApp, auth, db };
+
+export function mapFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
+
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Emailul sau parola este incorectă.';
+    case 'auth/email-already-in-use':
+      return 'Există deja un cont cu această adresă de email.';
+    case 'auth/weak-password':
+      return 'Parola trebuie să aibă cel puțin 6 caractere.';
+    case 'auth/invalid-email':
+      return 'Adresa de email nu este validă.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Autentificarea a fost anulată.';
+    case 'auth/popup-blocked':
+      return 'Browserul a blocat fereastra de autentificare. Permite pop-up-urile și încearcă din nou.';
+    case 'auth/account-exists-with-different-credential':
+      return 'Există deja un cont cu acest email folosind altă metodă de autentificare.';
+    case 'auth/operation-not-allowed':
+      return 'Această metodă de autentificare nu este activată încă în Firebase Console.';
+    case 'auth/too-many-requests':
+      return 'Prea multe încercări. Te rugăm să încerci din nou peste câteva minute.';
+    default:
+      return 'Nu am putut finaliza autentificarea. Încearcă din nou.';
+  }
+}

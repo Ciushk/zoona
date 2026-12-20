@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck,
+  CheckCircle2,
   LogOut,
   Plus,
   Settings,
@@ -13,8 +14,15 @@ import {
   User,
 } from 'lucide-react';
 import { formatPrice, getInitials } from '@/lib/diacritics';
+import {
+  computeUserRatingStats,
+  formatScore10,
+  isReviewVisible,
+  isTransactionWindowOpen,
+} from '@/lib/ratings';
 import { isListingPromoted } from '@/lib/search';
 import { useMarketplace } from '@/components/MarketplaceProvider';
+import { MarkSoldModal } from '@/components/MarkSoldModal';
 
 export default function AccountPage() {
   const {
@@ -23,6 +31,7 @@ export default function AccountPage() {
     logout,
     listings,
     reviews,
+    transactions,
     deleteListing,
     currency,
     setCurrency,
@@ -30,6 +39,20 @@ export default function AccountPage() {
     toggleTheme,
   } = useMarketplace();
   const [tab, setTab] = useState<'listings' | 'reviews' | 'settings'>('listings');
+  const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
+
+  const pendingToRateCount = useMemo(() => {
+    if (!currentUser) return 0;
+    return transactions.filter((tx) => {
+      if (!isTransactionWindowOpen(tx)) return false;
+      const isParticipant = tx.seller_id === currentUser.id || tx.buyer_id === currentUser.id;
+      if (!isParticipant) return false;
+      if (!tx.buyer_id) return tx.seller_id === currentUser.id;
+      return !reviews.some(
+        (r) => r.transaction_id === tx.id && r.reviewer_id === currentUser.id
+      );
+    }).length;
+  }, [currentUser, reviews, transactions]);
 
   if (!currentUser) {
     return (
@@ -50,7 +73,7 @@ export default function AccountPage() {
             onClick={() => openAuthModal()}
             className="mt-6 w-full rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
           >
-            Intră în cont (Demo)
+            Intră în cont
           </button>
         </div>
       </div>
@@ -58,7 +81,10 @@ export default function AccountPage() {
   }
 
   const myListings = listings.filter((l) => l.user_id === currentUser.id);
-  const myReviews = reviews.filter((r) => r.seller_id === currentUser.id);
+  const myReviews = reviews.filter(
+    (r) => r.reviewee_id === currentUser.id && isReviewVisible(r, reviews, transactions)
+  );
+  const stats = computeUserRatingStats(currentUser, reviews, transactions);
 
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
@@ -75,7 +101,7 @@ export default function AccountPage() {
             <p className="text-xs text-[var(--text-muted)]">
               {currentUser.email || currentUser.phone} · {currentUser.city}
             </p>
-            <div className="mt-1.5 flex items-center gap-2 text-xs">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
               {currentUser.phone_verified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 font-semibold text-[#047857]">
                   <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
@@ -84,13 +110,25 @@ export default function AccountPage() {
               )}
               <span className="inline-flex items-center gap-1 font-bold text-[var(--text)]">
                 <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                {currentUser.rating_avg.toFixed(1)}
+                {formatScore10(stats.avg)} / 10
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Link
+            href="/cont/evaluari"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+          >
+            <Star className="h-3.5 w-3.5" />
+            Evaluările mele
+            {pendingToRateCount > 0 && (
+              <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {pendingToRateCount}
+              </span>
+            )}
+          </Link>
           <Link
             href="/publica"
             className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-white sm:flex-none"
@@ -110,7 +148,7 @@ export default function AccountPage() {
       </div>
 
       {/* Tabs */}
-      <div className="mt-5 flex gap-2 border-b border-[var(--border)] pb-3">
+      <div className="mt-5 flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
         <button
           type="button"
           onClick={() => setTab('listings')}
@@ -120,15 +158,17 @@ export default function AccountPage() {
         >
           Anunțurile mele ({myListings.length})
         </button>
-        <button
-          type="button"
-          onClick={() => setTab('reviews')}
-          className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-            tab === 'reviews' ? 'bg-[var(--primary)] text-white' : 'bg-[var(--surface)] text-[var(--text-muted)]'
-          }`}
+        <Link
+          href="/cont/evaluari"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:text-[var(--primary)]"
         >
-          Recenzii ({myReviews.length})
-        </button>
+          Evaluări ({myReviews.length})
+          {pendingToRateCount > 0 && (
+            <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {pendingToRateCount} de evaluat
+            </span>
+          )}
+        </Link>
         <button
           type="button"
           onClick={() => setTab('settings')}
@@ -158,6 +198,7 @@ export default function AccountPage() {
             ) : (
               myListings.map((item) => {
                 const promoted = isListingPromoted(item);
+                const isSold = item.status === 'sold';
                 return (
                   <div
                     key={item.id}
@@ -181,24 +222,38 @@ export default function AccountPage() {
                         </p>
                         <span
                           className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            promoted
+                            isSold
+                              ? 'bg-[var(--surface-muted)] text-[var(--text-muted)]'
+                              : promoted
                               ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                               : 'bg-[var(--success-bg)] text-[#047857]'
                           }`}
                         >
-                          {promoted ? 'Promovat activ' : 'Publicat gratuit'}
+                          {isSold ? 'Vândut' : promoted ? 'Promovat activ' : 'Publicat gratuit'}
                         </span>
                       </div>
                     </Link>
 
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={`/promoveaza/${item.id}`}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-bold text-white"
-                      >
-                        <TrendingUp className="h-3.5 w-3.5" />
-                        Promovează
-                      </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!isSold && (
+                        <button
+                          type="button"
+                          onClick={() => setMarkSoldListingId(item.id)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Marchează ca vândut
+                        </button>
+                      )}
+                      {!isSold && (
+                        <Link
+                          href={`/promoveaza/${item.id}`}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-bold text-white"
+                        >
+                          <TrendingUp className="h-3.5 w-3.5" />
+                          Promovează
+                        </Link>
+                      )}
                       <button
                         type="button"
                         onClick={() => deleteListing(item.id)}
@@ -211,16 +266,6 @@ export default function AccountPage() {
                   </div>
                 );
               })
-            )}
-          </div>
-        )}
-
-        {tab === 'reviews' && (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-sm text-[var(--text-muted)]">
-            {myReviews.length === 0 ? (
-              'Încă nu ai primit recenzii. Răspunde rapid cumpărătorilor pentru un rating excelent!'
-            ) : (
-              myReviews.map((r) => <p key={r.id}>{r.comment}</p>)
             )}
           </div>
         )}
@@ -256,6 +301,11 @@ export default function AccountPage() {
           </div>
         )}
       </div>
+
+      <MarkSoldModal
+        listingId={markSoldListingId}
+        onClose={() => setMarkSoldListingId(null)}
+      />
     </div>
   );
 }

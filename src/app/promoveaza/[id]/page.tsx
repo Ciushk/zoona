@@ -70,8 +70,7 @@ export default function PromoteListingPage({
             Promovare activată!
           </h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
-            Pachetul <strong>{chosen.name}</strong> este acum activ pentru „{listing.title}”
-            (mod demo — pregătit pentru Stripe Checkout).
+            Pachetul <strong>{chosen.name}</strong> este acum activ pentru „{listing.title}”.
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <Link
@@ -171,8 +170,7 @@ export default function PromoteListingPage({
         <div className="flex items-center gap-2.5 text-xs text-[var(--text-muted)]">
           <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--success)]" />
           <span>
-            Plată unică, fără abonament · Pregătit pentru <strong>Stripe Checkout</strong> (mod
-            demo activ dacă cheile lipsesc din <code>.env</code>).
+            Plată unică, fără abonament · Activare imediată după confirmare.
           </span>
         </div>
 
