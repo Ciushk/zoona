@@ -630,10 +630,10 @@ export function PublishWizardClient() {
   return (
     <div className="mx-auto max-w-2xl px-3 py-5 sm:px-6 sm:py-8">
       {/* Free Publishing Banner */}
-      <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-[var(--success)]/30 bg-[var(--success-bg)] px-4 py-3 text-sm text-[#065F46]">
-        <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--success)]" />
-        <p className="font-semibold">
-          Publicarea este 100% gratuită în toate categoriile. Draftul se salvează automat.
+      <div className="mb-4 flex items-center gap-2 rounded-2xl border border-[var(--success)]/30 bg-[var(--success-bg)] px-3 py-2.5 text-[11.5px] text-[#065F46] sm:gap-2.5 sm:px-4 sm:py-3 sm:text-sm">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--success)] sm:h-5 sm:w-5" />
+        <p className="truncate whitespace-nowrap font-semibold">
+          Publicarea este 100% gratuită în toate categoriile.
         </p>
       </div>
 
