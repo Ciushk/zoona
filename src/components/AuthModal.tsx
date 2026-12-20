@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { Check, Mail, ShieldCheck, X } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -193,6 +194,24 @@ export function AuthModal() {
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:rounded-3xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
+            <div className="mb-2.5">
+              <Image
+                src="/logo/zoona-logo-horizontal.png"
+                alt="Zoona"
+                width={132}
+                height={34}
+                priority
+                className="block h-7 w-auto object-contain sm:h-8 dark:hidden"
+              />
+              <Image
+                src="/logo/zoona-logo-horizontal-dark.png"
+                alt="Zoona"
+                width={132}
+                height={34}
+                priority
+                className="hidden h-7 w-auto object-contain sm:h-8 dark:block"
+              />
+            </div>
             <h2 id="auth-modal-title" className="font-heading text-xl font-bold text-[var(--text)]">
               {mode === 'email-register'
                 ? 'Creează cont pe Zoona'

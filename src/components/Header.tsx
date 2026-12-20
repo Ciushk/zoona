@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   Bell,
@@ -47,16 +48,23 @@ export function Header() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         {/* Left: Logo + City selector */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-          <Link
-            href="/"
-            className="flex shrink-0 items-center gap-2 font-heading text-xl font-extrabold tracking-tight text-[var(--primary)]"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-sm">
-              Z
-            </span>
-            <span className="text-[var(--text)]">
-              zoona<span className="text-[var(--primary)]">.</span>
-            </span>
+          <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
+            <Image
+              src="/logo/zoona-logo-horizontal.png"
+              alt="Zoona"
+              width={140}
+              height={36}
+              priority
+              className="block h-7 w-auto object-contain sm:h-9 dark:hidden"
+            />
+            <Image
+              src="/logo/zoona-logo-horizontal-dark.png"
+              alt="Zoona"
+              width={140}
+              height={36}
+              priority
+              className="hidden h-7 w-auto object-contain sm:h-9 dark:block"
+            />
           </Link>
 
           {/* City Selector */}

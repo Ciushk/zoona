@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zoona-pwa-v2';
+const CACHE_NAME = 'zoona-pwa-v3';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [
@@ -6,7 +6,8 @@ const PRECACHE_URLS = [
   OFFLINE_URL,
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
+  '/apple-touch-icon.png',
+  '/logo/zoona-icon.png',
 ];
 
 self.addEventListener('install', (event) => {

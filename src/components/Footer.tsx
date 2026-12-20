@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
@@ -8,16 +9,23 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="space-y-3">
-            <Link
-              href="/"
-              className="flex items-center gap-2 font-heading text-xl font-extrabold tracking-tight text-[var(--primary)]"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-white">
-                Z
-              </span>
-              <span className="text-[var(--text)]">
-                zoona<span className="text-[var(--primary)]">.</span>
-              </span>
+            <Link href="/" className="inline-flex items-center" aria-label="Zoona — Acasă">
+              <Image
+                src="/logo/zoona-logo-horizontal.png"
+                alt="Zoona"
+                width={140}
+                height={36}
+                priority
+                className="block h-7 w-auto object-contain sm:h-9 dark:hidden"
+              />
+              <Image
+                src="/logo/zoona-logo-horizontal-dark.png"
+                alt="Zoona"
+                width={140}
+                height={36}
+                priority
+                className="hidden h-7 w-auto object-contain sm:h-9 dark:block"
+              />
             </Link>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               Marketplace-ul local rapid și curat pentru România. Publicarea anunțurilor este

@@ -32,10 +32,11 @@ export const metadata: Metadata = {
     'Descoperă anunțuri locale din zona ta pe Zoona.ro. Caută rapid fără diacritice, compară prețuri în lei și euro și vinde 100% gratuit cu predare personală.',
   icons: {
     icon: [
-      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/favicon.ico' },
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
     ],
-    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   appleWebApp: {
     capable: true,
@@ -50,6 +51,21 @@ export const metadata: Metadata = {
     title: 'Zoona — Marketplace local pentru România',
     description:
       'Publică anunțuri 100% gratuit și găsește produse aproape de tine, fără reclame intruzive.',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Zoona — Anunțuri locale aproape de tine',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Zoona — Marketplace local pentru România',
+    description:
+      'Publică anunțuri 100% gratuit și găsește produse aproape de tine, fără reclame intruzive.',
+    images: ['/og-image.png'],
   },
 };
 
