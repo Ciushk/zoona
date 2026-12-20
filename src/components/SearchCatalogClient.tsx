@@ -42,8 +42,20 @@ export function SearchCatalogClient({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { listings, currency, saveSearch } = useMarketplace();
+  const {
+    ready,
+    listings,
+    currency,
+    saveSearch,
+    selectedCity,
+    gpsCity,
+    gpsLoading,
+    requestGpsLocation,
+  } = useMarketplace();
 
+  const hasExplicitLocationInUrl = Boolean(
+    initialCitySlug || searchParams.get('oras') || searchParams.get('judet')
+  );
   const initialCityObj = findCityByNameOrSlug(initialCitySlug || searchParams.get('oras'));
 
   const [q, setQ] = useState(searchParams.get('q') || '');
@@ -60,6 +72,18 @@ export function SearchCatalogClient({
   const [radiusKm, setRadiusKm] = useState<number>(
     searchParams.get('raza') ? Number(searchParams.get('raza')) : initialCityObj ? 25 : -1
   );
+  const headerLocationSynced = useRef(hasExplicitLocationInUrl);
+
+  useEffect(() => {
+    if (!ready || headerLocationSynced.current) return;
+    headerLocationSynced.current = true;
+    if (selectedCity && selectedCity !== 'Toată țara') {
+      const matched = findCityByNameOrSlug(selectedCity);
+      setCity(matched?.name || selectedCity);
+      if (matched?.county) setCounty(matched.county);
+      setRadiusKm(25);
+    }
+  }, [ready, selectedCity]);
   const [minPrice, setMinPrice] = useState(searchParams.get('min') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('max') || '');
   const [condition, setCondition] = useState<ListingCondition | ''>(
@@ -291,25 +315,107 @@ export function SearchCatalogClient({
   };
 
   const handleSaveSearch = () => {
-    const parts = [];
-    if (q.trim()) parts.push(q.trim());
-    else if (activeCategory) parts.push(activeCategory.name);
-    else parts.push('Toate anunțurile');
-    if (city && city !== 'Toată țara') {
-      parts.push(`în ${city}${radiusKm > 0 ? ` (+${radiusKm} km)` : ''}`);
+    const sortLabels: Record<SortOption, string> = {
+      relevanta: 'Relevanță',
+      noi: 'Cele mai noi',
+      pret_asc: 'Preț crescător',
+      pret_desc: 'Preț descrescător',
+      aproape: 'Cele mai aproape',
+    };
+    const currSymbol = currency === 'EUR' ? '€' : 'lei';
+    const summaryParts: string[] = [];
+
+    if (activeCategory) {
+      summaryParts.push(
+        activeSubcategory
+          ? `${activeCategory.name} › ${activeSubcategory.name}`
+          : activeCategory.name
+      );
+    } else if (!q.trim()) {
+      summaryParts.push('Toate anunțurile');
     }
+    if (q.trim()) summaryParts.push(`„${q.trim()}”`);
+    if (city && city !== 'Toată țara') {
+      summaryParts.push(`${city}${radiusKm > 0 ? ` (+${radiusKm} km)` : ''}`);
+    } else if (county) {
+      summaryParts.push(`Jud. ${county}`);
+    }
+    if (minPrice || maxPrice) {
+      const minStr = minPrice ? Number(minPrice).toLocaleString('ro-RO') : '0';
+      const maxStr = maxPrice ? Number(maxPrice).toLocaleString('ro-RO') : '∞';
+      summaryParts.push(`${minStr}–${maxStr} ${currSymbol}`);
+    }
+    if (sort && sort !== 'relevanta') {
+      summaryParts.push(sortLabels[sort]);
+    }
+    if (condition) summaryParts.push(`Stare: ${condition}`);
+    if (sellerType) summaryParts.push(sellerType === 'firma' ? 'Firmă' : 'Persoană fizică');
+    if (withPhotosOnly) summaryParts.push('Doar cu poze');
+    if (shipsByCourier) summaryParts.push('Trimite prin curier');
+    Object.entries(dynamicAttrs).forEach(([, v]) => {
+      if (v) summaryParts.push(v);
+    });
+
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (categorySlug && subcategorySlug) params.set('subcategorie', subcategorySlug);
+    if (county) params.set('judet', county);
+    if (city && city !== 'Toată țara') {
+      params.set('oras', city);
+      if (radiusKm > 0) params.set('raza', String(radiusKm));
+    }
+    if (minPrice) params.set('min', minPrice);
+    if (maxPrice) params.set('max', maxPrice);
+    if (condition) params.set('stare', condition);
+    if (sellerType) params.set('vanzator', sellerType);
+    if (productScope !== 'all') params.set('tip', productScope);
+    if (shipsByCourier) params.set('curier', '1');
+    if (withPhotosOnly) params.set('poze', '1');
+    if (sort && sort !== 'relevanta') params.set('sort', sort);
+    if (brand) params.set('brand', brand);
+    if (storage) params.set('stocare', storage);
+    if (batteryMin) params.set('baterie', batteryMin);
+    if (warranty) params.set('garantie', warranty);
+    if (yearMin) params.set('an_min', yearMin);
+    if (kmMax) params.set('km_max', kmMax);
+    if (fuel) params.set('combustibil', fuel);
+    if (gearbox) params.set('cutie', gearbox);
+    Object.entries(dynamicAttrs).forEach(([k, v]) => {
+      if (v) params.set(`attr_${k}`, v);
+    });
+    const qs = params.toString();
+    const fullUrl = categorySlug
+      ? `/anunturi/${categorySlug}${qs ? `?${qs}` : ''}`
+      : `/anunturi${qs ? `?${qs}` : ''}`;
+
+    const serializedDynamic = Object.fromEntries(
+      Object.entries(dynamicAttrs)
+        .filter(([, v]) => Boolean(v))
+        .map(([k, v]) => [`attr_${k}`, v])
+    );
+
     saveSearch({
-      label: parts.join(' '),
+      label: summaryParts.join(' · '),
       query: q.trim(),
       category_slug: categorySlug || undefined,
+      subcategory_slug: subcategorySlug || undefined,
+      county: county || undefined,
       city: city !== 'Toată țara' ? city : undefined,
       radius_km: radiusKm,
+      url: fullUrl,
       filters: {
+        summary: summaryParts.join(' · '),
+        currency,
+        sort,
         productScope,
         storage,
         condition,
+        sellerType,
         minPrice,
         maxPrice,
+        shipsByCourier: shipsByCourier ? '1' : '',
+        withPhotosOnly: withPhotosOnly ? '1' : '',
+        ...serializedDynamic,
       },
     });
   };
@@ -348,7 +454,27 @@ export function SearchCatalogClient({
     ...Object.values(dynamicAttrs),
   ].filter(Boolean).length;
 
-  const mapCenter = findCityByNameOrSlug(city !== 'Toată țara' ? city : 'București') || ROMANIAN_CITIES[0];
+  const mapCenter = useMemo(() => {
+    if (city && city !== 'Toată țara') {
+      const found = findCityByNameOrSlug(city);
+      if (found) {
+        return { name: found.name, lat: found.lat, lng: found.lng, latSpan: 0.2, lngSpan: 0.35 };
+      }
+    }
+    if (county) {
+      const countySeat = getCitiesByCounty(county)[0];
+      if (countySeat) {
+        return {
+          name: `Județul ${county}`,
+          lat: countySeat.lat,
+          lng: countySeat.lng,
+          latSpan: 0.45,
+          lngSpan: 0.7,
+        };
+      }
+    }
+    return { name: 'România', lat: 45.9432, lng: 24.9668, latSpan: 2.2, lngSpan: 3.4 };
+  }, [city, county]);
 
   const filterControls = (
     <div className="space-y-5">
@@ -703,7 +829,11 @@ export function SearchCatalogClient({
 
       {/* Top search & location bar */}
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-sm sm:p-4">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_190px_140px]">
+        <div
+          className={`grid grid-cols-1 gap-2 ${
+            county ? 'sm:grid-cols-[1fr_180px_180px_130px]' : 'sm:grid-cols-[1fr_200px_140px]'
+          }`}
+        >
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
             <input
@@ -718,21 +848,69 @@ export function SearchCatalogClient({
           <div className="relative">
             <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--primary)]" />
             <select
+              id="catalog-county-select"
+              value={county || (city === 'Toată țara' ? '' : '__gps__')}
+              onChange={async (e) => {
+                const val = e.target.value;
+                if (val === '') {
+                  setCounty('');
+                  setCity('Toată țara');
+                  setRadiusKm(-1);
+                } else if (val === '__gps__') {
+                  const detected = await requestGpsLocation(false);
+                  if (detected) {
+                    const matched = findCityByNameOrSlug(detected);
+                    setCity(matched?.name || detected);
+                    setCounty(matched?.county || '');
+                    setRadiusKm(25);
+                  }
+                } else {
+                  setCounty(val);
+                  setCity('Toată țara');
+                  setRadiusKm(-1);
+                }
+              }}
+              aria-label="Locație sau județ"
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-2 text-sm font-medium text-[var(--text)]"
+            >
+              <option value="">Toată țara</option>
+              <option value="__gps__">
+                {gpsLoading
+                  ? 'Se detectează locația...'
+                  : gpsCity
+                  ? `Folosește locația mea (${gpsCity})`
+                  : 'Folosește locația mea (GPS)'}
+              </option>
+              {ROMANIAN_COUNTIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {county && (
+            <select
+              id="catalog-city-select"
               value={city}
               onChange={(e) => {
                 setCity(e.target.value);
                 if (e.target.value === 'Toată țara') setRadiusKm(-1);
                 else if (radiusKm === -1) setRadiusKm(25);
               }}
-              aria-label="Oraș"
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-2 text-sm font-medium text-[var(--text)]"
+              aria-label={`Oraș sau sector din ${county}`}
+              className="h-11 w-full rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)]"
             >
-              <option value="Toată țara">Toată țara</option>
+              <option value="Toată țara">
+                {county === 'București' ? 'Toate sectoarele (București)' : `Tot județul ${county}`}
+              </option>
               {availableCities.map((c) => (
-                <option key={c.slug} value={c.name}>{c.name}</option>
+                <option key={c.slug} value={c.name}>
+                  {c.name}
+                </option>
               ))}
             </select>
-          </div>
+          )}
 
           <select
             value={String(radiusKm)}
@@ -746,6 +924,26 @@ export function SearchCatalogClient({
             ))}
           </select>
         </div>
+
+        {(county || city !== 'Toată țara') && (
+          <div className="mt-2 flex items-center gap-2 text-xs">
+            <span className="text-[var(--text-muted)]">
+              Locație activă: <strong className="text-[var(--text)]">{city !== 'Toată țara' ? city : `Jud. ${county}`}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCounty('');
+                setCity('Toată țara');
+                setRadiusKm(-1);
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)]"
+            >
+              <X className="h-3 w-3" />
+              Reset la Toată țara
+            </button>
+          </div>
+        )}
 
         {/* Integrated toolbar: Product vs Accessory separation + Save Search + Sort + Map + Grid/List */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
@@ -831,7 +1029,11 @@ export function SearchCatalogClient({
               <option value="noi">Cele mai noi</option>
               <option value="pret_asc">Preț crescător</option>
               <option value="pret_desc">Preț descrescător</option>
-              <option value="aproape">Cele mai aproape</option>
+              <option value="aproape" disabled={city === 'Toată țara' && !county}>
+                {city === 'Toată țara' && !county
+                  ? 'Cele mai aproape (alege o locație)'
+                  : 'Cele mai aproape'}
+              </option>
             </select>
 
             <div className="hidden items-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 sm:flex">
@@ -891,7 +1093,7 @@ export function SearchCatalogClient({
                   title={`Hartă aproximativă pentru ${mapCenter.name}`}
                   className="h-full w-full border-0"
                   loading="lazy"
-                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${mapCenter.lng - 0.35}%2C${mapCenter.lat - 0.2}%2C${mapCenter.lng + 0.35}%2C${mapCenter.lat + 0.2}&layer=mapnik&marker=${mapCenter.lat}%2C${mapCenter.lng}`}
+                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${mapCenter.lng - mapCenter.lngSpan}%2C${mapCenter.lat - mapCenter.latSpan}%2C${mapCenter.lng + mapCenter.lngSpan}%2C${mapCenter.lat + mapCenter.latSpan}&layer=mapnik&marker=${mapCenter.lat}%2C${mapCenter.lng}`}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2 p-3 text-xs">

@@ -115,18 +115,48 @@ export function PublishWizardClient() {
   });
 
   useEffect(() => {
+    let hasSavedLocation = false;
+    let hasSavedPhone = false;
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<DraftData>;
+        hasSavedLocation = Boolean(parsed.county && parsed.city);
+        hasSavedPhone = Boolean(parsed.phone);
         setDraft((prev) => ({ ...prev, ...parsed }));
       }
     } catch {
       // ignore
     } finally {
+      if (!hasSavedLocation) {
+        const headerCityObj =
+          selectedCity && selectedCity !== 'Toată țara'
+            ? findCityByNameOrSlug(selectedCity)
+            : undefined;
+        const fallbackCityObj =
+          headerCityObj ||
+          (currentUser?.city ? findCityByNameOrSlug(currentUser.city) : undefined);
+        if (fallbackCityObj) {
+          setDraft((prev) => ({
+            ...prev,
+            county: fallbackCityObj.county,
+            city: fallbackCityObj.name,
+          }));
+        }
+      }
+      if (!hasSavedPhone && currentUser?.phone) {
+        setDraft((prev) => ({ ...prev, phone: currentUser.phone }));
+      }
       setHydrated(true);
     }
-  }, []);
+  }, [currentUser?.city, currentUser?.phone, selectedCity]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (currentUser?.phone && !draft.phone) {
+      setDraft((prev) => (prev.phone ? prev : { ...prev, phone: currentUser.phone }));
+    }
+  }, [hydrated, currentUser?.phone, draft.phone]);
 
   useEffect(() => {
     if (!hydrated || publishedId) return;
@@ -630,8 +660,8 @@ export function PublishWizardClient() {
   return (
     <div className="mx-auto max-w-2xl px-3 py-5 sm:px-6 sm:py-8">
       {/* Free Publishing Banner */}
-      <div className="mb-4 flex items-center gap-2 rounded-2xl border border-[var(--success)]/30 bg-[var(--success-bg)] px-3 py-2.5 text-[11.5px] text-[#065F46] sm:gap-2.5 sm:px-4 sm:py-3 sm:text-sm">
-        <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--success)] sm:h-5 sm:w-5" />
+      <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[11.5px] text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/70 dark:text-emerald-200 sm:gap-2.5 sm:px-4 sm:py-3 sm:text-sm">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300 sm:h-5 sm:w-5" />
         <p className="truncate whitespace-nowrap font-semibold">
           Publicarea este 100% gratuită în toate categoriile.
         </p>
@@ -958,11 +988,11 @@ export function PublishWizardClient() {
                       [
                         { id: 'negotiable', label: priceMode === 'rent' ? 'Chirie negociabilă' : 'Negociabil' },
                         { id: 'fixed', label: 'Preț fix' },
-                        ...(priceMode === 'sale_or_free'
-                          ? [{ id: 'free' as PriceType, label: 'Gratuit' }]
-                          : []),
                         ...(priceMode === 'sale' || priceMode === 'sale_or_free'
-                          ? [{ id: 'exchange' as PriceType, label: 'Schimb' }]
+                          ? [
+                              { id: 'free' as PriceType, label: 'Gratuit' },
+                              { id: 'exchange' as PriceType, label: 'Schimb' },
+                            ]
                           : []),
                         ...(priceMode === 'service'
                           ? [{ id: 'on_request' as PriceType, label: 'Preț la cerere' }]
@@ -972,7 +1002,13 @@ export function PublishWizardClient() {
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => updateDraft({ priceType: opt.id })}
+                        onClick={() => {
+                          updateDraft({
+                            priceType: opt.id,
+                            ...(opt.id === 'free' ? { price: '0' } : {}),
+                          });
+                          if (stepError) setStepError(null);
+                        }}
                         className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                           draft.priceType === opt.id
                             ? 'border-[var(--primary)] bg-[var(--primary)] text-white'

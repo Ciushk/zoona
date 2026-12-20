@@ -80,13 +80,34 @@ export default function FavoritesPage() {
       ) : (
         <div className="space-y-3">
           {savedSearches.map((ss) => {
-            const params = new URLSearchParams();
-            if (ss.query) params.set('q', ss.query);
-            if (ss.city) params.set('oras', ss.city);
-            if (ss.radius_km && ss.radius_km >= 0) params.set('raza', String(ss.radius_km));
-            const href = ss.category_slug
-              ? `/anunturi/${ss.category_slug}?${params.toString()}`
-              : `/anunturi?${params.toString()}`;
+            let href = ss.url || '';
+            if (!href) {
+              const params = new URLSearchParams();
+              if (ss.query) params.set('q', ss.query);
+              if (ss.subcategory_slug) params.set('subcategorie', ss.subcategory_slug);
+              if (ss.county) params.set('judet', ss.county);
+              if (ss.city) params.set('oras', ss.city);
+              if (ss.radius_km && ss.radius_km >= 0) params.set('raza', String(ss.radius_km));
+              if (ss.filters?.minPrice) params.set('min', ss.filters.minPrice);
+              if (ss.filters?.maxPrice) params.set('max', ss.filters.maxPrice);
+              if (ss.filters?.sort && ss.filters.sort !== 'relevanta') params.set('sort', ss.filters.sort);
+              if (ss.filters?.condition) params.set('stare', ss.filters.condition);
+              if (ss.filters?.sellerType) params.set('vanzator', ss.filters.sellerType);
+              if (ss.filters?.productScope && ss.filters.productScope !== 'all') {
+                params.set('tip', ss.filters.productScope);
+              }
+              if (ss.filters?.shipsByCourier === '1') params.set('curier', '1');
+              if (ss.filters?.withPhotosOnly === '1') params.set('poze', '1');
+              Object.entries(ss.filters || {}).forEach(([k, v]) => {
+                if (k.startsWith('attr_') && v) params.set(k, v);
+              });
+              const qs = params.toString();
+              href = ss.category_slug
+                ? `/anunturi/${ss.category_slug}${qs ? `?${qs}` : ''}`
+                : `/anunturi${qs ? `?${qs}` : ''}`;
+            }
+
+            const summaryText = ss.filters?.summary || ss.label;
 
             return (
               <div
@@ -94,11 +115,11 @@ export default function FavoritesPage() {
                 className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
               >
                 <Link href={href} className="min-w-0 flex-1">
-                  <p className="truncate font-heading text-sm font-bold text-[var(--primary)] hover:underline">
-                    {ss.label}
+                  <p className="font-heading text-sm font-bold text-[var(--primary)] hover:underline">
+                    {summaryText}
                   </p>
                   <p className="mt-0.5 text-xs text-[var(--text-subtle)]">
-                    Deschide rezultatele actualizate →
+                    Deschide rezultatele cu toate filtrele salvate →
                   </p>
                 </Link>
                 <button

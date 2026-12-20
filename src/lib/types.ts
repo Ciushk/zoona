@@ -13,6 +13,8 @@ export interface UserProfile {
   email?: string;
   phone_verified: boolean;
   id_verified: boolean;
+  email_verified?: boolean;
+  auth_provider?: 'google' | 'facebook' | 'email';
   avg_response_minutes: number;
   rating_avg: number;
   rating_count: number;
@@ -134,8 +136,11 @@ export interface SavedSearch {
   label: string;
   query: string;
   category_slug?: string;
+  subcategory_slug?: string;
+  county?: string;
   city?: string;
   radius_km?: number;
+  url?: string;
   filters: Record<string, string>;
   created_at: string;
 }

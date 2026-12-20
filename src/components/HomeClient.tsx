@@ -260,12 +260,18 @@ export function HomeClient() {
                     aria-label={`Oraș din ${countyChoice}`}
                     className="h-12 w-full rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)]"
                   >
-                    <option value="">Tot județul {countyChoice}</option>
-                    {countyCities.map((c) => (
-                      <option key={c.slug} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
+                    <option value="">
+                      {countyChoice === 'București'
+                        ? 'Toate sectoarele (București)'
+                        : `Tot județul ${countyChoice}`}
+                    </option>
+                    {countyCities
+                      .filter((c) => c.name !== 'Toate sectoarele (București)')
+                      .map((c) => (
+                        <option key={c.slug} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
                   </select>
                 )}
 
@@ -404,15 +410,32 @@ export function HomeClient() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {nearYou.items.slice(0, 4).map((item) => (
-            <ListingCard
-              key={item.id}
-              listing={item}
-              distance={nearYou.distances[item.id]}
-            />
-          ))}
-        </div>
+        {nearYou.items.length === 0 ? (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            <p className="font-heading text-base font-bold text-[var(--text)]">
+              Încă nu sunt anunțuri în {selectedCity}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Fii primul care publică un anunț gratuit în zona ta!
+            </p>
+            <Link
+              href="/publica"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+            >
+              Publică primul anunț gratuit
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {nearYou.items.slice(0, 4).map((item) => (
+              <ListingCard
+                key={item.id}
+                listing={item}
+                distance={nearYou.distances[item.id]}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Clean free-publish callout (subtle, not an intrusive banner/ad) */}
@@ -458,11 +481,28 @@ export function HomeClient() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {recentFeed.map((item) => (
-            <ListingCard key={item.id} listing={item} />
-          ))}
-        </div>
+        {recentFeed.length === 0 ? (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            <p className="font-heading text-base font-bold text-[var(--text)]">
+              Încă nu au fost adăugate anunțuri
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Publică în mai puțin de un minut, 100% gratuit și fără comisioane.
+            </p>
+            <Link
+              href="/publica"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+            >
+              Publică primul anunț gratuit
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {recentFeed.map((item) => (
+              <ListingCard key={item.id} listing={item} />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

@@ -14,6 +14,7 @@ import {
   User,
 } from 'lucide-react';
 import { formatPrice, getInitials } from '@/lib/diacritics';
+import { getCitiesByCounty, ROMANIAN_COUNTIES } from '@/lib/locations';
 import {
   computeUserRatingStats,
   formatScore10,
@@ -37,9 +38,28 @@ export default function AccountPage() {
     setCurrency,
     theme,
     toggleTheme,
+    updateUserProfile,
+    showToast,
   } = useMarketplace();
   const [tab, setTab] = useState<'listings' | 'reviews' | 'settings'>('listings');
   const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
+  const [editPhone, setEditPhone] = useState(currentUser?.phone || '');
+  const [editCounty, setEditCounty] = useState(currentUser?.county || 'Constanța');
+  const [editCity, setEditCity] = useState(currentUser?.city || 'Constanța');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  React.useEffect(() => {
+    setAvatarError(false);
+    setEditPhone(currentUser?.phone || '');
+    setEditCounty(currentUser?.county || 'Constanța');
+    setEditCity(currentUser?.city || 'Constanța');
+  }, [currentUser]);
+
+  const citiesInEditCounty = useMemo(
+    () => getCitiesByCounty(editCounty),
+    [editCounty]
+  );
 
   const pendingToRateCount = useMemo(() => {
     if (!currentUser) return 0;
@@ -91,19 +111,52 @@ export default function AccountPage() {
       {/* Header card */}
       <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:flex-row sm:items-center">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] font-heading text-xl font-extrabold text-[var(--primary)]">
-            {getInitials(currentUser.name)}
-          </div>
+          {currentUser.avatar_url && !avatarError ? (
+            <img
+              src={currentUser.avatar_url}
+              alt={currentUser.name}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarError(true)}
+              className="h-16 w-16 shrink-0 rounded-2xl border border-[var(--border)] object-cover"
+            />
+          ) : (
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] font-heading text-xl font-extrabold text-[var(--primary)]">
+              {getInitials(currentUser.name)}
+            </div>
+          )}
           <div>
             <h1 className="font-heading text-xl font-extrabold text-[var(--text)]">
               {currentUser.name}
             </h1>
             <p className="text-xs text-[var(--text-muted)]">
               {currentUser.email || currentUser.phone} · {currentUser.city}
+              {currentUser.county && currentUser.county !== currentUser.city
+                ? `, ${currentUser.county}`
+                : ''}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+              {currentUser.auth_provider === 'google' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 font-semibold text-[var(--primary)]">
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                  Cont verificat prin Google
+                </span>
+              )}
+              {currentUser.auth_provider === 'facebook' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 font-semibold text-[var(--primary)]">
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                  Cont verificat prin Facebook
+                </span>
+              )}
+              {currentUser.auth_provider !== 'google' &&
+                currentUser.auth_provider !== 'facebook' &&
+                currentUser.email_verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 font-semibold text-[var(--primary)]">
+                    <BadgeCheck className="h-3.5 w-3.5" />
+                    Email verificat
+                  </span>
+                )}
               {currentUser.phone_verified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 font-semibold text-[#047857]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 font-semibold text-[#047857] dark:text-emerald-300">
                   <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
                   Telefon verificat
                 </span>
@@ -271,7 +324,112 @@ export default function AccountPage() {
         )}
 
         {tab === 'settings' && (
-          <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div className="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const cleaned = editPhone.replace(/\s+/g, ' ').trim();
+                if (cleaned && !/^(\+?4?0)?7\d{8}$/.test(cleaned.replace(/\s+/g, ''))) {
+                  showToast('Introdu un număr de telefon românesc valid (07xx xxx xxx).');
+                  return;
+                }
+                setSavingProfile(true);
+                try {
+                  await updateUserProfile({
+                    phone: cleaned,
+                    county: editCounty,
+                    city: editCity,
+                  });
+                } finally {
+                  setSavingProfile(false);
+                }
+              }}
+              className="space-y-4 border-b border-[var(--border)] pb-5"
+            >
+              <div>
+                <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                  Date de contact și locație implicită
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Se precompletează automat când publici un anunț nou pe Zoona.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="profile-phone-input"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                >
+                  Număr de telefon
+                </label>
+                <input
+                  id="profile-phone-input"
+                  type="tel"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="07xx xxx xxx"
+                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="profile-county-select"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                  >
+                    Județ
+                  </label>
+                  <select
+                    id="profile-county-select"
+                    value={editCounty}
+                    onChange={(e) => {
+                      const nextCounty = e.target.value;
+                      setEditCounty(nextCounty);
+                      const first = getCitiesByCounty(nextCounty)[0];
+                      setEditCity(first?.name || nextCounty);
+                    }}
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
+                  >
+                    {ROMANIAN_COUNTIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="profile-city-select"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                  >
+                    Oraș / Sector
+                  </label>
+                  <select
+                    id="profile-city-select"
+                    value={editCity}
+                    onChange={(e) => setEditCity(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
+                  >
+                    {citiesInEditCounty.map((c) => (
+                      <option key={c.slug} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+              >
+                {savingProfile ? 'Se salvează...' : 'Salvează profilul'}
+              </button>
+            </form>
+
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-bold text-[var(--text)]">Monedă preferată</p>

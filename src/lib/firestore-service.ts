@@ -86,7 +86,7 @@ export async function deleteFirestoreListing(id: string): Promise<void> {
 
 export async function fetchUserPreferences(
   uid: string
-): Promise<{ favorites: string[]; savedSearches: SavedSearch[] } | null> {
+): Promise<{ favorites: string[]; savedSearches: SavedSearch[]; currency?: 'RON' | 'EUR' } | null> {
   if (!db) return null;
   const snap = await getDoc(doc(db, 'user_preferences', uid));
   if (!snap.exists()) return null;
@@ -94,22 +94,25 @@ export async function fetchUserPreferences(
   return {
     favorites: Array.isArray(data.favorites) ? data.favorites : [],
     savedSearches: Array.isArray(data.savedSearches) ? data.savedSearches : [],
+    currency: data.currency === 'EUR' ? 'EUR' : data.currency === 'RON' ? 'RON' : undefined,
   };
 }
 
 export async function saveUserPreferences(
   uid: string,
   favorites: string[],
-  savedSearches: SavedSearch[]
+  savedSearches: SavedSearch[],
+  currency?: 'RON' | 'EUR'
 ): Promise<void> {
   if (!db) return;
   await setDoc(
     doc(db, 'user_preferences', uid),
-    {
+    stripUndefined({
       favorites,
       savedSearches,
+      currency,
       updated_at: new Date().toISOString(),
-    },
+    }),
     { merge: true }
   );
 }

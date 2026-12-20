@@ -110,6 +110,7 @@ interface MarketplaceState {
   // Actions
   getUserById: (id: string) => UserProfile | undefined;
   getListingById: (id: string) => Listing | undefined;
+  updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
   toggleFavorite: (listingId: string) => void;
   isFavorite: (listingId: string) => boolean;
   saveSearch: (search: Omit<SavedSearch, 'id' | 'user_id' | 'created_at'>) => void;
@@ -161,6 +162,13 @@ interface PersistedSlice {
 }
 
 function buildProfileFromFirebaseUser(fbUser: FirebaseUser, fallbackCity: string): UserProfile {
+  const providerId = fbUser.providerData[0]?.providerId || '';
+  const authProvider: UserProfile['auth_provider'] =
+    providerId === 'google.com'
+      ? 'google'
+      : providerId === 'facebook.com'
+      ? 'facebook'
+      : 'email';
   return {
     id: fbUser.uid,
     name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Utilizator Zoona',
@@ -168,7 +176,9 @@ function buildProfileFromFirebaseUser(fbUser: FirebaseUser, fallbackCity: string
     phone: fbUser.phoneNumber || '',
     email: fbUser.email || '',
     phone_verified: Boolean(fbUser.phoneNumber),
-    id_verified: false,
+    id_verified: Boolean(fbUser.emailVerified || authProvider === 'google'),
+    email_verified: Boolean(fbUser.emailVerified || authProvider === 'google'),
+    auth_provider: authProvider,
     avg_response_minutes: 15,
     rating_avg: 10.0,
     rating_count: 0,
@@ -246,10 +256,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     let manualCity = false;
     try {
+      const savedCurr = localStorage.getItem('zoona_currency');
+      if (savedCurr === 'EUR' || savedCurr === 'RON') {
+        setCurrencyState(savedCurr);
+      }
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as PersistedSlice;
-        if (parsed.currency) setCurrencyState(parsed.currency);
+        if (!savedCurr && parsed.currency) setCurrencyState(parsed.currency);
         if (parsed.selectedCity) {
           setSelectedCityState(parsed.selectedCity);
         }
@@ -328,9 +342,12 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       });
 
     if (!auth) return;
-    getRedirectResult(auth).catch((err) => {
-      if (err) showToast(mapFirebaseAuthError(err));
-    });
+    if (typeof window !== 'undefined' && window.sessionStorage.getItem('zoona_auth_redirect') === '1') {
+      window.sessionStorage.removeItem('zoona_auth_redirect');
+      getRedirectResult(auth).catch((err) => {
+        if (err) showToast(mapFirebaseAuthError(err));
+      });
+    }
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         setCurrentUser(null);
@@ -338,9 +355,23 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       }
       try {
         let profile = await fetchUserProfile(fbUser.uid);
+        const built = buildProfileFromFirebaseUser(fbUser, selectedCity);
         if (!profile) {
-          profile = buildProfileFromFirebaseUser(fbUser, selectedCity);
+          profile = built;
           await upsertUserProfile(profile);
+        } else if (
+          (!profile.avatar_url && built.avatar_url) ||
+          !profile.auth_provider ||
+          profile.email_verified !== built.email_verified
+        ) {
+          profile = {
+            ...profile,
+            avatar_url: profile.avatar_url || built.avatar_url,
+            auth_provider: profile.auth_provider || built.auth_provider,
+            email_verified: profile.email_verified ?? built.email_verified,
+            id_verified: profile.id_verified || built.id_verified,
+          };
+          await upsertUserProfile(profile).catch(() => {});
         }
         setCurrentUser(profile);
         setFirestoreUsers((prev) => {
@@ -358,6 +389,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         if (prefs) {
           setFavorites(prefs.favorites);
           setSavedSearches(prefs.savedSearches);
+          const localCurr =
+            typeof window !== 'undefined' ? window.localStorage.getItem('zoona_currency') : null;
+          if (!localCurr && prefs.currency) {
+            setCurrencyState(prefs.currency);
+            try {
+              window.localStorage.setItem('zoona_currency', prefs.currency);
+            } catch {}
+          }
         }
         if (convData.conversations.length > 0) {
           setConversations(convData.conversations);
@@ -427,9 +466,17 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const setCurrency = useCallback(
     (c: Currency) => {
       setCurrencyState(c);
+      try {
+        localStorage.setItem('zoona_currency', c);
+      } catch {
+        // Ignore storage errors
+      }
+      if (isFirebaseConfigured && currentUser) {
+        saveUserPreferences(currentUser.id, favorites, savedSearches, c).catch(() => {});
+      }
       showToast(`Afișare prețuri în ${c === 'RON' ? 'lei (RON)' : 'euro (€)'}`);
     },
-    [showToast]
+    [currentUser, favorites, savedSearches, showToast]
   );
 
   const setSelectedCity = useCallback(
@@ -515,6 +562,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           ? String((err as { code: unknown }).code)
           : '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        if (typeof window !== 'undefined') window.sessionStorage.setItem('zoona_auth_redirect', '1');
         await signInWithRedirect(auth, googleProvider);
         throw new Error('Se redirecționează către Google...');
       }
@@ -535,6 +583,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           ? String((err as { code: unknown }).code)
           : '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        if (typeof window !== 'undefined') window.sessionStorage.setItem('zoona_auth_redirect', '1');
         await signInWithRedirect(auth, facebookProvider);
         throw new Error('Se redirecționează către Facebook...');
       }
@@ -621,6 +670,34 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     [listings]
   );
 
+  const updateUserProfile = useCallback(
+    async (patch: Partial<UserProfile>) => {
+      if (!currentUser) return;
+      const updated: UserProfile = {
+        ...currentUser,
+        ...patch,
+        phone_verified: Boolean((patch.phone ?? currentUser.phone)?.trim()),
+      };
+      setCurrentUser(updated);
+      setFirestoreUsers((prev) => {
+        const map = new Map(prev.map((u) => [u.id, u]));
+        map.set(updated.id, updated);
+        return Array.from(map.values());
+      });
+      if (isFirebaseConfigured) {
+        try {
+          await upsertUserProfile(updated);
+          showToast('Profilul a fost actualizat în baza de date.');
+        } catch (err) {
+          showToast(mapFirestoreError(err));
+        }
+      } else {
+        showToast('Profilul a fost actualizat.');
+      }
+    },
+    [currentUser, showToast]
+  );
+
   const isFavorite = useCallback((listingId: string) => favorites.includes(listingId), [favorites]);
 
   const toggleFavorite = useCallback(
@@ -635,12 +712,12 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             : 'Anunțul a fost adăugat la favorite.'
         );
         if (isFirebaseConfigured && currentUser) {
-          saveUserPreferences(currentUser.id, next, savedSearches).catch(() => {});
+          saveUserPreferences(currentUser.id, next, savedSearches, currency).catch(() => {});
         }
         return next;
       });
     },
-    [currentUser, savedSearches, showToast]
+    [currency, currentUser, savedSearches, showToast]
   );
 
   const saveSearch = useCallback(
@@ -654,13 +731,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       setSavedSearches((prev) => {
         const next = [entry, ...prev];
         if (isFirebaseConfigured && currentUser) {
-          saveUserPreferences(currentUser.id, favorites, next).catch(() => {});
+          saveUserPreferences(currentUser.id, favorites, next, currency).catch(() => {});
         }
         return next;
       });
       showToast('Căutarea a fost salvată în Favorite.');
     },
-    [currentUser, favorites, showToast]
+    [currency, currentUser, favorites, showToast]
   );
 
   const removeSavedSearch = useCallback(
@@ -668,13 +745,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       setSavedSearches((prev) => {
         const next = prev.filter((s) => s.id !== id);
         if (isFirebaseConfigured && currentUser) {
-          saveUserPreferences(currentUser.id, favorites, next).catch(() => {});
+          saveUserPreferences(currentUser.id, favorites, next, currency).catch(() => {});
         }
         return next;
       });
       showToast('Căutarea salvată a fost ștearsă.');
     },
-    [currentUser, favorites, showToast]
+    [currency, currentUser, favorites, showToast]
   );
 
   const addListing = useCallback(
@@ -1205,6 +1282,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         messages,
         getUserById,
         getListingById,
+        updateUserProfile,
         toggleFavorite,
         isFavorite,
         saveSearch,
