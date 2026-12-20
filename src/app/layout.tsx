@@ -7,6 +7,7 @@ import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { AuthModal } from '@/components/AuthModal';
 import { PwaRegister } from '@/components/PwaRegister';
+import { SplashScreen } from '@/components/SplashScreen';
 
 const inter = Inter({
   subsets: ['latin', 'latin-ext'],
@@ -83,6 +84,7 @@ export default function RootLayout({
   return (
     <html lang="ro" className={`${inter.variable} ${plusJakarta.variable}`}>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
+        <SplashScreen />
         <PwaRegister />
         <MarketplaceProvider>
           <div className="flex min-h-screen flex-col">
