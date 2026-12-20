@@ -12,10 +12,11 @@ import type { Listing, PromotionOrder } from '@/lib/types';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { listingId, tier, acceptWaiver } = body as {
+    const { listingId, tier, acceptWaiver, acceptedWithdrawalWaiver } = body as {
       listingId?: string;
       tier?: string;
       acceptWaiver?: boolean;
+      acceptedWithdrawalWaiver?: boolean;
     };
 
     if (!listingId || !tier) {
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!acceptWaiver) {
+    if (!acceptWaiver && !acceptedWithdrawalWaiver) {
       return NextResponse.json(
         { error: 'Acordul OUG 34/2014 pentru activarea imediată este obligatoriu.' },
         { status: 400 }

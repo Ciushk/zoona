@@ -170,8 +170,8 @@ export default function PromoteListingPage({
           <div>
             <p className="font-bold">Plata a fost anulată</p>
             <p className="mt-0.5 text-xs">
-              Nu s-a efectuat nicio taxare. Poți alege oricând un pachet mai jos sau poți lăsa
-              anunțul publicat gratuit.
+              Anunțul tău a fost publicat gratuit și este deja activ. Poți adăuga promovarea
+              oricând.
             </p>
           </div>
         </div>

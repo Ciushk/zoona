@@ -206,3 +206,97 @@ export const CATEGORY_TIER_LABELS: Record<CategoryPriceTier, string> = {
   medium: 'Categorii Medii',
   premium: 'Categorii Premium (Auto, Imobiliare, Joburi)',
 };
+
+export interface ContextualPromoRecommendation {
+  tier: ActivePromotionTier;
+  badge: string;
+  headline: string;
+  description: string;
+}
+
+export function getContextualPromoRecommendation(
+  categorySlugOrId?: string | null,
+  priceType?: string | null,
+  priceRon?: number | null
+): ContextualPromoRecommendation {
+  const byId = categorySlugOrId ? getCategoryById(categorySlugOrId) : undefined;
+  const bySlug = categorySlugOrId ? getCategoryBySlug(categorySlugOrId) : undefined;
+  const slug = byId?.slug || bySlug?.slug || categorySlugOrId || '';
+  const price = typeof priceRon === 'number' && Number.isFinite(priceRon) ? priceRon : 0;
+
+  if (priceType === 'free') {
+    return {
+      tier: 'bump',
+      badge: 'Opțional pentru donații',
+      headline: 'Publicarea gratuită este suficientă pentru majoritatea donațiilor',
+      description:
+        'Anunțul tău va fi vizibil 30 de zile fără niciun cost. Poți opta pentru o reactualizare doar dacă vrei să apară imediat în top.',
+    };
+  }
+
+  switch (slug) {
+    case 'auto-moto':
+      return {
+        tier: 'standard_7d',
+        badge: 'Recomandat pentru Auto & Moto',
+        headline: 'Vinde mașina mai repede în topul categoriei',
+        description:
+          'Pachetul Standard (7 zile) menține anunțul în topul listei și include 3 reactualizări automate la ziua 2, 4 și 6.',
+      };
+    case 'imobiliare':
+      return {
+        tier: 'pro_30d',
+        badge: 'Recomandat pentru Imobiliare',
+        headline: 'Vizibilitate maximă timp de 30 de zile + Prima Pagină',
+        description:
+          'Pachetul Pro oferă 30 de zile în topul categoriei, 9 reactualizări automate și 7 zile pe Prima Pagină pe mobil & desktop.',
+      };
+    case 'locuri-de-munca':
+      return {
+        tier: 'standard_7d',
+        badge: 'Recomandat pentru Locuri de muncă',
+        headline: 'Atrage candidați rapid din zona ta',
+        description:
+          '7 zile în topul categoriei plus 3 reactualizări automate ca anunțul tău de angajare să fie printre primele văzute.',
+      };
+    case 'electronice-telefoane':
+    case 'piese-accesorii':
+    case 'servicii': {
+      if (price > 500) {
+        return {
+          tier: 'standard_7d',
+          badge: `Recomandat pentru ${bySlug?.name || byId?.name || 'această categorie'}`,
+          headline: 'Ideal pentru produse și servicii cu cerere mare',
+          description:
+            '7 zile de promovare în top și 3 reactualizări automate pentru a atrage cumpărători serioși mai rapid.',
+        };
+      }
+      return {
+        tier: 'start_3d',
+        badge: `Recomandat pentru ${bySlug?.name || byId?.name || 'această categorie'}`,
+        headline: 'Impuls rapid de 3 zile în topul listei',
+        description:
+          'Pachetul Start îți aduce vizibilitate imediată timp de 3 zile cu un buget minim.',
+      };
+    }
+    default: {
+      if (price > 0 && price < 150) {
+        return {
+          tier: 'bump',
+          badge: 'Recomandat pentru preț mic',
+          headline: 'O ridicare rapidă în top la un preț minim',
+          description:
+            'Reactualizarea urcă anunțul imediat pe prima poziție din listă, ideală pentru obiecte sub 150 lei.',
+        };
+      }
+      return {
+        tier: 'start_3d',
+        badge: `Recomandat pentru ${bySlug?.name || byId?.name || 'Zoona'}`,
+        headline: '3 zile în topul listei pentru vânzare rapidă',
+        description:
+          'Pachetul Start îți oferă badge „Promovat” și poziționare prioritară timp de 3 zile.',
+      };
+    }
+  }
+}
+

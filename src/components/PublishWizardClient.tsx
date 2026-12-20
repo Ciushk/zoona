@@ -3,11 +3,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Camera,
+  Check,
   CheckCircle2,
   EyeOff,
+  Lock,
   MapPin,
   Search,
   ShieldCheck,
@@ -22,13 +25,19 @@ import {
   suggestCategoryFromTitle,
 } from '@/lib/categories';
 import { normalizeRo, slugifyRo } from '@/lib/diacritics';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
+import { createFirestoreListing } from '@/lib/firestore-service';
 import {
   findCityByNameOrSlug,
   getCitiesByCounty,
   resolveCityCoords,
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
-import { getPromotionPackagesForCategory } from '@/lib/pricing';
+import {
+  getContextualPromoRecommendation,
+  getPromotionPackagesForCategory,
+  type ActivePromotionTier,
+} from '@/lib/pricing';
 import type {
   AttributeField,
   Currency,
@@ -76,9 +85,17 @@ function isValidRomanianPhone(raw: string): boolean {
 
 export function PublishWizardClient() {
   const { currentUser, openAuthModal, addListing, selectedCity, showToast } = useMarketplace();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
+  const [publishedDone, setPublishedDone] = useState(false);
+  const [createdListing, setCreatedListing] = useState<{ id: string; slug: string } | null>(null);
+  const [selectedPromo, setSelectedPromo] = useState<'none' | ActivePromotionTier>('none');
+  const [acceptWaiver, setAcceptWaiver] = useState(false);
+  const [showFreeSecondaryPromo, setShowFreeSecondaryPromo] = useState(false);
+  const [isSubmittingStep4, setIsSubmittingStep4] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
+  const [stripePendingNotice, setStripePendingNotice] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [catSearch, setCatSearch] = useState('');
@@ -343,7 +360,13 @@ export function PublishWizardClient() {
     return true;
   };
 
-  const finalizePublish = (ownerId: string) => {
+  const ensureListingCreated = async (
+    ownerId: string
+  ): Promise<{ id: string; slug: string }> => {
+    if (createdListing) {
+      return createdListing;
+    }
+
     const finalCity =
       draft.city === '__custom__'
         ? draft.customCity.trim() || citiesInCounty[0]?.name || draft.county
@@ -405,13 +428,20 @@ export function PublishWizardClient() {
         })
       ),
     });
+
     localStorage.removeItem(DRAFT_KEY);
+    if (isFirebaseConfigured) {
+      await createFirestoreListing(created);
+    }
+
+    const ref = { id: created.id, slug: created.slug };
+    setCreatedListing(ref);
     setPublishedId(created.id);
     setPublishedSlug(created.slug);
-    showToast('Anunțul tău a fost publicat gratuit pe Zoona!');
+    return ref;
   };
 
-  const handlePublishClick = () => {
+  const handleContinueToStep4 = () => {
     if (!validateStep1()) {
       setStep(1);
       return;
@@ -446,14 +476,117 @@ export function PublishWizardClient() {
       }
     }
     setPhoneError(null);
+    setCheckoutNotice(null);
 
+    if (draft.priceType === 'free' || draft.priceType === 'exchange' || priceMode === 'adoption') {
+      setSelectedPromo('none');
+      setShowFreeSecondaryPromo(false);
+    }
+
+    setStep(4);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const executePublishFree = async (ownerId: string) => {
+    setIsSubmittingStep4(true);
+    setCheckoutNotice(null);
+    try {
+      await ensureListingCreated(ownerId);
+      setPublishedDone(true);
+      showToast('Anunțul tău a fost publicat gratuit pe Zoona!');
+    } catch {
+      setCheckoutNotice('A apărut o eroare la salvarea anunțului. Te rugăm să încerci din nou.');
+    } finally {
+      setIsSubmittingStep4(false);
+    }
+  };
+
+  const handlePublishFree = () => {
     if (!currentUser) {
       openAuthModal((user) => {
-        finalizePublish(user.id);
+        void executePublishFree(user.id);
       });
       return;
     }
-    finalizePublish(currentUser.id);
+    void executePublishFree(currentUser.id);
+  };
+
+  const executePublishAndPay = async (ownerId: string) => {
+    if (selectedPromo === 'none') {
+      await executePublishFree(ownerId);
+      return;
+    }
+
+    setIsSubmittingStep4(true);
+    setCheckoutNotice(null);
+    try {
+      const { id: listingId } = await ensureListingCreated(ownerId);
+      const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({
+          listingId,
+          tier: selectedPromo,
+          acceptWaiver: true,
+          acceptedWithdrawalWaiver: true,
+        }),
+      });
+      const data = (await res.json()) as {
+        mode?: string;
+        url?: string;
+        message?: string;
+        error?: string;
+      };
+
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+
+      if (data.mode === 'stripe_not_configured') {
+        setStripePendingNotice(
+          'Anunțul tău a fost publicat gratuit! Plățile online prin Stripe sunt în curs de activare — vei putea promova anunțul din Contul meu imediat ce se activează.'
+        );
+        setPublishedDone(true);
+        return;
+      }
+
+      setCheckoutNotice(
+        data.error ||
+          'Nu am putut iniția plata pe Stripe. Anunțul tău a fost salvat gratuit — poți reîncerca sau continua fără promovare.'
+      );
+    } catch {
+      setCheckoutNotice(
+        'Eroare de conexiune la inițierea plății. Anunțul tău a fost salvat gratuit — poți reîncerca sau continua fără promovare.'
+      );
+    } finally {
+      setIsSubmittingStep4(false);
+    }
+  };
+
+  const handlePublishAndPay = () => {
+    if (selectedPromo === 'none') {
+      handlePublishFree();
+      return;
+    }
+    if (!acceptWaiver) {
+      setCheckoutNotice('Bifează acordul OUG 34/2014 pentru activarea imediată a promovării.');
+      showToast('Bifează acordul OUG 34/2014 pentru a continua spre plată.');
+      return;
+    }
+    if (!currentUser) {
+      openAuthModal((user) => {
+        void executePublishAndPay(user.id);
+      });
+      return;
+    }
+    void executePublishAndPay(currentUser.id);
   };
 
   const renderDynamicField = (field: AttributeField) => {
@@ -585,9 +718,19 @@ export function PublishWizardClient() {
     );
   };
 
-  if (publishedId) {
+  if (publishedDone && publishedId) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+        {stripePendingNotice && (
+          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] p-4 text-sm text-[var(--text)]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
+            <div>
+              <p className="font-bold">Anunț publicat · Plăți online în curs de activare</p>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">{stripePendingNotice}</p>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-bg)] text-[var(--success)]">
             <CheckCircle2 className="h-8 w-8" />
@@ -596,7 +739,9 @@ export function PublishWizardClient() {
             Anunțul tău este live gratuit!
           </h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
-            „{draft.title}” este acum vizibil pentru cumpărătorii din {draft.city}, {draft.county}.
+            „{draft.title}” este acum vizibil pentru cumpărătorii din{' '}
+            {draft.city === '__custom__' ? draft.customCity || draft.county : draft.city},{' '}
+            {draft.county}.
           </p>
 
           <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
@@ -607,50 +752,11 @@ export function PublishWizardClient() {
               Vezi anunțul publicat
             </Link>
             <Link
-              href="/"
+              href="/cont"
               className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-6 py-3 text-sm font-bold text-[var(--text)]"
             >
-              Înapoi acasă
+              Anunțurile mele
             </Link>
-          </div>
-        </div>
-
-        <div className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
-          <div className="mb-4 flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-[var(--accent)]" />
-            <div>
-              <h2 className="font-heading text-base font-bold text-[var(--text)]">
-                Vrei să vinzi mai repede? (Opțional)
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Promovarea nu este obligatorie. Anunțul tău rămâne gratuit oricum.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {getPromotionPackagesForCategory(draft.categorySlug).map((pkg) => (
-              <div
-                key={pkg.id}
-                className={`flex flex-col rounded-2xl border p-4 ${
-                  pkg.highlighted
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]/50'
-                    : 'border-[var(--border)] bg-[var(--surface-muted)]/50'
-                }`}
-              >
-                <p className="font-heading text-sm font-bold text-[var(--text)]">{pkg.shortName}</p>
-                <p className="mt-1 font-heading text-2xl font-extrabold text-[var(--text)]">
-                  {pkg.priceRon} <span className="text-xs font-medium text-[var(--text-muted)]">lei</span>
-                </p>
-                <p className="mt-1 flex-1 text-xs text-[var(--text-muted)]">{pkg.tagline}</p>
-                <Link
-                  href={`/promoveaza/${publishedId}?pachet=${pkg.id}`}
-                  className="mt-3 block rounded-xl bg-[var(--accent)] py-2 text-center text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
-                >
-                  Alege
-                </Link>
-              </div>
-            ))}
           </div>
         </div>
       </div>
@@ -672,18 +778,31 @@ export function PublishWizardClient() {
         <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
           Publică un anunț gratuit
         </h1>
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             { num: 1, label: 'Poze & Categorie' },
             { num: 2, label: 'Detalii & Preț' },
             { num: 3, label: 'Locație & Contact' },
+            { num: 4, label: 'Publică / Promovează' },
           ].map((s) => (
             <button
               key={s.num}
               type="button"
               onClick={() => {
                 setStepError(null);
-                setStep(s.num as 1 | 2 | 3);
+                if (s.num === 4) {
+                  handleContinueToStep4();
+                  return;
+                }
+                if (s.num > 1 && !validateStep1()) {
+                  setStep(1);
+                  return;
+                }
+                if (s.num > 2 && !validateStep2()) {
+                  setStep(2);
+                  return;
+                }
+                setStep(s.num as 1 | 2 | 3 | 4);
               }}
               className={`rounded-xl px-2 py-2.5 text-center text-xs font-bold transition ${
                 step === s.num
@@ -1359,15 +1478,312 @@ export function PublishWizardClient() {
               </button>
               <button
                 type="button"
-                id="publish-final-btn"
-                onClick={handlePublishClick}
-                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
+                id="step3-next-btn"
+                onClick={handleContinueToStep4}
+                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
               >
-                Publică gratuit
+                Continuă
+                <ArrowRight className="h-4 w-4" />
               </button>
             </div>
           </div>
         )}
+
+        {step === 4 && (() => {
+          const finalCity =
+            draft.city === '__custom__'
+              ? draft.customCity.trim() || citiesInCounty[0]?.name || draft.county
+              : draft.city;
+          const numericPrice =
+            priceMode === 'adoption' || draft.priceType === 'free'
+              ? 0
+              : priceMode === 'salary'
+              ? Number(draft.salaryFrom || draft.salaryTo || 0)
+              : Number(draft.price || 0);
+          const packages = getPromotionPackagesForCategory(draft.categorySlug);
+          const recommendation = getContextualPromoRecommendation(
+            draft.categorySlug,
+            draft.priceType,
+            numericPrice
+          );
+          const chosenPkg = packages.find((p) => p.id === selectedPromo);
+          const isFreeOrDonation = draft.priceType === 'free' || priceMode === 'adoption';
+
+          const priceDisplay =
+            priceMode === 'adoption' || draft.priceType === 'free'
+              ? 'Gratuit'
+              : draft.priceType === 'exchange'
+              ? 'Schimb'
+              : draft.priceType === 'on_request'
+              ? 'Preț la cerere'
+              : priceMode === 'salary'
+              ? draft.salaryFrom || draft.salaryTo
+                ? `${draft.salaryFrom || '...'} – ${draft.salaryTo || '...'} ${draft.currency === 'EUR' ? '€' : 'lei'}`
+                : 'Salariu negociabil'
+              : `${Number(draft.price || 0).toLocaleString('ro-RO')} ${draft.currency === 'EUR' ? '€' : 'lei'}${
+                  priceMode === 'rent' ? '/lună' : ''
+                }`;
+
+          return (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-heading text-lg font-extrabold text-[var(--text)]">
+                  Publică gratuit sau promovează
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Verifică anunțul tău. Publicarea este 100% gratuită (fără verificare colet sau escrow); promovarea este opțională.
+                </p>
+              </div>
+
+              {/* Mini-preview */}
+              <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3">
+                <img
+                  src={draft.images[0] || '/images/iphone_14_pro.jpg'}
+                  alt={draft.title || 'Previzualizare anunț'}
+                  className="h-16 w-20 shrink-0 rounded-xl object-cover bg-[var(--surface)]"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-heading text-sm font-bold text-[var(--text)]">
+                    {draft.title || 'Anunț nou'}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--text-muted)]">
+                    {activeCategory.name} › {activeSubcategory.name}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-subtle)]">
+                      <MapPin className="h-3 w-3 shrink-0" />
+                      <span className="truncate">
+                        {finalCity}, {draft.county}
+                      </span>
+                    </span>
+                    <span className="font-heading text-sm font-extrabold text-[var(--primary)]">
+                      {priceDisplay}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Option 1: Free publishing */}
+              <button
+                type="button"
+                id="promo-option-none"
+                onClick={() => {
+                  setSelectedPromo('none');
+                  setCheckoutNotice(null);
+                }}
+                className={`w-full rounded-2xl border-2 p-4 text-left transition ${
+                  selectedPromo === 'none'
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)]/60 shadow-sm'
+                    : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)]/40'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                        selectedPromo === 'none'
+                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                          : 'border-[var(--border)] bg-[var(--surface)]'
+                      }`}
+                    >
+                      {selectedPromo === 'none' && <Check className="h-3 w-3" />}
+                    </span>
+                    <div>
+                      <p className="font-heading text-sm font-bold text-[var(--text)]">
+                        Publică gratuit · 0 lei
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                        Valabil 30 de zile, fără comisioane, cu republicare gratuită după expirare.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                    0 lei
+                  </span>
+                </div>
+              </button>
+
+              {/* Option 2: Contextual promotions */}
+              {isFreeOrDonation && !showFreeSecondaryPromo ? (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowFreeSecondaryPromo(true)}
+                    className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+                      Opțional: vrei mai multă vizibilitate? Vezi pachetele de promovare
+                    </span>
+                    <span className="font-bold text-[var(--primary)]">Arată</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 p-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+                      <div>
+                        <p className="text-xs font-bold text-[var(--text)]">
+                          {recommendation.headline}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                          {recommendation.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {packages.map((pkg) => {
+                      const isSelected = selectedPromo === pkg.id;
+                      const isRecommended = pkg.id === recommendation.tier;
+                      return (
+                        <button
+                          key={pkg.id}
+                          type="button"
+                          id={`promo-option-${pkg.id}`}
+                          onClick={() => {
+                            setSelectedPromo(pkg.id);
+                            setCheckoutNotice(null);
+                          }}
+                          className={`relative flex flex-col rounded-2xl border-2 p-3.5 text-left transition ${
+                            isSelected
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]/60 shadow-sm'
+                              : isRecommended
+                              ? 'border-[var(--accent)]/50 bg-[var(--surface)] hover:border-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)]/40'
+                          }`}
+                        >
+                          {isRecommended && (
+                            <span className="mb-2 inline-flex w-fit items-center rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                              {recommendation.badge}
+                            </span>
+                          )}
+                          <div className="flex w-full items-baseline justify-between gap-2">
+                            <span className="font-heading text-sm font-bold text-[var(--text)]">
+                              {pkg.shortName}
+                            </span>
+                            <span className="font-heading text-lg font-extrabold text-[var(--text)]">
+                              {pkg.priceRon}{' '}
+                              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                                lei
+                              </span>
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {pkg.tagline}
+                          </p>
+                          <ul className="mt-2 space-y-1">
+                            {pkg.features.slice(0, 3).map((feat) => (
+                              <li
+                                key={feat}
+                                className="flex items-start gap-1.5 text-[11px] text-[var(--text-muted)]"
+                              >
+                                <Check className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent)]" />
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[11px] text-[var(--text-subtle)]">
+                    Preț final în RON (PIXEL WEBAPP S.R.L. – Neînregistrată în scopuri de TVA).
+                  </p>
+                </div>
+              )}
+
+              {selectedPromo !== 'none' && (
+                <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[var(--text)]">
+                    <input
+                      type="checkbox"
+                      id="step4-waiver-checkbox"
+                      checked={acceptWaiver}
+                      onChange={(e) => {
+                        setAcceptWaiver(e.target.checked);
+                        if (e.target.checked) setCheckoutNotice(null);
+                      }}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                    />
+                    <span>
+                      Sunt de acord cu{' '}
+                      <Link href="/termeni" target="_blank" className="font-bold text-[var(--primary)] underline">
+                        Termenii și condițiile
+                      </Link>
+                      , solicit activarea imediată a promovării și confirm că înțeleg că îmi pierd
+                      dreptul de retragere de 14 zile conform OUG 34/2014 art. 16 lit. m) odată cu
+                      începerea prestării serviciului digital.
+                    </span>
+                  </label>
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>Plată securizată cu cardul prin Stripe</span>
+                  </div>
+                </div>
+              )}
+
+              {checkoutNotice && (
+                <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <p>{checkoutNotice}</p>
+                </div>
+              )}
+
+              <div className="space-y-2.5 pt-1">
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    disabled={isSubmittingStep4}
+                    className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold text-[var(--text)] disabled:opacity-50"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Înapoi
+                  </button>
+
+                  {selectedPromo === 'none' ? (
+                    <button
+                      type="button"
+                      id="publish-final-btn"
+                      onClick={handlePublishFree}
+                      disabled={isSubmittingStep4}
+                      className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                    >
+                      {isSubmittingStep4 ? 'Se publică...' : 'Publică gratuit · 0 lei'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      id="publish-pay-btn"
+                      onClick={handlePublishAndPay}
+                      disabled={!acceptWaiver || isSubmittingStep4}
+                      className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSubmittingStep4
+                        ? 'Se pregătește plata...'
+                        : `Publică și plătește ${chosenPkg?.priceRon ?? 0} lei`}
+                    </button>
+                  )}
+                </div>
+
+                {selectedPromo !== 'none' && (
+                  <button
+                    type="button"
+                    onClick={handlePublishFree}
+                    disabled={isSubmittingStep4}
+                    className="w-full py-1.5 text-center text-xs font-semibold text-[var(--text-muted)] underline hover:text-[var(--text)] disabled:opacity-50"
+                  >
+                    Sau publică fără promovare (0 lei)
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
