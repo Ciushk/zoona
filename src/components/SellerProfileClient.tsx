@@ -74,10 +74,16 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
               Pe Zoona din {formatMemberSinceRo(seller.created_at)}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-bg)] px-2.5 py-1 font-bold text-[#B45309]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-bg)] px-2.5 py-1 font-bold text-[#B45309] dark:text-amber-300">
                 <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                {formatScore10(stats.avg)} / 10 · {stats.count}{' '}
-                {stats.count === 1 ? 'evaluare' : 'evaluări'}
+                {stats.count > 0 ? (
+                  <>
+                    {formatScore10(stats.avg)} / 10 · {stats.count}{' '}
+                    {stats.count === 1 ? 'evaluare' : 'evaluări'}
+                  </>
+                ) : (
+                  'Momentan fără evaluare'
+                )}
               </span>
               {seller.phone_verified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 font-semibold text-[#047857]">

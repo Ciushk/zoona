@@ -186,7 +186,7 @@ function buildProfileFromFirebaseUser(fbUser: FirebaseUser, fallbackCity: string
     email_verified: Boolean(fbUser.emailVerified || authProvider === 'google'),
     auth_provider: authProvider,
     avg_response_minutes: 15,
-    rating_avg: 10.0,
+    rating_avg: 0,
     rating_count: 0,
     city: fallbackCity || 'Constanța',
     county: fallbackCity || 'Constanța',

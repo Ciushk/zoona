@@ -40,6 +40,7 @@ import {
 import type { Listing } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
+import { MyReviewsPanel } from '@/components/MyReviewsPanel';
 
 type MyListingsFilter = 'all' | 'active' | 'expired' | 'closed';
 
@@ -217,7 +218,16 @@ export default function AccountPage() {
               )}
               <span className="inline-flex items-center gap-1 font-bold text-[var(--text)]">
                 <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                {formatScore10(stats.avg)} / 10
+                {stats.count > 0 ? (
+                  <span>
+                    {formatScore10(stats.avg)} / 10 · {stats.count}{' '}
+                    {stats.count === 1 ? 'evaluare' : 'evaluări'}
+                  </span>
+                ) : (
+                  <span className="font-medium text-[var(--text-muted)]">
+                    Momentan fără evaluare
+                  </span>
+                )}
               </span>
             </div>
           </div>
@@ -255,9 +265,14 @@ export default function AccountPage() {
         >
           Anunțurile mele ({myListings.length})
         </button>
-        <Link
-          href="/cont/evaluari"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:bg-[var(--surface)] sm:text-sm"
+        <button
+          type="button"
+          onClick={() => setTab('reviews')}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            tab === 'reviews'
+              ? 'bg-[var(--primary)] text-white'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+          }`}
         >
           <span>Evaluările mele ({myReviews.length})</span>
           {pendingToRateCount > 0 && (
@@ -265,7 +280,7 @@ export default function AccountPage() {
               {pendingToRateCount}
             </span>
           )}
-        </Link>
+        </button>
         <button
           type="button"
           onClick={() => setTab('settings')}
@@ -621,6 +636,8 @@ export default function AccountPage() {
             )}
           </div>
         )}
+
+        {tab === 'reviews' && <MyReviewsPanel />}
 
         {tab === 'settings' && (
           <div className="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">

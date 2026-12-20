@@ -562,6 +562,13 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                       <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                       {(() => {
                         const stats = computeUserRatingStats(seller, reviews, transactions);
+                        if (stats.count === 0) {
+                          return (
+                            <span className="text-[var(--text-muted)]">
+                              Momentan fără evaluare
+                            </span>
+                          );
+                        }
                         return (
                           <>
                             <span className="font-bold text-[var(--text)]">
