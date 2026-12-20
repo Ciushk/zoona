@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Zoona — Anunțuri locale din România',
     short_name: 'Zoona',
     description:
-      'Descoperă anunțuri locale din zona ta pe Zoona.ro și publică 100% gratuit cu predare personală.',
+      'Descoperă anunțuri locale aproape de tine pe Zoona.ro și publică 100% gratuit cu predare personală.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

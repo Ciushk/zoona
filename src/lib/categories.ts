@@ -135,7 +135,7 @@ export const CATEGORIES: Category[] = [
     name: 'Auto & Moto',
     shortName: 'Auto & Moto',
     icon: 'Car',
-    description: 'Mașini rulate, motociclete și autoutilitare din zona ta, cu probă pe loc.',
+    description: 'Mașini rulate, motociclete și autoutilitare pe Zoona, cu probă pe loc.',
     subcategories: [
       {
         slug: 'autoturisme',

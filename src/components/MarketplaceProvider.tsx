@@ -28,6 +28,7 @@ import {
   createFirestoreReview,
   deleteFirestoreListing,
   fetchFirestoreListings,
+  fetchFirestoreUsers,
   fetchPublishedReviews,
   fetchUserConversations,
   fetchUserPreferences,
@@ -191,6 +192,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [authCallback, setAuthCallback] = useState<((user: UserProfile) => void) | null>(null);
 
   const [firestoreListings, setFirestoreListings] = useState<Listing[]>([]);
+  const [firestoreUsers, setFirestoreUsers] = useState<UserProfile[]>([]);
   const [customListings, setCustomListings] = useState<Listing[]>([]);
   const [listingPatches, setListingPatches] = useState<Record<string, Partial<Listing>>>({});
   const [deletedListingIds, setDeletedListingIds] = useState<string[]>([]);
@@ -269,8 +271,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         if (Array.isArray(parsed.customListings)) setCustomListings(parsed.customListings);
         if (parsed.listingPatches) setListingPatches(parsed.listingPatches);
         if (Array.isArray(parsed.deletedListingIds)) setDeletedListingIds(parsed.deletedListingIds);
-        if (Array.isArray(parsed.conversations)) setConversations(parsed.conversations);
-        if (Array.isArray(parsed.messages)) setMessages(parsed.messages);
+        if (Array.isArray(parsed.conversations)) {
+          const demoConvIds = new Set(['conv-1', 'conv-2', 'conv-3']);
+          setConversations(parsed.conversations.filter((c) => !demoConvIds.has(c.id)));
+        }
+        if (Array.isArray(parsed.messages)) {
+          const demoMsgIds = new Set(['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5']);
+          setMessages(parsed.messages.filter((m) => !demoMsgIds.has(m.id)));
+        }
         if (Array.isArray(parsed.transactions)) setTransactions(parsed.transactions);
         if (Array.isArray(parsed.reviews)) setReviews(parsed.reviews);
         if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
@@ -295,6 +303,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       })
       .catch((err) => {
         console.warn('Firestore listings fetch:', mapFirestoreError(err));
+      });
+
+    fetchFirestoreUsers()
+      .then((fsUsers) => {
+        if (fsUsers.length > 0) setFirestoreUsers(fsUsers);
+      })
+      .catch((err) => {
+        console.warn('Firestore users fetch:', mapFirestoreError(err));
       });
 
     fetchPublishedReviews()
@@ -327,6 +343,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           await upsertUserProfile(profile);
         }
         setCurrentUser(profile);
+        setFirestoreUsers((prev) => {
+          const map = new Map(prev.map((u) => [u.id, u]));
+          map.set(profile!.id, profile!);
+          return Array.from(map.values());
+        });
 
         const [prefs, convData, userTxs] = await Promise.all([
           fetchUserPreferences(fbUser.uid).catch(() => null),
@@ -415,7 +436,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     (city: string) => {
       setSelectedCityState(city);
       setCityManuallySelected(true);
-      showToast(`Zona selectată: ${city}`);
+      showToast(`Locație Zoona: ${city}`);
     },
     [showToast]
   );
@@ -581,12 +602,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     .filter((l) => !deletedListingIds.includes(l.id))
     .map((l) => (listingPatches[l.id] ? { ...l, ...listingPatches[l.id] } : l));
 
+  const usersMap = new Map<string, UserProfile>();
+  for (const u of SEED_USERS) usersMap.set(u.id, u);
+  for (const u of firestoreUsers) usersMap.set(u.id, u);
+  if (currentUser) usersMap.set(currentUser.id, currentUser);
+  const users: UserProfile[] = Array.from(usersMap.values());
+
   const getUserById = useCallback(
     (id: string) => {
       if (currentUser && currentUser.id === id) return currentUser;
-      return SEED_USERS.find((u) => u.id === id);
+      return firestoreUsers.find((u) => u.id === id) || SEED_USERS.find((u) => u.id === id);
     },
-    [currentUser]
+    [currentUser, firestoreUsers]
   );
 
   const getListingById = useCallback(
@@ -1168,7 +1195,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         openAuthModal,
         closeAuthModal,
         listings,
-        users: SEED_USERS,
+        users,
         transactions,
         reviews,
         notifications,

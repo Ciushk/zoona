@@ -27,8 +27,22 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
 
 export async function fetchUserProfile(uid: string): Promise<UserProfile | null> {
   if (!db) return null;
-  const snap = await getDoc(doc(db, 'users', uid));
-  return snap.exists() ? (snap.data() as UserProfile) : null;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    return snap.exists() ? (snap.data() as UserProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchFirestoreUsers(): Promise<UserProfile[]> {
+  if (!db) return [];
+  try {
+    const snap = await getDocs(collection(db, 'users'));
+    return snap.docs.map((d) => d.data() as UserProfile);
+  } catch {
+    return [];
+  }
 }
 
 export async function upsertUserProfile(profile: UserProfile): Promise<void> {
@@ -43,6 +57,16 @@ export async function fetchFirestoreListings(): Promise<Listing[]> {
   const q = query(collection(db, 'listings'), orderBy('created_at', 'desc'));
   const snap = await getDocs(q);
   return snap.docs.map((d) => d.data() as Listing);
+}
+
+export async function fetchFirestoreListingById(id: string): Promise<Listing | null> {
+  if (!db) return null;
+  try {
+    const snap = await getDoc(doc(db, 'listings', id));
+    return snap.exists() ? (snap.data() as Listing) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function createFirestoreListing(listing: Listing): Promise<void> {

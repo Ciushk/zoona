@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     template: '%s | Zoona.ro',
   },
   description:
-    'Descoperă anunțuri locale din zona ta pe Zoona.ro. Caută rapid fără diacritice, compară prețuri în lei și euro și vinde 100% gratuit cu predare personală.',
+    'Descoperă anunțuri locale aproape de tine pe Zoona.ro. Caută rapid fără diacritice, compară prețuri în lei și euro și vinde 100% gratuit cu predare personală.',
   icons: {
     icon: [
       { url: '/favicon.ico' },

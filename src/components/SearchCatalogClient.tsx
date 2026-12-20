@@ -895,7 +895,7 @@ export function SearchCatalogClient({
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2 p-3 text-xs">
-                <span className="font-semibold text-[var(--text)]">Anunțuri în zonă:</span>
+                <span className="font-semibold text-[var(--text)]">Anunțuri pe Zoona:</span>
                 {paginatedItems.slice(0, 6).map((item) => (
                   <button
                     key={item.id}

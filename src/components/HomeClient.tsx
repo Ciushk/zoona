@@ -3,9 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, MapPin, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronUp, LayoutGrid, MapPin, Search, Sparkles } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
-import { RADIUS_OPTIONS, ROMANIAN_CITIES } from '@/lib/locations';
+import { getCitiesByCounty, RADIUS_OPTIONS, ROMANIAN_COUNTIES } from '@/lib/locations';
 import { filterAndSortListings, isListingPromoted } from '@/lib/search';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
@@ -25,11 +25,20 @@ export function HomeClient() {
     currency,
   } = useMarketplace();
   const [query, setQuery] = useState('');
-  const [cityChoice, setCityChoice] = useState<string>('__gps__');
+  const [countyChoice, setCountyChoice] = useState<string>('__gps__');
+  const [cityChoice, setCityChoice] = useState<string>('');
   const [radius, setRadius] = useState('25');
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const searchSectionRef = useRef<HTMLElement | null>(null);
   const hydratedDraftRef = useRef(false);
+
+  const isManualCounty =
+    countyChoice !== '__gps__' && countyChoice !== 'Toată țara' && countyChoice !== '';
+  const countyCities = useMemo(
+    () => (isManualCounty ? getCitiesByCounty(countyChoice) : []),
+    [isManualCounty, countyChoice]
+  );
 
   // Restore typed search draft for the lifetime of the browser tab/page
   useEffect(() => {
@@ -38,10 +47,12 @@ export function HomeClient() {
       if (raw) {
         const parsed = JSON.parse(raw) as {
           query?: string;
+          countyChoice?: string;
           cityChoice?: string;
           radius?: string;
         };
         if (typeof parsed.query === 'string') setQuery(parsed.query);
+        if (typeof parsed.countyChoice === 'string') setCountyChoice(parsed.countyChoice);
         if (typeof parsed.cityChoice === 'string') setCityChoice(parsed.cityChoice);
         if (typeof parsed.radius === 'string') setRadius(parsed.radius);
       }
@@ -57,12 +68,12 @@ export function HomeClient() {
     try {
       window.sessionStorage.setItem(
         HOME_SEARCH_SESSION_KEY,
-        JSON.stringify({ query, cityChoice, radius })
+        JSON.stringify({ query, countyChoice, cityChoice, radius })
       );
     } catch {
       // Ignore storage errors
     }
-  }, [query, cityChoice, radius]);
+  }, [query, countyChoice, cityChoice, radius]);
 
   // Collapse when clicking/tapping outside the search section without clearing user input
   useEffect(() => {
@@ -92,17 +103,25 @@ export function HomeClient() {
   }, [isSearchExpanded]);
 
   const resolvedCity =
-    cityChoice === '__gps__' ? gpsCity || selectedCity : cityChoice;
+    countyChoice === '__gps__'
+      ? gpsCity || selectedCity
+      : countyChoice === 'Toată țara'
+      ? 'Toată țara'
+      : cityChoice || '';
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
-    if (resolvedCity && resolvedCity !== 'Toată țara') {
-      params.set('oras', resolvedCity);
-      if (cityChoice !== '__gps__') {
-        setSelectedCity(resolvedCity);
+    if (isManualCounty) {
+      params.set('judet', countyChoice);
+      if (cityChoice) {
+        params.set('oras', cityChoice);
+        setSelectedCity(cityChoice);
+        if (radius && radius !== '-1') params.set('raza', radius);
       }
+    } else if (resolvedCity && resolvedCity !== 'Toată țara') {
+      params.set('oras', resolvedCity);
       if (radius && radius !== '-1') params.set('raza', radius);
     }
     router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
@@ -157,7 +176,7 @@ export function HomeClient() {
         className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm transition-all duration-300 sm:p-7"
       >
         <h1 className="font-heading text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
-          Găsește aproape de tine, pe zonă
+          Găsește aproape de tine, pe Zoona
         </h1>
 
         <form onSubmit={handleSearch} className="mt-4">
@@ -189,26 +208,33 @@ export function HomeClient() {
             aria-hidden={!isSearchExpanded}
           >
             <div className="overflow-hidden">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_160px_auto]">
+              <div
+                className={`grid grid-cols-1 gap-2.5 ${
+                  isManualCounty
+                    ? 'sm:grid-cols-[1fr_1fr_150px_auto]'
+                    : 'sm:grid-cols-[1fr_160px_auto]'
+                }`}
+              >
                 <div className="relative">
                   <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--primary)]" />
                   <select
-                    id="home-city-select"
+                    id="home-county-select"
                     tabIndex={isSearchExpanded ? 0 : -1}
-                    value={cityChoice}
+                    value={countyChoice}
                     onChange={async (e) => {
-                      const nextCity = e.target.value;
-                      setCityChoice(nextCity);
-                      if (nextCity === '__gps__') {
+                      const next = e.target.value;
+                      setCountyChoice(next);
+                      setCityChoice('');
+                      if (next === '__gps__') {
                         if (radius === '-1') setRadius('25');
                         await requestGpsLocation(false);
-                      } else if (nextCity === 'Toată țara') {
+                      } else if (next === 'Toată țara') {
                         setRadius('-1');
                       } else if (radius === '-1') {
                         setRadius('25');
                       }
                     }}
-                    aria-label="Oraș"
+                    aria-label="Locație sau județ"
                     className="h-12 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-3 text-sm font-medium text-[var(--text)]"
                   >
                     <option value="__gps__">
@@ -217,20 +243,38 @@ export function HomeClient() {
                         : `Folosește locația mea (${gpsCity || selectedCity})`}
                     </option>
                     <option value="Toată țara">Toată țara</option>
-                    {ROMANIAN_CITIES.map((c) => (
+                    {ROMANIAN_COUNTIES.map((county) => (
+                      <option key={county} value={county}>
+                        {county}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {isManualCounty && (
+                  <select
+                    id="home-city-select"
+                    tabIndex={isSearchExpanded ? 0 : -1}
+                    value={cityChoice}
+                    onChange={(e) => setCityChoice(e.target.value)}
+                    aria-label={`Oraș din ${countyChoice}`}
+                    className="h-12 w-full rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)]"
+                  >
+                    <option value="">Tot județul {countyChoice}</option>
+                    {countyCities.map((c) => (
                       <option key={c.slug} value={c.name}>
                         {c.name}
                       </option>
                     ))}
                   </select>
-                </div>
+                )}
 
                 <select
                   id="home-radius-select"
                   tabIndex={isSearchExpanded ? 0 : -1}
                   value={radius}
                   onChange={(e) => setRadius(e.target.value)}
-                  disabled={cityChoice === 'Toată țara'}
+                  disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
                   aria-label="Rază kilometri"
                   className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
                 >
@@ -283,29 +327,61 @@ export function HomeClient() {
           <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
             Categorii principale
           </h2>
-          <Link
-            href="/anunturi"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
-          >
-            Toate anunțurile <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex items-center gap-3">
+            {showAllCategories && (
+              <button
+                type="button"
+                onClick={() => setShowAllCategories(false)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--primary)] sm:hidden"
+              >
+                Restrânge <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <Link
+              href="/anunturi"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+            >
+              Toate anunțurile <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
-          {CATEGORIES.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/anunturi/${cat.slug}`}
-              className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-2 py-3.5 text-center transition hover:border-[var(--primary)]/40 hover:shadow-sm"
+        <div className="grid auto-rows-fr grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
+          {CATEGORIES.map((cat, idx) => {
+            const hiddenOnMobile = !showAllCategories && idx >= 5;
+            return (
+              <Link
+                key={cat.id}
+                href={`/anunturi/${cat.slug}`}
+                className={`group h-full min-h-[108px] flex-col items-center justify-start gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-2 pb-3 pt-3.5 text-center transition hover:border-[var(--primary)]/40 hover:shadow-sm ${
+                  hiddenOnMobile ? 'hidden sm:flex' : 'flex'
+                }`}
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] transition group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
+                  <CategoryIcon name={cat.icon} className="h-5 w-5" />
+                </span>
+                <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--text)] sm:text-xs">
+                  {cat.name}
+                </span>
+              </Link>
+            );
+          })}
+
+          {!showAllCategories && (
+            <button
+              type="button"
+              id="home-show-all-categories"
+              onClick={() => setShowAllCategories(true)}
+              className="group flex h-full min-h-[108px] flex-col items-center justify-start gap-2 rounded-2xl border border-dashed border-[var(--primary)]/40 bg-[var(--primary-soft)]/60 px-2 pb-3 pt-3.5 text-center transition hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] sm:hidden"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] transition group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
-                <CategoryIcon name={cat.icon} className="h-5 w-5" />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-white transition group-hover:scale-105">
+                <LayoutGrid className="h-5 w-5" />
               </span>
-              <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--text)] sm:text-xs">
-                {cat.name}
+              <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--primary)]">
+                Vezi toate categoriile
               </span>
-            </Link>
-          ))}
+            </button>
+          )}
         </div>
       </section>
 
@@ -317,7 +393,7 @@ export function HomeClient() {
               Aproape de tine · <span className="text-[var(--primary)]">{selectedCity}</span>
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Predare personală cu probă pe loc în zona ta
+              Predare personală cu probă pe loc pe Zoona
             </p>
           </div>
           <Link

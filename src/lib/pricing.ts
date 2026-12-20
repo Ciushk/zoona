@@ -44,7 +44,7 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     badgeLabel: 'Promovat',
     tagline: 'Badge discret „Promovat” + rotație în top',
     features: [
-      'Rotație în primele poziții din categorie și zonă',
+      'Rotație în primele poziții din categorie pe Zoona',
       'Etichetă discretă „Promovat” pe cardul anunțului',
       'Vizibilitate crescută timp de 7 zile calendaristice',
     ],
@@ -61,7 +61,7 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     badgeLabel: 'Promovat',
     tagline: 'În top + chenar subtil de accent + 2 reactualizări automate',
     features: [
-      'Prioritate maximă în rezultate și în zona ta',
+      'Prioritate maximă în rezultate pe Zoona',
       'Chenar subtil de accent coral pentru atenție imediată',
       '2 reactualizări automate incluse (ziua 5 și ziua 10)',
     ],

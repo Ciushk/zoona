@@ -29,7 +29,7 @@ export function Footer() {
             </Link>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               Marketplace-ul local rapid și curat pentru România. Publicarea anunțurilor este
-              100% gratuită, cu focus pe predare personală „pe zonă”.
+              100% gratuită, cu focus pe predare personală pe Zoona.
             </p>
             <div className="inline-flex items-center gap-2 rounded-full bg-[var(--success-bg)] px-3 py-1 text-xs font-medium text-[#047857]">
               <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" />

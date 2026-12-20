@@ -15,7 +15,11 @@ import {
   Sun,
   User,
 } from 'lucide-react';
-import { ROMANIAN_CITIES } from '@/lib/locations';
+import {
+  findCityByNameOrSlug,
+  getCitiesByCounty,
+  ROMANIAN_COUNTIES,
+} from '@/lib/locations';
 import { useMarketplace } from './MarketplaceProvider';
 
 export function Header() {
@@ -37,7 +41,11 @@ export function Header() {
     openAuthModal,
   } = useMarketplace();
   const [cityOpen, setCityOpen] = useState(false);
+  const [headerCounty, setHeaderCounty] = useState<string>(
+    () => findCityByNameOrSlug(selectedCity)?.county || ''
+  );
   const [notifOpen, setNotifOpen] = useState(false);
+  const countyCities = headerCounty ? getCitiesByCounty(headerCounty) : [];
 
   const unreadCount = currentUser
     ? conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0)
@@ -79,7 +87,13 @@ export function Header() {
             <button
               type="button"
               id="header-city-selector"
-              onClick={() => setCityOpen((v) => !v)}
+              onClick={() => {
+                if (!cityOpen) {
+                  const matched = findCityByNameOrSlug(selectedCity)?.county || '';
+                  setHeaderCounty(matched);
+                }
+                setCityOpen((v) => !v);
+              }}
               className="flex h-8 max-w-[130px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
@@ -93,14 +107,18 @@ export function Header() {
                   className="fixed inset-0 z-30"
                   onClick={() => setCityOpen(false)}
                 />
-                <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl">
+                <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl">
                   <button
                     type="button"
                     onClick={async () => {
-                      await requestGpsLocation(false);
+                      const detected = await requestGpsLocation(false);
+                      if (detected) {
+                        const matched = findCityByNameOrSlug(detected)?.county || '';
+                        setHeaderCounty(matched);
+                      }
                       setCityOpen(false);
                     }}
-                    className="mb-1.5 flex w-full items-center gap-2 rounded-xl bg-[var(--primary-soft)] px-2.5 py-2 text-left text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                    className="mb-2 flex w-full items-center gap-2 rounded-xl bg-[var(--primary-soft)] px-2.5 py-2 text-left text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
                   >
                     <LocateFixed className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">
@@ -111,33 +129,78 @@ export function Header() {
                         : 'Folosește locația mea'}
                     </span>
                   </button>
-                  <p className="border-t border-[var(--border)] px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
-                    Sau alege orașul
-                  </p>
-                  <div className="max-h-60 overflow-y-auto">
-                    {ROMANIAN_CITIES.map((city) => {
-                      const active = city.name === selectedCity;
-                      return (
-                        <button
-                          key={city.slug}
-                          type="button"
-                          onClick={() => {
-                            setSelectedCity(city.name);
+
+                  <div className="space-y-2.5 border-t border-[var(--border)] pt-2.5">
+                    <div>
+                      <label
+                        htmlFor="header-county-select"
+                        className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]"
+                      >
+                        1. Alege județul
+                      </label>
+                      <select
+                        id="header-county-select"
+                        value={headerCounty}
+                        onChange={(e) => setHeaderCounty(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-sm font-medium text-[var(--text)]"
+                      >
+                        <option value="">Selectează județul...</option>
+                        {ROMANIAN_COUNTIES.map((county) => (
+                          <option key={county} value={county}>
+                            {county}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {headerCounty && (
+                      <div>
+                        <label
+                          htmlFor="header-city-select"
+                          className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]"
+                        >
+                          2. Oraș / Sector ({headerCounty})
+                        </label>
+                        <select
+                          id="header-city-select"
+                          value={
+                            countyCities.some((c) => c.name === selectedCity)
+                              ? selectedCity
+                              : ''
+                          }
+                          onChange={(e) => {
+                            if (!e.target.value) return;
+                            setSelectedCity(e.target.value);
                             setCityOpen(false);
                           }}
-                          className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm transition ${
-                            active
-                              ? 'bg-[var(--primary-soft)] font-semibold text-[var(--primary)]'
-                              : 'text-[var(--text)] hover:bg-[var(--surface-muted)]'
-                          }`}
+                          className="h-10 w-full rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-2.5 text-sm font-medium text-[var(--text)]"
                         >
-                          <span>{city.name}</span>
-                          <span className="text-xs text-[var(--text-subtle)]">
-                            {city.county}
-                          </span>
-                        </button>
-                      );
-                    })}
+                          <option value="">Alege orașul...</option>
+                          {countyCities.map((city) => (
+                            <option key={city.slug} value={city.name}>
+                              {city.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderCounty('');
+                        setSelectedCity('Toată țara');
+                        setCityOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-medium transition ${
+                        selectedCity === 'Toată țara'
+                          ? 'bg-[var(--primary-soft)] font-semibold text-[var(--primary)]'
+                          : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)]'
+                      }`}
+                    >
+                      <span>Toată țara</span>
+                      <span className="text-[11px] text-[var(--text-subtle)]">România</span>
+                    </button>
                   </div>
                 </div>
               </>

@@ -337,7 +337,7 @@ export function PublishWizardClient() {
       slug,
       description:
         draft.description.trim() ||
-        'Produs îngrijit, disponibil pentru predare personală în zona specificată.',
+        'Produs îngrijit, disponibil pentru predare personală pe Zoona.',
       price: numericPrice,
       currency: draft.currency,
       priceType: draft.priceType,

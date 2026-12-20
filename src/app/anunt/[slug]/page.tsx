@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCategoryById } from '@/lib/categories';
+import { fetchFirestoreListingById } from '@/lib/firestore-service';
 import { SEED_LISTINGS } from '@/lib/seed-data';
 import { ListingDetailClient } from '@/components/ListingDetailClient';
 
@@ -16,7 +17,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const id = extractListingId(slug);
-  const listing = SEED_LISTINGS.find((l) => l.id === id);
+  const listing =
+    SEED_LISTINGS.find((l) => l.id === id) || (await fetchFirestoreListingById(id));
   if (!listing) {
     return { title: 'Anunț negăsit' };
   }
@@ -38,7 +40,8 @@ export default async function ListingDetailPage({
 }) {
   const { slug } = await params;
   const id = extractListingId(slug);
-  const listing = SEED_LISTINGS.find((l) => l.id === id);
+  const listing =
+    SEED_LISTINGS.find((l) => l.id === id) || (await fetchFirestoreListingById(id));
   if (!listing) {
     notFound();
   }

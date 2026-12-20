@@ -10,7 +10,7 @@ export function SplashScreen() {
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const duration = reduced ? 180 : 1020;
+    const duration = reduced ? 320 : 2020;
     const timer = window.setTimeout(() => {
       setVisible(false);
     }, duration);
