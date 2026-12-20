@@ -17,11 +17,31 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Anunțuri: citire publică, creare autentificată cu user_id == auth.uid, modificare/ștergere doar de către proprietar
+    // Anunțuri: citire publică, creare autentificată cu user_id == auth.uid (fără auto-promovare),
+    // modificare/ștergere doar de către proprietar fără modificarea câmpurilor de promovare plătite
     match /listings/{listingId} {
       allow read: if true;
-      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.user_id == request.auth.uid
+        && (!('promotion_tier' in request.resource.data) || request.resource.data.promotion_tier == 'none')
+        && (!('promoted_until' in request.resource.data) || request.resource.data.promoted_until == null)
+        && (!('homepage_promoted_until' in request.resource.data) || request.resource.data.homepage_promoted_until == null);
+      allow update: if isSignedIn()
+        && resource.data.user_id == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'promotion_tier',
+          'promoted_until',
+          'homepage_promoted_until',
+          'auto_bumps_remaining',
+          'next_bump_at'
+        ]) == false;
+      allow delete: if isSignedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    // Comenzi promovare Stripe: citire doar de către proprietar, scriere exclusiv din server (Admin SDK)
+    match /promotion_orders/{orderId} {
+      allow read: if isSignedIn() && resource.data.user_id == request.auth.uid;
+      allow write: if false;
     }
 
     // Favorite și căutări salvate: private per utilizator

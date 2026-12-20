@@ -2,8 +2,16 @@ export type Currency = 'RON' | 'EUR';
 
 export type ListingCondition = 'nou' | 'ca_nou' | 'folosit' | 'defect';
 export type SellerType = 'persoana_fizica' | 'firma';
-export type ListingStatus = 'active' | 'sold' | 'paused' | 'draft';
-export type PromotionTier = 'none' | 'bump' | 'promoted_7d' | 'boost_14d';
+export type ListingStatus = 'active' | 'expired' | 'sold' | 'paused' | 'draft';
+export type CategoryPriceTier = 'standard' | 'medium' | 'premium';
+export type PromotionTier =
+  | 'none'
+  | 'bump'
+  | 'start_3d'
+  | 'standard_7d'
+  | 'pro_30d'
+  | 'promoted_7d'
+  | 'boost_14d';
 
 export interface UserProfile {
   id: string;
@@ -108,7 +116,11 @@ export interface Listing {
   whatsapp_phone?: string;
   hidePhone?: boolean;
   status: ListingStatus;
+  expires_at?: string;
   promoted_until?: string | null;
+  homepage_promoted_until?: string | null;
+  auto_bumps_remaining?: number;
+  next_bump_at?: string | null;
   promotion_tier: PromotionTier;
   bumped_at: string;
   views_count: number;
@@ -123,10 +135,15 @@ export interface PromotionOrder {
   id: string;
   listing_id: string;
   user_id: string;
+  category?: string;
+  price_tier?: CategoryPriceTier;
   tier: Exclude<PromotionTier, 'none'>;
   amount_ron: number;
+  currency?: 'RON';
   stripe_session_id?: string | null;
+  stripe_payment_intent?: string | null;
   status: 'pending' | 'paid' | 'failed' | 'demo_paid';
+  paid_at?: string;
   created_at: string;
 }
 

@@ -7,6 +7,10 @@ import { ArrowRight, ChevronUp, LayoutGrid, MapPin, Search, Sparkles } from 'luc
 import { CATEGORIES } from '@/lib/categories';
 import { getCitiesByCounty, RADIUS_OPTIONS, ROMANIAN_COUNTIES } from '@/lib/locations';
 import { filterAndSortListings, isListingPromoted } from '@/lib/search';
+import {
+  getEffectiveListingStatus,
+  isListingHomepagePromoted,
+} from '@/lib/listing-lifecycle';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
@@ -153,9 +157,17 @@ export function HomeClient() {
     };
   }, [listings, selectedCity, currency]);
 
+  // Homepage promoted listings (Pro 30d -> 7 days on homepage)
+  const homepagePromoted = useMemo(() => {
+    return listings
+      .filter((l) => isListingHomepagePromoted(l))
+      .sort((a, b) => new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime())
+      .slice(0, 8);
+  }, [listings]);
+
   // Recently added with AT MOST 2 promoted slots discretely marked
   const recentFeed = useMemo(() => {
-    const active = listings.filter((l) => l.status === 'active');
+    const active = listings.filter((l) => getEffectiveListingStatus(l) === 'active');
     const promoted = active
       .filter((l) => isListingPromoted(l))
       .sort((a, b) => new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime())
@@ -461,6 +473,33 @@ export function HomeClient() {
           + Publică gratuit
         </Link>
       </section>
+
+      {/* Anunțuri promovate pe Prima Pagină (Pachet Pro) */}
+      {homepagePromoted.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-3.5 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
+                Anunțuri promovate
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Selecție evidențiată pe Prima Pagină Zoona
+              </p>
+            </div>
+            <Link
+              href="/anunturi"
+              className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+            >
+              Vezi toate <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {homepagePromoted.map((item) => (
+              <ListingCard key={item.id} listing={item} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Adăugate recent (max 2 promoted discretely marked) */}
       <section className="mt-8">

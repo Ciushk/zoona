@@ -33,6 +33,7 @@ import {
   fetchUserConversations,
   fetchUserPreferences,
   fetchUserProfile,
+  fetchUserPromotionOrders,
   fetchUserTransactions,
   saveUserPreferences,
   updateFirestoreListing,
@@ -50,6 +51,7 @@ import {
   SEED_USERS,
 } from '@/lib/seed-data';
 import { getPromotionPackage } from '@/lib/pricing';
+import { computeExpiresAt } from '@/lib/listing-lifecycle';
 import {
   computeOverallScore,
   isTransactionWindowOpen,
@@ -62,6 +64,7 @@ import type {
   Currency,
   Listing,
   Message,
+  PromotionOrder,
   PromotionTier,
   Report,
   Review,
@@ -106,11 +109,13 @@ interface MarketplaceState {
   savedSearches: SavedSearch[];
   conversations: Conversation[];
   messages: Message[];
+  promotionOrders: PromotionOrder[];
 
   // Actions
   getUserById: (id: string) => UserProfile | undefined;
   getListingById: (id: string) => Listing | undefined;
   updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
+  refreshListings: () => Promise<void>;
   toggleFavorite: (listingId: string) => void;
   isFavorite: (listingId: string) => boolean;
   saveSearch: (search: Omit<SavedSearch, 'id' | 'user_id' | 'created_at'>) => void;
@@ -119,6 +124,7 @@ interface MarketplaceState {
     listing: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'>
   ) => Listing;
   updateListing: (id: string, patch: Partial<Listing>) => void;
+  republishListing: (id: string) => void;
   deleteListing: (id: string) => void;
   promoteListing: (listingId: string, tier: Exclude<PromotionTier, 'none'>) => void;
   markListingAsSold: (listingId: string, buyerId: string | null) => Transaction | null;
@@ -213,6 +219,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [transactions, setTransactions] = useState<Transaction[]>(SEED_TRANSACTIONS);
   const [reviews, setReviews] = useState<Review[]>(SEED_REVIEWS);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [promotionOrders, setPromotionOrders] = useState<PromotionOrder[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -380,11 +387,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           return Array.from(map.values());
         });
 
-        const [prefs, convData, userTxs] = await Promise.all([
+        const [prefs, convData, userTxs, userOrders] = await Promise.all([
           fetchUserPreferences(fbUser.uid).catch(() => null),
           fetchUserConversations(fbUser.uid).catch(() => ({ conversations: [], messages: [] })),
           fetchUserTransactions(fbUser.uid).catch(() => []),
+          fetchUserPromotionOrders(fbUser.uid).catch(() => []),
         ]);
+        setPromotionOrders(userOrders);
 
         if (prefs) {
           setFavorites(prefs.favorites);
@@ -754,6 +763,20 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     [currency, currentUser, favorites, showToast]
   );
 
+  const refreshListings = useCallback(async () => {
+    if (!isFirebaseConfigured) return;
+    try {
+      const items = await fetchFirestoreListings();
+      if (items.length > 0) setFirestoreListings(items);
+      if (currentUser) {
+        const orders = await fetchUserPromotionOrders(currentUser.id).catch(() => []);
+        setPromotionOrders(orders);
+      }
+    } catch (err) {
+      console.warn('Firestore refresh:', mapFirestoreError(err));
+    }
+  }, [currentUser]);
+
   const addListing = useCallback(
     (
       data: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'>
@@ -762,6 +785,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       const created: Listing = {
         ...data,
         id: `lst-${Date.now().toString().slice(-6)}`,
+        expires_at: data.expires_at || computeExpiresAt(now),
         views_count: 1,
         favorites_count: 0,
         bumped_at: now,
@@ -791,6 +815,30 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         updateFirestoreListing(id, updatedPatch).catch((err) => showToast(mapFirestoreError(err)));
       }
       showToast('Modificările au fost salvate.');
+    },
+    [showToast]
+  );
+
+  const republishListing = useCallback(
+    (id: string) => {
+      const now = new Date().toISOString();
+      const patch: Partial<Listing> = {
+        status: 'active',
+        expires_at: computeExpiresAt(now),
+        bumped_at: now,
+        updated_at: now,
+      };
+      setListingPatches((prev) => ({
+        ...prev,
+        [id]: {
+          ...prev[id],
+          ...patch,
+        },
+      }));
+      if (isFirebaseConfigured) {
+        updateFirestoreListing(id, patch).catch((err) => showToast(mapFirestoreError(err)));
+      }
+      showToast('Anunțul a fost republicat gratuit pentru încă 30 de zile!');
     },
     [showToast]
   );
@@ -1280,15 +1328,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         savedSearches,
         conversations,
         messages,
+        promotionOrders,
         getUserById,
         getListingById,
         updateUserProfile,
+        refreshListings,
         toggleFavorite,
         isFavorite,
         saveSearch,
         removeSavedSearch,
         addListing,
         updateListing,
+        republishListing,
         deleteListing,
         promoteListing,
         markListingAsSold,

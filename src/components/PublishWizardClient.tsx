@@ -28,7 +28,7 @@ import {
   resolveCityCoords,
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
-import { PROMOTION_PACKAGES } from '@/lib/pricing';
+import { getPromotionPackagesForCategory } from '@/lib/pricing';
 import type {
   AttributeField,
   Currency,
@@ -628,8 +628,8 @@ export function PublishWizardClient() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {PROMOTION_PACKAGES.map((pkg) => (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {getPromotionPackagesForCategory(draft.categorySlug).map((pkg) => (
               <div
                 key={pkg.id}
                 className={`flex flex-col rounded-2xl border p-4 ${

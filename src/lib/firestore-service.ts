@@ -15,6 +15,7 @@ import type {
   Conversation,
   Listing,
   Message,
+  PromotionOrder,
   Review,
   SavedSearch,
   Transaction,
@@ -213,4 +214,17 @@ export async function createFirestoreReview(review: Review): Promise<void> {
 export async function updateFirestoreReview(id: string, patch: Partial<Review>): Promise<void> {
   if (!db) return;
   await updateDoc(doc(db, 'reviews', id), stripUndefined(patch as unknown as Record<string, unknown>));
+}
+
+export async function fetchUserPromotionOrders(uid: string): Promise<PromotionOrder[]> {
+  if (!db) return [];
+  try {
+    const q = query(collection(db, 'promotion_orders'), where('user_id', '==', uid));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as PromotionOrder)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  } catch {
+    return [];
+  }
 }

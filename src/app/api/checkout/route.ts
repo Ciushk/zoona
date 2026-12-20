@@ -1,14 +1,22 @@
 import { NextResponse } from 'next/server';
-import { getPromotionPackage } from '@/lib/pricing';
+import Stripe from 'stripe';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import {
+  getCategoryPriceTier,
+  getPromotionPackage,
+  getPromotionPriceRon,
+  normalizePromotionTier,
+} from '@/lib/pricing';
+import type { Listing, PromotionOrder } from '@/lib/types';
 
-/**
- * Endpoint pregătit pentru Stripe Checkout (doar pachete opționale de promovare).
- * Dacă STRIPE_SECRET_KEY lipsește din .env, returnează automat un răspuns DEMO funcțional.
- */
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { listingId, tier } = body as { listingId?: string; tier?: string };
+    const { listingId, tier, acceptWaiver } = body as {
+      listingId?: string;
+      tier?: string;
+      acceptWaiver?: boolean;
+    };
 
     if (!listingId || !tier) {
       return NextResponse.json(
@@ -17,33 +25,142 @@ export async function POST(req: Request) {
       );
     }
 
-    const pkg = getPromotionPackage(tier);
-    if (!pkg) {
+    if (!acceptWaiver) {
+      return NextResponse.json(
+        { error: 'Acordul OUG 34/2014 pentru activarea imediată este obligatoriu.' },
+        { status: 400 }
+      );
+    }
+
+    const normalizedTier = normalizePromotionTier(tier);
+    if (!normalizedTier) {
       return NextResponse.json(
         { error: 'Pachetul de promovare selectat nu este valid.' },
         { status: 400 }
       );
     }
 
-    const stripeKey = process.env.STRIPE_SECRET_KEY;
-    if (!stripeKey) {
+    const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+    if (!stripeSecretKey) {
       return NextResponse.json({
-        mode: 'demo',
-        status: 'demo_paid',
-        sessionId: `demo_cs_${Date.now()}`,
-        package: pkg,
-        message: 'Cheile Stripe nu sunt configurate. Promovarea a fost activată în mod DEMO.',
+        mode: 'stripe_not_configured',
+        message: 'Plățile online prin Stripe sunt în curs de activare. Revenim în curând!',
       });
     }
 
-    // Structură pregătită pentru integrare reală Stripe Checkout Session
-    return NextResponse.json({
-      mode: 'stripe_ready',
+    const authHeader = req.headers.get('authorization') || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      return NextResponse.json(
+        { error: 'Autentificare necesară pentru a iniția plata.' },
+        { status: 401 }
+      );
+    }
+
+    const adminAuth = getAdminAuth();
+    const adminDb = getAdminDb();
+    if (!adminAuth || !adminDb) {
+      return NextResponse.json(
+        { error: 'Serviciul de autentificare server nu este configurat.' },
+        { status: 500 }
+      );
+    }
+
+    let uid = '';
+    try {
+      const decoded = await adminAuth.verifyIdToken(token);
+      uid = decoded.uid;
+    } catch {
+      return NextResponse.json(
+        { error: 'Sesiune expirată sau invalidă. Te rugăm să te autentifici din nou.' },
+        { status: 401 }
+      );
+    }
+
+    const listingSnap = await adminDb.collection('listings').doc(listingId).get();
+    if (!listingSnap.exists) {
+      return NextResponse.json({ error: 'Anunțul nu a fost găsit.' }, { status: 404 });
+    }
+
+    const listing = listingSnap.data() as Listing;
+    if (listing.user_id !== uid) {
+      return NextResponse.json(
+        { error: 'Poți promova doar anunțurile publicate din contul tău.' },
+        { status: 403 }
+      );
+    }
+
+    const categoryKey = listing.category_id;
+    const priceTier = getCategoryPriceTier(categoryKey);
+    const priceRon = getPromotionPriceRon(normalizedTier, categoryKey);
+    const pkg = getPromotionPackage(normalizedTier, categoryKey);
+    if (!pkg || priceRon <= 0) {
+      return NextResponse.json({ error: 'Preț invalid pentru pachetul selectat.' }, { status: 400 });
+    }
+
+    const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const nowIso = new Date().toISOString();
+    const order: PromotionOrder = {
+      id: orderId,
+      listing_id: listingId,
+      user_id: uid,
+      category: categoryKey,
+      price_tier: priceTier,
+      tier: normalizedTier,
+      amount_ron: priceRon,
+      currency: 'RON',
+      stripe_session_id: null,
       status: 'pending',
-      package: pkg,
-      message: 'Configurează SDK-ul Stripe și price IDs pentru redirecționare reală.',
+      created_at: nowIso,
+    };
+
+    await adminDb.collection('promotion_orders').doc(orderId).set(order);
+
+    const reqOrigin = new URL(req.url).origin;
+    const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || reqOrigin).replace(/\/$/, '');
+
+    const stripe = new Stripe(stripeSecretKey);
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: [
+        {
+          price_data: {
+            currency: 'ron',
+            unit_amount: priceRon * 100,
+            product_data: {
+              name: `Promovare Zoona — ${pkg.name}`,
+              description: `${pkg.tagline} · ${listing.title.slice(0, 80)}`,
+            },
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        orderId,
+        listingId,
+        userId: uid,
+        tier: normalizedTier,
+        category: categoryKey,
+      },
+      success_url: `${appOrigin}/promoveaza/${listingId}?plata=succes&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appOrigin}/promoveaza/${listingId}?plata=anulata`,
     });
-  } catch {
-    return NextResponse.json({ error: 'Cerere invalidă.' }, { status: 400 });
+
+    await adminDb.collection('promotion_orders').doc(orderId).update({
+      stripe_session_id: session.id,
+    });
+
+    return NextResponse.json({
+      mode: 'stripe_checkout',
+      url: session.url,
+      sessionId: session.id,
+      orderId,
+    });
+  } catch (err) {
+    console.error('Stripe checkout error:', err);
+    return NextResponse.json(
+      { error: 'Nu s-a putut iniția sesiunea de plată Stripe.' },
+      { status: 500 }
+    );
   }
 }

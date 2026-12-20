@@ -1,7 +1,10 @@
 import { convertPrice, normalizeRo } from './diacritics';
 import { getCategoryBySlug } from './categories';
+import { getEffectiveListingStatus, isListingPromoted } from './listing-lifecycle';
 import { distanceKm, findCityByNameOrSlug } from './locations';
 import type { Listing, SearchFilters } from './types';
+
+export { isListingPromoted };
 
 export interface SearchResult {
   items: Listing[];
@@ -9,12 +12,6 @@ export interface SearchResult {
   mainCount: number;
   accessoryCount: number;
   distances: Record<string, number>;
-}
-
-export function isListingPromoted(listing: Listing): boolean {
-  if (!listing.promoted_until || listing.promotion_tier === 'none') return false;
-  if (listing.promotion_tier === 'bump') return false;
-  return new Date(listing.promoted_until).getTime() > Date.now();
 }
 
 /**
@@ -39,7 +36,7 @@ export function filterAndSortListings(
 
   // Step 1: filter by everything EXCEPT productScope so we can compute accurate tab counts
   const baseMatched = allListings.filter((item) => {
-    if (item.status !== 'active') return false;
+    if (getEffectiveListingStatus(item) !== 'active') return false;
 
     if (targetCategory && item.category_id !== targetCategory.id) return false;
 

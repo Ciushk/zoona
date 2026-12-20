@@ -1,13 +1,28 @@
 'use client';
 
-import React, { use, useState } from 'react';
+import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Check, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
-import { PROMOTION_PACKAGES } from '@/lib/pricing';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Lock,
+  ShieldCheck,
+  Sparkles,
+  XCircle,
+} from 'lucide-react';
+import { getCategoryById } from '@/lib/categories';
 import { formatPrice } from '@/lib/diacritics';
+import { auth } from '@/lib/firebase';
 import { LEGAL_CONFIG } from '@/lib/legal';
-import type { PromotionTier } from '@/lib/types';
+import {
+  CATEGORY_TIER_LABELS,
+  getCategoryPriceTier,
+  getPromotionPackagesForCategory,
+  normalizePromotionTier,
+  type ActivePromotionTier,
+} from '@/lib/pricing';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 
 export default function PromoteListingPage({
@@ -17,55 +32,31 @@ export default function PromoteListingPage({
 }) {
   const { id } = use(params);
   const searchParams = useSearchParams();
-  const initialTier = (searchParams.get('pachet') as Exclude<PromotionTier, 'none'>) || 'promoted_7d';
+  const paymentStatus = searchParams.get('plata');
+  const rawTierParam = searchParams.get('pachet');
+  const initialTier: ActivePromotionTier =
+    normalizePromotionTier(rawTierParam) || 'standard_7d';
 
-  const { getListingById, promoteListing, showToast } = useMarketplace();
+  const {
+    currentUser,
+    openAuthModal,
+    getListingById,
+    refreshListings,
+    showToast,
+  } = useMarketplace();
   const listing = getListingById(id);
-  const [selectedTier, setSelectedTier] = useState<Exclude<PromotionTier, 'none'>>(initialTier);
+  const [selectedTier, setSelectedTier] = useState<ActivePromotionTier>(initialTier);
   const [acceptWaiver, setAcceptWaiver] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
+  const [stripeNotice, setStripeNotice] = useState<string | null>(null);
 
-  if (!listing) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="font-heading text-2xl font-bold">Anunțul nu a fost găsit</h1>
-        <Link href="/cont" className="mt-4 inline-block text-sm font-bold text-[var(--primary)]">
-          ← Înapoi la Contul meu
-        </Link>
-      </div>
-    );
-  }
-
-  const chosen = PROMOTION_PACKAGES.find((p) => p.id === selectedTier) || PROMOTION_PACKAGES[1];
-
-  const handleCheckout = async () => {
-    if (!acceptWaiver) {
-      showToast('Bifează acordul pentru activarea imediată a promovării.');
-      return;
+  useEffect(() => {
+    if (paymentStatus === 'succes') {
+      refreshListings();
     }
-    setLoading(true);
-    try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ listingId: listing.id, tier: selectedTier }),
-      });
-      const data = await res.json();
-      if (data.status === 'demo_paid' || data.mode === 'demo' || res.ok) {
-        promoteListing(listing.id, selectedTier);
-        setDone(true);
-      } else {
-        showToast(data.error || 'Nu s-a putut porni plata.');
-      }
-    } catch {
-      showToast('Eroare de rețea. Încearcă din nou.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [paymentStatus, refreshListings]);
 
-  if (done) {
+  if (paymentStatus === 'succes') {
     return (
       <div className="mx-auto max-w-xl px-4 py-12 text-center">
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm">
@@ -73,23 +64,26 @@ export default function PromoteListingPage({
             <CheckCircle2 className="h-8 w-8" />
           </span>
           <h1 className="mt-4 font-heading text-2xl font-extrabold text-[var(--text)]">
-            Promovare activată!
+            Plată confirmată · Promovare activată!
           </h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
-            Pachetul <strong>{chosen.name}</strong> este acum activ pentru „{listing.title}”.
+            Îți mulțumim! Promovarea pentru anunțul tău este în curs de activare prin Stripe și va
+            fi vizibilă imediat în listările Zoona.
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-            <Link
-              href={`/anunt/${listing.slug}-${listing.id}`}
-              className="rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-bold text-white"
-            >
-              Vezi anunțul promovat
-            </Link>
+            {listing && (
+              <Link
+                href={`/anunt/${listing.slug}-${listing.id}`}
+                className="rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-bold text-white"
+              >
+                Vezi anunțul promovat
+              </Link>
+            )}
             <Link
               href="/cont"
               className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-6 py-3 text-sm font-bold text-[var(--text)]"
             >
-              Contul meu
+              Anunțurile mele
             </Link>
           </div>
         </div>
@@ -97,19 +91,118 @@ export default function PromoteListingPage({
     );
   }
 
+  if (!listing) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <h1 className="font-heading text-2xl font-bold text-[var(--text)]">
+          Anunțul nu a fost găsit
+        </h1>
+        <Link href="/cont" className="mt-4 inline-block text-sm font-bold text-[var(--primary)]">
+          ← Înapoi la Anunțurile mele
+        </Link>
+      </div>
+    );
+  }
+
+  const categoryObj = getCategoryById(listing.category_id);
+  const categoryTier = getCategoryPriceTier(listing.category_id);
+  const packages = getPromotionPackagesForCategory(listing.category_id);
+  const chosen = packages.find((p) => p.id === selectedTier) || packages[2];
+
+  const handleCheckout = async () => {
+    if (!currentUser) {
+      openAuthModal();
+      return;
+    }
+    if (!acceptWaiver) {
+      showToast('Bifează acordul OUG 34/2014 pentru activarea imediată a promovării.');
+      return;
+    }
+
+    setStripeNotice(null);
+    setLoading(true);
+    try {
+      const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({
+          listingId: listing.id,
+          tier: selectedTier,
+          acceptWaiver,
+        }),
+      });
+      const data = (await res.json()) as {
+        mode?: string;
+        url?: string;
+        message?: string;
+        error?: string;
+      };
+
+      if (data.mode === 'stripe_not_configured') {
+        setStripeNotice(
+          data.message || 'Plățile online prin Stripe sunt în curs de activare. Revenim în curând!'
+        );
+        return;
+      }
+
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+
+      showToast(data.error || 'Nu s-a putut porni sesiunea de plată Stripe.');
+    } catch {
+      showToast('Eroare de rețea. Încearcă din nou.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-4xl px-3 py-6 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-10">
+      {paymentStatus === 'anulata' && (
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
+          <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="font-bold">Plata a fost anulată</p>
+            <p className="mt-0.5 text-xs">
+              Nu s-a efectuat nicio taxare. Poți alege oricând un pachet mai jos sau poți lăsa
+              anunțul publicat gratuit.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {stripeNotice && (
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] p-4 text-sm text-[var(--text)]">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
+          <div>
+            <p className="font-bold">Activare Stripe în curs</p>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">{stripeNotice}</p>
+          </div>
+        </div>
+      )}
+
       <div className="mb-6 flex flex-col gap-2">
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
-          <Sparkles className="h-3.5 w-3.5" />
-          Promovare opțională
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+            <Sparkles className="h-3.5 w-3.5" />
+            Promovare opțională
+          </span>
+          <span className="inline-flex w-fit items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)]">
+            {categoryObj?.name || 'Categorie'} · {CATEGORY_TIER_LABELS[categoryTier]}
+          </span>
+        </div>
         <h1 className="font-heading text-2xl font-extrabold text-[var(--text)] sm:text-3xl">
           Promovează anunțul pentru mai mulți cumpărători
         </h1>
         <p className="text-sm text-[var(--text-muted)]">
-          Anunțul tău rămâne publicat <strong>gratuit</strong> oricum. Alege un pachet doar dacă vrei
-          vizibilitate suplimentară în {listing.city}.
+          Publicarea pe Zoona este <strong>100% gratuită</strong> timp de 30 de zile. Alege un
+          pachet doar dacă vrei vizibilitate suplimentară în {listing.city}.
         </p>
       </div>
 
@@ -130,9 +223,9 @@ export default function PromoteListingPage({
         </div>
       </div>
 
-      {/* 3 Packages from pricing.ts */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {PROMOTION_PACKAGES.map((pkg) => {
+      {/* 4 Packages matrix for the listing category */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {packages.map((pkg) => {
           const active = pkg.id === selectedTier;
           return (
             <button
@@ -145,20 +238,27 @@ export default function PromoteListingPage({
                   : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)]/50'
               }`}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-heading text-base font-bold text-[var(--text)]">
                   {pkg.name}
                 </span>
-                {pkg.highlighted && (
-                  <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                    Popular
+                {pkg.highlighted ? (
+                  <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                    Cel mai popular
                   </span>
-                )}
+                ) : pkg.badgeLabel ? (
+                  <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--primary)]">
+                    Badge {pkg.badgeLabel}
+                  </span>
+                ) : null}
               </div>
+
               <p className="mt-3 font-heading text-3xl font-extrabold text-[var(--text)]">
-                {pkg.priceRon} <span className="text-sm font-medium text-[var(--text-muted)]">lei</span>
+                {pkg.priceRon}{' '}
+                <span className="text-sm font-medium text-[var(--text-muted)]">RON</span>
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{pkg.tagline}</p>
+
               <ul className="mt-4 space-y-2 text-xs text-[var(--text)]">
                 {pkg.features.map((f) => (
                   <li key={f} className="flex items-start gap-2">
@@ -172,6 +272,7 @@ export default function PromoteListingPage({
         })}
       </div>
 
+      {/* Consent & Checkout bar */}
       <div className="mt-6 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5 text-xs leading-relaxed text-[var(--text)]">
           <input
@@ -194,11 +295,14 @@ export default function PromoteListingPage({
 
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-start gap-2.5 text-xs text-[var(--text-muted)]">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
             <div>
-              <p>Plată unică prin Stripe, fără abonament · Activare imediată după confirmare.</p>
-              <p className="mt-0.5 font-medium text-[var(--text)]">
-                Preț final ({LEGAL_CONFIG.companyName} — {LEGAL_CONFIG.vatStatus}).
+              <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
+                <ShieldCheck className="h-4 w-4 text-[var(--success)]" />
+                Plată securizată cu cardul prin Stripe · Fără abonament
+              </p>
+              <p className="mt-0.5">
+                Preț final ({LEGAL_CONFIG.companyName} – {LEGAL_CONFIG.vatStatus}).
               </p>
             </div>
           </div>
@@ -217,7 +321,7 @@ export default function PromoteListingPage({
               onClick={handleCheckout}
               className="flex-1 rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
             >
-              {loading ? 'Se activează...' : `Activează (${chosen.priceRon} lei)`}
+              {loading ? 'Se deschide Stripe...' : `Plătește ${chosen.priceRon} RON`}
             </button>
           </div>
         </div>

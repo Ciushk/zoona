@@ -6,7 +6,7 @@ import {
   formatDualPrice,
   formatRelativeTimeRo,
 } from '@/lib/diacritics';
-import { isListingPromoted } from '@/lib/search';
+import { isListingPromoted, isListingTopBadge } from '@/lib/listing-lifecycle';
 import type { Listing } from '@/lib/types';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -19,7 +19,8 @@ interface ListingCardProps {
 export function ListingCard({ listing, layout = 'grid', distance }: ListingCardProps) {
   const { currency, isFavorite, toggleFavorite } = useMarketplace();
   const promoted = isListingPromoted(listing);
-  const boosted = promoted && listing.promotion_tier === 'boost_14d';
+  const boosted = isListingTopBadge(listing);
+  const promoBadgeLabel = boosted ? 'Top' : 'Promovat';
   const fav = isFavorite(listing.id);
   const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
   const imageUrl = listing.images[0]?.url || '/images/iphone_14_pro.jpg';
@@ -50,7 +51,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           />
           {promoted && (
             <span className="absolute left-2 top-2 rounded-md bg-[var(--accent)]/95 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
-              Promovat
+              {promoBadgeLabel}
             </span>
           )}
         </Link>
@@ -134,7 +135,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
         />
         {promoted && (
           <span className="absolute left-2.5 top-2.5 rounded-md bg-[var(--accent)]/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
-            Promovat
+            {promoBadgeLabel}
           </span>
         )}
         {listing.is_accessory && (
