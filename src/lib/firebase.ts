@@ -27,7 +27,7 @@ let db: Firestore | null = null;
 if (isFirebaseConfigured) {
   app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = getFirestore(app);
+  db = getFirestore(app, process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || 'default');
 }
 
 export const googleProvider = new GoogleAuthProvider();
@@ -37,6 +37,27 @@ export const facebookProvider = new FacebookAuthProvider();
 facebookProvider.addScope('email');
 
 export { app as firebaseApp, auth, db };
+
+export function mapFirestoreError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
+
+  switch (code) {
+    case 'permission-denied':
+      return 'Nu ai permisiunea necesară pentru această operațiune în baza de date.';
+    case 'unauthenticated':
+      return 'Sesiunea a expirat. Te rugăm să te autentifici din nou.';
+    case 'unavailable':
+    case 'deadline-exceeded':
+      return 'Baza de date este temporar indisponibilă. Verifică conexiunea și încearcă din nou.';
+    case 'not-found':
+      return 'Înregistrarea solicitată nu a fost găsită.';
+    default:
+      return 'A apărut o eroare la salvarea datelor. Încearcă din nou.';
+  }
+}
 
 export function mapFirebaseAuthError(error: unknown): string {
   const code =

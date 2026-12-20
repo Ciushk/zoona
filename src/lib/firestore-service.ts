@@ -11,7 +11,15 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import type { Conversation, Listing, Message, SavedSearch, UserProfile } from './types';
+import type {
+  Conversation,
+  Listing,
+  Message,
+  Review,
+  SavedSearch,
+  Transaction,
+  UserProfile,
+} from './types';
 
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
@@ -134,4 +142,48 @@ export async function addFirestoreMessage(convId: string, msg: Message): Promise
     last_message_at: msg.created_at,
     unread_count: 0,
   });
+}
+
+export async function fetchUserTransactions(uid: string): Promise<Transaction[]> {
+  if (!db) return [];
+  const sellerSnap = await getDocs(
+    query(collection(db, 'transactions'), where('seller_id', '==', uid))
+  );
+  const buyerSnap = await getDocs(
+    query(collection(db, 'transactions'), where('buyer_id', '==', uid))
+  );
+  const map = new Map<string, Transaction>();
+  for (const d of [...sellerSnap.docs, ...buyerSnap.docs]) {
+    map.set(d.id, d.data() as Transaction);
+  }
+  return Array.from(map.values());
+}
+
+export async function upsertFirestoreTransaction(tx: Transaction): Promise<void> {
+  if (!db) return;
+  await setDoc(doc(db, 'transactions', tx.id), stripUndefined(tx as unknown as Record<string, unknown>), {
+    merge: true,
+  });
+}
+
+export async function fetchPublishedReviews(): Promise<Review[]> {
+  if (!db) return [];
+  const snap = await getDocs(
+    query(
+      collection(db, 'reviews'),
+      where('is_published', '==', true),
+      where('deleted_by_author_at', '==', null)
+    )
+  );
+  return snap.docs.map((d) => d.data() as Review);
+}
+
+export async function createFirestoreReview(review: Review): Promise<void> {
+  if (!db) return;
+  await setDoc(doc(db, 'reviews', review.id), stripUndefined(review as unknown as Record<string, unknown>));
+}
+
+export async function updateFirestoreReview(id: string, patch: Partial<Review>): Promise<void> {
+  if (!db) return;
+  await updateDoc(doc(db, 'reviews', id), stripUndefined(patch as unknown as Record<string, unknown>));
 }

@@ -17,18 +17,24 @@ import {
   googleProvider,
   isFirebaseConfigured,
   mapFirebaseAuthError,
+  mapFirestoreError,
 } from '@/lib/firebase';
 import {
   addFirestoreMessage,
   createFirestoreConversation,
   createFirestoreListing,
+  createFirestoreReview,
   deleteFirestoreListing,
   fetchFirestoreListings,
+  fetchPublishedReviews,
   fetchUserConversations,
   fetchUserPreferences,
   fetchUserProfile,
+  fetchUserTransactions,
   saveUserPreferences,
   updateFirestoreListing,
+  updateFirestoreReview,
+  upsertFirestoreTransaction,
   upsertUserProfile,
 } from '@/lib/firestore-service';
 import {
@@ -237,8 +243,22 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       .then((items) => {
         if (items.length > 0) setFirestoreListings(items);
       })
-      .catch(() => {
-        // Ignore if Firestore rules/network unavailable
+      .catch((err) => {
+        console.warn('Firestore listings fetch:', mapFirestoreError(err));
+      });
+
+    fetchPublishedReviews()
+      .then((fsReviews) => {
+        if (fsReviews.length > 0) {
+          setReviews((prev) => {
+            const map = new Map(prev.map((r) => [r.id, r]));
+            fsReviews.forEach((r) => map.set(r.id, r));
+            return Array.from(map.values());
+          });
+        }
+      })
+      .catch((err) => {
+        console.warn('Firestore reviews fetch:', mapFirestoreError(err));
       });
 
     if (!auth) return;
@@ -255,18 +275,29 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         }
         setCurrentUser(profile);
 
-        const prefs = await fetchUserPreferences(fbUser.uid);
+        const [prefs, convData, userTxs] = await Promise.all([
+          fetchUserPreferences(fbUser.uid).catch(() => null),
+          fetchUserConversations(fbUser.uid).catch(() => ({ conversations: [], messages: [] })),
+          fetchUserTransactions(fbUser.uid).catch(() => []),
+        ]);
+
         if (prefs) {
           setFavorites(prefs.favorites);
           setSavedSearches(prefs.savedSearches);
         }
-
-        const convData = await fetchUserConversations(fbUser.uid);
         if (convData.conversations.length > 0) {
           setConversations(convData.conversations);
           setMessages(convData.messages);
         }
-      } catch {
+        if (userTxs.length > 0) {
+          setTransactions((prev) => {
+            const map = new Map(prev.map((t) => [t.id, t]));
+            userTxs.forEach((t) => map.set(t.id, t));
+            return Array.from(map.values());
+          });
+        }
+      } catch (err) {
+        showToast(mapFirestoreError(err));
         setCurrentUser(buildProfileFromFirebaseUser(fbUser, selectedCity));
       }
     });
@@ -563,11 +594,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       };
       setCustomListings((prev) => [created, ...prev]);
       if (isFirebaseConfigured) {
-        createFirestoreListing(created).catch(() => {});
+        createFirestoreListing(created).catch((err) => showToast(mapFirestoreError(err)));
       }
       return created;
     },
-    []
+    [showToast]
   );
 
   const updateListing = useCallback(
@@ -581,7 +612,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         },
       }));
       if (isFirebaseConfigured) {
-        updateFirestoreListing(id, updatedPatch).catch(() => {});
+        updateFirestoreListing(id, updatedPatch).catch((err) => showToast(mapFirestoreError(err)));
       }
       showToast('Modificările au fost salvate.');
     },
@@ -592,7 +623,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     (id: string) => {
       setDeletedListingIds((prev) => [...prev, id]);
       if (isFirebaseConfigured) {
-        deleteFirestoreListing(id).catch(() => {});
+        deleteFirestoreListing(id).catch((err) => showToast(mapFirestoreError(err)));
       }
       showToast('Anunțul a fost șters.');
     },
@@ -730,6 +761,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         status: 'completed',
       };
       setTransactions((prev) => [tx, ...prev]);
+      if (isFirebaseConfigured && currentUser) {
+        upsertFirestoreTransaction(tx).catch((err) => showToast(mapFirestoreError(err)));
+      }
 
       if (buyerId) {
         const buyerUser = SEED_USERS.find((u) => u.id === buyerId);
@@ -940,6 +974,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           : prev;
         return [newReview, ...updated];
       });
+
+      if (isFirebaseConfigured && currentUser) {
+        createFirestoreReview(newReview).catch((err) => showToast(mapFirestoreError(err)));
+        if (publishedNow && counterpart) {
+          updateFirestoreReview(counterpart.id, { is_published: true }).catch((err) =>
+            showToast(mapFirestoreError(err))
+          );
+        }
+      }
 
       if (publishedNow) {
         const pubNotif: AppNotification = {

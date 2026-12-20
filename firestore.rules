@@ -29,7 +29,7 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
-    // Conversații: accesibile doar participanților (buyer_id sau seller_id)
+    // Conversații și mesaje: accesibile doar participanților (buyer_id sau seller_id)
     match /conversations/{convId} {
       allow read: if isSignedIn() &&
         (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
@@ -43,6 +43,23 @@ service cloud.firestore {
           (get(/databases/$(database)/documents/conversations/$(convId)).data.buyer_id == request.auth.uid ||
            get(/databases/$(database)/documents/conversations/$(convId)).data.seller_id == request.auth.uid);
       }
+    }
+
+    // Tranzacții (marcare vândut): accesibile doar participanților, vânzătorul creează/actualizează
+    match /transactions/{txId} {
+      allow read: if isSignedIn() &&
+        (resource.data.seller_id == request.auth.uid || resource.data.buyer_id == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.seller_id == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.seller_id == request.auth.uid;
+    }
+
+    // Evaluări reciproce: publicate vizibile public, nepublicate vizibile doar participanților
+    match /reviews/{reviewId} {
+      allow read: if (resource.data.is_published == true && resource.data.deleted_by_author_at == null) ||
+        (isSignedIn() && (resource.data.reviewer_id == request.auth.uid || resource.data.reviewee_id == request.auth.uid));
+      allow create: if isSignedIn() && request.resource.data.reviewer_id == request.auth.uid;
+      allow update: if isSignedIn() &&
+        (resource.data.reviewer_id == request.auth.uid || resource.data.reviewee_id == request.auth.uid);
     }
   }
 }

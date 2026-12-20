@@ -1,5 +1,11 @@
 {
   "firestore": {
+    "database": "default",
     "rules": "firestore.rules"
+  },
+  "apphosting": {
+    "backendId": "zoona",
+    "rootDir": ".",
+    "ignore": ["node_modules", ".git", ".next", "firebase-debug.log"]
   }
 }
