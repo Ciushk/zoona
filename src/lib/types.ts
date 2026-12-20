@@ -85,6 +85,7 @@ export interface ListingImage {
   id: string;
   listing_id: string;
   url: string;
+  thumbUrl?: string;
   alt?: string;
   position: number;
 }
@@ -131,6 +132,8 @@ export interface Listing {
   views_count: number;
   favorites_count: number;
   market_price_hint?: 'pret_bun' | 'corect' | null;
+  thumbnailUrl?: string;
+  imageThumbs?: string[];
   images: ListingImage[];
   created_at: string;
   updated_at: string;

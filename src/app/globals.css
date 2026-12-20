@@ -80,6 +80,7 @@ html {
   color: var(--text);
   scroll-behavior: smooth;
   overflow-x: hidden;
+  touch-action: manipulation;
 }
 
 body {

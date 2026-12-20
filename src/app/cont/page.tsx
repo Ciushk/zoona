@@ -429,7 +429,13 @@ export default function AccountPage() {
                         className="flex items-start gap-3"
                       >
                         <img
-                          src={item.images[0]?.url || '/images/iphone_14_pro.jpg'}
+                          src={
+                            item.thumbnailUrl ||
+                            item.imageThumbs?.[0] ||
+                            item.images[0]?.thumbUrl ||
+                            item.images[0]?.url ||
+                            '/images/iphone_14_pro.jpg'
+                          }
                           alt={item.title}
                           className="h-[76px] w-[76px] shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
                         />

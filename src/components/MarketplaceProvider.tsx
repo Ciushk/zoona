@@ -21,6 +21,7 @@ import {
   mapFirebaseAuthError,
   mapFirestoreError,
 } from '@/lib/firebase';
+import { deleteUploadedImages } from '@/lib/imageUpload';
 import {
   addFirestoreMessage,
   createFirestoreConversation,
@@ -845,13 +846,29 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   const deleteListing = useCallback(
     (id: string) => {
+      const target = listings.find((l) => l.id === id);
+      const urlsToDelete: string[] = [];
+      if (target) {
+        if (target.thumbnailUrl) urlsToDelete.push(target.thumbnailUrl);
+        if (Array.isArray(target.imageThumbs)) urlsToDelete.push(...target.imageThumbs);
+        if (Array.isArray(target.images)) {
+          for (const img of target.images) {
+            if (img.url) urlsToDelete.push(img.url);
+            if (img.thumbUrl) urlsToDelete.push(img.thumbUrl);
+          }
+        }
+      }
+
       setDeletedListingIds((prev) => [...prev, id]);
       if (isFirebaseConfigured) {
         deleteFirestoreListing(id).catch((err) => showToast(mapFirestoreError(err)));
       }
+      if (urlsToDelete.length > 0) {
+        void deleteUploadedImages(urlsToDelete);
+      }
       showToast('Anunțul a fost șters.');
     },
-    [showToast]
+    [listings, showToast]
   );
 
   const promoteListing = useCallback(

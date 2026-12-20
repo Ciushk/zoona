@@ -10,6 +10,7 @@ interface CookiePreferences {
   necessary: true;
   functional: boolean;
   analytics: boolean;
+  marketing: boolean;
   updatedAt: string;
 }
 
@@ -19,6 +20,7 @@ export function CookieConsentBanner() {
   const [showModal, setShowModal] = useState(false);
   const [functional, setFunctional] = useState(false);
   const [analytics, setAnalytics] = useState(false);
+  const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
     try {
@@ -27,6 +29,7 @@ export function CookieConsentBanner() {
         const parsed = JSON.parse(raw) as Partial<CookiePreferences>;
         setFunctional(Boolean(parsed.functional));
         setAnalytics(Boolean(parsed.analytics));
+        setMarketing(Boolean(parsed.marketing));
         setShowBanner(false);
       } else {
         setShowBanner(true);
@@ -47,11 +50,16 @@ export function CookieConsentBanner() {
     };
   }, []);
 
-  const savePreferences = (nextFunctional: boolean, nextAnalytics: boolean) => {
+  const savePreferences = (
+    nextFunctional: boolean,
+    nextAnalytics: boolean,
+    nextMarketing: boolean = false
+  ) => {
     const payload: CookiePreferences = {
       necessary: true,
       functional: nextFunctional,
       analytics: nextAnalytics,
+      marketing: nextMarketing,
       updatedAt: new Date().toISOString(),
     };
     try {
@@ -61,8 +69,10 @@ export function CookieConsentBanner() {
     }
     setFunctional(nextFunctional);
     setAnalytics(nextAnalytics);
+    setMarketing(nextMarketing);
     setShowBanner(false);
     setShowModal(false);
+    window.dispatchEvent(new Event('zoona:cookie-consent-updated'));
   };
 
   if (!ready) return null;
@@ -98,7 +108,7 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 id="cookie-btn-necessary"
-                onClick={() => savePreferences(false, false)}
+                onClick={() => savePreferences(false, false, false)}
                 className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] sm:flex-none"
               >
                 Doar necesare
@@ -115,7 +125,7 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 id="cookie-btn-accept-all"
-                onClick={() => savePreferences(true, true)}
+                onClick={() => savePreferences(true, true, true)}
                 className="flex-1 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] sm:flex-none"
               >
                 Acceptă toate
@@ -202,19 +212,36 @@ export function CookieConsentBanner() {
                   className="mt-1 h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
                 />
               </label>
+
+              {/* Marketing / Publicitate */}
+              <label className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+                <div>
+                  <p className="text-sm font-bold text-[var(--text)]">Marketing & Publicitate</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    Permite afișarea reclamelor relevante (Google AdSense), doar dacă sunt activate
+                    pe platformă.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={marketing}
+                  onChange={(e) => setMarketing(e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
+                />
+              </label>
             </div>
 
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => savePreferences(false, false)}
+                onClick={() => savePreferences(false, false, false)}
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
               >
                 Doar necesare
               </button>
               <button
                 type="button"
-                onClick={() => savePreferences(functional, analytics)}
+                onClick={() => savePreferences(functional, analytics, marketing)}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />

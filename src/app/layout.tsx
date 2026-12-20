@@ -74,6 +74,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   themeColor: '#2563EB',
 };
 
@@ -95,7 +97,7 @@ export default function RootLayout({
         <MarketplaceProvider>
           <div className="flex min-h-screen flex-col">
             <Header />
-            <main className="pb-safe-nav flex-1 md:pb-0">{children}</main>
+            <main className="pb-safe-nav flex-1 md:pb-24">{children}</main>
             <Footer />
             <MobileBottomNav />
           </div>

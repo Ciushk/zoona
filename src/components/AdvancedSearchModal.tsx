@@ -23,6 +23,8 @@ interface AdvancedSearchModalProps {
   onClose: () => void;
   initialQuery?: string;
   initialCategorySlug?: string;
+  inline?: boolean;
+  externalQuery?: string;
 }
 
 const CONDITION_OPTIONS: { value: ListingCondition; label: string }[] = [
@@ -37,11 +39,13 @@ export function AdvancedSearchModal({
   onClose,
   initialQuery = '',
   initialCategorySlug = '',
+  inline = false,
+  externalQuery,
 }: AdvancedSearchModalProps) {
   const router = useRouter();
   const { listings, selectedCity, currency: appCurrency } = useMarketplace();
 
-  const [q, setQ] = useState(initialQuery);
+  const [q, setQ] = useState(externalQuery ?? initialQuery);
   const [searchInDescription, setSearchInDescription] = useState(true);
   const [categorySlug, setCategorySlug] = useState(initialCategorySlug);
   const [subcategorySlug, setSubcategorySlug] = useState('');
@@ -63,8 +67,14 @@ export function AdvancedSearchModal({
   const [optionSearch, setOptionSearch] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (externalQuery !== undefined) {
+      setQ(externalQuery);
+    }
+  }, [externalQuery]);
+
+  useEffect(() => {
     if (!open) return;
-    if (initialQuery) setQ(initialQuery);
+    if (externalQuery === undefined && initialQuery) setQ(initialQuery);
     if (initialCategorySlug) setCategorySlug(initialCategorySlug);
     setCurrency(appCurrency);
     if (selectedCity && selectedCity !== 'Toată țara' && !county && !city) {
@@ -75,16 +85,16 @@ export function AdvancedSearchModal({
         setRadiusKm(25);
       }
     }
-  }, [open, initialQuery, initialCategorySlug, appCurrency, selectedCity, county, city]);
+  }, [open, initialQuery, externalQuery, initialCategorySlug, appCurrency, selectedCity, county, city]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, inline, onClose]);
 
   const activeCategory = useMemo(() => getCategoryBySlug(categorySlug), [categorySlug]);
   const countyCities = useMemo(() => (county ? getCitiesByCounty(county) : []), [county]);
@@ -233,48 +243,65 @@ export function AdvancedSearchModal({
     router.push(`/anunturi${qs ? `?${qs}` : ''}`);
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="adv-search-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+  const formContent = (
+    <form
+      onSubmit={handleApply}
+      className={
+        inline
+          ? 'mt-4 flex flex-col border-t border-[var(--border)] pt-4'
+          : 'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:max-w-2xl sm:rounded-3xl'
+      }
     >
-      <form
-        onSubmit={handleApply}
-        className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:max-w-2xl sm:rounded-3xl"
+      {/* Header */}
+      <div
+        className={
+          inline
+            ? 'mb-4 flex items-center justify-between gap-2'
+            : 'flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5 sm:px-6'
+        }
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
-              <SlidersHorizontal className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 id="adv-search-title" className="font-heading text-base font-extrabold text-[var(--text)]">
-                Căutare avansată
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Filtrează rapid după categorie, mărimi, zonă și detalii specifice
-              </p>
-            </div>
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+            <SlidersHorizontal className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 id="adv-search-title" className="font-heading text-base font-extrabold text-[var(--text)]">
+              Căutare avansată
+            </h2>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Filtrează rapid după categorie, mărimi, zonă și detalii specifice
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Închide căutarea avansată"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-          >
-            <X className="h-5 w-5" />
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Închide căutarea avansată"
+          className={
+            inline
+              ? 'flex items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+              : 'flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+          }
+        >
+          <X className="h-4 w-4" />
+          {inline && <span>Restrânge</span>}
+        </button>
+      </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6">
-          {/* Keyword */}
+      {/* Body */}
+      <div className={inline ? 'space-y-5' : 'flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6'}>
+        {/* Keyword */}
+        {inline ? (
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+            <input
+              type="checkbox"
+              checked={searchInDescription}
+              onChange={(e) => setSearchInDescription(e.target.checked)}
+              className="h-4 w-4 accent-[var(--primary)]"
+            />
+            <span>Caută și în descrierea anunțului</span>
+          </label>
+        ) : (
           <div className="space-y-2">
             <label htmlFor="adv-q" className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
               Cuvânt cheie
@@ -300,6 +327,7 @@ export function AdvancedSearchModal({
               <span>Caută și în descrierea anunțului</span>
             </label>
           </div>
+        )}
 
           {/* Category & Subcategory */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -684,27 +712,50 @@ export function AdvancedSearchModal({
           )}
         </div>
 
-        {/* Sticky Footer */}
-        <div className="flex items-center gap-2.5 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3 sm:px-6">
-          <button
-            type="button"
-            id="adv-reset-btn"
-            onClick={handleReset}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 text-xs font-bold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Resetează filtrele</span>
-          </button>
-          <button
-            type="submit"
-            id="adv-submit-btn"
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
-          >
-            <Search className="h-4 w-4" />
-            <span>Vezi {liveResult.total} anunțuri</span>
-          </button>
-        </div>
-      </form>
+      {/* Footer */}
+      <div
+        className={
+          inline
+            ? 'mt-5 flex items-center gap-2.5 border-t border-[var(--border)] pt-4'
+            : 'flex items-center gap-2.5 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3 sm:px-6'
+        }
+      >
+        <button
+          type="button"
+          id="adv-reset-btn"
+          onClick={handleReset}
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 text-xs font-bold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>Resetează filtrele</span>
+        </button>
+        <button
+          type="submit"
+          id="adv-submit-btn"
+          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+        >
+          <Search className="h-4 w-4" />
+          <span>Vezi {liveResult.total} anunțuri</span>
+        </button>
+      </div>
+    </form>
+  );
+
+  if (inline) {
+    return formContent;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="adv-search-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {formContent}
     </div>
   );
 }

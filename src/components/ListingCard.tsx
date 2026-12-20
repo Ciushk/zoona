@@ -23,7 +23,12 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
   const promoBadgeLabel = boosted ? 'Top' : 'Promovat';
   const fav = isFavorite(listing.id);
   const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
-  const imageUrl = listing.images[0]?.url || '/images/iphone_14_pro.jpg';
+  const imageUrl =
+    listing.thumbnailUrl ||
+    listing.imageThumbs?.[0] ||
+    listing.images[0]?.thumbUrl ||
+    listing.images[0]?.url ||
+    '/images/iphone_14_pro.jpg';
   const href = `/anunt/${listing.slug}-${listing.id}`;
 
   const handleFav = (e: React.MouseEvent) => {

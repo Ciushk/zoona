@@ -6,15 +6,10 @@ import Link from 'next/link';
 import {
   Bell,
   ChevronDown,
-  Heart,
   LocateFixed,
   MapPin,
-  MessageCircle,
   Moon,
-  Plus,
-  SlidersHorizontal,
   Sun,
-  User,
 } from 'lucide-react';
 import {
   findCityByNameOrSlug,
@@ -35,12 +30,9 @@ export function Header() {
     requestGpsLocation,
     theme,
     toggleTheme,
-    favorites,
-    conversations,
     notifications,
     markNotificationsRead,
     currentUser,
-    openAuthModal,
   } = useMarketplace();
   const [cityOpen, setCityOpen] = useState(false);
   const [headerCounty, setHeaderCounty] = useState<string>(
@@ -63,9 +55,6 @@ export function Header() {
     return () => window.removeEventListener('zoona:open-advanced-search', handler);
   }, []);
 
-  const unreadCount = currentUser
-    ? conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0)
-    : 0;
   const myNotifications = currentUser
     ? notifications.filter((n) => n.user_id === currentUser.id)
     : [];
@@ -124,7 +113,7 @@ export function Header() {
                   className="fixed inset-0 z-30"
                   onClick={() => setCityOpen(false)}
                 />
-                <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl">
+                <div className="fixed inset-x-3 top-[68px] z-50 mx-auto max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
                   <button
                     type="button"
                     onClick={async () => {
@@ -224,23 +213,6 @@ export function Header() {
             )}
           </div>
 
-          {/* Advanced Search Trigger */}
-          <button
-            type="button"
-            id="header-advanced-search-btn"
-            onClick={() => {
-              setAdvancedQuery('');
-              setAdvancedCategory('');
-              setAdvancedOpen(true);
-            }}
-            title="Căutare avansată"
-            aria-label="Căutare avansată"
-            className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--primary)]" />
-            <span className="hidden lg:inline">Căutare avansată</span>
-          </button>
-
           {/* Quick Currency Switch */}
           <button
             type="button"
@@ -334,64 +306,6 @@ export function Header() {
             </div>
           )}
 
-          {/* Desktop links */}
-          <nav className="hidden items-center gap-1 md:flex">
-            <Link
-              href="/favorite"
-              className="relative flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-            >
-              <Heart className="h-4 w-4" />
-              <span>Favorite</span>
-              {favorites.length > 0 && (
-                <span className="rounded-full bg-[var(--primary-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
-                  {favorites.length}
-                </span>
-              )}
-            </Link>
-
-            <Link
-              href="/mesaje"
-              className="relative flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span>Mesaje</span>
-              {unreadCount > 0 && (
-                <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
-                  {unreadCount}
-                </span>
-              )}
-            </Link>
-
-            {currentUser ? (
-              <Link
-                href="/cont"
-                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[11px] font-bold text-[var(--primary)]">
-                  {currentUser.name.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="max-w-[90px] truncate">{currentUser.name.split(' ')[0]}</span>
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openAuthModal()}
-                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-              >
-                <User className="h-4 w-4" />
-                <span>Cont</span>
-              </button>
-            )}
-
-            <Link
-              href="/publica"
-              id="header-publish-cta"
-              className="ml-2 flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
-            >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              <span>Publică gratuit</span>
-            </Link>
-          </nav>
         </div>
       </div>
     </header>

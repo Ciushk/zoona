@@ -11,6 +11,7 @@ import {
   getEffectiveListingStatus,
   isListingHomepagePromoted,
 } from '@/lib/listing-lifecycle';
+import { AdvancedSearchModal } from './AdvancedSearchModal';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
@@ -79,9 +80,11 @@ export function HomeClient() {
     }
   }, [query, countyChoice, cityChoice, radius]);
 
+  const [isAdvancedExpanded, setIsAdvancedExpanded] = useState(false);
+
   // Collapse when clicking/tapping outside the search section without clearing user input
   useEffect(() => {
-    if (!isSearchExpanded) return;
+    if (!isSearchExpanded && !isAdvancedExpanded) return;
 
     const handlePointerDownOutside = (event: PointerEvent) => {
       if (
@@ -89,12 +92,14 @@ export function HomeClient() {
         !searchSectionRef.current.contains(event.target as Node)
       ) {
         setIsSearchExpanded(false);
+        setIsAdvancedExpanded(false);
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsSearchExpanded(false);
+        setIsAdvancedExpanded(false);
       }
     };
 
@@ -104,7 +109,7 @@ export function HomeClient() {
       document.removeEventListener('pointerdown', handlePointerDownOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isSearchExpanded]);
+  }, [isSearchExpanded, isAdvancedExpanded]);
 
   const resolvedCity =
     countyChoice === '__gps__'
@@ -214,16 +219,21 @@ export function HomeClient() {
             <button
               type="button"
               id="home-advanced-search-btn"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent('zoona:open-advanced-search', {
-                    detail: { q: query },
-                  })
-                )
-              }
+              aria-expanded={isAdvancedExpanded}
+              onClick={() => {
+                setIsAdvancedExpanded((prev) => {
+                  const next = !prev;
+                  if (next) setIsSearchExpanded(true);
+                  return next;
+                });
+              }}
               title="Căutare avansată"
-              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] ${
+              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
                 isSearchExpanded ? 'h-14 sm:px-4' : 'h-12 sm:px-4'
+              } ${
+                isAdvancedExpanded
+                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
               }`}
             >
               <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
@@ -233,11 +243,11 @@ export function HomeClient() {
 
           <div
             className={`grid transition-all duration-300 ease-out ${
-              isSearchExpanded
+              isSearchExpanded && !isAdvancedExpanded
                 ? 'mt-3 grid-rows-[1fr] opacity-100'
                 : 'mt-0 grid-rows-[0fr] opacity-0'
             }`}
-            aria-hidden={!isSearchExpanded}
+            aria-hidden={!isSearchExpanded || isAdvancedExpanded}
           >
             <div className="overflow-hidden">
               <div
@@ -357,6 +367,13 @@ export function HomeClient() {
             </div>
           </div>
         </form>
+
+        <AdvancedSearchModal
+          inline
+          open={isAdvancedExpanded}
+          externalQuery={query}
+          onClose={() => setIsAdvancedExpanded(false)}
+        />
       </section>
 
       {/* 12 Categories Grid (NO ads mixed in) */}

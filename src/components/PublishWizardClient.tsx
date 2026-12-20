@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   EyeOff,
+  Loader2,
   Lock,
   MapPin,
   Search,
@@ -27,6 +28,7 @@ import {
 import { normalizeRo, slugifyRo } from '@/lib/diacritics';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import { createFirestoreListing } from '@/lib/firestore-service';
+import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
 import {
   findCityByNameOrSlug,
   getCitiesByCounty,
@@ -57,6 +59,7 @@ interface DraftData {
   subcategorySlug: string;
   isAccessory: boolean;
   images: string[];
+  imageThumbs: string[];
   condition: ListingCondition;
   sellerType: SellerType;
   price: string;
@@ -124,6 +127,7 @@ export function PublishWizardClient() {
     subcategorySlug: 'telefoane',
     isAccessory: false,
     images: [],
+    imageThumbs: [],
     condition: 'ca_nou',
     sellerType: 'persoana_fizica',
     price: '',
@@ -234,6 +238,7 @@ export function PublishWizardClient() {
       subcategorySlug: 'telefoane',
       isAccessory: false,
       images: [],
+      imageThumbs: [],
       condition: 'ca_nou',
       sellerType: 'persoana_fizica',
       price: '',
@@ -354,46 +359,91 @@ export function PublishWizardClient() {
     setAttribute(key, next);
   };
 
-  const processImageFiles = (files: File[]) => {
-    files
-      .filter((f) => f.type.startsWith('image/'))
-      .slice(0, Math.max(0, 8 - draft.images.length))
-      .forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === 'string') {
-            setDraft((prev) => ({
+  const [uploadingFiles, setUploadingFiles] = useState<Array<{ id: string; name: string }>>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const processImageFiles = async (files: File[]) => {
+    setUploadError(null);
+    const availableSlots = Math.max(0, 8 - draft.images.length - uploadingFiles.length);
+    const selected = files.slice(0, availableSlots);
+    if (selected.length === 0) return;
+
+    const batchItems = selected.map((file, i) => ({
+      id: `up-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+      name: file.name,
+      file,
+    }));
+
+    setUploadingFiles((prev) => [
+      ...prev,
+      ...batchItems.map(({ id, name }) => ({ id, name })),
+    ]);
+
+    await Promise.all(
+      batchItems.map(async ({ id, file }) => {
+        try {
+          const uploaded = await uploadCompressedImage(file, { kind: 'listing' });
+          setDraft((prev) => {
+            if (prev.images.length >= 8) return prev;
+            const prevThumbs = Array.isArray(prev.imageThumbs) ? prev.imageThumbs : [];
+            return {
               ...prev,
-              images: [...prev.images, reader.result as string].slice(0, 8),
-            }));
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+              images: [...prev.images, uploaded.fullUrl].slice(0, 8),
+              imageThumbs: [...prevThumbs, uploaded.thumbUrl].slice(0, 8),
+            };
+          });
+        } catch (err) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : `Nu am putut procesa imaginea „${file.name}”.`;
+          setUploadError(message);
+        } finally {
+          setUploadingFiles((prev) => prev.filter((item) => item.id !== id));
+        }
+      })
+    );
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    processImageFiles(Array.from(e.target.files || []));
+    void processImageFiles(Array.from(e.target.files || []));
+    e.target.value = '';
   };
 
   const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     setIsDragging(false);
-    processImageFiles(Array.from(e.dataTransfer.files || []));
+    void processImageFiles(Array.from(e.dataTransfer.files || []));
   };
 
   const moveImageLeft = (idx: number) => {
     if (idx === 0) return;
     const next = [...draft.images];
     [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-    updateDraft({ images: next });
+    const nextThumbs = Array.isArray(draft.imageThumbs) ? [...draft.imageThumbs] : [];
+    if (nextThumbs.length === next.length) {
+      [nextThumbs[idx - 1], nextThumbs[idx]] = [nextThumbs[idx], nextThumbs[idx - 1]];
+    }
+    updateDraft({ images: next, imageThumbs: nextThumbs });
   };
 
   const removeImage = (idx: number) => {
-    updateDraft({ images: draft.images.filter((_, i) => i !== idx) });
+    const removedFull = draft.images[idx];
+    const removedThumb = Array.isArray(draft.imageThumbs) ? draft.imageThumbs[idx] : undefined;
+    updateDraft({
+      images: draft.images.filter((_, i) => i !== idx),
+      imageThumbs: Array.isArray(draft.imageThumbs)
+        ? draft.imageThumbs.filter((_, i) => i !== idx)
+        : [],
+    });
+    void deleteUploadedImages([removedFull, removedThumb]);
   };
 
   const validateStep1 = (): boolean => {
+    if (uploadingFiles.length > 0) {
+      setStepError('Așteaptă finalizarea optimizării și încărcării fotografiilor.');
+      return false;
+    }
     if (draft.title.trim().length < 5) {
       setStepError('Scrie un titlu clar de cel puțin 5 caractere.');
       return false;
@@ -489,11 +539,18 @@ export function PublishWizardClient() {
       promoted_until: null,
       promotion_tier: 'none',
       market_price_hint: null,
+      thumbnailUrl:
+        (draft.imageThumbs && draft.imageThumbs[0]) ||
+        draft.images[0] ||
+        undefined,
+      imageThumbs:
+        draft.imageThumbs && draft.imageThumbs.length > 0 ? draft.imageThumbs : undefined,
       images: (draft.images.length ? draft.images : ['/images/iphone_14_pro.jpg']).map(
         (url, i) => ({
           id: `img-new-${Date.now()}-${i}`,
           listing_id: 'temp',
           url,
+          thumbUrl: draft.imageThumbs?.[i] || undefined,
           alt: draft.title,
           position: i,
         })
@@ -946,18 +1003,25 @@ export function PublishWizardClient() {
                   Adaugă poze de pe telefon sau computer (sau trage-le aici)
                 </span>
                 <span className="mt-0.5 text-xs text-[var(--text-subtle)]">
-                  JPG/PNG · maxim 8 fotografii
+                  JPG, PNG, WebP · optimizare automată · maxim 8 fotografii (max 15 MB/poză)
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
                   multiple
                   onChange={handleFileUpload}
                   className="hidden"
                 />
               </label>
 
-              {draft.images.length > 0 && (
+              {uploadError && (
+                <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+
+              {(draft.images.length > 0 || uploadingFiles.length > 0) && (
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {draft.images.map((url, idx) => (
                     <div
@@ -965,7 +1029,7 @@ export function PublishWizardClient() {
                       className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--border)]"
                     >
                       <img
-                        src={url}
+                        src={(draft.imageThumbs && draft.imageThumbs[idx]) || url}
                         alt={`Fotografie produs ${idx + 1}`}
                         className="h-full w-full object-cover"
                       />
@@ -993,6 +1057,17 @@ export function PublishWizardClient() {
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
+                    </div>
+                  ))}
+                  {uploadingFiles.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--primary)]/50 bg-[var(--primary-soft)]/50 p-2 text-center"
+                    >
+                      <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" />
+                      <span className="line-clamp-2 text-[10px] font-semibold leading-tight text-[var(--primary)]">
+                        Se optimizează și se încarcă...
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -1113,13 +1188,23 @@ export function PublishWizardClient() {
 
             <button
               type="button"
+              disabled={uploadingFiles.length > 0}
               onClick={() => {
                 if (validateStep1()) setStep(2);
               }}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Continuă la detalii și preț
-              <ArrowRight className="h-4 w-4" />
+              {uploadingFiles.length > 0 ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Se optimizează și se încarcă pozele...
+                </>
+              ) : (
+                <>
+                  Continuă la detalii și preț
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
             </button>
           </div>
         )}

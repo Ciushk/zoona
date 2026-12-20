@@ -30,6 +30,13 @@ import {
 } from '@/lib/locations';
 import { filterAndSortListings } from '@/lib/search';
 import type { ListingCondition, SearchFilters, SellerType, SortOption } from '@/lib/types';
+import {
+  ADS_CONFIG,
+  fetchActiveSponsoredAds,
+  interleaveAds,
+  type SponsoredAd,
+} from '@/lib/ads';
+import { InFeedAdCard } from './InFeedAdCard';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -336,6 +343,24 @@ export function SearchCatalogClient({
   }, [listings, filters, city, result.total]);
   const totalPages = Math.max(1, Math.ceil(result.items.length / PAGE_SIZE));
   const paginatedItems = result.items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const [sponsoredAds, setSponsoredAds] = useState<SponsoredAd[]>([]);
+
+  useEffect(() => {
+    if (!ADS_CONFIG.enabled) return;
+    let cancelled = false;
+    fetchActiveSponsoredAds({
+      categorySlug: categorySlug || undefined,
+      county: county || undefined,
+    }).then((ads) => {
+      if (!cancelled) setSponsoredAds(ads);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [categorySlug, county]);
+
+  const feedItems = useMemo(() => interleaveAds(paginatedItems), [paginatedItems]);
 
   useEffect(() => {
     setPage(1);
@@ -1454,14 +1479,65 @@ export function SearchCatalogClient({
                   : 'grid grid-cols-2 gap-3 sm:grid-cols-3'
               }
             >
-              {paginatedItems.map((item) => (
-                <ListingCard
-                  key={item.id}
-                  listing={item}
-                  layout={layout}
-                  distance={result.distances[item.id]}
-                />
-              ))}
+              {feedItems.map((entry) => {
+                if (entry.kind === 'listing') {
+                  return (
+                    <ListingCard
+                      key={entry.listing.id}
+                      listing={entry.listing}
+                      layout={layout}
+                      distance={result.distances[entry.listing.id]}
+                    />
+                  );
+                }
+
+                const directAd =
+                  sponsoredAds.length > 0
+                    ? sponsoredAds[entry.slotIndex % sponsoredAds.length]
+                    : undefined;
+
+                if (ADS_CONFIG.provider === 'direct') {
+                  if (!directAd) return null;
+                  return (
+                    <InFeedAdCard
+                      key={entry.key}
+                      viewMode={layout}
+                      provider="direct"
+                      ad={directAd}
+                    />
+                  );
+                }
+
+                if (ADS_CONFIG.provider === 'adsense') {
+                  return (
+                    <InFeedAdCard
+                      key={entry.key}
+                      viewMode={layout}
+                      provider="adsense"
+                    />
+                  );
+                }
+
+                // hybrid: prefer direct ad if available, otherwise fallback to adsense
+                if (directAd) {
+                  return (
+                    <InFeedAdCard
+                      key={entry.key}
+                      viewMode={layout}
+                      provider="direct"
+                      ad={directAd}
+                    />
+                  );
+                }
+
+                return (
+                  <InFeedAdCard
+                    key={entry.key}
+                    viewMode={layout}
+                    provider="adsense"
+                  />
+                );
+              })}
             </div>
           )}
 
