@@ -218,8 +218,8 @@ export function CookieConsentBanner() {
                 <div>
                   <p className="text-sm font-bold text-[var(--text)]">Marketing & Publicitate</p>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                    Permite afișarea reclamelor relevante (Google AdSense), doar dacă sunt activate
-                    pe platformă.
+                    Permite măsurarea conversiilor și reclamele relevante (Google Ads, Meta Pixel /
+                    AdSense), doar cu acordul tău.
                   </p>
                 </div>
                 <input

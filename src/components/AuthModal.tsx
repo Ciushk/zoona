@@ -182,8 +182,11 @@ export function AuthModal() {
         await registerWithEmail(name.trim(), email.trim(), password);
         setMode('options');
       } else if (mode === 'reset') {
-        await sendPasswordReset(email.trim());
-        setInfo('Ți-am trimis un email cu linkul de resetare a parolei.');
+        const msg = await sendPasswordReset(email.trim());
+        setInfo(
+          msg ||
+            'Dacă există un cont Zoona asociat acestei adrese de email, vei primi în câteva momente un mesaj cu linkul de resetare a parolei.'
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'A apărut o eroare.');

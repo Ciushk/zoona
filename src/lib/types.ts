@@ -13,7 +13,8 @@ export type ListingStatus =
   | 'sold'
   | 'paused'
   | 'archived'
-  | 'draft';
+  | 'draft'
+  | 'suspended';
 export type CategoryPriceTier = 'standard' | 'medium' | 'premium';
 export type PromotionTier =
   | 'none'
@@ -30,10 +31,13 @@ export interface BusinessProfile {
   regCom?: string;
   address: string;
   county?: string;
+  city?: string;
   vatPayer: boolean;
   anafStatus: AnafStatus;
   anafCheckedAt: string;
   phone?: string;
+  email?: string;
+  contactPerson?: string;
   website?: string;
   description?: string;
   schedule?: string;
@@ -41,6 +45,12 @@ export interface BusinessProfile {
   verificationStatus: BusinessVerificationStatus;
   rejectionReason?: string;
   verifiedAt?: string | null;
+}
+
+export interface SavedAddress {
+  county: string;
+  city: string;
+  streetAddress?: string;
 }
 
 export type NotificationCategory =
@@ -77,6 +87,8 @@ export interface UserProfile {
   avatar_url?: string | null;
   phone: string;
   email?: string;
+  contactEmail?: string;
+  savedAddress?: SavedAddress;
   notificationEmail?: string;
   emailNotificationsEnabled?: boolean;
   notificationsMuted?: boolean;
@@ -90,6 +102,13 @@ export interface UserProfile {
   onboardingCompleted?: boolean;
   role?: 'user' | 'admin';
   businessProfile?: BusinessProfile;
+  banned?: boolean;
+  bannedAt?: string | null;
+  chatSuspended?: boolean;
+  suspendedReason?: string;
+  suspendedAt?: string | null;
+  spamStrikes?: number;
+  blockedUsers?: string[];
   avg_response_minutes: number;
   rating_avg: number;
   rating_count: number;
@@ -186,6 +205,10 @@ export interface Listing {
   local_pickup_only: boolean;
   ships_by_courier: boolean;
   contact_phone?: string;
+  contact_email?: string;
+  contact_name?: string;
+  company_name?: string;
+  company_cui?: string;
   whatsapp_phone?: string;
   hidePhone?: boolean;
   sellerType?: AccountType;
@@ -258,6 +281,39 @@ export interface Message {
   text: string;
   created_at: string;
   read: boolean;
+  safetyWarning?: boolean;
+}
+
+export interface SpamIncident {
+  id: string;
+  userId: string;
+  userName?: string;
+  userEmail?: string;
+  reason: string;
+  reasonCode?: string;
+  messageSnippet: string;
+  listingId?: string | null;
+  conversationId?: string | null;
+  status?: 'open' | 'resolved';
+  resolution?: 'banned' | 'unblocked';
+  createdAt: string;
+}
+
+export interface UserReport {
+  id: string;
+  reporterId: string;
+  reporterName?: string;
+  reporterEmail?: string;
+  reportedUserId: string;
+  reportedUserName?: string;
+  reportedUserEmail?: string;
+  conversationId?: string | null;
+  listingId?: string | null;
+  reason: string;
+  details?: string;
+  status: 'open' | 'resolved';
+  resolution?: 'banned' | 'unblocked';
+  createdAt: string;
 }
 
 export type RatingStepValue = 2.5 | 5 | 7.5 | 10;

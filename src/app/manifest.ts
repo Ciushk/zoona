@@ -8,6 +8,9 @@ export default function manifest(): MetadataRoute.Manifest {
       'Descoperă anunțuri locale aproape de tine pe Zoona.ro și publică 100% gratuit cu predare personală.',
     start_url: '/',
     scope: '/',
+    launch_handler: {
+      client_mode: ['navigate-existing', 'auto'],
+    },
     display: 'standalone',
     orientation: 'portrait-primary',
     background_color: '#FFFFFF',

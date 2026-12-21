@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Building2,
   Camera,
   Check,
   CheckCircle2,
@@ -18,6 +19,7 @@ import {
   Sparkles,
   Trash2,
   Truck,
+  User,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -28,6 +30,7 @@ import {
 import { normalizeRo, slugifyRo } from '@/lib/diacritics';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import { createFirestoreListing } from '@/lib/firestore-service';
+import { trackListingPublished } from '@/lib/analytics';
 import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
 import {
   findCityByNameOrSlug,
@@ -41,11 +44,13 @@ import {
   type ActivePromotionTier,
 } from '@/lib/pricing';
 import type {
+  AccountType,
   AttributeField,
   Currency,
   ListingCondition,
   PriceType,
   SellerType,
+  UserProfile,
 } from '@/lib/types';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -62,6 +67,9 @@ interface DraftData {
   imageThumbs: string[];
   condition: ListingCondition;
   sellerType: SellerType;
+  postAs: AccountType;
+  contactName: string;
+  contactEmail: string;
   price: string;
   priceType: PriceType;
   salaryFrom: string;
@@ -87,9 +95,80 @@ function isValidRomanianPhone(raw: string): boolean {
   return /^07\d{8}$/.test(digits);
 }
 
+function resolveDefaultsForMode(
+  user: UserProfile | null,
+  mode: AccountType,
+  fallbackCity: string
+): {
+  contactName: string;
+  contactEmail: string;
+  phone: string;
+  county: string;
+  city: string;
+  streetAddress: string;
+} {
+  const headerCityObj =
+    fallbackCity && fallbackCity !== 'Toată țara'
+      ? findCityByNameOrSlug(fallbackCity)
+      : undefined;
+
+  if (mode === 'business' && user?.businessProfile) {
+    const bp = user.businessProfile;
+    const county =
+      bp.county ||
+      user.savedAddress?.county ||
+      user.county ||
+      headerCityObj?.county ||
+      'București';
+    const city =
+      bp.city ||
+      user.savedAddress?.city ||
+      user.city ||
+      headerCityObj?.name ||
+      getCitiesByCounty(county)[0]?.name ||
+      'Sector 1';
+    return {
+      contactName: bp.companyName || user.name || '',
+      contactEmail: bp.email || user.email || '',
+      phone: bp.phone || user.phone || '',
+      county,
+      city,
+      streetAddress: bp.address || '',
+    };
+  }
+
+  const county =
+    user?.savedAddress?.county ||
+    user?.county ||
+    headerCityObj?.county ||
+    'București';
+  const city =
+    user?.savedAddress?.city ||
+    user?.city ||
+    headerCityObj?.name ||
+    getCitiesByCounty(county)[0]?.name ||
+    'Sector 1';
+
+  return {
+    contactName: user?.name || '',
+    contactEmail: user?.contactEmail || user?.email || '',
+    phone: user?.phone || '',
+    county,
+    city,
+    streetAddress: user?.savedAddress?.streetAddress || '',
+  };
+}
+
 export function PublishWizardClient() {
-  const { currentUser, openAuthModal, addListing, updateListing, selectedCity, showToast } =
-    useMarketplace();
+  const {
+    currentUser,
+    openAuthModal,
+    addListing,
+    updateListing,
+    updateUserProfile,
+    selectedCity,
+    showToast,
+  } = useMarketplace();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
@@ -109,21 +188,10 @@ export function PublishWizardClient() {
   const [stepError, setStepError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
 
-  const getDefaultLocation = () => {
-    const headerCityObj =
-      selectedCity && selectedCity !== 'Toată țara'
-        ? findCityByNameOrSlug(selectedCity)
-        : undefined;
-    if (headerCityObj) return { county: headerCityObj.county, city: headerCityObj.name };
-    if (currentUser?.county && currentUser?.city) {
-      return { county: currentUser.county, city: currentUser.city };
-    }
-    const profileCityObj = currentUser?.city ? findCityByNameOrSlug(currentUser.city) : undefined;
-    if (profileCityObj) return { county: profileCityObj.county, city: profileCityObj.name };
-    return { county: 'București', city: 'Sector 1' };
-  };
+  const initialAccountMode: AccountType =
+    currentUser?.accountType === 'business' ? 'business' : 'individual';
+  const initialDefaults = resolveDefaultsForMode(currentUser, initialAccountMode, selectedCity);
 
-  const initialCityObj = findCityByNameOrSlug(selectedCity);
   const [draft, setDraft] = useState<DraftData>({
     title: '',
     categorySlug: 'electronice-telefoane',
@@ -132,7 +200,10 @@ export function PublishWizardClient() {
     images: [],
     imageThumbs: [],
     condition: 'ca_nou',
-    sellerType: 'persoana_fizica',
+    sellerType: initialAccountMode === 'business' ? 'firma' : 'persoana_fizica',
+    postAs: initialAccountMode,
+    contactName: initialDefaults.contactName,
+    contactEmail: initialDefaults.contactEmail,
     price: '',
     priceType: 'negotiable',
     salaryFrom: '',
@@ -140,13 +211,13 @@ export function PublishWizardClient() {
     currency: 'RON',
     description: '',
     attributes: {},
-    county: initialCityObj?.county || currentUser?.county || 'București',
-    city: initialCityObj?.name || currentUser?.city || 'Sector 1',
+    county: initialDefaults.county,
+    city: initialDefaults.city,
     customCity: '',
-    streetAddress: '',
+    streetAddress: initialDefaults.streetAddress,
     approximateOnly: true,
     shipsByCourier: false,
-    phone: currentUser?.phone || '',
+    phone: initialDefaults.phone,
     whatsappSameAsPhone: true,
     whatsappPhone: '',
     hidePhone: false,
@@ -162,10 +233,15 @@ export function PublishWizardClient() {
         (d.attributes && Object.keys(d.attributes).length > 0)
     );
 
+  const [prefilledForUserKey, setPrefilledForUserKey] = useState<string | null>(null);
+
   useEffect(() => {
     let restored = false;
     let hasSavedLocation = false;
     let hasSavedPhone = false;
+    let hasSavedEmail = false;
+    let hasSavedName = false;
+    let hasSavedStreet = false;
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
@@ -174,6 +250,9 @@ export function PublishWizardClient() {
           restored = true;
           hasSavedLocation = Boolean(parsed.county && parsed.city);
           hasSavedPhone = Boolean(parsed.phone);
+          hasSavedEmail = Boolean(parsed.contactEmail);
+          hasSavedName = Boolean(parsed.contactName);
+          hasSavedStreet = Boolean(parsed.streetAddress);
           setDraft((prev) => ({ ...prev, ...parsed }));
         } else {
           localStorage.removeItem(DRAFT_KEY);
@@ -183,16 +262,21 @@ export function PublishWizardClient() {
       // ignore
     } finally {
       setDraftRestored(restored);
-      if (!hasSavedLocation) {
-        const loc = getDefaultLocation();
+      if (!restored) {
+        const mode: AccountType =
+          currentUser?.accountType === 'business' ? 'business' : 'individual';
+        const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
         setDraft((prev) => ({
           ...prev,
-          county: loc.county,
-          city: loc.city,
+          postAs: mode,
+          sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
+          county: hasSavedLocation ? prev.county : defs.county,
+          city: hasSavedLocation ? prev.city : defs.city,
+          streetAddress: hasSavedStreet ? prev.streetAddress : defs.streetAddress,
+          phone: hasSavedPhone ? prev.phone : defs.phone,
+          contactEmail: hasSavedEmail ? prev.contactEmail : defs.contactEmail,
+          contactName: hasSavedName ? prev.contactName : defs.contactName,
         }));
-      }
-      if (!hasSavedPhone && currentUser?.phone) {
-        setDraft((prev) => ({ ...prev, phone: currentUser.phone }));
       }
       if (typeof window !== 'undefined') {
         const catParam = new URLSearchParams(window.location.search).get('categorie');
@@ -212,22 +296,36 @@ export function PublishWizardClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Pre-completează automat datele din profil când utilizatorul este autentificat / se încarcă asincron
   useEffect(() => {
-    if (!hydrated) return;
-    if (!draftRestored && selectedCity && selectedCity !== 'Toată țara') {
-      const matched = findCityByNameOrSlug(selectedCity);
-      if (matched) {
-        setDraft((prev) => ({ ...prev, county: matched.county, city: matched.name }));
-      }
-    }
-  }, [hydrated, draftRestored, selectedCity]);
+    if (!hydrated || !currentUser || draftRestored) return;
+    const key = `${currentUser.id}:${currentUser.accountType || 'individual'}`;
+    if (prefilledForUserKey === key) return;
+
+    const mode: AccountType =
+      currentUser.accountType === 'business' ? 'business' : 'individual';
+    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+    setDraft((prev) => ({
+      ...prev,
+      postAs: mode,
+      sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
+      contactName: defs.contactName,
+      contactEmail: defs.contactEmail,
+      phone: defs.phone,
+      county: defs.county,
+      city: defs.city,
+      streetAddress: defs.streetAddress,
+      hideSellerProfile: mode === 'business' ? false : prev.hideSellerProfile,
+    }));
+    setPrefilledForUserKey(key);
+  }, [hydrated, currentUser, draftRestored, prefilledForUserKey, selectedCity]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    if (currentUser?.phone && !draft.phone) {
+    if (!hydrated || !currentUser || draftRestored) return;
+    if (!draft.phone && currentUser.phone) {
       setDraft((prev) => (prev.phone ? prev : { ...prev, phone: currentUser.phone }));
     }
-  }, [hydrated, currentUser?.phone, draft.phone]);
+  }, [hydrated, currentUser, draftRestored, draft.phone]);
 
   useEffect(() => {
     if (!hydrated || publishedId) return;
@@ -242,13 +340,33 @@ export function PublishWizardClient() {
     }
   }, [draft, hydrated, publishedId]);
 
+  const handleSwitchPostAs = (mode: AccountType) => {
+    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+    setDraft((prev) => ({
+      ...prev,
+      postAs: mode,
+      sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
+      contactName: defs.contactName,
+      contactEmail: defs.contactEmail,
+      phone: defs.phone,
+      county: defs.county,
+      city: defs.city,
+      customCity: '',
+      streetAddress: defs.streetAddress,
+      hideSellerProfile: mode === 'business' ? false : prev.hideSellerProfile,
+    }));
+    setPhoneError(null);
+  };
+
   const handleResetDraft = () => {
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {
       // ignore
     }
-    const loc = getDefaultLocation();
+    const mode: AccountType =
+      currentUser?.accountType === 'business' ? 'business' : 'individual';
+    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
     setDraft({
       title: '',
       categorySlug: 'electronice-telefoane',
@@ -257,7 +375,10 @@ export function PublishWizardClient() {
       images: [],
       imageThumbs: [],
       condition: 'ca_nou',
-      sellerType: 'persoana_fizica',
+      sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
+      postAs: mode,
+      contactName: defs.contactName,
+      contactEmail: defs.contactEmail,
       price: '',
       priceType: 'negotiable',
       salaryFrom: '',
@@ -265,13 +386,13 @@ export function PublishWizardClient() {
       currency: 'RON',
       description: '',
       attributes: {},
-      county: loc.county,
-      city: loc.city,
+      county: defs.county,
+      city: defs.city,
       customCity: '',
-      streetAddress: '',
+      streetAddress: defs.streetAddress,
       approximateOnly: true,
       shipsByCourier: false,
-      phone: currentUser?.phone || '',
+      phone: defs.phone,
       whatsappSameAsPhone: true,
       whatsappPhone: '',
       hidePhone: false,
@@ -526,10 +647,25 @@ export function PublishWizardClient() {
         ? Number(draft.salaryFrom || draft.salaryTo || 0)
         : Number(draft.price || 0);
 
-    const isBusinessUser = currentUser?.accountType === 'business';
-    const effectiveHideSellerProfile = isBusinessUser ? false : Boolean(draft.hideSellerProfile);
+    const isBusinessAccount = currentUser?.accountType === 'business';
+    const isPostingAsBusiness = isBusinessAccount && draft.postAs === 'business';
+    const effectiveSellerType: AccountType = isPostingAsBusiness ? 'business' : 'individual';
+    const effectiveHideSellerProfile = isPostingAsBusiness ? false : Boolean(draft.hideSellerProfile);
     const effectiveHidePhone = effectiveHideSellerProfile ? true : draft.hidePhone;
     const initialStatus = isFirebaseConfigured && auth?.currentUser ? 'pending_review' : 'active';
+
+    const companyNameSnapshot = isPostingAsBusiness
+      ? (draft.contactName.trim() || currentUser?.businessProfile?.companyName || undefined)
+      : undefined;
+    const companyCuiSnapshot = isPostingAsBusiness
+      ? currentUser?.businessProfile?.cui || undefined
+      : undefined;
+    const contactNameSnapshot = isPostingAsBusiness
+      ? companyNameSnapshot
+      : (draft.contactName.trim() || currentUser?.name || undefined);
+    const contactEmailSnapshot = draft.contactEmail.trim() || undefined;
+    const contactPhoneSnapshot = effectiveHidePhone ? undefined : draft.phone.trim() || undefined;
+    const streetSnapshot = draft.streetAddress.trim() || undefined;
 
     const created = addListing({
       user_id: ownerId,
@@ -548,21 +684,29 @@ export function PublishWizardClient() {
       salaryTo: draft.salaryTo ? Number(draft.salaryTo) : undefined,
       negotiable: draft.priceType === 'negotiable',
       condition: draft.condition,
-      seller_type: isBusinessUser ? 'firma' : draft.sellerType,
-      sellerType: isBusinessUser ? 'business' : 'individual',
+      seller_type: isPostingAsBusiness ? 'firma' : 'persoana_fizica',
+      sellerType: effectiveSellerType,
       sellerVerifiedBusiness: false,
       hideSellerProfile: effectiveHideSellerProfile,
       is_accessory: draft.isAccessory,
       attributes: draft.attributes,
       county: draft.county,
       city: finalCity,
-      streetAddress: draft.streetAddress.trim() || undefined,
+      streetAddress: streetSnapshot,
       showExactAddress: !draft.approximateOnly,
       lat: coords.lat,
       lng: coords.lng,
       local_pickup_only: !draft.shipsByCourier,
       ships_by_courier: draft.shipsByCourier,
-      contact_phone: effectiveHidePhone ? undefined : draft.phone.trim() || undefined,
+      contact_phone: contactPhoneSnapshot,
+      contact_email: contactEmailSnapshot,
+      contact_name: contactNameSnapshot,
+      ...(isPostingAsBusiness
+        ? {
+            company_name: companyNameSnapshot,
+            company_cui: companyCuiSnapshot,
+          }
+        : {}),
       whatsapp_phone: effectiveHidePhone
         ? undefined
         : (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim() || undefined,
@@ -593,6 +737,66 @@ export function PublishWizardClient() {
       })),
     });
 
+    // Auto-salvare la primul anunț (DOAR dacă lipsesc din profil — nu suprascrie niciodată datele deja salvate!)
+    if (currentUser) {
+      const profilePatch: Partial<UserProfile> = {};
+      if (!isPostingAsBusiness) {
+        if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
+          profilePatch.phone = contactPhoneSnapshot;
+        }
+        if (
+          !currentUser.contactEmail?.trim() &&
+          contactEmailSnapshot &&
+          contactEmailSnapshot !== currentUser.email
+        ) {
+          profilePatch.contactEmail = contactEmailSnapshot;
+        }
+        if (
+          (!currentUser.savedAddress?.county || !currentUser.savedAddress?.city) &&
+          draft.county &&
+          finalCity
+        ) {
+          profilePatch.savedAddress = {
+            county: draft.county,
+            city: finalCity,
+            ...(streetSnapshot ? { streetAddress: streetSnapshot } : {}),
+          };
+          if (!currentUser.county) profilePatch.county = draft.county;
+          if (!currentUser.city) profilePatch.city = finalCity;
+        }
+      } else if (currentUser.businessProfile) {
+        const bp = currentUser.businessProfile;
+        const bpUpdates: Partial<typeof bp> = {};
+        if (!bp.phone?.trim() && contactPhoneSnapshot) bpUpdates.phone = contactPhoneSnapshot;
+        if (!bp.email?.trim() && contactEmailSnapshot) bpUpdates.email = contactEmailSnapshot;
+        if (!bp.county?.trim() && draft.county) bpUpdates.county = draft.county;
+        if (!bp.city?.trim() && finalCity) bpUpdates.city = finalCity;
+        if (!bp.address?.trim() && streetSnapshot) bpUpdates.address = streetSnapshot;
+
+        if (Object.keys(bpUpdates).length > 0) {
+          profilePatch.businessProfile = { ...bp, ...bpUpdates };
+        }
+        if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
+          profilePatch.phone = contactPhoneSnapshot;
+        }
+        if (
+          (!currentUser.savedAddress?.county || !currentUser.savedAddress?.city) &&
+          draft.county &&
+          finalCity
+        ) {
+          profilePatch.savedAddress = {
+            county: draft.county,
+            city: finalCity,
+            ...(streetSnapshot ? { streetAddress: streetSnapshot } : {}),
+          };
+        }
+      }
+
+      if (Object.keys(profilePatch).length > 0) {
+        await updateUserProfile(profilePatch).catch(() => {});
+      }
+    }
+
     localStorage.removeItem(DRAFT_KEY);
     if (isFirebaseConfigured) {
       await createFirestoreListing(created);
@@ -612,15 +816,21 @@ export function PublishWizardClient() {
               status: 'active' | 'pending_review';
               moderationNote?: string;
               sellerType?: 'individual' | 'business';
+              seller_type?: 'persoana_fizica' | 'firma';
               sellerVerifiedBusiness?: boolean;
               hideSellerProfile?: boolean;
+              company_name?: string;
+              company_cui?: string;
             };
             updateListing(created.id, {
               status: checkData.status,
               moderationNote: checkData.moderationNote || '',
               sellerType: checkData.sellerType,
+              seller_type: checkData.seller_type,
               sellerVerifiedBusiness: checkData.sellerVerifiedBusiness,
               hideSellerProfile: checkData.hideSellerProfile,
+              company_name: checkData.company_name,
+              company_cui: checkData.company_cui,
             });
             if (checkData.status === 'pending_review') {
               setPublishedPendingNote(
@@ -636,6 +846,12 @@ export function PublishWizardClient() {
         }
       }
     }
+
+    trackListingPublished({
+      category: created.category_id,
+      value: created.price ?? undefined,
+      currency: created.currency || 'RON',
+    });
 
     const ref = { id: created.id, slug: created.slug };
     setCreatedListing(ref);
@@ -1019,6 +1235,37 @@ export function PublishWizardClient() {
         <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
           Publică un anunț gratuit
         </h1>
+        {currentUser?.accountType === 'business' && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)]/60 px-3.5 py-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[var(--text)]">
+              {draft.postAs === 'business' ? (
+                <>
+                  <Building2 className="h-4 w-4 text-[var(--primary)]" />
+                  <span>
+                    Postezi ca Firmă ({currentUser.businessProfile?.companyName || currentUser.name})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <User className="h-4 w-4 text-[var(--accent)]" />
+                  <span>Postezi ca Persoană fizică (doar pentru acest anunț)</span>
+                </>
+              )}
+            </span>
+            <button
+              type="button"
+              id="pub-top-post-as-toggle"
+              onClick={() =>
+                handleSwitchPostAs(draft.postAs === 'business' ? 'individual' : 'business')
+              }
+              className="rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--primary)] shadow-sm transition hover:bg-[var(--primary)] hover:text-white"
+            >
+              {draft.postAs === 'business'
+                ? 'Schimbă pe Persoană fizică'
+                : 'Revino la modul Firmă'}
+            </button>
+          </div>
+        )}
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             { num: 1, label: 'Poze & Categorie' },
@@ -1482,9 +1729,17 @@ export function PublishWizardClient() {
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => updateDraft({ sellerType: opt.id })}
+                    onClick={() => {
+                      if (currentUser?.accountType === 'business') {
+                        handleSwitchPostAs(opt.id === 'firma' ? 'business' : 'individual');
+                      } else {
+                        updateDraft({ sellerType: opt.id });
+                      }
+                    }}
                     className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                      draft.sellerType === opt.id
+                      (currentUser?.accountType === 'business'
+                        ? (draft.postAs === 'business' ? 'firma' : 'persoana_fizica') === opt.id
+                        : draft.sellerType === opt.id)
                         ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
                         : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]'
                     }`}
@@ -1544,6 +1799,51 @@ export function PublishWizardClient() {
 
         {step === 3 && (
           <div className="space-y-4">
+            {/* Switch Firmă / Persoană fizică pentru conturile de firmă */}
+            {currentUser?.accountType === 'business' && (
+              <div className="space-y-2.5 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary-soft)]/50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
+                  Cum vrei să publici acest anunț?
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    id="pub-post-as-business-btn"
+                    onClick={() => handleSwitchPostAs('business')}
+                    className={`flex min-h-[46px] items-center gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                      draft.postAs === 'business'
+                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    <Building2 className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      Postează ca Firmă ({currentUser.businessProfile?.companyName || 'Firmă'})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    id="pub-post-as-individual-btn"
+                    onClick={() => handleSwitchPostAs('individual')}
+                    className={`flex min-h-[46px] items-center gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                      draft.postAs === 'individual'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    <User className="h-4 w-4 shrink-0" />
+                    <span>Postează ca Persoană fizică (doar pentru acest anunț)</span>
+                  </button>
+                </div>
+                {draft.postAs === 'individual' && (
+                  <p className="rounded-xl bg-[var(--surface)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    Acest anunț va apărea ca persoană fizică, fără numele și insigna firmei.
+                    Următorul anunț va reveni automat la modul Firmă.
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Structured 3-field Romania Location */}
             <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
               <div className="flex items-center gap-2">
@@ -1638,6 +1938,14 @@ export function PublishWizardClient() {
                 />
                 <span>Arată doar zona aproximativă (~700 m) pe hartă (recomandat)</span>
               </label>
+
+              <p className="text-[11px] text-[var(--text-subtle)]">
+                Modificările de aici se aplică doar acestui anunț. Datele implicite se editează din{' '}
+                <Link href="/cont?tab=setari" className="font-semibold text-[var(--primary)] hover:underline">
+                  Cont → Setări
+                </Link>
+                .
+              </p>
             </div>
 
             {/* Honest handover options */}
@@ -1659,12 +1967,12 @@ export function PublishWizardClient() {
               </div>
             </label>
 
-            {/* Hidden Seller Profile (FINN.no style — only for individual accounts) */}
-            {currentUser?.accountType === 'business' ? (
+            {/* Hidden Seller Profile (only when posting as individual) */}
+            {currentUser?.accountType === 'business' && draft.postAs === 'business' ? (
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-4 py-3 text-xs text-[var(--text-muted)]">
-                <strong className="text-[var(--text)]">Cont de firmă:</strong> Conturile de firmă
-                afișează denumirea și CUI-ul conform legislației ANPC / UE (profilul ascuns este
-                disponibil doar persoanelor fizice).
+                <strong className="text-[var(--text)]">Anunț de firmă:</strong> Afișează denumirea și
+                CUI-ul conform legislației ANPC / UE. Pentru un anunț personal punctual, comută mai
+                sus pe „Postează ca Persoană fizică”.
               </div>
             ) : (
               <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
@@ -1694,8 +2002,43 @@ export function PublishWizardClient() {
               </label>
             )}
 
-            {/* Contact Phone & WhatsApp + Hide Phone option */}
+            {/* Contact Name, Email, Phone & WhatsApp + Hide Phone option */}
             <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="pub-contact-name" className="mb-1.5 block text-xs font-bold text-[var(--text)]">
+                    {draft.postAs === 'business' && currentUser?.accountType === 'business'
+                      ? 'Denumire firmă afișată'
+                      : 'Nume afișat pe anunț'}
+                  </label>
+                  <input
+                    id="pub-contact-name"
+                    type="text"
+                    value={draft.contactName}
+                    onChange={(e) => updateDraft({ contactName: e.target.value })}
+                    placeholder={
+                      draft.postAs === 'business' && currentUser?.accountType === 'business'
+                        ? 'ex. SC Exemplu SRL'
+                        : 'ex. Andrei Popescu'
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pub-contact-email" className="mb-1.5 block text-xs font-bold text-[var(--text)]">
+                    Email de contact (opțional)
+                  </label>
+                  <input
+                    id="pub-contact-email"
+                    type="email"
+                    value={draft.contactEmail}
+                    onChange={(e) => updateDraft({ contactEmail: e.target.value })}
+                    placeholder="nume@exemplu.ro"
+                    className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+                  />
+                </div>
+              </div>
+
               <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--text)]">
                 <input
                   type="checkbox"
@@ -1777,6 +2120,14 @@ export function PublishWizardClient() {
                   </p>
                 </>
               )}
+
+              <p className="border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-subtle)]">
+                Modificările de aici se aplică doar acestui anunț. Datele implicite se editează din{' '}
+                <Link href="/cont?tab=setari" className="font-semibold text-[var(--primary)] hover:underline">
+                  Cont → Setări
+                </Link>
+                .
+              </p>
 
               {phoneError && (
                 <p className="text-xs font-medium text-[var(--danger)]">{phoneError}</p>

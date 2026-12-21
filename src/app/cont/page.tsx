@@ -2,9 +2,12 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   BadgeCheck,
   Bell,
+  Bookmark,
   Briefcase,
   Building2,
   CheckCircle2,
@@ -12,7 +15,9 @@ import {
   Edit3,
   Eye,
   Heart,
+  KeyRound,
   LogOut,
+  Mail,
   Plus,
   RefreshCw,
   Search,
@@ -41,7 +46,8 @@ import {
   isReviewVisible,
   isTransactionWindowOpen,
 } from '@/lib/ratings';
-import type { Listing } from '@/lib/types';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
+import type { BusinessProfile, Listing } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import { BusinessAccountTab } from '@/components/BusinessAccountTab';
 import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
@@ -49,16 +55,19 @@ import { EmployerJobsTab } from '@/components/EmployerJobsTab';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { MyReviewsPanel } from '@/components/MyReviewsPanel';
 import { NotificationsSettingsTab } from '@/components/NotificationsSettingsTab';
+import { SavedSearchesTab } from '@/components/SavedSearchesTab';
 import { UserJobsTab } from '@/components/UserJobsTab';
 
 type MyListingsFilter = 'all' | 'active' | 'pending_review' | 'expired' | 'closed';
 
 export default function AccountPage() {
+  const router = useRouter();
   const {
     currentUser,
     openAuthModal,
     logout,
     listings,
+    savedSearches,
     reviews,
     transactions,
     promotionOrders,
@@ -70,11 +79,23 @@ export default function AccountPage() {
     theme,
     toggleTheme,
     updateUserProfile,
+    sendVerificationEmail,
+    refreshEmailVerificationStatus,
+    changePassword,
+    deleteAccount,
     showToast,
   } = useMarketplace();
   const [tab, setTab] = useState<
-    'listings' | 'reviews' | 'business' | 'employer_jobs' | 'notifications' | 'jobs' | 'settings'
+    | 'listings'
+    | 'salvari'
+    | 'reviews'
+    | 'business'
+    | 'employer_jobs'
+    | 'notifications'
+    | 'jobs'
+    | 'settings'
   >('listings');
+  const [highlightNew, setHighlightNew] = useState(false);
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [upgradeBusinessOpen, setUpgradeBusinessOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<MyListingsFilter>('all');
@@ -86,20 +107,89 @@ export default function AccountPage() {
   const [editPrice, setEditPrice] = useState('');
 
   const [avatarError, setAvatarError] = useState(false);
+  const [editName, setEditName] = useState(currentUser?.name || '');
   const [editPhone, setEditPhone] = useState(currentUser?.phone || '');
-  const [editCounty, setEditCounty] = useState(currentUser?.county || 'Constanța');
-  const [editCity, setEditCity] = useState(currentUser?.city || 'Constanța');
+  const [editContactEmail, setEditContactEmail] = useState(
+    currentUser?.contactEmail || currentUser?.email || ''
+  );
+  const [editCounty, setEditCounty] = useState(
+    currentUser?.savedAddress?.county || currentUser?.county || 'Constanța'
+  );
+  const [editCity, setEditCity] = useState(
+    currentUser?.savedAddress?.city || currentUser?.city || 'Constanța'
+  );
+  const [editStreetAddress, setEditStreetAddress] = useState(
+    currentUser?.savedAddress?.streetAddress || ''
+  );
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Business defaults state (for business accounts)
+  const [bizCompanyName, setBizCompanyName] = useState(
+    currentUser?.businessProfile?.companyName || ''
+  );
+  const [bizCui, setBizCui] = useState(currentUser?.businessProfile?.cui || '');
+  const [bizRegCom, setBizRegCom] = useState(currentUser?.businessProfile?.regCom || '');
+  const [bizPhone, setBizPhone] = useState(currentUser?.businessProfile?.phone || '');
+  const [bizEmail, setBizEmail] = useState(
+    currentUser?.businessProfile?.email || currentUser?.email || ''
+  );
+  const [bizWebsite, setBizWebsite] = useState(currentUser?.businessProfile?.website || '');
+  const [bizCounty, setBizCounty] = useState(
+    currentUser?.businessProfile?.county || currentUser?.county || 'Constanța'
+  );
+  const [bizCity, setBizCity] = useState(
+    currentUser?.businessProfile?.city || currentUser?.city || 'Constanța'
+  );
+  const [bizAddress, setBizAddress] = useState(currentUser?.businessProfile?.address || '');
+  const [savingBusiness, setSavingBusiness] = useState(false);
+  const [verifyingAnaf, setVerifyingAnaf] = useState(false);
+  const [anafNotice, setAnafNotice] = useState<string | null>(null);
+
+  // Email verification resend state (60s cooldown)
+  const [sendingVerification, setSendingVerification] = useState(false);
+  const [checkingVerification, setCheckingVerification] = useState(false);
+  const [verificationCooldown, setVerificationCooldown] = useState(0);
+  const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
+
+  // Password change state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+
+  // Account deletion modal state
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (verificationCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setVerificationCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [verificationCooldown]);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab')?.toLowerCase();
+    const highlightParam = params.get('highlight')?.toLowerCase();
     const ret = params.get('returnTo');
     if (ret && ret.startsWith('/')) {
       setReturnTo(ret);
     }
-    if (tabParam === 'joburi' || tabParam === 'jobs') {
+    if (highlightParam === 'new') {
+      setHighlightNew(true);
+    }
+    if (tabParam === 'salvari' || tabParam === 'saved_searches' || tabParam === 'cautari') {
+      setTab('salvari');
+    } else if (!tabParam && highlightParam === 'new') {
+      setTab('salvari');
+    } else if (tabParam === 'joburi' || tabParam === 'jobs') {
       setTab('jobs');
     } else if (tabParam === 'angajator' || tabParam === 'employer_jobs') {
       setTab('employer_jobs');
@@ -116,14 +206,33 @@ export default function AccountPage() {
 
   React.useEffect(() => {
     setAvatarError(false);
+    setEditName(currentUser?.name || '');
     setEditPhone(currentUser?.phone || '');
-    setEditCounty(currentUser?.county || 'Constanța');
-    setEditCity(currentUser?.city || 'Constanța');
+    setEditContactEmail(currentUser?.contactEmail || currentUser?.email || '');
+    setEditCounty(currentUser?.savedAddress?.county || currentUser?.county || 'Constanța');
+    setEditCity(currentUser?.savedAddress?.city || currentUser?.city || 'Constanța');
+    setEditStreetAddress(currentUser?.savedAddress?.streetAddress || '');
+
+    const bp = currentUser?.businessProfile;
+    setBizCompanyName(bp?.companyName || '');
+    setBizCui(bp?.cui || '');
+    setBizRegCom(bp?.regCom || '');
+    setBizPhone(bp?.phone || '');
+    setBizEmail(bp?.email || currentUser?.email || '');
+    setBizWebsite(bp?.website || '');
+    setBizCounty(bp?.county || currentUser?.county || 'Constanța');
+    setBizCity(bp?.city || currentUser?.city || 'Constanța');
+    setBizAddress(bp?.address || '');
   }, [currentUser]);
 
   const citiesInEditCounty = useMemo(
     () => getCitiesByCounty(editCounty),
     [editCounty]
+  );
+
+  const citiesInBizCounty = useMemo(
+    () => getCitiesByCounty(bizCounty),
+    [bizCounty]
   );
 
   const pendingToRateCount = useMemo(() => {
@@ -292,6 +401,86 @@ export default function AccountPage() {
         </div>
       </div>
 
+      {/* Email verification reminder banner (for email/password accounts with emailVerified === false) */}
+      {currentUser.auth_provider !== 'google' &&
+        currentUser.auth_provider !== 'facebook' &&
+        Boolean(currentUser.email) &&
+        !currentUser.email_verified && (
+          <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-amber-700/60 dark:bg-amber-950/35">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
+                <Mail className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-xs font-extrabold text-amber-950 sm:text-sm dark:text-amber-100">
+                  Confirmă-ți adresa de email
+                </p>
+                <p className="mt-0.5 text-xs text-amber-900/90 dark:text-amber-200/90">
+                  Adresa <strong>{currentUser.email}</strong> nu este încă verificată. Verifică
+                  inbox-ul (și folderul Spam) sau solicită un nou email de confirmare.
+                </p>
+                {verificationNotice && (
+                  <p className="mt-1.5 text-xs font-semibold text-amber-950 dark:text-amber-100">
+                    {verificationNotice}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                id="cont-resend-verification-btn"
+                disabled={sendingVerification || verificationCooldown > 0}
+                onClick={async () => {
+                  setSendingVerification(true);
+                  setVerificationNotice(null);
+                  try {
+                    const res = await sendVerificationEmail();
+                    setVerificationNotice(res.message);
+                    if (res.ok && !res.alreadyVerified) {
+                      setVerificationCooldown(60);
+                    } else if (res.retryAfterSeconds) {
+                      setVerificationCooldown(res.retryAfterSeconds);
+                    }
+                  } finally {
+                    setSendingVerification(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {sendingVerification
+                  ? 'Se trimite...'
+                  : verificationCooldown > 0
+                  ? `Retrimite în ${verificationCooldown}s`
+                  : 'Retrimite emailul de confirmare'}
+              </button>
+              <button
+                type="button"
+                disabled={checkingVerification}
+                onClick={async () => {
+                  setCheckingVerification(true);
+                  try {
+                    const verified = await refreshEmailVerificationStatus();
+                    if (verified) {
+                      showToast('Adresa de email este confirmată!');
+                    } else {
+                      setVerificationNotice(
+                        'Emailul nu apare încă confirmat. Apasă pe linkul din mesaj și încearcă din nou.'
+                      );
+                    }
+                  } finally {
+                    setCheckingVerification(false);
+                  }
+                }}
+                className="rounded-xl border border-amber-400/70 bg-white/80 px-3 py-2 text-xs font-bold text-amber-950 transition hover:bg-white disabled:opacity-60 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100"
+              >
+                {checkingVerification ? 'Se verifică...' : 'Am confirmat deja'}
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* Discreet upgrade card for individual accounts */}
       {currentUser.accountType !== 'business' && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
@@ -331,6 +520,18 @@ export default function AccountPage() {
           }`}
         >
           Anunțurile mele ({myListings.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('salvari')}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            tab === 'salvari'
+              ? 'bg-[var(--primary)] text-white'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+          }`}
+        >
+          <Bookmark className="h-3.5 w-3.5" />
+          <span>Căutări salvate ({savedSearches.length})</span>
         </button>
         <button
           type="button"
@@ -812,20 +1013,32 @@ export default function AccountPage() {
 
         {tab === 'settings' && (
           <div className="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            {/* Secțiune 1: Date personale implicite pentru anunțuri */}
             <form
+              id="settings-personal-form"
               onSubmit={async (e) => {
                 e.preventDefault();
-                const cleaned = editPhone.replace(/\s+/g, ' ').trim();
-                if (cleaned && !/^(\+?4?0)?7\d{8}$/.test(cleaned.replace(/\s+/g, ''))) {
+                const cleanedPhone = editPhone.replace(/\s+/g, ' ').trim();
+                if (cleanedPhone && !/^(\+?4?0)?7\d{8}$/.test(cleanedPhone.replace(/\s+/g, ''))) {
                   showToast('Introdu un număr de telefon românesc valid (07xx xxx xxx).');
                   return;
                 }
+                const cleanedName = editName.trim();
+                const cleanedEmail = editContactEmail.trim();
+                const cleanedStreet = editStreetAddress.trim();
                 setSavingProfile(true);
                 try {
                   await updateUserProfile({
-                    phone: cleaned,
+                    ...(cleanedName ? { name: cleanedName } : {}),
+                    phone: cleanedPhone,
+                    contactEmail: cleanedEmail || undefined,
                     county: editCounty,
                     city: editCity,
+                    savedAddress: {
+                      county: editCounty,
+                      city: editCity,
+                      ...(cleanedStreet ? { streetAddress: cleanedStreet } : {}),
+                    },
                   });
                 } finally {
                   setSavingProfile(false);
@@ -835,26 +1048,63 @@ export default function AccountPage() {
             >
               <div>
                 <h2 className="font-heading text-base font-bold text-[var(--text)]">
-                  Date de contact și locație implicită
+                  Date personale implicite pentru anunțuri
                 </h2>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Se precompletează automat când publici un anunț nou pe Zoona.
+                  Se precompletează automat când publici un anunț nou ca persoană fizică.
+                  Modificările făcute direct în formularul de publicare nu suprascriu aceste date.
                 </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="profile-name-input"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                  >
+                    Nume afișat
+                  </label>
+                  <input
+                    id="profile-name-input"
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="Nume și prenume"
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="profile-phone-input"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                  >
+                    Telefon implicit
+                  </label>
+                  <input
+                    id="profile-phone-input"
+                    type="tel"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    placeholder="07xx xxx xxx"
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  />
+                </div>
               </div>
 
               <div>
                 <label
-                  htmlFor="profile-phone-input"
+                  htmlFor="profile-contact-email-input"
                   className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
                 >
-                  Număr de telefon
+                  Email de contact
                 </label>
                 <input
-                  id="profile-phone-input"
-                  type="tel"
-                  value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  placeholder="07xx xxx xxx"
+                  id="profile-contact-email-input"
+                  type="email"
+                  value={editContactEmail}
+                  onChange={(e) => setEditContactEmail(e.target.value)}
+                  placeholder={currentUser.email || 'nume@exemplu.ro'}
                   className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
                 />
               </div>
@@ -908,14 +1158,373 @@ export default function AccountPage() {
                 </div>
               </div>
 
+              <div>
+                <label
+                  htmlFor="profile-street-input"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                >
+                  Stradă, bl., nr. (opțional)
+                </label>
+                <input
+                  id="profile-street-input"
+                  type="text"
+                  value={editStreetAddress}
+                  onChange={(e) => setEditStreetAddress(e.target.value)}
+                  placeholder="ex. Str. Exemplu nr. 10, bl. A1"
+                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                />
+              </div>
+
               <button
                 type="submit"
+                id="settings-save-personal-btn"
                 disabled={savingProfile}
                 className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
               >
-                {savingProfile ? 'Se salvează...' : 'Salvează profilul'}
+                {savingProfile ? 'Se salvează...' : 'Salvează datele'}
               </button>
             </form>
+
+            {/* Secțiune 2: Date firmă salvate (doar pentru conturile de firmă) */}
+            {currentUser.accountType === 'business' && (
+              <form
+                id="settings-business-form"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const cleanedPhone = bizPhone.replace(/\s+/g, ' ').trim();
+                  if (cleanedPhone && cleanedPhone.replace(/\D/g, '').length < 9) {
+                    showToast('Introdu un număr de telefon valid pentru firmă.');
+                    return;
+                  }
+                  const cleanedCompanyName = bizCompanyName.trim();
+                  if (!cleanedCompanyName) {
+                    showToast('Denumirea firmei este obligatorie.');
+                    return;
+                  }
+                  setSavingBusiness(true);
+                  setAnafNotice(null);
+                  try {
+                    const baseBp: BusinessProfile = currentUser.businessProfile || {
+                      cui: bizCui.trim(),
+                      companyName: cleanedCompanyName,
+                      address: bizAddress.trim(),
+                      county: bizCounty,
+                      city: bizCity,
+                      phone: cleanedPhone,
+                      vatPayer: false,
+                      anafStatus: 'active',
+                      anafCheckedAt: new Date().toISOString(),
+                      verificationStatus: 'pending',
+                    };
+                    const localUpdatedBp: BusinessProfile = {
+                      ...baseBp,
+                      companyName: cleanedCompanyName,
+                      cui: bizCui.trim() || baseBp.cui,
+                      regCom: bizRegCom.trim(),
+                      phone: cleanedPhone,
+                      email: bizEmail.trim(),
+                      website: bizWebsite.trim(),
+                      county: bizCounty,
+                      city: bizCity,
+                      address: bizAddress.trim(),
+                    };
+
+                    if (isFirebaseConfigured) {
+                      const token = await auth?.currentUser?.getIdToken().catch(() => null);
+                      if (token) {
+                        const res = await fetch('/api/account/business-profile', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${token}`,
+                          },
+                          body: JSON.stringify({
+                            mode: 'update_details',
+                            companyName: localUpdatedBp.companyName,
+                            cui: localUpdatedBp.cui,
+                            regCom: localUpdatedBp.regCom,
+                            phone: localUpdatedBp.phone,
+                            email: localUpdatedBp.email,
+                            website: localUpdatedBp.website,
+                            county: localUpdatedBp.county,
+                            city: localUpdatedBp.city,
+                            address: localUpdatedBp.address,
+                          }),
+                        });
+                        const data = (await res.json().catch(() => ({}))) as {
+                          ok?: boolean;
+                          error?: string;
+                          businessProfile?: BusinessProfile;
+                        };
+                        if (!res.ok) {
+                          throw new Error(data.error || 'Nu am putut salva datele firmei.');
+                        }
+                        await updateUserProfile({
+                          businessProfile: data.businessProfile || localUpdatedBp,
+                        });
+                        showToast('Datele firmei au fost salvate.');
+                        return;
+                      }
+                    }
+
+                    await updateUserProfile({ businessProfile: localUpdatedBp });
+                    showToast('Datele firmei au fost salvate.');
+                  } catch (err) {
+                    showToast(
+                      err instanceof Error ? err.message : 'Eroare la salvarea datelor firmei.'
+                    );
+                  } finally {
+                    setSavingBusiness(false);
+                  }
+                }}
+                className="space-y-4 border-b border-[var(--border)] pb-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="flex items-center gap-2 font-heading text-base font-bold text-[var(--text)]">
+                      <Building2 className="h-4 w-4 text-[var(--primary)]" />
+                      Date firmă salvate (implicite pentru anunțuri)
+                    </h2>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Se precompletează automat la fiecare anunț nou postat în modul Firmă.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="biz-company-name-input"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      Denumire firmă
+                    </label>
+                    <input
+                      id="biz-company-name-input"
+                      type="text"
+                      value={bizCompanyName}
+                      onChange={(e) => setBizCompanyName(e.target.value)}
+                      placeholder="S.C. Exemplu S.R.L."
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="biz-cui-input"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      CUI
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="biz-cui-input"
+                        type="text"
+                        value={bizCui}
+                        onChange={(e) => setBizCui(e.target.value)}
+                        placeholder="ex. 12345678"
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                      />
+                      <button
+                        type="button"
+                        disabled={verifyingAnaf || !bizCui.trim()}
+                        onClick={async () => {
+                          setVerifyingAnaf(true);
+                          setAnafNotice(null);
+                          try {
+                            const res = await fetch('/api/company/lookup-cui', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ cui: bizCui.trim() }),
+                            });
+                            const data = (await res.json().catch(() => ({}))) as {
+                              found?: boolean;
+                              companyName?: string;
+                              regCom?: string;
+                              address?: string;
+                              county?: string;
+                              error?: string;
+                            };
+                            if (!res.ok || !data.found) {
+                              setAnafNotice(
+                                data.error || 'Firma nu a fost găsită automat în registrul ANAF.'
+                              );
+                              return;
+                            }
+                            if (data.companyName) setBizCompanyName(data.companyName);
+                            if (data.regCom) setBizRegCom(data.regCom);
+                            if (data.address) setBizAddress(data.address);
+                            if (data.county) setBizCounty(data.county);
+                            setAnafNotice('Datele au fost preluate din ANAF. Apasă „Salvează datele firmei” pentru confirmare.');
+                          } catch {
+                            setAnafNotice('Nu am putut interoga ANAF acum. Încearcă din nou.');
+                          } finally {
+                            setVerifyingAnaf(false);
+                          }
+                        }}
+                        className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-bold text-[var(--primary)] transition hover:border-[var(--primary)] disabled:opacity-60"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${verifyingAnaf ? 'animate-spin' : ''}`} />
+                        {verifyingAnaf ? 'Verifică...' : 'ANAF'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {anafNotice && (
+                  <p className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                    {anafNotice}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="biz-regcom-input"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      Nr. ORC
+                    </label>
+                    <input
+                      id="biz-regcom-input"
+                      type="text"
+                      value={bizRegCom}
+                      onChange={(e) => setBizRegCom(e.target.value)}
+                      placeholder="ex. J13/1234/2024"
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="biz-phone-input"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      Telefon firmă
+                    </label>
+                    <input
+                      id="biz-phone-input"
+                      type="tel"
+                      value={bizPhone}
+                      onChange={(e) => setBizPhone(e.target.value)}
+                      placeholder="07xx xxx xxx"
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="biz-email-input"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      Email firmă
+                    </label>
+                    <input
+                      id="biz-email-input"
+                      type="email"
+                      value={bizEmail}
+                      onChange={(e) => setBizEmail(e.target.value)}
+                      placeholder="office@firma.ro"
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="biz-website-input"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      Website (opțional)
+                    </label>
+                    <input
+                      id="biz-website-input"
+                      type="url"
+                      value={bizWebsite}
+                      onChange={(e) => setBizWebsite(e.target.value)}
+                      placeholder="https://firma.ro"
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="biz-county-select"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      Județ sediu
+                    </label>
+                    <select
+                      id="biz-county-select"
+                      value={bizCounty}
+                      onChange={(e) => {
+                        const nextCounty = e.target.value;
+                        setBizCounty(nextCounty);
+                        const first = getCitiesByCounty(nextCounty)[0];
+                        setBizCity(first?.name || nextCounty);
+                      }}
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
+                    >
+                      {ROMANIAN_COUNTIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="biz-city-select"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                    >
+                      Oraș sediu
+                    </label>
+                    <select
+                      id="biz-city-select"
+                      value={bizCity}
+                      onChange={(e) => setBizCity(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
+                    >
+                      {citiesInBizCounty.map((c) => (
+                        <option key={c.slug} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="biz-address-input"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+                  >
+                    Sediu / Adresă firmă
+                  </label>
+                  <input
+                    id="biz-address-input"
+                    type="text"
+                    value={bizAddress}
+                    onChange={(e) => setBizAddress(e.target.value)}
+                    placeholder="Stradă, nr., bloc, ap."
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  id="settings-save-business-btn"
+                  disabled={savingBusiness}
+                  className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                >
+                  {savingBusiness ? 'Se salvează...' : 'Salvează datele firmei'}
+                </button>
+              </form>
+            )}
 
             <div className="flex items-center justify-between">
               <div>
@@ -943,8 +1552,171 @@ export default function AccountPage() {
                 {theme === 'dark' ? 'Mod întunecat' : 'Mod luminos'}
               </button>
             </div>
+
+            {/* Schimbare parolă (pentru conturile cu email și parolă) */}
+            {currentUser.auth_provider !== 'google' &&
+              currentUser.auth_provider !== 'facebook' &&
+              Boolean(currentUser.email) && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setPasswordError(null);
+                    setPasswordSuccess(null);
+                    if (newPassword.length < 6) {
+                      setPasswordError('Noua parolă trebuie să aibă cel puțin 6 caractere.');
+                      return;
+                    }
+                    if (newPassword !== confirmNewPassword) {
+                      setPasswordError('Parolele noi introduse nu coincid.');
+                      return;
+                    }
+                    if (newPassword === currentPassword) {
+                      setPasswordError('Noua parolă trebuie să fie diferită de cea curentă.');
+                      return;
+                    }
+                    setChangingPassword(true);
+                    try {
+                      await changePassword(currentPassword, newPassword);
+                      setCurrentPassword('');
+                      setNewPassword('');
+                      setConfirmNewPassword('');
+                      setPasswordSuccess(
+                        'Parola a fost modificată cu succes. Ți-am trimis un email de confirmare.'
+                      );
+                    } catch (err) {
+                      setPasswordError(
+                        err instanceof Error ? err.message : 'Nu am putut modifica parola.'
+                      );
+                    } finally {
+                      setChangingPassword(false);
+                    }
+                  }}
+                  className="space-y-3 border-t border-[var(--border)] pt-5"
+                >
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-[var(--primary)]" />
+                    <div>
+                      <h3 className="font-heading text-sm font-bold text-[var(--text)]">
+                        Securitate și schimbare parolă
+                      </h3>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        După modificare vei primi automat un email de confirmare din motive de
+                        securitate.
+                      </p>
+                    </div>
+                  </div>
+
+                  {passwordError && (
+                    <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+                      {passwordError}
+                    </div>
+                  )}
+                  {passwordSuccess && (
+                    <div className="rounded-xl border border-[var(--success)]/30 bg-[var(--success-bg)] px-3 py-2 text-xs font-medium text-[#047857] dark:text-emerald-300">
+                      {passwordSuccess}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="settings-current-password"
+                        className="mb-1 block text-xs font-bold text-[var(--text-subtle)]"
+                      >
+                        Parola curentă
+                      </label>
+                      <input
+                        id="settings-current-password"
+                        type="password"
+                        required
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="settings-new-password"
+                        className="mb-1 block text-xs font-bold text-[var(--text-subtle)]"
+                      >
+                        Parola nouă
+                      </label>
+                      <input
+                        id="settings-new-password"
+                        type="password"
+                        required
+                        minLength={6}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Minim 6 caractere"
+                        className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="settings-confirm-new-password"
+                        className="mb-1 block text-xs font-bold text-[var(--text-subtle)]"
+                      >
+                        Confirmă parola nouă
+                      </label>
+                      <input
+                        id="settings-confirm-new-password"
+                        type="password"
+                        required
+                        minLength={6}
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        placeholder="Reintrodu parola"
+                        className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)]"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={changingPassword}
+                    className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                  >
+                    {changingPassword ? 'Se actualizează...' : 'Actualizează parola'}
+                  </button>
+                </form>
+              )}
+
+            {/* Zonă periculoasă: Ștergere cont GDPR */}
+            <div className="space-y-3 border-t border-[var(--border)] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-bg)]/60 p-4">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
+                  <div>
+                    <p className="text-sm font-bold text-[var(--text)]">
+                      Ștergere cont și date personale (GDPR)
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                      Șterge definitiv contul, anunțurile, căutările salvate, profilul CV și
+                      subscripțiile Push. Vei primi un email de confirmare GDPR.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  id="cont-open-delete-account-btn"
+                  onClick={() => {
+                    setDeleteConfirmText('');
+                    setDeleteError(null);
+                    setDeleteModalOpen(true);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--danger)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Șterge contul
+                </button>
+              </div>
+            </div>
           </div>
         )}
+
+        {tab === 'salvari' && <SavedSearchesTab highlightNew={highlightNew} />}
 
         {tab === 'notifications' && <NotificationsSettingsTab />}
 
@@ -954,6 +1726,117 @@ export default function AccountPage() {
 
         {tab === 'employer_jobs' && <EmployerJobsTab />}
       </div>
+
+      {/* Delete Account GDPR Confirmation Modal */}
+      {deleteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-account-modal-title"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--danger-bg)] text-[var(--danger)]">
+                  <AlertTriangle className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3
+                    id="delete-account-modal-title"
+                    className="font-heading text-base font-extrabold text-[var(--text)]"
+                  >
+                    Ștergi definitiv contul Zoona?
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Această acțiune este ireversibilă.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(false)}
+                aria-label="Închide"
+                className="rounded-full p-1 text-[var(--text-subtle)] hover:bg-[var(--surface-muted)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-xs leading-relaxed text-[var(--text-muted)]">
+              <p>
+                Vor fi șterse definitiv: profilul tău, toate anunțurile publicate, căutările
+                salvate, profilul CV / aplicările la joburi și subscripțiile Push.
+              </p>
+              <p>
+                Doar eventualele documente financiar-contabile pentru promovări plătite (dacă au
+                existat) se păstrează strict pe durata impusă de legislația fiscală din România.
+              </p>
+            </div>
+
+            {deleteError && (
+              <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+                {deleteError}
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="delete-confirm-input"
+                className="mb-1 block text-xs font-bold text-[var(--text)]"
+              >
+                Tastează <span className="text-[var(--danger)]">STERGE</span> pentru a confirma
+              </label>
+              <input
+                id="delete-confirm-input"
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="STERGE"
+                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold uppercase text-[var(--text)]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteModalOpen(false)}
+                className="rounded-xl border border-[var(--border)] px-4 py-2 text-xs font-bold text-[var(--text-muted)]"
+              >
+                Anulează
+              </button>
+              <button
+                type="button"
+                id="cont-confirm-delete-account-btn"
+                disabled={
+                  deletingAccount || deleteConfirmText.trim().toUpperCase() !== 'STERGE'
+                }
+                onClick={async () => {
+                  setDeletingAccount(true);
+                  setDeleteError(null);
+                  try {
+                    await deleteAccount();
+                    setDeleteModalOpen(false);
+                    router.push('/');
+                  } catch (err) {
+                    setDeleteError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Nu am putut șterge contul. Încearcă din nou.'
+                    );
+                  } finally {
+                    setDeletingAccount(false);
+                  }
+                }}
+                className="rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deletingAccount ? 'Se șterge...' : 'Șterge definitiv contul'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Upgrade to Business Modal */}
       {upgradeBusinessOpen && (

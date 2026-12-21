@@ -16,15 +16,36 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function isNotSuspendedOrBanned() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('banned', false) != true &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('chatSuspended', false) != true
+        )
+      );
+    }
+
     // Profiluri utilizatori: citire publică (pentru pagina vânzătorului), scriere doar de către proprietar
-    // Fără auto-aprobare din client pentru role, verificationStatus sau verifiedAt
+    // Fără auto-aprobare din client pentru role, verificationStatus, verifiedAt sau câmpuri anti-spam
     match /users/{userId} {
       allow read: if true;
       allow create: if isOwner(userId)
         && !('role' in request.resource.data)
+        && !('banned' in request.resource.data)
+        && !('chatSuspended' in request.resource.data)
+        && !('spamStrikes' in request.resource.data)
         && (!('businessProfile' in request.resource.data) || request.resource.data.businessProfile.verificationStatus == 'pending');
       allow update: if isOwner(userId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'role',
+          'banned',
+          'bannedAt',
+          'chatSuspended',
+          'suspendedReason',
+          'suspendedAt',
+          'spamStrikes'
+        ]) == false
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['businessProfile']) || (
           resource.data.businessProfile != null
           && request.resource.data.businessProfile.verificationStatus == resource.data.businessProfile.verificationStatus
@@ -43,21 +64,50 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Anunțuri: citire publică doar dacă nu e pending_review / rejected (acestea doar pentru proprietar sau admin)
-    // Creare/modificare fără auto-promovare, fără auto-verificare firmă și fără auto-aprobare din pending_review/rejected
+    // Evenimente de autentificare/resetare parolă (citire/scriere exclusiv din server Admin SDK)
+    match /auth_events/{userId} {
+      allow read, write: if false;
+    }
+
+    // Anti-Spam & Anti-Țepe (exclusiv server Admin SDK — niciodată citibile sau modificabile public)
+    match /spamIncidents/{incidentId} {
+      allow read, write: if false;
+    }
+
+    match /userReports/{reportId} {
+      allow read, write: if false;
+    }
+
+    match /chatActivity/{userId} {
+      allow read, write: if false;
+    }
+
+    match /phoneRevealActivity/{userId} {
+      allow read, write: if false;
+    }
+
+    // Anunțuri: citire publică doar dacă nu e pending_review / rejected / suspended (acestea doar pentru proprietar sau admin)
+    // Creare/modificare fără auto-promovare, fără auto-verificare firmă și fără auto-aprobare din pending_review/rejected/suspended
     match /listings/{listingId} {
-      allow read: if (resource.data.status != 'pending_review' && resource.data.status != 'rejected')
+      allow read: if (
+          resource.data.status != 'pending_review' &&
+          resource.data.status != 'rejected' &&
+          resource.data.status != 'suspended'
+        )
         || (isSignedIn() && (resource.data.user_id == request.auth.uid || isAdmin()));
       allow create: if isSignedIn()
+        && isNotSuspendedOrBanned()
         && request.resource.data.user_id == request.auth.uid
         && (!('sellerVerifiedBusiness' in request.resource.data) || request.resource.data.sellerVerifiedBusiness == false)
         && request.resource.data.status != 'rejected'
+        && request.resource.data.status != 'suspended'
         && (!('promotion_tier' in request.resource.data) || request.resource.data.promotion_tier == 'none')
         && (!('promoted_until' in request.resource.data) || request.resource.data.promoted_until == null)
         && (!('homepage_promoted_until' in request.resource.data) || request.resource.data.homepage_promoted_until == null);
       allow update: if isSignedIn()
+        && isNotSuspendedOrBanned()
         && resource.data.user_id == request.auth.uid
-        && !(resource.data.status in ['pending_review', 'rejected'] && request.resource.data.status == 'active')
+        && !(resource.data.status in ['pending_review', 'rejected', 'suspended'] && request.resource.data.status == 'active')
         && request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'promotion_tier',
           'promoted_until',
@@ -81,17 +131,20 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
-    // Conversații și mesaje: accesibile doar participanților (buyer_id sau seller_id)
+    // Conversații și mesaje: accesibile doar participanților; utilizatorii banned/chatSuspended NU pot scrie
     match /conversations/{convId} {
       allow read: if isSignedIn() &&
         (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
-      allow create: if isSignedIn() &&
+      allow create: if isNotSuspendedOrBanned() &&
         (request.resource.data.buyer_id == request.auth.uid || request.resource.data.seller_id == request.auth.uid);
-      allow update: if isSignedIn() &&
+      allow update: if isNotSuspendedOrBanned() &&
         (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
 
       match /messages/{msgId} {
-        allow read, create: if isSignedIn() &&
+        allow read: if isSignedIn() &&
+          (get(/databases/$(database)/documents/conversations/$(convId)).data.buyer_id == request.auth.uid ||
+           get(/databases/$(database)/documents/conversations/$(convId)).data.seller_id == request.auth.uid);
+        allow create: if isNotSuspendedOrBanned() &&
           (get(/databases/$(database)/documents/conversations/$(convId)).data.buyer_id == request.auth.uid ||
            get(/databases/$(database)/documents/conversations/$(convId)).data.seller_id == request.auth.uid);
       }

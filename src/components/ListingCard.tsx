@@ -27,12 +27,18 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
   const isJob = listing.category_id === 'cat-munca';
   const seller = getUserById(listing.user_id);
   const hasRealImage = listing.images.length > 0 || Boolean(listing.thumbnailUrl);
-  const companyName =
-    seller?.businessProfile?.companyName ||
-    (typeof listing.attributes?.company_name === 'string' && listing.attributes.company_name) ||
-    seller?.name ||
-    'Angajator';
-  const companyLogo = seller?.businessProfile?.logoUrl;
+  const isBusinessListing =
+    listing.sellerType === 'business' ||
+    (!listing.sellerType && listing.seller_type === 'firma');
+  const companyName = isBusinessListing
+    ? listing.company_name ||
+      listing.contact_name ||
+      seller?.businessProfile?.companyName ||
+      (typeof listing.attributes?.company_name === 'string' && listing.attributes.company_name) ||
+      seller?.name ||
+      'Firmă'
+    : listing.contact_name || seller?.name || 'Vânzător';
+  const companyLogo = isBusinessListing ? seller?.businessProfile?.logoUrl : undefined;
   const imageUrl =
     listing.thumbnailUrl ||
     listing.imageThumbs?.[0] ||
@@ -135,6 +141,12 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                 {listing.city}
                 {distance !== undefined && distance > 0 ? ` (${Math.round(distance)} km)` : ''}
               </span>
+              {isBusinessListing && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary)]">
+                  <Building2 className="h-3 w-3" />
+                  Firmă
+                </span>
+              )}
               {listing.ships_by_courier && (
                 <span className="hidden items-center gap-1 text-[var(--text-subtle)] sm:inline-flex">
                   <Truck className="h-3 w-3" />
@@ -223,8 +235,14 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           <span className="text-[11px] text-[var(--text-subtle)]">{secondary}</span>
         </div>
 
-        {(listing.negotiable || listing.market_price_hint === 'pret_bun') && (
+        {(isBusinessListing || listing.negotiable || listing.market_price_hint === 'pret_bun') && (
           <div className="mt-1.5 flex flex-wrap gap-1">
+            {isBusinessListing && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary)]">
+                <Building2 className="h-2.5 w-2.5" />
+                Firmă
+              </span>
+            )}
             {listing.market_price_hint === 'pret_bun' && (
               <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">
                 Preț bun

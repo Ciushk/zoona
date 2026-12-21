@@ -128,7 +128,15 @@ export function filterAndSortListings(
       return false;
     }
 
-    if (filters.sellerType && item.seller_type !== filters.sellerType) return false;
+    if (filters.sellerType) {
+      const listingIsBusiness =
+        item.sellerType === 'business' ||
+        (!item.sellerType && item.seller_type === 'firma');
+      const filterWantsBusiness =
+        filters.sellerType === 'firma' ||
+        (filters.sellerType as string) === 'business';
+      if (filterWantsBusiness !== listingIsBusiness) return false;
+    }
     if (filters.shipsByCourier && !item.ships_by_courier) return false;
     if (filters.withPhotosOnly && item.images.length === 0) return false;
 

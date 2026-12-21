@@ -3,28 +3,35 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
+  Ban,
   Building2,
   CheckCircle2,
+  Flag,
   Loader2,
   Package,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Unlock,
   XCircle,
 } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
-import { formatPrice } from '@/lib/diacritics';
+import { formatPrice, formatRelativeTimeRo } from '@/lib/diacritics';
 import { auth } from '@/lib/firebase';
-import type { Listing, UserProfile } from '@/lib/types';
+import type { Listing, SpamIncident, UserProfile, UserReport } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 
 export default function AdminModerationPage() {
   const { currentUser, openAuthModal, showToast } = useMarketplace();
-  const [tab, setTab] = useState<'businesses' | 'listings'>('businesses');
+  const [tab, setTab] = useState<'businesses' | 'listings' | 'antispam'>('businesses');
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [pendingBusinesses, setPendingBusinesses] = useState<UserProfile[]>([]);
   const [pendingListings, setPendingListings] = useState<Listing[]>([]);
+  const [suspendedUsers, setSuspendedUsers] = useState<UserProfile[]>([]);
+  const [userReports, setUserReports] = useState<UserReport[]>([]);
+  const [spamIncidents, setSpamIncidents] = useState<SpamIncident[]>([]);
   const [approveBizListings, setApproveBizListings] = useState(true);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -61,9 +68,15 @@ export default function AdminModerationPage() {
       const data = (await res.json()) as {
         pendingBusinesses: UserProfile[];
         pendingListings: Listing[];
+        suspendedUsers?: UserProfile[];
+        userReports?: UserReport[];
+        spamIncidents?: SpamIncident[];
       };
       setPendingBusinesses(data.pendingBusinesses || []);
       setPendingListings(data.pendingListings || []);
+      setSuspendedUsers(data.suspendedUsers || []);
+      setUserReports(data.userReports || []);
+      setSpamIncidents(data.spamIncidents || []);
     } catch {
       showToast('Eroare de rețea la încărcarea moderării.');
     } finally {
@@ -72,7 +85,10 @@ export default function AdminModerationPage() {
   }, [currentUser, showToast]);
 
   useEffect(() => {
-    void loadQueue();
+    const timer = window.setTimeout(() => {
+      void loadQueue();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadQueue]);
 
   const handleModerateBusiness = async (userId: string, action: 'approve' | 'reject') => {
@@ -137,6 +153,50 @@ export default function AdminModerationPage() {
     }
   };
 
+  const handleModerateUser = async (userId: string, action: 'ban' | 'unblock') => {
+    const token = await auth?.currentUser?.getIdToken().catch(() => null);
+    if (!token) return;
+    setBusyId(`user-${userId}`);
+    try {
+      const res = await fetch('/api/admin/moderate-user', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userId, action }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        suspendedListingsCount?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Eroare la moderarea utilizatorului.');
+        return;
+      }
+      setSuspendedUsers((prev) => prev.filter((u) => u.id !== userId));
+      setUserReports((prev) => prev.filter((r) => r.reportedUserId !== userId));
+      setSpamIncidents((prev) =>
+        prev.map((inc) =>
+          inc.userId === userId
+            ? { ...inc, status: 'resolved', resolution: action === 'ban' ? 'banned' : 'unblocked' }
+            : inc
+        )
+      );
+      showToast(
+        action === 'ban'
+          ? `Cont banat definitiv (${data.suspendedListingsCount || 0} anunțuri suspendate).`
+          : 'Cont deblocat și raportările marcate ca rezolvate.'
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openSpamIncidentsCount = spamIncidents.filter((i) => i.status !== 'resolved').length;
+  const openAntiSpamCount = suspendedUsers.length + userReports.length + openSpamIncidentsCount;
+
   if (!currentUser) {
     return (
       <div className="mx-auto max-w-lg px-4 py-14 text-center">
@@ -194,7 +254,7 @@ export default function AdminModerationPage() {
               Moderare Zoona
             </h1>
             <p className="text-xs text-[var(--text-muted)]">
-              Aprobare firme noi și anunțuri în verificare
+              Aprobare firme, anunțuri în verificare și protecție Anti-Spam
             </p>
           </div>
         </div>
@@ -210,11 +270,11 @@ export default function AdminModerationPage() {
       </div>
 
       {/* Tabs */}
-      <div className="mt-5 flex gap-2 border-b border-[var(--border)] pb-2">
+      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto border-b border-[var(--border)] pb-2">
         <button
           type="button"
           onClick={() => setTab('businesses')}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'businesses'
               ? 'bg-[var(--primary)] text-white'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
@@ -226,7 +286,7 @@ export default function AdminModerationPage() {
         <button
           type="button"
           onClick={() => setTab('listings')}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'listings'
               ? 'bg-[var(--primary)] text-white'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
@@ -234,6 +294,30 @@ export default function AdminModerationPage() {
         >
           <Package className="h-4 w-4" />
           <span>Anunțuri în verificare ({pendingListings.length})</span>
+        </button>
+        <button
+          type="button"
+          id="admin-tab-antispam"
+          onClick={() => setTab('antispam')}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            tab === 'antispam'
+              ? 'bg-[var(--primary)] text-white'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+          }`}
+        >
+          <ShieldAlert className="h-4 w-4" />
+          <span>Anti-Spam &amp; Raportări</span>
+          {openAntiSpamCount > 0 && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                tab === 'antispam'
+                  ? 'bg-white text-[var(--primary)]'
+                  : 'bg-[var(--danger)] text-white'
+              }`}
+            >
+              {openAntiSpamCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -321,7 +405,7 @@ export default function AdminModerationPage() {
             })
           )}
         </div>
-      ) : (
+      ) : tab === 'listings' ? (
         <div className="mt-4 space-y-3">
           {pendingListings.length === 0 ? (
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-muted)]">
@@ -398,6 +482,224 @@ export default function AdminModerationPage() {
               );
             })
           )}
+        </div>
+      ) : (
+        /* Tab 3: Anti-Spam & Raportări */
+        <div className="mt-4 space-y-6">
+          {/* 1. Conturi auto-suspendate */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-[var(--danger)]" />
+              <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
+                Conturi auto-suspendate ({suspendedUsers.length})
+              </h2>
+            </div>
+
+            {suspendedUsers.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--text-muted)]">
+                Niciun cont auto-suspendat în așteptare.
+              </div>
+            ) : (
+              suspendedUsers.map((u) => {
+                const isBusy = busyId === `user-${u.id}`;
+                return (
+                  <div
+                    key={u.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-rose-200 bg-[var(--surface)] p-4 shadow-sm sm:flex-row sm:items-center dark:border-rose-900/60"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-heading text-sm font-extrabold text-[var(--text)]">
+                          {u.name}
+                        </p>
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-800 dark:bg-rose-950/70 dark:text-rose-300">
+                          chatSuspended · {u.spamStrikes || 0} strikes
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                        {u.email || u.phone || u.id} · UID: <code className="text-[11px]">{u.id}</code>
+                      </p>
+                      {u.suspendedReason && (
+                        <p className="mt-1.5 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+                          {u.suspendedReason}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleModerateUser(u.id, 'ban')}
+                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--danger)] px-3.5 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-60 sm:flex-none"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                        Banează definitiv
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleModerateUser(u.id, 'unblock')}
+                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200 sm:flex-none"
+                      >
+                        <Unlock className="h-3.5 w-3.5" />
+                        Deblochează
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          {/* 2. Raportări primite (userReports) */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Flag className="h-4 w-4 text-[var(--accent)]" />
+              <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
+                Raportări utilizatori ({userReports.length})
+              </h2>
+            </div>
+
+            {userReports.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--text-muted)]">
+                Nicio raportare deschisă momentan.
+              </div>
+            ) : (
+              userReports.map((rep) => {
+                const isBusy = busyId === `user-${rep.reportedUserId}`;
+                return (
+                  <div
+                    key={rep.id}
+                    className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-[11px] font-extrabold text-orange-900 dark:bg-orange-950/60 dark:text-orange-200">
+                            {rep.reason}
+                          </span>
+                          <span className="text-[11px] text-[var(--text-subtle)]">
+                            {formatRelativeTimeRo(rep.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs text-[var(--text)]">
+                          Raportat: <strong>{rep.reportedUserName || rep.reportedUserId}</strong>{' '}
+                          <span className="text-[var(--text-muted)]">
+                            ({rep.reportedUserEmail || rep.reportedUserId})
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-[var(--text-subtle)]">
+                          De la: {rep.reporterName || rep.reporterId}
+                        </p>
+                        {rep.details && (
+                          <p className="mt-1.5 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text)]">
+                            „{rep.details}”
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex w-full shrink-0 gap-2 sm:w-auto">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleModerateUser(rep.reportedUserId, 'ban')}
+                          className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--danger)] px-3 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-60 sm:flex-none"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                          Banează definitiv
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleModerateUser(rep.reportedUserId, 'unblock')}
+                          className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200 sm:flex-none"
+                        >
+                          <Unlock className="h-3.5 w-3.5" />
+                          Deblochează
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          {/* 3. Mesaje blocate recent (spamIncidents) */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-[var(--primary)]" />
+              <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
+                Mesaje blocate automat ({spamIncidents.length})
+              </h2>
+            </div>
+
+            {spamIncidents.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--text-muted)]">
+                Niciun incident de spam blocat recent.
+              </div>
+            ) : (
+              spamIncidents.map((inc) => {
+                const isBusy = busyId === `user-${inc.userId}`;
+                return (
+                  <div
+                    key={inc.id}
+                    className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+                            {inc.reason}
+                          </span>
+                          {inc.status === 'resolved' && (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              Rezolvat ({inc.resolution || 'ok'})
+                            </span>
+                          )}
+                          <span className="text-[11px] text-[var(--text-subtle)]">
+                            {formatRelativeTimeRo(inc.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs text-[var(--text)]">
+                          Utilizator: <strong>{inc.userName || inc.userId}</strong>{' '}
+                          <span className="text-[var(--text-muted)]">
+                            ({inc.userEmail || inc.userId})
+                          </span>
+                        </p>
+                        <p className="mt-1.5 break-all rounded-xl border border-rose-200/70 bg-rose-50/70 px-3 py-2 font-mono text-xs text-rose-950 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-100">
+                          {inc.messageSnippet}
+                        </p>
+                      </div>
+
+                      {inc.status !== 'resolved' && (
+                        <div className="flex w-full shrink-0 gap-2 sm:w-auto">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleModerateUser(inc.userId, 'ban')}
+                            className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--danger)] px-3 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-60 sm:flex-none"
+                          >
+                            <Ban className="h-3.5 w-3.5" />
+                            Banează definitiv
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleModerateUser(inc.userId, 'unblock')}
+                            className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200 sm:flex-none"
+                          >
+                            <Unlock className="h-3.5 w-3.5" />
+                            Deblochează
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </section>
         </div>
       )}
     </div>

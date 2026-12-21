@@ -10,7 +10,7 @@ import { OnboardingModal } from '@/components/OnboardingModal';
 import { NotificationOnboardingModal } from '@/components/NotificationOnboardingModal';
 import { PwaInstallProvider } from '@/components/PwaInstallProvider';
 import { PwaRegister } from '@/components/PwaRegister';
-import { SplashScreen } from '@/components/SplashScreen';
+import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 
 const inter = Inter({
@@ -82,7 +82,7 @@ export const viewport: Viewport = {
   themeColor: '#2563EB',
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var r=localStorage.getItem('zoona_state_v2');var p=r?JSON.parse(r):null;var t=p&&p.theme?p.theme:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var d=document.documentElement;if(t==='dark'){d.classList.add('dark');d.setAttribute('data-theme','dark');d.style.backgroundColor='#0B1120';}else{d.classList.remove('dark');d.setAttribute('data-theme','light');d.style.backgroundColor='#F7F8FA';}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var r=localStorage.getItem('zoona_state_v2');var p=r?JSON.parse(r):null;var t=p&&p.theme?p.theme:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var d=document.documentElement;if(t==='dark'){d.classList.add('dark');d.setAttribute('data-theme','dark');d.style.backgroundColor='#0B1120';}else{d.classList.remove('dark');d.setAttribute('data-theme','light');d.style.backgroundColor='#F7F8FA';}if(p&&p.largeText){d.setAttribute('data-zoom','large');}else{d.removeAttribute('data-zoom');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -95,7 +95,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
-        <SplashScreen />
+        <AnalyticsScripts />
         <PwaRegister />
         <PwaInstallProvider>
           <MarketplaceProvider>

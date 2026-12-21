@@ -332,17 +332,52 @@ export function SearchCatalogClient({
   ]);
 
   const result = useMemo(() => filterAndSortListings(listings, filters), [listings, filters]);
-  const extraNationwide = useMemo(() => {
-    if (!city || city === 'Toată țara') return 0;
-    const nationwide = filterAndSortListings(listings, {
+  const hasLocationFilter = Boolean((city && city !== 'Toată țara') || county);
+  const hasSpecificManualFilters = Boolean(
+    q.trim() ||
+      subcategorySlug ||
+      minPrice ||
+      maxPrice ||
+      includeFreeOrNegotiable ||
+      withPriceOnly ||
+      conditions.length > 0 ||
+      sellerType ||
+      productScope !== 'all' ||
+      shipsByCourier ||
+      withPhotosOnly ||
+      Object.keys(dynamicMultiAttrs).length > 0 ||
+      Object.keys(dynamicRangeAttrs).some(
+        (k) => dynamicRangeAttrs[k]?.min || dynamicRangeAttrs[k]?.max
+      )
+  );
+  const nationwideResult = useMemo(() => {
+    if (!hasLocationFilter) return result;
+    return filterAndSortListings(listings, {
       ...filters,
+      county: undefined,
       city: undefined,
       radiusKm: -1,
     });
-    return Math.max(0, nationwide.total - result.total);
-  }, [listings, filters, city, result.total]);
-  const totalPages = Math.max(1, Math.ceil(result.items.length / PAGE_SIZE));
-  const paginatedItems = result.items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  }, [listings, filters, hasLocationFilter, result]);
+  const isNationwideFallback =
+    ready &&
+    hasLocationFilter &&
+    !hasSpecificManualFilters &&
+    result.total === 0 &&
+    nationwideResult.total > 0;
+  const displayResult = isNationwideFallback ? nationwideResult : result;
+  const extraNationwide = useMemo(() => {
+    if (!hasLocationFilter || isNationwideFallback) return 0;
+    return Math.max(0, nationwideResult.total - result.total);
+  }, [hasLocationFilter, isNationwideFallback, nationwideResult.total, result.total]);
+  const totalPages = Math.max(1, Math.ceil(displayResult.items.length / PAGE_SIZE));
+  const paginatedItems = displayResult.items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const locationFallbackLabel = useMemo(() => {
+    if (city && city !== 'Toată țara') {
+      return radiusKm > 0 ? `${city} (+${radiusKm} km)` : city;
+    }
+    return county || 'zona selectată';
+  }, [city, radiusKm, county]);
 
   const [sponsoredAds, setSponsoredAds] = useState<SponsoredAd[]>([]);
 
@@ -1382,7 +1417,7 @@ export function SearchCatalogClient({
         <aside className="hidden h-fit rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:block">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-heading text-sm font-bold text-[var(--text)]">Filtre</h2>
-            <span className="text-xs text-[var(--text-subtle)]">{result.total} rezultate</span>
+            <span className="text-xs text-[var(--text-subtle)]">{displayResult.total} rezultate</span>
           </div>
           {filterControls}
         </aside>
@@ -1392,12 +1427,47 @@ export function SearchCatalogClient({
           <div className="mb-3 flex items-baseline justify-between">
             <h1 className="font-heading text-xl font-extrabold text-[var(--text)] sm:text-2xl">
               {activeCategory ? activeCategory.name : q ? `Rezultate pentru „${q}”` : 'Toate anunțurile'}
-              {city !== 'Toată țara' ? ` · ${city}` : ''}
+              {city !== 'Toată țara' && !isNationwideFallback ? ` · ${city}` : ''}
             </h1>
             <span className="text-xs font-medium text-[var(--text-muted)]">
-              {result.total} {result.total === 1 ? 'anunț' : 'anunțuri'}
+              {!ready
+                ? 'Se încarcă...'
+                : `${displayResult.total} ${displayResult.total === 1 ? 'anunț' : 'anunțuri'}`}
             </span>
           </div>
+
+          {isNationwideFallback && (
+            <div
+              id="nationwide-fallback-banner"
+              role="status"
+              className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)]/70 px-4 py-3 text-xs text-[var(--text)] sm:flex-row sm:items-center sm:justify-between sm:text-sm"
+            >
+              <div className="flex items-start gap-2.5">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
+                <p className="leading-snug">
+                  Nu am găsit anunțuri în{' '}
+                  <strong className="font-bold">{locationFallbackLabel}</strong>. Îți arătăm
+                  anunțurile din <strong className="font-bold">Toată țara</strong>.
+                </p>
+              </div>
+              <button
+                type="button"
+                id="nationwide-change-location-btn"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+                    const el = document.querySelector<HTMLElement>('aside select');
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el?.focus();
+                  } else {
+                    setDrawerOpen(true);
+                  }
+                }}
+                className="shrink-0 self-start rounded-xl border border-[var(--primary)]/30 bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white sm:self-auto"
+              >
+                Schimbă locația
+              </button>
+            </div>
+          )}
 
           {activeChips.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center gap-1.5" id="active-filter-chips">
@@ -1449,14 +1519,32 @@ export function SearchCatalogClient({
             </div>
           )}
 
-          {paginatedItems.length === 0 ? (
+          {!ready ? (
+            <div
+              aria-label="Se încarcă anunțurile"
+              className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="animate-pulse overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+                >
+                  <div className="aspect-[4/3] w-full bg-[var(--surface-muted)]" />
+                  <div className="space-y-2 p-3">
+                    <div className="h-3.5 w-3/4 rounded bg-[var(--surface-muted)]" />
+                    <div className="h-4 w-1/2 rounded bg-[var(--surface-muted)]" />
+                    <div className="h-3 w-2/3 rounded bg-[var(--surface-muted)]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : paginatedItems.length === 0 ? (
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center">
               <p className="font-heading text-lg font-bold text-[var(--text)]">
                 Nu am găsit anunțuri potrivite
               </p>
               <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Încearcă să mărești raza în km, să schimbi filtrul „Produse principale / Accesorii”
-                sau să resetezi filtrele.
+                Încearcă să mărești raza în km, să schimbi cuvântul-cheie sau să resetezi filtrele.
               </p>
               <button
                 type="button"
@@ -1468,7 +1556,7 @@ export function SearchCatalogClient({
                 }}
                 className="mt-4 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white"
               >
-                Arată toate anunțurile
+                Resetează filtrele
               </button>
             </div>
           ) : (
@@ -1486,7 +1574,7 @@ export function SearchCatalogClient({
                       key={entry.listing.id}
                       listing={entry.listing}
                       layout={layout}
-                      distance={result.distances[entry.listing.id]}
+                      distance={displayResult.distances[entry.listing.id]}
                     />
                   );
                 }

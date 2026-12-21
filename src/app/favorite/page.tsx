@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, Heart, Trash2 } from 'lucide-react';
+import { Bookmark, Heart, Sparkles, Trash2 } from 'lucide-react';
+import { buildSavedSearchHref } from '@/lib/saved-search-utils';
 import { ListingCard } from '@/components/ListingCard';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 
@@ -79,34 +80,21 @@ export default function FavoritesPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {savedSearches.map((ss) => {
-            let href = ss.url || '';
-            if (!href) {
-              const params = new URLSearchParams();
-              if (ss.query) params.set('q', ss.query);
-              if (ss.subcategory_slug) params.set('subcategorie', ss.subcategory_slug);
-              if (ss.county) params.set('judet', ss.county);
-              if (ss.city) params.set('oras', ss.city);
-              if (ss.radius_km && ss.radius_km >= 0) params.set('raza', String(ss.radius_km));
-              if (ss.filters?.minPrice) params.set('min', ss.filters.minPrice);
-              if (ss.filters?.maxPrice) params.set('max', ss.filters.maxPrice);
-              if (ss.filters?.sort && ss.filters.sort !== 'relevanta') params.set('sort', ss.filters.sort);
-              if (ss.filters?.condition) params.set('stare', ss.filters.condition);
-              if (ss.filters?.sellerType) params.set('vanzator', ss.filters.sellerType);
-              if (ss.filters?.productScope && ss.filters.productScope !== 'all') {
-                params.set('tip', ss.filters.productScope);
-              }
-              if (ss.filters?.shipsByCourier === '1') params.set('curier', '1');
-              if (ss.filters?.withPhotosOnly === '1') params.set('poze', '1');
-              Object.entries(ss.filters || {}).forEach(([k, v]) => {
-                if (k.startsWith('attr_') && v) params.set(k, v);
-              });
-              const qs = params.toString();
-              href = ss.category_slug
-                ? `/anunturi/${ss.category_slug}${qs ? `?${qs}` : ''}`
-                : `/anunturi${qs ? `?${qs}` : ''}`;
-            }
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)]/60 px-4 py-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+              <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+              <span>Vrei să vezi toate anunțurile noi din căutările tale salvate într-un singur loc?</span>
+            </div>
+            <Link
+              href="/cont?tab=salvari&highlight=new"
+              className="rounded-xl bg-[var(--primary)] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+            >
+              Vezi anunțurile noi →
+            </Link>
+          </div>
 
+          {savedSearches.map((ss) => {
+            const href = buildSavedSearchHref(ss);
             const summaryText = ss.filters?.summary || ss.label;
 
             return (

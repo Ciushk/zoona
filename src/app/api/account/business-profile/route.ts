@@ -10,12 +10,16 @@ interface BusinessProfilePayload {
   regCom?: string;
   address?: string;
   county?: string;
+  city?: string;
   vatPayer?: boolean;
   phone?: string;
+  email?: string;
+  contactPerson?: string;
   website?: string;
   description?: string;
   schedule?: string;
   logoUrl?: string;
+  reverifyAnaf?: boolean;
 }
 
 export async function POST(req: Request) {
@@ -56,12 +60,58 @@ export async function POST(req: Request) {
   const existingSnap = await userRef.get();
   const existingData = existingSnap.exists ? existingSnap.data() : undefined;
 
-  // Mode: update_details (edit phone, website, description, schedule, logoUrl without resetting verificationStatus)
+  // Mode: update_details (edit saved business defaults without resetting verificationStatus)
   if (body.mode === 'update_details' && existingData?.businessProfile) {
     const currentBp = existingData.businessProfile as BusinessProfile;
+    let nextCui = currentBp.cui;
+    let nextAnafStatus = currentBp.anafStatus;
+    let nextAnafCheckedAt = currentBp.anafCheckedAt;
+    let nextVatPayer = currentBp.vatPayer;
+    let nextCompanyName =
+      typeof body.companyName === 'string' && body.companyName.trim()
+        ? body.companyName.trim()
+        : currentBp.companyName;
+    let nextRegCom =
+      typeof body.regCom === 'string' ? body.regCom.trim() : currentBp.regCom;
+    let nextAddress =
+      typeof body.address === 'string' ? body.address.trim() : currentBp.address;
+    let nextCounty =
+      typeof body.county === 'string' ? body.county.trim() : currentBp.county;
+
+    if (body.reverifyAnaf && typeof body.cui === 'string' && body.cui.trim()) {
+      const normalized = normalizeCui(body.cui);
+      if (isValidCuiFormat(normalized)) {
+        const anaf = await lookupCuiAtAnaf(normalized);
+        if (anaf.found) {
+          nextCui = normalized;
+          nextCompanyName = anaf.companyName || nextCompanyName;
+          nextRegCom = anaf.regCom || nextRegCom;
+          nextAddress = anaf.address || nextAddress;
+          nextCounty = anaf.county || nextCounty;
+          nextVatPayer = anaf.vatPayer;
+          nextAnafStatus = anaf.status;
+          nextAnafCheckedAt = new Date().toISOString();
+        }
+      }
+    }
+
     const updatedBp: BusinessProfile = {
       ...currentBp,
+      cui: nextCui,
+      companyName: nextCompanyName,
+      regCom: nextRegCom,
+      address: nextAddress,
+      county: nextCounty,
+      city: typeof body.city === 'string' ? body.city.trim() : currentBp.city,
+      vatPayer: nextVatPayer,
+      anafStatus: nextAnafStatus,
+      anafCheckedAt: nextAnafCheckedAt,
       phone: typeof body.phone === 'string' ? body.phone.trim() : currentBp.phone,
+      email: typeof body.email === 'string' ? body.email.trim() : currentBp.email,
+      contactPerson:
+        typeof body.contactPerson === 'string'
+          ? body.contactPerson.trim()
+          : currentBp.contactPerson,
       website: typeof body.website === 'string' ? body.website.trim() : currentBp.website,
       description:
         typeof body.description === 'string' ? body.description.trim() : currentBp.description,
@@ -71,7 +121,6 @@ export async function POST(req: Request) {
 
     await userRef.set(
       {
-        phone: updatedBp.phone || existingData.phone || '',
         businessProfile: updatedBp,
       },
       { merge: true }

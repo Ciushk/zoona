@@ -35,6 +35,7 @@ import {
   getSubcategoryBySlug,
   getSubcategorySchema,
 } from '@/lib/categories';
+import { trackContactSeller } from '@/lib/analytics';
 import {
   conditionLabel,
   formatDualPrice,
@@ -46,6 +47,7 @@ import {
   sellerTypeLabel,
   slugifyRo,
 } from '@/lib/diacritics';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import {
   createJobApplication,
   fetchJobProfile,
@@ -79,8 +81,20 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [phoneRevealed, setPhoneRevealed] = useState(false);
+  const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
+  const [revealedWhatsapp, setRevealedWhatsapp] = useState<string | null>(null);
+  const [revealingPhone, setRevealingPhone] = useState(false);
+  const [phoneAuthPrompt, setPhoneAuthPrompt] = useState(false);
+  const [phoneRevealError, setPhoneRevealError] = useState<{
+    message: string;
+    code?: string;
+  } | null>(null);
+
   const [msgModalOpen, setMsgModalOpen] = useState(false);
   const [msgText, setMsgText] = useState('Salut! Mai este valabil anunțul? Putem stabili o întâlnire pentru predare personală?');
+  const [sendingMsg, setSendingMsg] = useState(false);
+  const [msgError, setMsgError] = useState<{ message: string; code?: string } | null>(null);
+
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Preț sau descriere suspectă');
   const [reportDetails, setReportDetails] = useState('');
@@ -155,14 +169,27 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
   const isOwner = Boolean(currentUser && currentUser.id === listing.user_id);
   const isHiddenSeller = Boolean(listing.hideSellerProfile && !isOwner);
-  const isBusinessSeller = Boolean(
-    (listing.sellerType === 'business' || seller?.accountType === 'business') &&
-      seller?.businessProfile
-  );
+  const isBusinessSeller =
+    listing.sellerType === 'business' ||
+    (!listing.sellerType && listing.seller_type === 'firma');
   const isVerifiedBiz = Boolean(
-    listing.sellerVerifiedBusiness ||
-      seller?.businessProfile?.verificationStatus === 'verified'
+    isBusinessSeller &&
+      (listing.sellerVerifiedBusiness ||
+        seller?.businessProfile?.verificationStatus === 'verified')
   );
+  const displayCompanyName = isBusinessSeller
+    ? listing.company_name ||
+      listing.contact_name ||
+      seller?.businessProfile?.companyName ||
+      seller?.name ||
+      'Firmă'
+    : '';
+  const displayCompanyCui = isBusinessSeller
+    ? listing.company_cui || seller?.businessProfile?.cui || undefined
+    : undefined;
+  const displaySellerName = isBusinessSeller
+    ? displayCompanyName
+    : listing.contact_name || seller?.name || 'Vânzător';
   const hasExplicitContact =
     listing.contact_phone !== undefined || listing.whatsapp_phone !== undefined;
   const callPhone =
@@ -173,6 +200,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
       : seller?.phone;
   const whatsappPhone =
     isHiddenSeller || listing.hidePhone ? undefined : listing.whatsapp_phone;
+  const contactEmail = isHiddenSeller ? undefined : listing.contact_email;
 
   const images = listing.images.length
     ? listing.images
@@ -181,7 +209,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
   const specRows: { label: string; value: string }[] = [
     { label: 'Stare', value: conditionLabel(listing.condition) },
-    { label: 'Vânzător', value: sellerTypeLabel(listing.seller_type) },
+    { label: 'Vânzător', value: sellerTypeLabel(isBusinessSeller ? 'firma' : 'persoana_fizica') },
   ];
 
   if (subSchema.length > 0) {
@@ -225,12 +253,97 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     }
   };
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleRevealPhone = async () => {
+    setPhoneRevealError(null);
+    setPhoneAuthPrompt(false);
+
+    if (!currentUser) {
+      setPhoneAuthPrompt(true);
+      showToast('Autentifică-te pentru a vedea numărul de telefon.');
+      return;
+    }
+
+    if (isOwner) {
+      setRevealedPhone(callPhone || null);
+      setRevealedWhatsapp(whatsappPhone || null);
+      setPhoneRevealed(true);
+      return;
+    }
+
+    if (isFirebaseConfigured && auth?.currentUser) {
+      setRevealingPhone(true);
+      try {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch('/api/listings/reveal-phone', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ listingId: listing.id }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          phone?: string | null;
+          whatsappPhone?: string | null;
+          error?: string;
+          code?: string;
+        };
+        if (!res.ok || !data.ok) {
+          const errMsg = data.error || 'Nu am putut afișa numărul de telefon.';
+          setPhoneRevealError({ message: errMsg, code: data.code });
+          showToast(errMsg);
+          return;
+        }
+        setRevealedPhone(data.phone || callPhone || null);
+        setRevealedWhatsapp(data.whatsappPhone || whatsappPhone || null);
+        setPhoneRevealed(true);
+        trackContactSeller({
+          method: 'phone',
+          listingId: listing.id,
+          category: listing.category_id,
+        });
+      } catch {
+        const errMsg = 'Eroare de rețea. Încearcă din nou.';
+        setPhoneRevealError({ message: errMsg });
+        showToast(errMsg);
+      } finally {
+        setRevealingPhone(false);
+      }
+      return;
+    }
+
+    // Demo fallback
+    setRevealedPhone(callPhone || null);
+    setRevealedWhatsapp(whatsappPhone || null);
+    setPhoneRevealed(true);
+    trackContactSeller({
+      method: 'phone',
+      listingId: listing.id,
+      category: listing.category_id,
+    });
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!msgText.trim()) return;
-    const convId = sendMessage(listing.id, listing.user_id, msgText);
-    setMsgModalOpen(false);
-    router.push(`/mesaje?c=${convId}`);
+    if (!msgText.trim() || sendingMsg) return;
+    setMsgError(null);
+    if (!currentUser) {
+      openAuthModal();
+      return;
+    }
+    setSendingMsg(true);
+    try {
+      const res = await sendMessage(listing.id, listing.user_id, msgText);
+      if (res.ok && res.conversationId) {
+        setMsgModalOpen(false);
+        router.push(`/mesaje?c=${res.conversationId}`);
+      } else if (res.error) {
+        setMsgError({ message: res.error, code: res.code });
+      }
+    } finally {
+      setSendingMsg(false);
+    }
   };
 
   const handleReportSubmit = (e: React.FormEvent) => {
@@ -670,37 +783,82 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 Trimite mesaj
               </button>
 
-              {callPhone && (
+              {(callPhone || whatsappPhone) && (
                 phoneRevealed ? (
-                  <a
-                    href={`tel:${callPhone.replace(/\s+/g, '')}`}
-                    className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
-                  >
-                    <Phone className="h-4 w-4" />
-                    <span>Sună: {callPhone}</span>
-                  </a>
+                  <>
+                    {(revealedPhone || callPhone) && (
+                      <a
+                        href={`tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`}
+                        className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                      >
+                        <Phone className="h-4 w-4" />
+                        <span>Sună: {revealedPhone || callPhone}</span>
+                      </a>
+                    )}
+                    {(revealedWhatsapp || whatsappPhone) && (
+                      <a
+                        href={formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#15803D]"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        <span>Scrie pe WhatsApp</span>
+                      </a>
+                    )}
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setPhoneRevealed(true)}
-                    className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
-                  >
-                    <Phone className="h-4 w-4 text-[var(--primary)]" />
-                    <span>Arată telefonul ({maskPhone(callPhone)})</span>
-                  </button>
-                )
-              )}
+                  <div className="mt-2.5 space-y-2">
+                    <button
+                      type="button"
+                      disabled={revealingPhone}
+                      onClick={() => void handleRevealPhone()}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)] disabled:opacity-60"
+                    >
+                      {revealingPhone ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" />
+                      ) : (
+                        <Phone className="h-4 w-4 text-[var(--primary)]" />
+                      )}
+                      <span>
+                        {revealingPhone
+                          ? 'Se verifică...'
+                          : callPhone
+                          ? `Arată numărul de telefon (${maskPhone(callPhone)})`
+                          : 'Arată numărul de telefon'}
+                      </span>
+                    </button>
 
-              {whatsappPhone && (
-                <a
-                  href={formatWhatsAppUrl(whatsappPhone, listing.title)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#15803D]"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Scrie pe WhatsApp</span>
-                </a>
+                    {phoneAuthPrompt && !currentUser && (
+                      <div className="rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2.5 text-xs text-[var(--text)]">
+                        <p className="font-semibold">
+                          Autentifică-te pentru a vedea numărul de telefon
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => openAuthModal()}
+                          className="mt-1.5 inline-flex rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--primary-hover)]"
+                        >
+                          Intră în cont
+                        </button>
+                      </div>
+                    )}
+
+                    {phoneRevealError && (
+                      <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+                        <p>{phoneRevealError.message}</p>
+                        {phoneRevealError.code === 'email_unverified' && (
+                          <Link
+                            href="/cont"
+                            className="mt-1 inline-block font-bold text-[var(--primary)] underline"
+                          >
+                            Confirmă emailul în Contul meu →
+                          </Link>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
               )}
 
               <button
@@ -714,22 +872,22 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             </div>
 
             {/* Trusted Seller Card */}
-            {seller && (
+            {(seller || displaySellerName) && (
               <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--primary-soft)] font-heading text-lg font-extrabold text-[var(--primary)]">
                     {isHiddenSeller ? (
                       <User className="h-6 w-6" />
-                    ) : isBusinessSeller && seller.businessProfile?.logoUrl ? (
+                    ) : isBusinessSeller && seller?.businessProfile?.logoUrl ? (
                       <img
                         src={seller.businessProfile.logoUrl}
-                        alt={seller.businessProfile.companyName}
+                        alt={displayCompanyName}
                         className="h-full w-full object-cover"
                       />
                     ) : isBusinessSeller ? (
                       <Building2 className="h-6 w-6" />
                     ) : (
-                      getInitials(seller.name)
+                      getInitials(displaySellerName)
                     )}
                   </div>
                   <div className="min-w-0">
@@ -737,65 +895,89 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                       <p className="truncate font-heading text-base font-bold text-[var(--text)]">
                         Vânzător privat
                       </p>
-                    ) : (
+                    ) : seller ? (
                       <Link
                         href={isBusinessSeller ? `/vanzator/${seller.id}` : `/profil/${seller.id}`}
                         className="block truncate font-heading text-base font-bold text-[var(--text)] hover:text-[var(--primary)]"
                       >
-                        {isBusinessSeller && seller.businessProfile
-                          ? seller.businessProfile.companyName
-                          : seller.name}
+                        {displaySellerName}
                       </Link>
+                    ) : (
+                      <p className="truncate font-heading text-base font-bold text-[var(--text)]">
+                        {displaySellerName}
+                      </p>
                     )}
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Pe Zoona din {formatMemberSinceRo(seller.created_at)}
-                    </p>
-                    <div className="mt-1 flex items-center gap-1 text-xs">
-                      <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                      {(() => {
-                        const stats = computeUserRatingStats(seller, reviews, transactions);
-                        if (stats.count === 0) {
+                    {!isHiddenSeller && isBusinessSeller && displayCompanyCui && (
+                      <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                        CUI: <strong>{displayCompanyCui}</strong>
+                      </p>
+                    )}
+                    {!isHiddenSeller && contactEmail && (
+                      <p className="truncate text-[11px] text-[var(--text-muted)]">
+                        Email: {contactEmail}
+                      </p>
+                    )}
+                    {seller && (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Pe Zoona din {formatMemberSinceRo(seller.created_at)}
+                      </p>
+                    )}
+                    {seller && (
+                      <div className="mt-1 flex items-center gap-1 text-xs">
+                        <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                        {(() => {
+                          const stats = computeUserRatingStats(seller, reviews, transactions);
+                          if (stats.count === 0) {
+                            return (
+                              <span className="text-[var(--text-muted)]">
+                                Momentan fără evaluare
+                              </span>
+                            );
+                          }
                           return (
-                            <span className="text-[var(--text-muted)]">
-                              Momentan fără evaluare
-                            </span>
+                            <>
+                              <span className="font-bold text-[var(--text)]">
+                                {formatScore10(stats.avg)} / 10
+                              </span>
+                              <span className="text-[var(--text-subtle)]">
+                                · {stats.count} {stats.count === 1 ? 'evaluare' : 'evaluări'}
+                              </span>
+                            </>
                           );
-                        }
-                        return (
-                          <>
-                            <span className="font-bold text-[var(--text)]">
-                              {formatScore10(stats.avg)} / 10
-                            </span>
-                            <span className="text-[var(--text-subtle)]">
-                              · {stats.count} {stats.count === 1 ? 'evaluare' : 'evaluări'}
-                            </span>
-                          </>
-                        );
-                      })()}
-                    </div>
+                        })()}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
+                  {!isHiddenSeller && isBusinessSeller && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--primary)]">
+                      <Building2 className="h-3.5 w-3.5" />
+                      Firmă
+                    </span>
+                  )}
                   {!isHiddenSeller && isVerifiedBiz && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                       <ShieldCheck className="h-3.5 w-3.5" />
                       Firmă verificată
                     </span>
                   )}
-                  {!isHiddenSeller && seller.phone_verified && (
+                  {!isHiddenSeller && seller?.phone_verified && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">
                       <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
                       Telefon verificat
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
-                    <Clock className="h-3 w-3" />
-                    Răspunde în ~{seller.avg_response_minutes} min
-                  </span>
+                  {seller && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      <Clock className="h-3 w-3" />
+                      Răspunde în ~{seller.avg_response_minutes} min
+                    </span>
+                  )}
                 </div>
 
-                {!isHiddenSeller && (
+                {!isHiddenSeller && seller && (
                   <Link
                     href={isBusinessSeller ? `/vanzator/${seller.id}` : `/profil/${seller.id}`}
                     className="mt-4 block w-full rounded-xl border border-[var(--border)] py-2.5 text-center text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
@@ -827,6 +1009,28 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
       {/* Mobile Sticky Bottom CTAs */}
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2.5 backdrop-blur-md md:hidden">
+        {phoneAuthPrompt && !currentUser && (
+          <div className="mx-auto mb-2 flex max-w-md items-center justify-between gap-2 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs text-[var(--text)]">
+            <span className="font-semibold">Autentifică-te pentru a vedea numărul de telefon</span>
+            <button
+              type="button"
+              onClick={() => openAuthModal()}
+              className="shrink-0 rounded-lg bg-[var(--primary)] px-2.5 py-1 text-[11px] font-bold text-white"
+            >
+              Intră în cont
+            </button>
+          </div>
+        )}
+        {phoneRevealError && (
+          <div className="mx-auto mb-2 flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+            <span>{phoneRevealError.message}</span>
+            {phoneRevealError.code === 'email_unverified' && (
+              <Link href="/cont" className="font-bold text-[var(--primary)] underline">
+                Confirmă emailul →
+              </Link>
+            )}
+          </div>
+        )}
         <div className="mx-auto flex max-w-md items-center gap-2">
           {isJob && !isOwner ? (
             existingApplication ? (
@@ -850,7 +1054,10 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
           ) : null}
           <button
             type="button"
-            onClick={() => setMsgModalOpen(true)}
+            onClick={() => {
+              setMsgError(null);
+              setMsgModalOpen(true);
+            }}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-xs font-bold ${
               isJob && !isOwner
                 ? 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
@@ -860,36 +1067,45 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             <MessageCircle className="h-4 w-4" />
             {isJob && !isOwner ? 'Mesaj' : 'Trimite mesaj'}
           </button>
-          {callPhone && (
+          {(callPhone || whatsappPhone) && (
             phoneRevealed ? (
-              <a
-                href={`tel:${callPhone.replace(/\s+/g, '')}`}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-2.5 py-3 text-xs font-bold text-[var(--primary)]"
-              >
-                <Phone className="h-4 w-4 shrink-0" />
-                <span className="truncate">{callPhone}</span>
-              </a>
+              <>
+                {(revealedPhone || callPhone) && (
+                  <a
+                    href={`tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-2.5 py-3 text-xs font-bold text-[var(--primary)]"
+                  >
+                    <Phone className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{revealedPhone || callPhone}</span>
+                  </a>
+                )}
+                {(revealedWhatsapp || whatsappPhone) && (
+                  <a
+                    href={formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-2.5 py-3 text-xs font-bold text-white"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
+              </>
             ) : (
               <button
                 type="button"
-                onClick={() => setPhoneRevealed(true)}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-3 text-xs font-bold text-[var(--text)]"
+                disabled={revealingPhone}
+                onClick={() => void handleRevealPhone()}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-3 text-xs font-bold text-[var(--text)] disabled:opacity-60"
               >
-                <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                {revealingPhone ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
+                ) : (
+                  <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                )}
                 <span>Telefon</span>
               </button>
             )
-          )}
-          {whatsappPhone && (
-            <a
-              href={formatWhatsAppUrl(whatsappPhone, listing.title)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-2.5 py-3 text-xs font-bold text-white"
-            >
-              <MessageCircle className="h-4 w-4 shrink-0" />
-              <span>WhatsApp</span>
-            </a>
           )}
           <button
             type="button"
@@ -924,7 +1140,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
       {msgModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
           <form
-            onSubmit={handleSendMessage}
+            onSubmit={(e) => void handleSendMessage(e)}
             className="w-full max-w-md rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl"
           >
             <div className="mb-3 flex items-center justify-between">
@@ -940,17 +1156,37 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 <X className="h-5 w-5 text-[var(--text-subtle)]" />
               </button>
             </div>
+            {msgError && (
+              <div className="mb-3 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+                <p>{msgError.message}</p>
+                {msgError.code === 'email_unverified' && (
+                  <Link
+                    href="/cont"
+                    onClick={() => setMsgModalOpen(false)}
+                    className="mt-1 inline-block font-bold text-[var(--primary)] underline"
+                  >
+                    Confirmă adresa de email în Contul meu →
+                  </Link>
+                )}
+              </div>
+            )}
             <textarea
               rows={4}
               value={msgText}
-              onChange={(e) => setMsgText(e.target.value)}
+              disabled={sendingMsg}
+              onChange={(e) => {
+                setMsgText(e.target.value);
+                if (msgError) setMsgError(null);
+              }}
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--text)]"
             />
             <button
               type="submit"
-              className="mt-3 w-full rounded-xl bg-[var(--primary)] py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+              disabled={sendingMsg || !msgText.trim()}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
             >
-              Trimite mesajul
+              {sendingMsg && <Loader2 className="h-4 w-4 animate-spin" />}
+              {sendingMsg ? 'Se trimite...' : 'Trimite mesajul'}
             </button>
           </form>
         </div>

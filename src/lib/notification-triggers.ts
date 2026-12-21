@@ -1,8 +1,62 @@
-import { getCategoryBySlug } from './categories';
+import type { SavedSearchEmailListing } from './email';
 import { getAdminDb } from './firebase-admin';
 import { notifyUser } from './notifications';
+import { getListingThumbnailUrl, savedSearchToFilters } from './saved-search-utils';
 import { filterAndSortListings } from './search';
-import type { Listing, SavedSearch, SearchFilters } from './types';
+import type { Listing, SavedSearch } from './types';
+
+export function toSavedSearchEmailListing(listing: Listing): SavedSearchEmailListing {
+  return {
+    title: listing.title,
+    price: listing.price,
+    currency: listing.currency,
+    priceType: listing.priceType,
+    city: listing.city,
+    county: listing.county,
+    slug: `${listing.slug}-${listing.id}`,
+    thumbnailUrl: getListingThumbnailUrl(listing),
+  };
+}
+
+export async function notifySavedSearchDigestForUser(params: {
+  uid: string;
+  listings: Listing[];
+  searchLabel?: string;
+  totalCount?: number;
+}): Promise<void> {
+  if (params.listings.length === 0) return;
+
+  const sorted = [...params.listings].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+  const total = Math.max(params.totalCount ?? sorted.length, sorted.length);
+  const first = sorted[0];
+
+  await notifyUser(params.uid, {
+    category: 'saved_searches',
+    title:
+      total === 1
+        ? params.searchLabel
+          ? `Anunț nou pentru „${params.searchLabel}”`
+          : 'Anunț nou în căutările tale salvate'
+        : `${total} anunțuri noi în căutările tale salvate`,
+    body:
+      total === 1
+        ? `${first.title} — ${first.price > 0 ? `${first.price} ${first.currency}` : 'Gratuit'} (${first.city})`
+        : `${first.title} și încă ${total - 1} ${total - 1 === 1 ? 'anunț nou' : 'anunțuri noi'} pe Zoona.`,
+    url: total === 1 ? `/anunt/${first.slug}-${first.id}` : '/cont?tab=salvari&highlight=new',
+    tag: total === 1 ? `saved-search-${first.id}` : `saved-search-digest-${params.uid}`,
+    emailSubject:
+      total === 1
+        ? `Anunț nou în căutările tale salvate: ${first.title}`
+        : `${total} anunțuri noi în căutările tale salvate — Zoona`,
+    savedSearchEmail: {
+      listings: sorted.map(toSavedSearchEmailListing),
+      totalCount: total,
+      searchLabel: params.searchLabel,
+    },
+  });
+}
 
 export async function notifySavedSearchMatchesForListing(listing: Listing): Promise<void> {
   const adminDb = getAdminDb();
@@ -19,28 +73,14 @@ export async function notifySavedSearchMatchesForListing(listing: Listing): Prom
       if (searches.length === 0) continue;
 
       for (const s of searches) {
-        const cat = s.category_slug ? getCategoryBySlug(s.category_slug) : undefined;
-        const filters: SearchFilters = {
-          q: s.query || undefined,
-          category: cat?.slug || s.category_slug || undefined,
-          subcategory: s.subcategory_slug || undefined,
-          county: s.county || undefined,
-          city: s.city || undefined,
-          radiusKm: typeof s.radius_km === 'number' ? s.radius_km : undefined,
-          minPrice: s.filters?.min ? Number(s.filters.min) : undefined,
-          maxPrice: s.filters?.max ? Number(s.filters.max) : undefined,
-        };
-
+        const filters = savedSearchToFilters(s);
         const matched = filterAndSortListings([listing], filters);
         if (matched.total > 0) {
-          await notifyUser(uid, {
-            category: 'saved_searches',
-            title: `Anunț nou pentru „${s.label}”`,
-            body: `${listing.title} — ${listing.price > 0 ? `${listing.price} ${listing.currency}` : 'Gratuit'} (${listing.city})`,
-            url: `/anunt/${listing.slug}-${listing.id}`,
-            tag: `saved-search-${listing.id}`,
-            emailSubject: `Anunț nou pentru căutarea ta: ${listing.title}`,
-            ctaLabel: 'Vezi anunțul',
+          await notifySavedSearchDigestForUser({
+            uid,
+            listings: [listing],
+            searchLabel: s.label,
+            totalCount: 1,
           });
           break; // max 1 notification per user per listing
         }

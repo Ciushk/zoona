@@ -1,5 +1,9 @@
 import { sendNotification, setVapidDetails } from 'web-push';
-import { sendZoonaEmail } from './email';
+import {
+  sendSavedSearchMatchesEmail,
+  sendZoonaEmail,
+  type SavedSearchEmailListing,
+} from './email';
 import { getAdminDb } from './firebase-admin';
 import { resolveNotificationPreferences } from './notification-defaults';
 import type { NotificationCategory, PushSubscriptionRecord, UserProfile } from './types';
@@ -16,6 +20,11 @@ export interface NotifyUserPayload {
   ctaLabel?: string;
   conversationId?: string;
   bypassThrottle?: boolean;
+  savedSearchEmail?: {
+    listings: SavedSearchEmailListing[];
+    totalCount?: number;
+    searchLabel?: string;
+  };
 }
 
 export interface NotifyUserResult {
@@ -161,16 +170,26 @@ export async function notifyUser(
       }
 
       if (!throttled) {
-        const emailRes = await sendZoonaEmail({
-          to: targetEmail,
-          subject: payload.emailSubject || payload.title,
-          heading: payload.emailHeading || payload.title,
-          body: payload.emailBody || payload.body,
-          ctaLabel: payload.ctaLabel || 'Deschide pe Zoona',
-          ctaPath: payload.url,
-          uid,
-          category: payload.category,
-        });
+        const emailRes =
+          payload.savedSearchEmail && payload.savedSearchEmail.listings.length > 0
+            ? await sendSavedSearchMatchesEmail({
+                to: targetEmail,
+                uid,
+                listings: payload.savedSearchEmail.listings,
+                totalCount: payload.savedSearchEmail.totalCount,
+                searchLabel: payload.savedSearchEmail.searchLabel,
+                subject: payload.emailSubject,
+              })
+            : await sendZoonaEmail({
+                to: targetEmail,
+                subject: payload.emailSubject || payload.title,
+                heading: payload.emailHeading || payload.title,
+                body: payload.emailBody || payload.body,
+                ctaLabel: payload.ctaLabel || 'Deschide pe Zoona',
+                ctaPath: payload.url,
+                uid,
+                category: payload.category,
+              });
         result.emailSent = emailRes.sent;
         if (!emailRes.sent) {
           result.emailSkippedReason = emailRes.reason || 'Netrimis';

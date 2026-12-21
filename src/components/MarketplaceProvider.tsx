@@ -3,13 +3,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   getRedirectResult,
   onAuthStateChanged,
-  sendPasswordResetEmail,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updatePassword,
   updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
@@ -22,9 +24,9 @@ import {
   mapFirestoreError,
 } from '@/lib/firebase';
 import { deleteUploadedImages } from '@/lib/imageUpload';
+import { analyzeChatMessage } from '@/lib/anti-spam';
+import { trackContactSeller, trackSignUp } from '@/lib/analytics';
 import {
-  addFirestoreMessage,
-  createFirestoreConversation,
   createFirestoreListing,
   createFirestoreReview,
   deleteFirestoreListing,
@@ -87,6 +89,8 @@ interface MarketplaceState {
   requestGpsLocation: (silent?: boolean) => Promise<string | null>;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
+  largeText: boolean;
+  toggleLargeText: () => void;
 
   // Auth
   currentUser: UserProfile | null;
@@ -95,7 +99,16 @@ interface MarketplaceState {
   loginWithFacebook: () => Promise<UserProfile>;
   loginWithEmail: (email: string, password: string) => Promise<UserProfile>;
   registerWithEmail: (name: string, email: string, password: string) => Promise<UserProfile>;
-  sendPasswordReset: (email: string) => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<string>;
+  sendVerificationEmail: () => Promise<{
+    ok: boolean;
+    alreadyVerified?: boolean;
+    message: string;
+    retryAfterSeconds?: number;
+  }>;
+  refreshEmailVerificationStatus: () => Promise<boolean>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  deleteAccount: () => Promise<void>;
   logout: () => void;
   authModalOpen: boolean;
   openAuthModal: (onSuccess?: (user: UserProfile) => void) => void;
@@ -140,8 +153,38 @@ interface MarketplaceState {
   deleteReview: (reviewId: string) => void;
   reportReview: (reviewId: string, reason: string, details?: string) => void;
   markNotificationsRead: () => void;
-  sendMessage: (listingId: string, sellerId: string, text: string) => string;
-  sendReplyInConversation: (conversationId: string, text: string) => void;
+  sendMessage: (
+    listingId: string,
+    sellerId: string,
+    text: string
+  ) => Promise<{
+    ok: boolean;
+    conversationId?: string;
+    error?: string;
+    code?: string;
+    safetyWarning?: boolean;
+  }>;
+  sendReplyInConversation: (
+    conversationId: string,
+    text: string
+  ) => Promise<{
+    ok: boolean;
+    conversationId?: string;
+    error?: string;
+    code?: string;
+    safetyWarning?: boolean;
+  }>;
+  blockChatUser: (
+    targetUserId: string,
+    unblock?: boolean
+  ) => Promise<{ ok: boolean; error?: string }>;
+  reportChatUser: (params: {
+    reportedUserId: string;
+    conversationId?: string;
+    listingId?: string;
+    reason: string;
+    details?: string;
+  }) => Promise<{ ok: boolean; message?: string; error?: string }>;
   revealConversationProfile: (conversationId: string) => void;
   addReport: (report: Omit<Report, 'id' | 'created_at'>) => void;
   toastMessage: string | null;
@@ -157,6 +200,7 @@ interface PersistedSlice {
   selectedCity?: string;
   cityManuallySelected?: boolean;
   theme?: 'light' | 'dark';
+  largeText?: boolean;
   isLoggedIn?: boolean;
   favorites?: string[];
   savedSearches?: SavedSearch[];
@@ -207,6 +251,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [gpsCity, setGpsCity] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [largeText, setLargeText] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -287,6 +332,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           setTheme(parsed.theme);
           document.documentElement.classList.toggle('dark', parsed.theme === 'dark');
           document.documentElement.setAttribute('data-theme', parsed.theme);
+        }
+        if (typeof parsed.largeText === 'boolean') {
+          setLargeText(parsed.largeText);
+          if (parsed.largeText) {
+            document.documentElement.setAttribute('data-zoom', 'large');
+          } else {
+            document.documentElement.removeAttribute('data-zoom');
+          }
         }
         if (!isFirebaseConfigured && parsed.isLoggedIn) {
           const demo = SEED_USERS.find((u) => u.id === DEMO_CURRENT_USER_ID) || null;
@@ -380,7 +433,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             ...profile,
             avatar_url: profile.avatar_url || built.avatar_url,
             auth_provider: profile.auth_provider || built.auth_provider,
-            email_verified: profile.email_verified ?? built.email_verified,
+            email_verified: built.email_verified,
             id_verified: profile.id_verified || built.id_verified,
           };
           await upsertUserProfile(profile).catch(() => {});
@@ -391,6 +444,23 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           map.set(profile!.id, profile!);
           return Array.from(map.values());
         });
+
+        // Silently send password-changed confirmation if user just completed a password reset
+        if (built.auth_provider === 'email') {
+          fbUser
+            .getIdToken()
+            .then((token) =>
+              fetch('/api/auth/password-changed', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ mode: 'check_reset' }),
+              })
+            )
+            .catch(() => {});
+        }
 
         const [prefs, convData, userTxs, userOrders, userScopedListings] = await Promise.all([
           fetchUserPreferences(fbUser.uid).catch(() => null),
@@ -446,6 +516,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         selectedCity,
         cityManuallySelected,
         theme,
+        largeText,
         isLoggedIn: Boolean(currentUser),
         favorites,
         savedSearches,
@@ -468,6 +539,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     selectedCity,
     cityManuallySelected,
     theme,
+    largeText,
     currentUser,
     favorites,
     savedSearches,
@@ -514,6 +586,19 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       return next;
     });
   }, []);
+
+  const toggleLargeText = useCallback(() => {
+    setLargeText((prev) => {
+      const next = !prev;
+      if (next) {
+        document.documentElement.setAttribute('data-zoom', 'large');
+      } else {
+        document.documentElement.removeAttribute('data-zoom');
+      }
+      showToast(next ? 'Text mărit activat (mod ușor de citit).' : 'Dimensiune normală activată.');
+      return next;
+    });
+  }, [showToast]);
 
   const openAuthModal = useCallback((onSuccess?: (user: UserProfile) => void) => {
     setAuthCallback(() => onSuccess || null);
@@ -634,7 +719,24 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         if (name.trim()) {
           await updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
         }
-        return await syncFirebaseUser(cred.user, name.trim() || undefined);
+        const profile = await syncFirebaseUser(cred.user, name.trim() || undefined);
+        trackSignUp('email');
+
+        // Trimite automat emailul de confirmare prin Resend (non-blocking)
+        cred.user
+          .getIdToken()
+          .then((token) =>
+            fetch('/api/auth/send-verification', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+            })
+          )
+          .catch(() => {});
+
+        return profile;
       } catch (err) {
         throw new Error(mapFirebaseAuthError(err));
       }
@@ -642,14 +744,157 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     [loginDemo, syncFirebaseUser]
   );
 
-  const sendPasswordReset = useCallback(async (email: string): Promise<void> => {
-    if (!isFirebaseConfigured || !auth) return;
-    try {
-      await sendPasswordResetEmail(auth, email);
-    } catch (err) {
-      throw new Error(mapFirebaseAuthError(err));
+  const sendPasswordReset = useCallback(async (email: string): Promise<string> => {
+    const cleaned = email.trim();
+    if (!cleaned) {
+      throw new Error('Introdu o adresă de email validă.');
     }
+    const res = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleaned }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+    if (!res.ok) {
+      throw new Error(data.error || 'Nu am putut procesa solicitarea. Încearcă din nou.');
+    }
+    return (
+      data.message ||
+      'Dacă există un cont Zoona asociat acestei adrese de email, vei primi în câteva momente un mesaj cu linkul de resetare a parolei.'
+    );
   }, []);
+
+  const sendVerificationEmail = useCallback(async (): Promise<{
+    ok: boolean;
+    alreadyVerified?: boolean;
+    message: string;
+    retryAfterSeconds?: number;
+  }> => {
+    if (!isFirebaseConfigured || !auth?.currentUser) {
+      return {
+        ok: false,
+        message: 'Te rugăm să te autentifici din nou pentru a trimite emailul de confirmare.',
+      };
+    }
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/auth/send-verification', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        alreadyVerified?: boolean;
+        message?: string;
+        error?: string;
+        retryAfterSeconds?: number;
+      };
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: data.error || 'Nu am putut trimite emailul de confirmare.',
+          retryAfterSeconds: data.retryAfterSeconds,
+        };
+      }
+      if (data.alreadyVerified && currentUser) {
+        setCurrentUser({ ...currentUser, email_verified: true, id_verified: true });
+      }
+      return {
+        ok: true,
+        alreadyVerified: data.alreadyVerified,
+        message: data.message || 'Emailul de confirmare a fost trimis.',
+      };
+    } catch {
+      return {
+        ok: false,
+        message: 'Eroare de rețea. Verifică conexiunea și încearcă din nou.',
+      };
+    }
+  }, [currentUser]);
+
+  const refreshEmailVerificationStatus = useCallback(async (): Promise<boolean> => {
+    if (!isFirebaseConfigured || !auth?.currentUser) return Boolean(currentUser?.email_verified);
+    try {
+      await auth.currentUser.reload();
+      const verified = Boolean(auth.currentUser.emailVerified);
+      if (currentUser && verified !== Boolean(currentUser.email_verified)) {
+        const updated: UserProfile = {
+          ...currentUser,
+          email_verified: verified,
+          id_verified: currentUser.id_verified || verified,
+        };
+        setCurrentUser(updated);
+        await upsertUserProfile(updated).catch(() => {});
+      }
+      return verified;
+    } catch {
+      return Boolean(currentUser?.email_verified);
+    }
+  }, [currentUser]);
+
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<void> => {
+      if (!isFirebaseConfigured || !auth?.currentUser) {
+        throw new Error('Autentificare necesară pentru modificarea parolei.');
+      }
+      const fbUser = auth.currentUser;
+      const email = fbUser.email;
+      if (!email) {
+        throw new Error('Contul tău nu folosește autentificare prin email și parolă.');
+      }
+      try {
+        const credential = EmailAuthProvider.credential(email, currentPassword);
+        await reauthenticateWithCredential(fbUser, credential);
+        await updatePassword(fbUser, newPassword);
+
+        // Trimite email de confirmare modificare parolă prin Resend
+        const token = await fbUser.getIdToken(true);
+        await fetch('/api/auth/password-changed', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ mode: 'direct' }),
+        }).catch(() => {});
+
+        showToast('Parola a fost modificată cu succes. Ți-am trimis un email de confirmare.');
+      } catch (err) {
+        throw new Error(mapFirebaseAuthError(err));
+      }
+    },
+    [showToast]
+  );
+
+  const deleteAccount = useCallback(async (): Promise<void> => {
+    if (!currentUser) return;
+    const deletedUid = currentUser.id;
+    if (isFirebaseConfigured && auth?.currentUser) {
+      const token = await auth.currentUser.getIdToken(true);
+      const res = await fetch('/api/auth/delete-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || 'Nu am putut șterge contul. Încearcă din nou.');
+      }
+      await signOut(auth).catch(() => {});
+    }
+    setCurrentUser(null);
+    setFirestoreListings((prev) => prev.filter((l) => l.user_id !== deletedUid));
+    setCustomListings((prev) => prev.filter((l) => l.user_id !== deletedUid));
+    setFavorites([]);
+    setSavedSearches([]);
+    setPromotionOrders([]);
+    showToast('Contul a fost șters definitiv. Vei primi un email de confirmare.');
+  }, [currentUser, showToast]);
 
   const logout = useCallback(() => {
     if (isFirebaseConfigured && auth) {
@@ -934,7 +1179,94 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const sendMessage = useCallback(
-    (listingId: string, sellerId: string, text: string): string => {
+    async (
+      listingId: string,
+      sellerId: string,
+      text: string
+    ): Promise<{
+      ok: boolean;
+      conversationId?: string;
+      error?: string;
+      code?: string;
+      safetyWarning?: boolean;
+    }> => {
+      const cleanedText = text.trim();
+      if (!cleanedText) {
+        return { ok: false, error: 'Mesajul nu poate fi gol.' };
+      }
+
+      if (isFirebaseConfigured && currentUser && auth?.currentUser) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          const res = await fetch('/api/chat/send', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ listingId, sellerId, text: cleanedText }),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            code?: string;
+            suspended?: boolean;
+            safetyWarning?: boolean;
+            conversation?: Conversation;
+            message?: Message;
+            systemMessage?: Message | null;
+          };
+
+          if (!res.ok || !data.ok || !data.conversation || !data.message) {
+            if (data.suspended || data.code === 'chat_suspended' || data.code === 'copy_paste_bot') {
+              setCurrentUser((prev) => (prev ? { ...prev, chatSuspended: true } : prev));
+            }
+            const errMsg = data.error || 'Nu am putut trimite mesajul.';
+            showToast(errMsg);
+            return { ok: false, error: errMsg, code: data.code };
+          }
+
+          setConversations((prev) => {
+            const exists = prev.some((c) => c.id === data.conversation!.id);
+            return exists
+              ? prev.map((c) => (c.id === data.conversation!.id ? data.conversation! : c))
+              : [data.conversation!, ...prev];
+          });
+          setMessages((prev) =>
+            data.systemMessage
+              ? [...prev, data.message!, data.systemMessage]
+              : [...prev, data.message!]
+          );
+          showToast('Mesaj trimis vânzătorului!');
+          trackContactSeller({ method: 'chat', listingId });
+          return {
+            ok: true,
+            conversationId: data.conversation.id,
+            safetyWarning: data.safetyWarning,
+          };
+        } catch {
+          const errMsg = 'Eroare de rețea la trimiterea mesajului.';
+          showToast(errMsg);
+          return { ok: false, error: errMsg };
+        }
+      }
+
+      // Demo / offline fallback (rulează aceleași reguli anti-spam local)
+      if (currentUser?.banned || currentUser?.chatSuspended) {
+        const errMsg =
+          'Contul tău are trimiterea de mesaje restricționată pentru verificări de securitate.';
+        showToast(errMsg);
+        return { ok: false, error: errMsg, code: 'chat_suspended' };
+      }
+
+      const analysis = analyzeChatMessage(cleanedText);
+      if (analysis.blocked) {
+        const errMsg =
+          'Mesajul nu a fost trimis: Zoona nu permite linkuri scurtate, linkuri false de curierat/plată sau solicitări ale datelor cardului.';
+        showToast(errMsg);
+        return { ok: false, error: errMsg, code: 'spam_blocked' };
+      }
+
       const senderId = currentUser?.id || DEMO_CURRENT_USER_ID;
       const existing = conversations.find(
         (c) => c.listing_id === listingId && c.buyer_id === senderId
@@ -947,9 +1279,10 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         id: `msg-${Date.now()}`,
         conversation_id: convId,
         sender_id: senderId,
-        text: text.trim(),
+        text: cleanedText,
         created_at: now,
         read: true,
+        ...(analysis.safetyWarning ? { safetyWarning: true } : {}),
       };
 
       if (!existing) {
@@ -963,50 +1296,103 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           unread_count: 0,
         };
         setConversations((prev) => [newConv, ...prev]);
-        if (isFirebaseConfigured && currentUser) {
-          createFirestoreConversation(newConv, newMsg).catch(() => {});
-        }
       } else {
         setConversations((prev) =>
           prev.map((c) => (c.id === convId ? { ...c, last_message_at: now } : c))
         );
-        if (isFirebaseConfigured && currentUser) {
-          addFirestoreMessage(convId, newMsg).catch(() => {});
-        }
-      }
-
-      if (isFirebaseConfigured && currentUser && auth?.currentUser && sellerId !== senderId) {
-        auth.currentUser
-          .getIdToken()
-          .then((token) =>
-            fetch('/api/notifications/trigger', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({
-                type: 'chat_message',
-                recipientId: sellerId,
-                listingId,
-                conversationId: convId,
-                previewText: text.trim(),
-                senderName: currentUser.name,
-              }),
-            })
-          )
-          .catch(() => {});
       }
 
       setMessages((prev) => [...prev, newMsg]);
       showToast('Mesaj trimis vânzătorului!');
-      return convId;
+      return { ok: true, conversationId: convId, safetyWarning: analysis.safetyWarning };
     },
     [conversations, currentUser, listings, showToast]
   );
 
   const sendReplyInConversation = useCallback(
-    (conversationId: string, text: string) => {
+    async (
+      conversationId: string,
+      text: string
+    ): Promise<{
+      ok: boolean;
+      conversationId?: string;
+      error?: string;
+      code?: string;
+      safetyWarning?: boolean;
+    }> => {
+      const cleanedText = text.trim();
+      if (!cleanedText) {
+        return { ok: false, error: 'Mesajul nu poate fi gol.' };
+      }
+
+      if (isFirebaseConfigured && currentUser && auth?.currentUser) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          const res = await fetch('/api/chat/send', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ conversationId, text: cleanedText }),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            code?: string;
+            suspended?: boolean;
+            safetyWarning?: boolean;
+            conversation?: Conversation;
+            message?: Message;
+            systemMessage?: Message | null;
+          };
+
+          if (!res.ok || !data.ok || !data.conversation || !data.message) {
+            if (data.suspended || data.code === 'chat_suspended' || data.code === 'copy_paste_bot') {
+              setCurrentUser((prev) => (prev ? { ...prev, chatSuspended: true } : prev));
+            }
+            const errMsg = data.error || 'Nu am putut trimite mesajul.';
+            showToast(errMsg);
+            return { ok: false, error: errMsg, code: data.code };
+          }
+
+          setConversations((prev) =>
+            prev.map((c) => (c.id === data.conversation!.id ? data.conversation! : c))
+          );
+          setMessages((prev) =>
+            data.systemMessage
+              ? [...prev, data.message!, data.systemMessage]
+              : [...prev, data.message!]
+          );
+          trackContactSeller({ method: 'chat', listingId: data.conversation.listing_id });
+          return {
+            ok: true,
+            conversationId: data.conversation.id,
+            safetyWarning: data.safetyWarning,
+          };
+        } catch {
+          const errMsg = 'Eroare de rețea la trimiterea mesajului.';
+          showToast(errMsg);
+          return { ok: false, error: errMsg };
+        }
+      }
+
+      // Demo / offline fallback
+      if (currentUser?.banned || currentUser?.chatSuspended) {
+        const errMsg =
+          'Contul tău are trimiterea de mesaje restricționată pentru verificări de securitate.';
+        showToast(errMsg);
+        return { ok: false, error: errMsg, code: 'chat_suspended' };
+      }
+
+      const analysis = analyzeChatMessage(cleanedText);
+      if (analysis.blocked) {
+        const errMsg =
+          'Mesajul nu a fost trimis: Zoona nu permite linkuri scurtate, linkuri false de curierat/plată sau solicitări ale datelor cardului.';
+        showToast(errMsg);
+        return { ok: false, error: errMsg, code: 'spam_blocked' };
+      }
+
       const senderId = currentUser?.id || DEMO_CURRENT_USER_ID;
       const now = new Date().toISOString();
       const conv = conversations.find((c) => c.id === conversationId);
@@ -1019,9 +1405,10 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         id: `msg-${Date.now()}`,
         conversation_id: conversationId,
         sender_id: senderId,
-        text: text.trim(),
+        text: cleanedText,
         created_at: now,
         read: true,
+        ...(analysis.safetyWarning ? { safetyWarning: true } : {}),
       };
 
       const systemMsg: Message | null = shouldReveal
@@ -1048,47 +1435,126 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             : c
         )
       );
-      if (isFirebaseConfigured && currentUser) {
-        addFirestoreMessage(
-          conversationId,
-          newMsg,
-          shouldReveal ? { sellerProfileRevealed: true } : undefined
-        ).catch(() => {});
-        if (systemMsg) {
-          revealFirestoreConversationProfile(conversationId, systemMsg).catch(() => {});
-        }
-        if (conv && auth?.currentUser) {
-          const recipientId = conv.seller_id === senderId ? conv.buyer_id : conv.seller_id;
-          const senderDisplay =
-            conv.seller_id === senderId && conv.sellerProfileRevealed === false && !shouldReveal
-              ? 'Vânzător privat'
-              : currentUser.name;
-          if (recipientId && recipientId !== senderId) {
-            auth.currentUser
-              .getIdToken()
-              .then((token) =>
-                fetch('/api/notifications/trigger', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                  },
-                  body: JSON.stringify({
-                    type: 'chat_message',
-                    recipientId,
-                    listingId: conv.listing_id,
-                    conversationId,
-                    previewText: text.trim(),
-                    senderName: senderDisplay,
-                  }),
-                })
-              )
-              .catch(() => {});
+      return { ok: true, conversationId, safetyWarning: analysis.safetyWarning };
+    },
+    [conversations, currentUser, showToast]
+  );
+
+  const blockChatUser = useCallback(
+    async (
+      targetUserId: string,
+      unblock = false
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!currentUser || !targetUserId || targetUserId === currentUser.id) {
+        return { ok: false, error: 'Utilizator invalid.' };
+      }
+
+      if (isFirebaseConfigured && auth?.currentUser) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          const res = await fetch('/api/chat/block', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ targetUserId, unblock }),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            blockedUsers?: string[];
+            message?: string;
+            error?: string;
+          };
+          if (!res.ok || !data.ok) {
+            const errMsg = data.error || 'Nu am putut actualiza lista de utilizatori blocați.';
+            showToast(errMsg);
+            return { ok: false, error: errMsg };
           }
+          setCurrentUser((prev) =>
+            prev ? { ...prev, blockedUsers: data.blockedUsers || [] } : prev
+          );
+          showToast(
+            data.message ||
+              (unblock ? 'Utilizatorul a fost deblocat.' : 'Utilizatorul a fost blocat.')
+          );
+          return { ok: true };
+        } catch {
+          const errMsg = 'Eroare de rețea. Încearcă din nou.';
+          showToast(errMsg);
+          return { ok: false, error: errMsg };
         }
       }
+
+      setCurrentUser((prev) => {
+        if (!prev) return prev;
+        const currentBlocked = Array.isArray(prev.blockedUsers) ? prev.blockedUsers : [];
+        const nextBlocked = unblock
+          ? currentBlocked.filter((id) => id !== targetUserId)
+          : Array.from(new Set([...currentBlocked, targetUserId]));
+        return { ...prev, blockedUsers: nextBlocked };
+      });
+      showToast(
+        unblock
+          ? 'Utilizatorul a fost deblocat.'
+          : 'Utilizatorul a fost blocat și nu îți mai poate trimite mesaje.'
+      );
+      return { ok: true };
     },
-    [conversations, currentUser]
+    [currentUser, showToast]
+  );
+
+  const reportChatUser = useCallback(
+    async (params: {
+      reportedUserId: string;
+      conversationId?: string;
+      listingId?: string;
+      reason: string;
+      details?: string;
+    }): Promise<{ ok: boolean; message?: string; error?: string }> => {
+      if (!currentUser) {
+        return { ok: false, error: 'Autentificare necesară.' };
+      }
+
+      if (isFirebaseConfigured && auth?.currentUser) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          const res = await fetch('/api/chat/report', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(params),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            message?: string;
+            error?: string;
+          };
+          if (!res.ok || !data.ok) {
+            const errMsg = data.error || 'Nu am putut trimite raportarea.';
+            showToast(errMsg);
+            return { ok: false, error: errMsg };
+          }
+          const okMsg =
+            data.message ||
+            'Raportarea a fost înregistrată. Îți mulțumim că menții Zoona în siguranță!';
+          showToast(okMsg);
+          return { ok: true, message: okMsg };
+        } catch {
+          const errMsg = 'Eroare de rețea la trimiterea raportării.';
+          showToast(errMsg);
+          return { ok: false, error: errMsg };
+        }
+      }
+
+      const demoMsg =
+        'Raportarea a fost înregistrată. Îți mulțumim că menții Zoona în siguranță!';
+      showToast(demoMsg);
+      return { ok: true, message: demoMsg };
+    },
+    [currentUser, showToast]
   );
 
   const revealConversationProfile = useCallback(
@@ -1475,6 +1941,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         requestGpsLocation,
         theme,
         toggleTheme,
+        largeText,
+        toggleLargeText,
         currentUser,
         loginDemo,
         loginWithGoogle,
@@ -1482,6 +1950,10 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         loginWithEmail,
         registerWithEmail,
         sendPasswordReset,
+        sendVerificationEmail,
+        refreshEmailVerificationStatus,
+        changePassword,
+        deleteAccount,
         logout,
         authModalOpen,
         openAuthModal,
@@ -1518,6 +1990,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         markNotificationsRead,
         sendMessage,
         sendReplyInConversation,
+        blockChatUser,
+        reportChatUser,
         revealConversationProfile,
         addReport,
         toastMessage,

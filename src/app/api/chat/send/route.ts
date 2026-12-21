@@ -1,0 +1,471 @@
+import { randomBytes } from 'crypto';
+import { NextResponse } from 'next/server';
+import {
+  ANTI_SPAM_LIMITS,
+  analyzeChatMessage,
+  computeCopyPasteHash,
+} from '@/lib/anti-spam';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { notifyUser } from '@/lib/notifications';
+import type { Conversation, Listing, Message, SpamIncident, UserProfile } from '@/lib/types';
+
+interface ChatHashEntry {
+  hash: string;
+  recipientId: string;
+  ts: number;
+}
+
+interface ChatActivityDoc {
+  messageTimestamps?: number[];
+  newConversationTimestamps?: number[];
+  recentHashes?: ChatHashEntry[];
+  updatedAt?: string;
+}
+
+function isUserEmailVerified(
+  decoded: { email_verified?: boolean; firebase?: { sign_in_provider?: string } },
+  userRecord: { emailVerified?: boolean; providerData?: { providerId: string }[] },
+  profile: UserProfile | null
+): boolean {
+  const provider =
+    decoded.firebase?.sign_in_provider || userRecord.providerData?.[0]?.providerId || '';
+  if (
+    provider === 'google.com' ||
+    provider === 'facebook.com' ||
+    profile?.auth_provider === 'google' ||
+    profile?.auth_provider === 'facebook'
+  ) {
+    return true;
+  }
+  return Boolean(decoded.email_verified || userRecord.emailVerified || profile?.email_verified);
+}
+
+export async function POST(req: Request) {
+  const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!idToken) {
+    return NextResponse.json({ error: 'Autentificare necesară.' }, { status: 401 });
+  }
+
+  const adminAuth = getAdminAuth();
+  const adminDb = getAdminDb();
+  if (!adminAuth || !adminDb) {
+    return NextResponse.json({ error: 'Firebase Admin indisponibil.' }, { status: 500 });
+  }
+
+  let uid: string;
+  let decodedToken: Awaited<ReturnType<typeof adminAuth.verifyIdToken>>;
+  try {
+    decodedToken = await adminAuth.verifyIdToken(idToken);
+    uid = decodedToken.uid;
+  } catch {
+    return NextResponse.json({ error: 'Sesiune invalidă sau expirată.' }, { status: 401 });
+  }
+
+  let body: {
+    conversationId?: string;
+    listingId?: string;
+    sellerId?: string;
+    text?: string;
+  };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: 'Payload invalid.' }, { status: 400 });
+  }
+
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (!text) {
+    return NextResponse.json({ error: 'Mesajul nu poate fi gol.' }, { status: 400 });
+  }
+  if (text.length > 2000) {
+    return NextResponse.json(
+      { error: 'Mesajul poate avea maxim 2000 de caractere.' },
+      { status: 400 }
+    );
+  }
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  // 1. Load sender profile & Firebase Auth user
+  const senderRef = adminDb.collection('users').doc(uid);
+  const [senderSnap, senderAuth] = await Promise.all([
+    senderRef.get(),
+    adminAuth.getUser(uid).catch(() => null),
+  ]);
+  const senderProfile = senderSnap.exists ? (senderSnap.data() as UserProfile) : null;
+
+  if (senderProfile?.banned === true || senderProfile?.chatSuspended === true || senderAuth?.disabled) {
+    return NextResponse.json(
+      {
+        error: 'Contul tău are trimiterea de mesaje restricționată pentru verificări de securitate.',
+        code: 'chat_suspended',
+      },
+      { status: 403 }
+    );
+  }
+
+  // 2. Resolve conversation & recipient
+  const requestedConvId =
+    typeof body.conversationId === 'string' ? body.conversationId.trim() : '';
+  let existingConv: Conversation | null = null;
+  let targetListing: Listing | null = null;
+  let isNewConversation = false;
+
+  if (requestedConvId) {
+    const convSnap = await adminDb.collection('conversations').doc(requestedConvId).get();
+    if (!convSnap.exists) {
+      return NextResponse.json({ error: 'Conversația nu a fost găsită.' }, { status: 404 });
+    }
+    existingConv = convSnap.data() as Conversation;
+    if (existingConv.buyer_id !== uid && existingConv.seller_id !== uid) {
+      return NextResponse.json({ error: 'Nu ai acces la această conversație.' }, { status: 403 });
+    }
+  } else {
+    const listingId = typeof body.listingId === 'string' ? body.listingId.trim() : '';
+    if (!listingId) {
+      return NextResponse.json({ error: 'Anunțul este obligatoriu pentru inițierea conversației.' }, { status: 400 });
+    }
+
+    const listingSnap = await adminDb.collection('listings').doc(listingId).get();
+    if (!listingSnap.exists) {
+      return NextResponse.json({ error: 'Anunțul nu a fost găsit.' }, { status: 404 });
+    }
+    targetListing = listingSnap.data() as Listing;
+    const requestedOtherId =
+      typeof body.sellerId === 'string' ? body.sellerId.trim() : '';
+    const isOwnerMessagingApplicant =
+      targetListing.user_id === uid && Boolean(requestedOtherId) && requestedOtherId !== uid;
+    const buyerIdToQuery = isOwnerMessagingApplicant ? requestedOtherId : uid;
+    const sellerIdToUse = isOwnerMessagingApplicant ? uid : targetListing.user_id || requestedOtherId;
+
+    if (!sellerIdToUse || (!isOwnerMessagingApplicant && sellerIdToUse === uid)) {
+      return NextResponse.json(
+        { error: 'Nu îți poți trimite mesaje singur.' },
+        { status: 400 }
+      );
+    }
+
+    // Check if conversation already exists between this buyer/applicant and listing
+    const existingSnap = await adminDb
+      .collection('conversations')
+      .where('listing_id', '==', listingId)
+      .where('buyer_id', '==', buyerIdToQuery)
+      .limit(1)
+      .get();
+
+    if (!existingSnap.empty) {
+      existingConv = existingSnap.docs[0].data() as Conversation;
+    } else {
+      isNewConversation = true;
+    }
+  }
+
+  // 3. Require verified email to initiate new conversations
+  const emailVerified = isUserEmailVerified(
+    decodedToken,
+    senderAuth || {},
+    senderProfile
+  );
+  if (isNewConversation && !emailVerified) {
+    return NextResponse.json(
+      {
+        error:
+          'Pentru siguranța comunității, trebuie să îți confirmi adresa de email înainte de a iniția conversații noi. Poți retrimite emailul de confirmare din Contul meu.',
+        code: 'email_unverified',
+      },
+      { status: 403 }
+    );
+  }
+
+  const requestedOtherId =
+    typeof body.sellerId === 'string' ? body.sellerId.trim() : '';
+  const isOwnerInitiating =
+    Boolean(targetListing) &&
+    targetListing!.user_id === uid &&
+    Boolean(requestedOtherId) &&
+    requestedOtherId !== uid;
+
+  const recipientId = existingConv
+    ? existingConv.seller_id === uid
+      ? existingConv.buyer_id
+      : existingConv.seller_id
+    : isOwnerInitiating
+    ? requestedOtherId
+    : targetListing!.user_id;
+
+  const listingIdForLog = existingConv?.listing_id || targetListing?.id || null;
+
+  // 4. Check recipient / sender block list
+  const recipientSnap = await adminDb.collection('users').doc(recipientId).get();
+  const recipientProfile = recipientSnap.exists ? (recipientSnap.data() as UserProfile) : null;
+
+  if (Array.isArray(recipientProfile?.blockedUsers) && recipientProfile.blockedUsers.includes(uid)) {
+    return NextResponse.json(
+      {
+        error: 'Nu poți trimite mesaje acestui utilizator.',
+        code: 'blocked_by_recipient',
+      },
+      { status: 403 }
+    );
+  }
+
+  if (Array.isArray(senderProfile?.blockedUsers) && senderProfile.blockedUsers.includes(recipientId)) {
+    return NextResponse.json(
+      {
+        error: 'Ai blocat acest utilizator. Deblochează-l din meniul conversației pentru a trimite mesaje.',
+        code: 'blocked_by_sender',
+      },
+      { status: 403 }
+    );
+  }
+
+  // 5. Deterministic Anti-Scam / Phishing Analysis
+  const analysis = analyzeChatMessage(text);
+  if (analysis.blocked) {
+    const incidentId = `inc-${nowMs}-${randomBytes(4).toString('hex')}`;
+    const incident: SpamIncident = {
+      id: incidentId,
+      userId: uid,
+      userName: senderProfile?.name || senderAuth?.displayName || 'Utilizator Zoona',
+      userEmail: senderProfile?.email || senderAuth?.email || '',
+      reason: analysis.reason || 'Link sau formulare suspectă blocată',
+      reasonCode: analysis.reasonCode || 'phishing_link',
+      messageSnippet: text.slice(0, 260),
+      listingId: listingIdForLog,
+      conversationId: existingConv?.id || null,
+      status: 'open',
+      createdAt: nowIso,
+    };
+
+    const nextStrikes = (senderProfile?.spamStrikes || 0) + 1;
+    const shouldSuspend = nextStrikes >= ANTI_SPAM_LIMITS.SPAM_STRIKES_SUSPEND_THRESHOLD;
+
+    await Promise.all([
+      adminDb.collection('spamIncidents').doc(incidentId).set(incident),
+      senderRef.set(
+        {
+          spamStrikes: nextStrikes,
+          ...(shouldSuspend
+            ? {
+                chatSuspended: true,
+                suspendedReason: `Auto-suspendat: ${nextStrikes} tentative de phishing / linkuri blocate`,
+                suspendedAt: nowIso,
+              }
+            : {}),
+        },
+        { merge: true }
+      ),
+    ]);
+
+    return NextResponse.json(
+      {
+        error: shouldSuspend
+          ? 'Mesajul a fost blocat și contul tău a fost restricționat automat pentru verificări de securitate (tentative repetate de phishing/linkuri interzise).'
+          : 'Mesajul nu a fost trimis: Zoona nu permite linkuri scurtate, linkuri false de curierat/plată sau solicitări ale datelor cardului.',
+        code: shouldSuspend ? 'chat_suspended' : 'spam_blocked',
+        suspended: shouldSuspend,
+      },
+      { status: 403 }
+    );
+  }
+
+  // 6. Rate-limiting anti-bot & Copy-Paste bot detection (rolling 60 min window)
+  const activityRef = adminDb.collection('chatActivity').doc(uid);
+  const activitySnap = await activityRef.get();
+  const activityData = activitySnap.exists ? (activitySnap.data() as ChatActivityDoc) : {};
+
+  const windowCutoff = nowMs - ANTI_SPAM_LIMITS.RATE_WINDOW_MS;
+  const recentMsgTs = (activityData.messageTimestamps || []).filter((ts) => ts >= windowCutoff);
+  const recentNewConvTs = (activityData.newConversationTimestamps || []).filter(
+    (ts) => ts >= windowCutoff
+  );
+  const recentHashes = (activityData.recentHashes || []).filter((h) => h.ts >= windowCutoff);
+
+  const accountCreatedStr =
+    senderProfile?.created_at || senderAuth?.metadata?.creationTime || nowIso;
+  const accountAgeMs = Math.max(0, nowMs - new Date(accountCreatedStr).getTime());
+  const isNewAccount = accountAgeMs < ANTI_SPAM_LIMITS.NEW_ACCOUNT_AGE_MS;
+
+  const maxConvsPerHour = isNewAccount
+    ? ANTI_SPAM_LIMITS.NEW_ACCOUNT_MAX_CONVS_PER_HOUR
+    : ANTI_SPAM_LIMITS.OLD_ACCOUNT_MAX_CONVS_PER_HOUR;
+
+  if (isNewConversation && recentNewConvTs.length >= maxConvsPerHour) {
+    return NextResponse.json(
+      {
+        error: `Ai atins limita de ${maxConvsPerHour} conversații noi pe oră. Încearcă din nou puțin mai târziu.`,
+        code: 'rate_limit_conversations',
+      },
+      { status: 429 }
+    );
+  }
+
+  if (isNewAccount && recentMsgTs.length >= ANTI_SPAM_LIMITS.NEW_ACCOUNT_MAX_MSGS_PER_HOUR) {
+    return NextResponse.json(
+      {
+        error: `Conturile noi pot trimite maxim ${ANTI_SPAM_LIMITS.NEW_ACCOUNT_MAX_MSGS_PER_HOUR} mesaje pe oră. Încearcă din nou peste câteva minute.`,
+        code: 'rate_limit_messages',
+      },
+      { status: 429 }
+    );
+  }
+
+  const copyHash = computeCopyPasteHash(text);
+  if (copyHash) {
+    const distinctRecipients = new Set<string>(
+      recentHashes.filter((h) => h.hash === copyHash).map((h) => h.recipientId)
+    );
+    distinctRecipients.add(recipientId);
+
+    if (distinctRecipients.size >= ANTI_SPAM_LIMITS.COPY_PASTE_DISTINCT_SELLERS_THRESHOLD) {
+      const incidentId = `inc-${nowMs}-${randomBytes(4).toString('hex')}`;
+      const incident: SpamIncident = {
+        id: incidentId,
+        userId: uid,
+        userName: senderProfile?.name || senderAuth?.displayName || 'Utilizator Zoona',
+        userEmail: senderProfile?.email || senderAuth?.email || '',
+        reason: 'copy_paste_bot',
+        reasonCode: 'copy_paste_bot',
+        messageSnippet: text.slice(0, 260),
+        listingId: listingIdForLog,
+        conversationId: existingConv?.id || null,
+        status: 'open',
+        createdAt: nowIso,
+      };
+
+      await Promise.all([
+        adminDb.collection('spamIncidents').doc(incidentId).set(incident),
+        senderRef.set(
+          {
+            chatSuspended: true,
+            suspendedReason: 'Auto-suspendat: bot copy-paste (același mesaj la ≥ 3 vânzători în 60 min)',
+            suspendedAt: nowIso,
+            spamStrikes: (senderProfile?.spamStrikes || 0) + 1,
+          },
+          { merge: true }
+        ),
+      ]);
+
+      return NextResponse.json(
+        {
+          error: 'Contul tău are trimiterea de mesaje restricționată pentru verificări de securitate.',
+          code: 'copy_paste_bot',
+          suspended: true,
+        },
+        { status: 403 }
+      );
+    }
+  }
+
+  // 7. Persist conversation & message (preserving hideSellerProfile reveal-on-seller-reply)
+  const convId = existingConv?.id || `conv-${nowMs}-${randomBytes(3).toString('hex')}`;
+  const msgId = `msg-${nowMs}-${randomBytes(3).toString('hex')}`;
+  const newMsg: Message = {
+    id: msgId,
+    conversation_id: convId,
+    sender_id: uid,
+    text,
+    created_at: nowIso,
+    read: true,
+    ...(analysis.safetyWarning ? { safetyWarning: true } : {}),
+  };
+
+  let savedConv: Conversation;
+  let systemMsg: Message | null = null;
+  const convRef = adminDb.collection('conversations').doc(convId);
+
+  if (isNewConversation) {
+    savedConv = {
+      id: convId,
+      listing_id: targetListing!.id,
+      buyer_id: isOwnerInitiating ? recipientId : uid,
+      seller_id: isOwnerInitiating ? uid : recipientId,
+      sellerProfileRevealed: isOwnerInitiating
+        ? true
+        : targetListing?.hideSellerProfile
+        ? false
+        : true,
+      last_message_at: nowIso,
+      unread_count: 1,
+    };
+    await convRef.set(savedConv);
+    await convRef.collection('messages').doc(msgId).set(newMsg);
+  } else {
+    const shouldReveal =
+      existingConv!.seller_id === uid && existingConv!.sellerProfileRevealed === false;
+
+    savedConv = {
+      ...existingConv!,
+      last_message_at: nowIso,
+      unread_count: 0,
+      ...(shouldReveal ? { sellerProfileRevealed: true } : {}),
+    };
+
+    await convRef.collection('messages').doc(msgId).set(newMsg);
+    await convRef.update({
+      last_message_at: nowIso,
+      unread_count: 0,
+      ...(shouldReveal ? { sellerProfileRevealed: true } : {}),
+    });
+
+    if (shouldReveal) {
+      const sysIso = new Date(nowMs + 1).toISOString();
+      systemMsg = {
+        id: `msg-sys-${nowMs + 1}`,
+        conversation_id: convId,
+        sender_id: 'system',
+        text: 'Profilul vânzătorului este acum vizibil în această conversație.',
+        created_at: sysIso,
+        read: true,
+      };
+      await convRef.collection('messages').doc(systemMsg.id).set(systemMsg);
+      await convRef.update({ last_message_at: sysIso });
+      savedConv.last_message_at = sysIso;
+    }
+  }
+
+  // 8. Update chatActivity rolling counters
+  const updatedHashes = copyHash
+    ? [...recentHashes, { hash: copyHash, recipientId, ts: nowMs }].slice(-120)
+    : recentHashes;
+
+  await activityRef
+    .set({
+      messageTimestamps: [...recentMsgTs, nowMs].slice(-200),
+      newConversationTimestamps: isNewConversation
+        ? [...recentNewConvTs, nowMs].slice(-100)
+        : recentNewConvTs,
+      recentHashes: updatedHashes,
+      updatedAt: nowIso,
+    })
+    .catch(() => {});
+
+  // 9. Trigger Push + Email notification to recipient (non-blocking)
+  if (recipientId && recipientId !== uid) {
+    const senderDisplay =
+      savedConv.seller_id === uid && savedConv.sellerProfileRevealed === false
+        ? 'Vânzător privat'
+        : senderProfile?.name || senderAuth?.displayName || 'Un utilizator Zoona';
+
+    void notifyUser(recipientId, {
+      category: 'chat',
+      title: `Mesaj nou de la ${senderDisplay}`,
+      body: text.slice(0, 120),
+      url: `/mesaje?c=${encodeURIComponent(convId)}`,
+      tag: `chat-${convId}`,
+      conversationId: convId,
+      emailSubject: `Mesaj nou pe Zoona de la ${senderDisplay}`,
+      ctaLabel: 'Răspunde în chat',
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    conversation: savedConv,
+    message: newMsg,
+    systemMessage: systemMsg,
+    safetyWarning: analysis.safetyWarning,
+  });
+}

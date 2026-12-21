@@ -10,6 +10,8 @@ import {
   MapPin,
   Moon,
   Sun,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   findCityByNameOrSlug,
@@ -30,6 +32,8 @@ export function Header() {
     requestGpsLocation,
     theme,
     toggleTheme,
+    largeText,
+    toggleLargeText,
     notifications,
     markNotificationsRead,
     currentUser,
@@ -65,7 +69,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         {/* Left: Logo */}
-        <div className="flex min-w-0 items-center">
+        <div className="flex shrink-0 items-center">
           <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
             <Image
               src="/logo/zoona-logo-horizontal.png"
@@ -86,10 +90,10 @@ export function Header() {
           </Link>
         </div>
 
-        {/* Right: City selector, Currency, Theme, Desktop Nav & CTA */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Right: City selector, Currency, Zoom, Theme, Notifications */}
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
           {/* City Selector (right, next to lei/€) */}
-          <div className="relative">
+          <div className="relative min-w-0">
             <button
               type="button"
               id="header-city-selector"
@@ -100,10 +104,10 @@ export function Header() {
                 }
                 setCityOpen((v) => !v);
               }}
-              className="flex h-8 max-w-[130px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
+              className="flex h-8 w-full min-w-0 max-w-[116px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-              <span className="truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
+              <span className="min-w-0 truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
             </button>
 
@@ -219,15 +223,32 @@ export function Header() {
             id="header-currency-toggle"
             onClick={() => setCurrency(currency === 'RON' ? 'EUR' : 'RON')}
             title="Schimbă moneda afișată"
-            className="flex h-8 items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
+            className="flex h-8 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] sm:px-2.5"
           >
             <span className={currency === 'RON' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
               lei
             </span>
-            <span className="mx-1 text-[var(--text-subtle)]">/</span>
+            <span className="mx-0.5 text-[var(--text-subtle)] sm:mx-1">/</span>
             <span className={currency === 'EUR' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
               €
             </span>
+          </button>
+
+          {/* Accessible Zoom / Large Text Toggle */}
+          <button
+            type="button"
+            id="header-zoom-toggle"
+            onClick={toggleLargeText}
+            aria-label={largeText ? 'Revino la dimensiunea normală a textului' : 'Mărește textul și elementele site-ului'}
+            aria-pressed={largeText}
+            title={largeText ? 'Dimensiune normală' : 'Mărește textul (mod ușor de citit)'}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
+              largeText
+                ? 'bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]/40'
+                : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            {largeText ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
           </button>
 
           {/* Optional Dark Mode Toggle */}
@@ -236,7 +257,7 @@ export function Header() {
             id="header-theme-toggle"
             onClick={toggleTheme}
             aria-label="Comută modul luminos / întunecat"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>

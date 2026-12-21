@@ -188,7 +188,38 @@ export async function unsubscribeCurrentDeviceFromPush(): Promise<void> {
   }
 }
 
+export function applyIosHandoffToUrlAndManifest(handoffToken: string): void {
+  if (!handoffToken) return;
+
+  if (typeof document !== 'undefined') {
+    let link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'manifest';
+      document.head.appendChild(link);
+    }
+    link.href = `/api/pwa-manifest?handoff=${encodeURIComponent(handoffToken)}`;
+  }
+
+  // iOS Safari salvează URL-ul curent din bara de adrese la „Add to Home Screen”
+  // și ignoră modificările dinamice ale manifest.start_url.
+  if (typeof window !== 'undefined') {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('pwa_handoff') !== handoffToken) {
+        url.searchParams.set('pwa_handoff', handoffToken);
+        const urlWithHandoff = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState({}, '', urlWithHandoff);
+      }
+    } catch {
+      // Ignore URL / history errors
+    }
+  }
+}
+
 export async function prepareIosPwaHandoff(): Promise<string | null> {
+  if (detectDevicePlatform().isStandalone) return null;
+
   const token = await auth?.currentUser?.getIdToken().catch(() => null);
   if (!token) return null;
 
@@ -201,15 +232,7 @@ export async function prepareIosPwaHandoff(): Promise<string | null> {
     const data = (await res.json()) as { token?: string };
     if (!data.token) return null;
 
-    if (typeof document !== 'undefined') {
-      let link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'manifest';
-        document.head.appendChild(link);
-      }
-      link.href = `/api/pwa-manifest?handoff=${encodeURIComponent(data.token)}`;
-    }
+    applyIosHandoffToUrlAndManifest(data.token);
     return data.token;
   } catch {
     return null;

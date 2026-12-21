@@ -83,6 +83,11 @@ html {
   touch-action: manipulation;
 }
 
+/* Mod text mărit pentru lizibilitate (scalare curată pe rem, fără a strica fixed/sticky) */
+html[data-zoom="large"] {
+  font-size: 118.75%;
+}
+
 body {
   background-color: var(--bg);
   color: var(--text);

@@ -12,6 +12,9 @@ export async function GET(req: Request) {
       'Descoperă anunțuri locale aproape de tine pe Zoona.ro și publică 100% gratuit cu predare personală.',
     start_url: startUrl,
     scope: '/',
+    launch_handler: {
+      client_mode: ['navigate-existing', 'auto'],
+    },
     display: 'standalone',
     orientation: 'portrait-primary',
     background_color: '#FFFFFF',

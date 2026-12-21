@@ -1,9 +1,23 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { signInWithCustomToken } from 'firebase/auth';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { usePathname } from 'next/navigation';
+import { onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { detectDevicePlatform, type DevicePlatformInfo } from '@/lib/pwa-notifications-client';
+import {
+  applyIosHandoffToUrlAndManifest,
+  detectDevicePlatform,
+  prepareIosPwaHandoff,
+  type DevicePlatformInfo,
+} from '@/lib/pwa-notifications-client';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -21,23 +35,68 @@ interface PwaInstallContextValue {
   closeNotificationModal: () => void;
 }
 
+const SERVER_PLATFORM_SNAPSHOT: DevicePlatformInfo = {
+  isIos: false,
+  isIosSafari: false,
+  isAndroid: false,
+  isStandalone: false,
+  deviceLabel: 'Browser',
+};
+
+let cachedClientPlatform: DevicePlatformInfo | null = null;
+
+function getClientPlatformSnapshot(): DevicePlatformInfo {
+  const next = detectDevicePlatform();
+  if (
+    cachedClientPlatform &&
+    cachedClientPlatform.isIos === next.isIos &&
+    cachedClientPlatform.isIosSafari === next.isIosSafari &&
+    cachedClientPlatform.isAndroid === next.isAndroid &&
+    cachedClientPlatform.isStandalone === next.isStandalone &&
+    cachedClientPlatform.deviceLabel === next.deviceLabel
+  ) {
+    return cachedClientPlatform;
+  }
+  cachedClientPlatform = next;
+  return next;
+}
+
+function getServerPlatformSnapshot(): DevicePlatformInfo {
+  return SERVER_PLATFORM_SNAPSHOT;
+}
+
+function subscribePlatform(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const mq = window.matchMedia('(display-mode: standalone)');
+  const notify = () => {
+    cachedClientPlatform = null;
+    onStoreChange();
+  };
+  window.addEventListener('appinstalled', notify);
+  mq.addEventListener?.('change', notify);
+  return () => {
+    window.removeEventListener('appinstalled', notify);
+    mq.removeEventListener?.('change', notify);
+  };
+}
+
 const PwaInstallContext = createContext<PwaInstallContextValue | null>(null);
 
 export function PwaInstallProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [platform, setPlatform] = useState<DevicePlatformInfo>(() => ({
-    isIos: false,
-    isIosSafari: false,
-    isAndroid: false,
-    isStandalone: false,
-    deviceLabel: 'Browser',
-  }));
+  const platform = useSyncExternalStore(
+    subscribePlatform,
+    getClientPlatformSnapshot,
+    getServerPlatformSnapshot
+  );
   const [openedFromIosHandoff, setOpenedFromIosHandoff] = useState(false);
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
 
-  useEffect(() => {
-    setPlatform(detectDevicePlatform());
+  const handoffPreparedForUidRef = useRef<string | null>(null);
+  const activeHandoffTokenRef = useRef<string | null>(null);
 
+  useEffect(() => {
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
@@ -45,38 +104,42 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
 
     const onAppInstalled = () => {
       setDeferredPrompt(null);
-      setPlatform(detectDevicePlatform());
     };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onAppInstalled);
 
     // iOS PWA automatic session handoff (?pwa_handoff=<token>)
-    const params = new URLSearchParams(window.location.search);
-    const handoffToken = params.get('pwa_handoff');
-    if (handoffToken) {
-      params.delete('pwa_handoff');
-      const cleanUrl = `${window.location.pathname}${
-        params.toString() ? `?${params.toString()}` : ''
-      }${window.location.hash}`;
-      window.history.replaceState({}, '', cleanUrl);
+    // Consumăm token-ul DOAR când aplicația rulează în modul standalone (PWA instalat),
+    // niciodată în tab-ul Safari normal (altfel s-ar consuma înainte de „Add to Home Screen”).
+    const detectedPlatform = detectDevicePlatform();
+    if (detectedPlatform.isStandalone) {
+      const params = new URLSearchParams(window.location.search);
+      const handoffToken = params.get('pwa_handoff');
+      if (handoffToken) {
+        params.delete('pwa_handoff');
+        const cleanUrl = `${window.location.pathname}${
+          params.toString() ? `?${params.toString()}` : ''
+        }${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
 
-      fetch('/api/auth/pwa-exchange', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: handoffToken }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then(async (data: { customToken?: string } | null) => {
-          if (data?.customToken && auth) {
-            await signInWithCustomToken(auth, data.customToken);
-            setOpenedFromIosHandoff(true);
-            setNotificationModalOpen(true);
-          }
+        fetch('/api/auth/pwa-exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: handoffToken }),
         })
-        .catch(() => {
-          // If expired or already used, existing IndexedDB session remains active silently
-        });
+          .then((r) => (r.ok ? r.json() : null))
+          .then(async (data: { customToken?: string } | null) => {
+            if (data?.customToken && auth) {
+              await signInWithCustomToken(auth, data.customToken);
+              setOpenedFromIosHandoff(true);
+              setNotificationModalOpen(true);
+            }
+          })
+          .catch(() => {
+            // If expired or already used, existing IndexedDB session remains active silently
+          });
+      }
     }
 
     return () => {
@@ -85,13 +148,57 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     };
   }, []);
 
+  // Pregătește automat token-ul de handoff o singură dată pentru utilizatorii autentificați
+  // pe iOS în afara modului standalone (ca să meargă și direct din Share → Add to Home Screen).
+  useEffect(() => {
+    if (!auth || !platform.isIos || platform.isStandalone) return;
+
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (!fbUser) {
+        handoffPreparedForUidRef.current = null;
+        activeHandoffTokenRef.current = null;
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          if (params.has('pwa_handoff')) {
+            params.delete('pwa_handoff');
+            const cleanUrl = `${window.location.pathname}${
+              params.toString() ? `?${params.toString()}` : ''
+            }${window.location.hash}`;
+            window.history.replaceState({}, '', cleanUrl);
+          }
+        }
+        return;
+      }
+
+      if (handoffPreparedForUidRef.current === fbUser.uid) return;
+      handoffPreparedForUidRef.current = fbUser.uid;
+
+      void prepareIosPwaHandoff().then((token) => {
+        if (token) {
+          activeHandoffTokenRef.current = token;
+        } else {
+          handoffPreparedForUidRef.current = null;
+        }
+      });
+    });
+
+    return () => unsubscribe();
+  }, [platform.isIos, platform.isStandalone]);
+
+  // Păstrează token-ul deja generat în bara de adrese la navigarea client-side pe iOS Safari
+  // fără a regenera un nou token pe server.
+  useEffect(() => {
+    if (!platform.isIos || platform.isStandalone) return;
+    if (!activeHandoffTokenRef.current) return;
+    applyIosHandoffToUrlAndManifest(activeHandoffTokenRef.current);
+  }, [pathname, platform.isIos, platform.isStandalone]);
+
   const promptNativeInstall = useCallback(async (): Promise<boolean> => {
     if (!deferredPrompt) return false;
     try {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       setDeferredPrompt(null);
-      setPlatform(detectDevicePlatform());
       return choice.outcome === 'accepted';
     } catch {
       return false;

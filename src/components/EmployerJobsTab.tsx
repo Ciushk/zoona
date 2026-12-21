@@ -219,14 +219,15 @@ export function EmployerJobsTab() {
     }
   };
 
-  const handleStartChat = (app: JobApplication) => {
-    const convId = sendMessage(
+  const handleStartChat = async (app: JobApplication) => {
+    const res = await sendMessage(
       app.jobId,
       app.applicantId,
       `Bună ${app.applicantSnapshot.fullName.split(' ')[0] || ''}! Îți mulțumim pentru aplicarea la „${app.jobTitle}”.`
     );
+    if (!res.ok) return;
     setSelectedApp(null);
-    router.push(convId ? `/mesaje?c=${encodeURIComponent(convId)}` : '/mesaje');
+    router.push(res.conversationId ? `/mesaje?c=${encodeURIComponent(res.conversationId)}` : '/mesaje');
   };
 
   if (!currentUser || currentUser.accountType !== 'business') {
