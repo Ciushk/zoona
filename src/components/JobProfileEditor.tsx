@@ -1013,15 +1013,15 @@ export function JobProfileEditor({
       )}
 
       {/* Action bar */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4">
         <button
           type="submit"
           id="cv-save-profile-btn"
           disabled={saving}
-          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60 sm:flex-none"
+          className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--primary)] px-3 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60 sm:px-5 sm:text-sm"
         >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          <span>{saving ? 'Se salvează...' : 'Salvează profilul de job'}</span>
+          {saving ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Save className="h-4 w-4 shrink-0" />}
+          <span>{saving ? 'Se salvează...' : 'Salvează'}</span>
         </button>
 
         <button
@@ -1029,12 +1029,12 @@ export function JobProfileEditor({
           id="cv-export-pdf-btn"
           disabled={exporting}
           onClick={() => void handleExportPdf()}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 text-xs font-bold text-[var(--text)] hover:border-[var(--primary)] disabled:opacity-60"
+          className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-bold text-[var(--text)] hover:border-[var(--primary)] disabled:opacity-60 sm:px-4"
         >
           {exporting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
           ) : (
-            <Download className="h-4 w-4 text-[var(--primary)]" />
+            <Download className="h-4 w-4 shrink-0 text-[var(--primary)]" />
           )}
           <span>Descarcă CV PDF</span>
         </button>
@@ -1042,9 +1042,9 @@ export function JobProfileEditor({
         <button
           type="button"
           onClick={() => setConfirmDeleteOpen(true)}
-          className="ml-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-3.5 text-xs font-bold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+          className="col-span-2 inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-200 px-3.5 text-xs font-bold text-[var(--danger)] hover:bg-[var(--danger-bg)] sm:col-span-1 sm:ml-auto"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-4 w-4 shrink-0" />
           <span>Șterge CV-ul</span>
         </button>
       </div>

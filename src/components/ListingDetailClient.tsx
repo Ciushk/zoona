@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -82,6 +82,8 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const listing = getListingById(listingId);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didSwipeRef = useRef(false);
   const [phoneRevealed, setPhoneRevealed] = useState(false);
   const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
   const [revealedWhatsapp, setRevealedWhatsapp] = useState<string | null>(null);
@@ -141,6 +143,22 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
       )
       .slice(0, 4);
   }, [listings, listing]);
+
+  useEffect(() => {
+    if (!fullscreen || !listing) return;
+    const imgCount = listing.images.length > 0 ? listing.images.length : 1;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFullscreen(false);
+      } else if (e.key === 'ArrowRight' && imgCount > 1) {
+        setActiveImageIdx((i) => (i + 1) % imgCount);
+      } else if (e.key === 'ArrowLeft' && imgCount > 1) {
+        setActiveImageIdx((i) => (i - 1 + imgCount) % imgCount);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullscreen, listing]);
 
   if (!listing) {
     return (
@@ -479,12 +497,47 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
         {/* Left column: Gallery + Main info + Specs + Handover & Safety + Map */}
         <div className="space-y-5">
           {/* Gallery */}
-          <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2.5 sm:p-3">
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
+          <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-1.5 sm:p-3">
+            <div
+              className="relative h-[340px] w-full touch-pan-y overflow-hidden rounded-2xl bg-[var(--surface-muted)] select-none sm:h-[440px] lg:h-[500px]"
+              onTouchStart={(e) => {
+                didSwipeRef.current = false;
+                if (images.length <= 1 || e.touches.length !== 1) return;
+                touchStartRef.current = {
+                  x: e.touches[0].clientX,
+                  y: e.touches[0].clientY,
+                };
+              }}
+              onTouchEnd={(e) => {
+                if (images.length <= 1 || !touchStartRef.current || e.changedTouches.length === 0) {
+                  touchStartRef.current = null;
+                  return;
+                }
+                const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+                const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+                touchStartRef.current = null;
+                if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+                  didSwipeRef.current = true;
+                  if (dx < 0) {
+                    setActiveImageIdx((i) => (i + 1) % images.length);
+                  } else {
+                    setActiveImageIdx((i) => (i - 1 + images.length) % images.length);
+                  }
+                }
+              }}
+            >
               <img
                 src={currentImg.url}
                 alt={currentImg.alt || listing.title}
-                className="h-full w-full object-cover"
+                draggable={false}
+                onClick={() => {
+                  if (didSwipeRef.current) {
+                    didSwipeRef.current = false;
+                    return;
+                  }
+                  setFullscreen(true);
+                }}
+                className="h-full w-full cursor-zoom-in object-cover"
               />
               {promoted && (
                 <span className="absolute left-3 top-3 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white shadow">
@@ -495,7 +548,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 type="button"
                 onClick={() => setFullscreen(true)}
                 aria-label="Deschide galeria pe tot ecranul"
-                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/75"
+                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/60 text-white shadow-md backdrop-blur-sm transition hover:bg-black/80"
               >
                 <Maximize2 className="h-4 w-4" />
               </button>
@@ -506,19 +559,19 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                     type="button"
                     onClick={() => setActiveImageIdx((i) => (i - 1 + images.length) % images.length)}
                     aria-label="Imaginea anterioară"
-                    className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[var(--text)] shadow transition hover:bg-white"
+                    className="absolute left-2.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
                   >
-                    <ChevronLeft className="h-5 w-5" />
+                    <ChevronLeft className="h-5 w-5 stroke-[2.5]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveImageIdx((i) => (i + 1) % images.length)}
                     aria-label="Imaginea următoare"
-                    className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[var(--text)] shadow transition hover:bg-white"
+                    className="absolute right-2.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
                   >
-                    <ChevronRight className="h-5 w-5" />
+                    <ChevronRight className="h-5 w-5 stroke-[2.5]" />
                   </button>
-                  <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-semibold text-white">
+                  <span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
                     {activeImageIdx + 1} / {images.length}
                   </span>
                 </>
@@ -747,10 +800,10 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 {listing.city}, {listing.county}
               </span>
             </div>
-            <div className="h-56 w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
+            <div className="relative h-56 w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
               <iframe
                 title={`Hartă aproximativă pentru ${listing.city}`}
-                className="h-full w-full border-0"
+                className="-mt-2 h-[calc(100%+58px)] w-full border-0"
                 loading="lazy"
                 src={`https://www.openstreetmap.org/export/embed.html?bbox=${listing.lng - 0.06}%2C${listing.lat - 0.04}%2C${listing.lng + 0.06}%2C${listing.lat + 0.04}&layer=mapnik&marker=${listing.lat}%2C${listing.lng}`}
               />
@@ -1138,19 +1191,108 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
       {/* Fullscreen Lightbox */}
       {fullscreen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4">
-          <button
-            type="button"
-            onClick={() => setFullscreen(false)}
-            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/95 select-none">
+          {/* Top bar */}
+          <div className="flex shrink-0 items-center justify-between px-4 py-3">
+            {images.length > 1 ? (
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
+                {activeImageIdx + 1} / {images.length}
+              </span>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() => setFullscreen(false)}
+              aria-label="Închide galeria"
+              className="rounded-full border border-white/25 bg-black/60 p-2 text-white transition hover:bg-black/80"
+            >
+              <X className="h-6 w-6" />
+            </button>
+          </div>
+
+          {/* Main swipable stage */}
+          <div
+            className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-3 py-1"
+            onTouchStart={(e) => {
+              if (images.length <= 1 || e.touches.length !== 1) return;
+              touchStartRef.current = {
+                x: e.touches[0].clientX,
+                y: e.touches[0].clientY,
+              };
+            }}
+            onTouchEnd={(e) => {
+              if (images.length <= 1 || !touchStartRef.current || e.changedTouches.length === 0) {
+                touchStartRef.current = null;
+                return;
+              }
+              const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+              const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+              touchStartRef.current = null;
+              if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+                if (dx < 0) {
+                  setActiveImageIdx((i) => (i + 1) % images.length);
+                } else {
+                  setActiveImageIdx((i) => (i - 1 + images.length) % images.length);
+                }
+              }
+            }}
           >
-            <X className="h-6 w-6" />
-          </button>
-          <img
-            src={currentImg.url}
-            alt={listing.title}
-            className="max-h-[88vh] max-w-full rounded-xl object-contain"
-          />
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveImageIdx((i) => (i - 1 + images.length) % images.length)}
+                  aria-label="Imaginea anterioară"
+                  className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
+                >
+                  <ChevronLeft className="h-6 w-6 stroke-[2.5]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveImageIdx((i) => (i + 1) % images.length)}
+                  aria-label="Imaginea următoare"
+                  className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
+                >
+                  <ChevronRight className="h-6 w-6 stroke-[2.5]" />
+                </button>
+              </>
+            )}
+            <img
+              src={currentImg.url}
+              alt={currentImg.alt || listing.title}
+              draggable={false}
+              className="max-h-full max-w-full rounded-xl object-contain"
+            />
+          </div>
+
+          {/* Bottom thumbnails strip */}
+          {images.length > 1 && (
+            <div className="shrink-0 border-t border-white/10 bg-black/70 px-3 py-3">
+              <div className="no-scrollbar mx-auto flex max-w-3xl items-center justify-start gap-2 overflow-x-auto sm:justify-center">
+                {images.map((img, idx) => (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => setActiveImageIdx(idx)}
+                    aria-label={`Imaginea ${idx + 1}`}
+                    className={`h-14 w-18 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-16 sm:w-20 ${
+                      idx === activeImageIdx
+                        ? 'border-[var(--primary)] opacity-100 ring-2 ring-[var(--primary)]/50'
+                        : 'border-transparent opacity-55 hover:opacity-90'
+                    }`}
+                  >
+                    <img
+                      src={img.url}
+                      alt={img.alt || `${listing.title} — imagine ${idx + 1}`}
+                      draggable={false}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

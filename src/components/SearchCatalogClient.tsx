@@ -22,6 +22,7 @@ import {
 } from '@/lib/categories';
 import { formatPrice } from '@/lib/diacritics';
 import {
+  distanceKm,
   findCityByNameOrSlug,
   getCitiesByCounty,
   RADIUS_OPTIONS,
@@ -29,7 +30,7 @@ import {
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import { filterAndSortListings } from '@/lib/search';
-import type { ListingCondition, SearchFilters, SellerType, SortOption } from '@/lib/types';
+import type { Listing, ListingCondition, SearchFilters, SellerType, SortOption } from '@/lib/types';
 import {
   ADS_CONFIG,
   fetchActiveSponsoredAds,
@@ -46,6 +47,17 @@ interface SearchCatalogClientProps {
 }
 
 const PAGE_SIZE = 12;
+
+function shuffleWithSeed<T>(items: T[], seed: number): T[] {
+  const arr = [...items];
+  let s = (seed || 1) >>> 0;
+  for (let i = arr.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 const CONDITION_LABELS: Record<ListingCondition, string> = {
   nou: 'Nou',
@@ -331,25 +343,11 @@ export function SearchCatalogClient({
     dynamicRangeAttrs,
   ]);
 
+  const [fallbackSeed] = useState(() => Math.floor(Math.random() * 1000000) + 1);
   const result = useMemo(() => filterAndSortListings(listings, filters), [listings, filters]);
   const hasLocationFilter = Boolean((city && city !== 'Toată țara') || county);
-  const hasSpecificManualFilters = Boolean(
-    q.trim() ||
-      subcategorySlug ||
-      minPrice ||
-      maxPrice ||
-      includeFreeOrNegotiable ||
-      withPriceOnly ||
-      conditions.length > 0 ||
-      sellerType ||
-      productScope !== 'all' ||
-      shipsByCourier ||
-      withPhotosOnly ||
-      Object.keys(dynamicMultiAttrs).length > 0 ||
-      Object.keys(dynamicRangeAttrs).some(
-        (k) => dynamicRangeAttrs[k]?.min || dynamicRangeAttrs[k]?.max
-      )
-  );
+  const isJobsSearch = categorySlug === 'locuri-de-munca';
+
   const nationwideResult = useMemo(() => {
     if (!hasLocationFilter) return result;
     return filterAndSortListings(listings, {
@@ -359,13 +357,114 @@ export function SearchCatalogClient({
       radiusKm: -1,
     });
   }, [listings, filters, hasLocationFilter, result]);
-  const isNationwideFallback =
-    ready &&
-    hasLocationFilter &&
-    !hasSpecificManualFilters &&
-    result.total === 0 &&
-    nationwideResult.total > 0;
-  const displayResult = isNationwideFallback ? nationwideResult : result;
+
+  const fallbackState = useMemo(() => {
+    if (!ready || result.total > 0) {
+      return {
+        active: false as const,
+        mode: null as 'nearby' | 'nationwide' | null,
+        result,
+      };
+    }
+
+    // 1. Candidate pool: same filters nationwide -> same category nationwide -> all active listings nationwide
+    let pool = nationwideResult;
+    if (pool.total === 0 && categorySlug) {
+      pool = filterAndSortListings(listings, {
+        category: categorySlug,
+        currency,
+        sort: 'noi',
+      });
+    }
+    if (pool.total === 0) {
+      pool = filterAndSortListings(listings, {
+        currency,
+        sort: 'noi',
+      });
+    }
+    if (pool.total === 0) {
+      return {
+        active: false as const,
+        mode: null as 'nearby' | 'nationwide' | null,
+        result,
+      };
+    }
+
+    // 2. Reference point for gradual distance: selected city/county, or GPS/device city
+    const fallbackRefCityName =
+      city && city !== 'Toată țara'
+        ? city
+        : county
+        ? getCitiesByCounty(county)[0]?.name || gpsCity || selectedCity
+        : gpsCity || selectedCity;
+    const refCityObj = findCityByNameOrSlug(fallbackRefCityName);
+
+    const distances: Record<string, number> = {};
+    const withDist = pool.items.map((item) => {
+      const dist = refCityObj
+        ? distanceKm(refCityObj.lat, refCityObj.lng, item.lat, item.lng)
+        : 0;
+      distances[item.id] = dist;
+      return { item, dist };
+    });
+
+    // 3. Gradual distance bands: nearby cities first (<= 150 km), then rest of Romania
+    const band50: Listing[] = [];
+    const band100: Listing[] = [];
+    const band150: Listing[] = [];
+    const band300: Listing[] = [];
+    const bandFar: Listing[] = [];
+
+    for (const entry of withDist) {
+      if (entry.dist <= 50) band50.push(entry.item);
+      else if (entry.dist <= 100) band100.push(entry.item);
+      else if (entry.dist <= 150) band150.push(entry.item);
+      else if (entry.dist <= 300) band300.push(entry.item);
+      else bandFar.push(entry.item);
+    }
+
+    const nearbyItems = [
+      ...shuffleWithSeed(band50, fallbackSeed + 1),
+      ...shuffleWithSeed(band100, fallbackSeed + 2),
+      ...shuffleWithSeed(band150, fallbackSeed + 3),
+    ];
+
+    const farItems = [
+      ...shuffleWithSeed(band300, fallbackSeed + 4),
+      ...shuffleWithSeed(bandFar, fallbackSeed + 5),
+    ];
+
+    const hasNearby = refCityObj ? nearbyItems.length > 0 : false;
+    const orderedItems = hasNearby ? [...nearbyItems, ...farItems] : farItems.length > 0 ? farItems : shuffleWithSeed(pool.items, fallbackSeed);
+
+    return {
+      active: true as const,
+      mode: (hasNearby ? 'nearby' : 'nationwide') as 'nearby' | 'nationwide',
+      result: {
+        items: orderedItems,
+        total: orderedItems.length,
+        mainCount: orderedItems.filter((i) => !i.is_accessory).length,
+        accessoryCount: orderedItems.filter((i) => i.is_accessory).length,
+        distances,
+      },
+    };
+  }, [
+    ready,
+    result,
+    nationwideResult,
+    categorySlug,
+    listings,
+    currency,
+    city,
+    county,
+    gpsCity,
+    selectedCity,
+    fallbackSeed,
+  ]);
+
+  const isNationwideFallback = fallbackState.active;
+  const fallbackMode = fallbackState.mode;
+  const displayResult = fallbackState.active ? fallbackState.result : result;
   const extraNationwide = useMemo(() => {
     if (!hasLocationFilter || isNationwideFallback) return 0;
     return Math.max(0, nationwideResult.total - result.total);
@@ -376,8 +475,9 @@ export function SearchCatalogClient({
     if (city && city !== 'Toată țara') {
       return radiusKm > 0 ? `${city} (+${radiusKm} km)` : city;
     }
-    return county || 'zona selectată';
-  }, [city, radiusKm, county]);
+    if (county) return county;
+    return gpsCity || selectedCity || 'zona selectată';
+  }, [city, radiusKm, county, gpsCity, selectedCity]);
 
   const [sponsoredAds, setSponsoredAds] = useState<SponsoredAd[]>([]);
 
@@ -1461,9 +1561,21 @@ export function SearchCatalogClient({
               <div className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
                 <p className="leading-snug">
-                  Nu am găsit anunțuri în{' '}
-                  <strong className="font-bold">{locationFallbackLabel}</strong>. Îți arătăm
-                  anunțurile din <strong className="font-bold">Toată țara</strong>.
+                  {fallbackMode === 'nearby' ? (
+                    <>
+                      Nu am găsit niciun {isJobsSearch ? 'job' : 'anunț'} în zona{' '}
+                      <strong className="font-bold">„{locationFallbackLabel}”</strong>, dar uite
+                      câteva {isJobsSearch ? 'oferte' : 'căutări'} în apropiere:
+                    </>
+                  ) : (
+                    <>
+                      Nu am găsit niciun {isJobsSearch ? 'job' : 'anunț'} în zona{' '}
+                      <strong className="font-bold">„{locationFallbackLabel}”</strong>, nici în
+                      orașele apropiate — îți arătăm din{' '}
+                      <strong className="font-bold">Toată România</strong> (în funcție de
+                      distanță):
+                    </>
+                  )}
                 </p>
               </div>
               <button
@@ -1511,10 +1623,10 @@ export function SearchCatalogClient({
           {/* Toggleable Map View */}
           {showMap && (
             <div className="mb-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-              <div className="relative h-64 w-full bg-[var(--surface-muted)]">
+              <div className="relative h-64 w-full overflow-hidden bg-[var(--surface-muted)]">
                 <iframe
                   title={`Hartă aproximativă pentru ${mapCenter.name}`}
-                  className="h-full w-full border-0"
+                  className="-mt-2 h-[calc(100%+58px)] w-full border-0"
                   loading="lazy"
                   src={`https://www.openstreetmap.org/export/embed.html?bbox=${mapCenter.lng - mapCenter.lngSpan}%2C${mapCenter.lat - mapCenter.latSpan}%2C${mapCenter.lng + mapCenter.lngSpan}%2C${mapCenter.lat + mapCenter.latSpan}&layer=mapnik&marker=${mapCenter.lat}%2C${mapCenter.lng}`}
                 />
