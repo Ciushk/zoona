@@ -53,6 +53,7 @@ import { BusinessAccountTab } from '@/components/BusinessAccountTab';
 import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
 import { DeleteListingModal } from '@/components/DeleteListingModal';
 import { EmployerJobsTab } from '@/components/EmployerJobsTab';
+import { ListingCard } from '@/components/ListingCard';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { MyReviewsPanel } from '@/components/MyReviewsPanel';
 import { NotificationsSettingsTab } from '@/components/NotificationsSettingsTab';
@@ -68,6 +69,7 @@ export default function AccountPage() {
     openAuthModal,
     logout,
     listings,
+    favorites,
     savedSearches,
     reviews,
     transactions,
@@ -183,7 +185,13 @@ export default function AccountPage() {
     if (highlightParam === 'new') {
       setHighlightNew(true);
     }
-    if (tabParam === 'salvari' || tabParam === 'saved_searches' || tabParam === 'cautari') {
+    if (
+      tabParam === 'salvari' ||
+      tabParam === 'saved_searches' ||
+      tabParam === 'cautari' ||
+      tabParam === 'favorite' ||
+      tabParam === 'anunturi_salvate'
+    ) {
       setTab('salvari');
     } else if (!tabParam && highlightParam === 'new') {
       setTab('salvari');
@@ -529,7 +537,7 @@ export default function AccountPage() {
           }`}
         >
           <Bookmark className="h-3.5 w-3.5" />
-          <span>Căutări salvate ({savedSearches.length})</span>
+          <span>Salvări ({favorites.length + savedSearches.length})</span>
         </button>
         <button
           type="button"
@@ -1714,7 +1722,59 @@ export default function AccountPage() {
           </div>
         )}
 
-        {tab === 'salvari' && <SavedSearchesTab highlightNew={highlightNew} />}
+        {tab === 'salvari' && (
+          <div className="space-y-6">
+            {/* Anunțuri salvate (Favorite) */}
+            <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Heart className="h-4 w-4 text-[var(--danger)]" />
+                  <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                    Anunțuri salvate ({listings.filter((l) => favorites.includes(l.id)).length})
+                  </h2>
+                </div>
+                <Link
+                  href="/favorite"
+                  className="text-xs font-semibold text-[var(--primary)] hover:underline"
+                >
+                  Deschide pagina Favorite →
+                </Link>
+              </div>
+
+              {(() => {
+                const favListings = listings.filter((l) => favorites.includes(l.id));
+                if (favListings.length === 0) {
+                  return (
+                    <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/50 p-6 text-center">
+                      <p className="text-sm font-semibold text-[var(--text)]">
+                        Nu ai niciun anunț salvat încă
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        Apasă pe inimă la anunțurile care te interesează pentru a le păstra aici.
+                      </p>
+                      <Link
+                        href="/anunturi"
+                        className="mt-3 inline-block rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white"
+                      >
+                        Explorează anunțuri
+                      </Link>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {favListings.map((item) => (
+                      <ListingCard key={item.id} listing={item} />
+                    ))}
+                  </div>
+                );
+              })()}
+            </section>
+
+            {/* Căutări salvate */}
+            <SavedSearchesTab highlightNew={highlightNew} />
+          </div>
+        )}
 
         {tab === 'notifications' && <NotificationsSettingsTab />}
 

@@ -217,6 +217,8 @@ export interface Listing {
   moderationNote?: string;
   status: ListingStatus;
   expires_at?: string;
+  expiryReminderSentAt?: string | null;
+  expiredNotificationSentAt?: string | null;
   promoted_until?: string | null;
   homepage_promoted_until?: string | null;
   auto_bumps_remaining?: number;

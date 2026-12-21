@@ -50,6 +50,17 @@ export function isListingPromoted(listing: Listing, nowMs = Date.now()): boolean
   return new Date(listing.promoted_until).getTime() > nowMs;
 }
 
+export function isListingBumpActive(listing: Listing, nowMs = Date.now()): boolean {
+  if (getEffectiveListingStatus(listing, nowMs) !== 'active') return false;
+  if (listing.promotion_tier !== 'bump') return false;
+  if (listing.promoted_until) {
+    const untilMs = new Date(listing.promoted_until).getTime();
+    if (!Number.isNaN(untilMs)) return untilMs > nowMs;
+  }
+  const bumpedMs = new Date(listing.bumped_at).getTime();
+  return !Number.isNaN(bumpedMs) && nowMs - bumpedMs < DAY_MS;
+}
+
 export function isListingTopBadge(listing: Listing, nowMs = Date.now()): boolean {
   if (!isListingPromoted(listing, nowMs)) return false;
   return listing.promotion_tier === 'pro_30d' || listing.promotion_tier === 'boost_14d';

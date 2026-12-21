@@ -103,10 +103,13 @@ export async function POST(req: Request) {
         tx.update(listingRef, {
           status: listingData.status === 'expired' ? 'active' : listingData.status,
           expires_at: nextExpiresAt,
+          ...(listingData.status === 'expired'
+            ? { expiryReminderSentAt: null, expiredNotificationSentAt: null }
+            : {}),
           promotion_tier: pkg.id,
-          promoted_until: pkg.id === 'bump' ? null : promotedUntilIso,
+          promoted_until: promotedUntilIso,
           homepage_promoted_until: homepageUntilIso,
-          auto_bumps_remaining: pkg.autoBumps,
+          auto_bumps_remaining: pkg.id === 'bump' ? 0 : pkg.autoBumps,
           next_bump_at: nextBumpIso,
           bumped_at: nowIso,
           updated_at: nowIso,

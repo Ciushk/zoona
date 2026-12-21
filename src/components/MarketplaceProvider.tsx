@@ -1127,6 +1127,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       const patch: Partial<Listing> = {
         status: 'active',
         expires_at: computeExpiresAt(now),
+        expiryReminderSentAt: null,
+        expiredNotificationSentAt: null,
         bumped_at: now,
         updated_at: now,
       };
