@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BadgeCheck,
+  Building2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -22,6 +23,7 @@ import {
   Star,
   TrendingUp,
   Truck,
+  User,
   X,
 } from 'lucide-react';
 import {
@@ -112,14 +114,25 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const promoted = isListingPromoted(listing);
   const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
   const isOwner = Boolean(currentUser && currentUser.id === listing.user_id);
+  const isHiddenSeller = Boolean(listing.hideSellerProfile && !isOwner);
+  const isBusinessSeller = Boolean(
+    (listing.sellerType === 'business' || seller?.accountType === 'business') &&
+      seller?.businessProfile
+  );
+  const isVerifiedBiz = Boolean(
+    listing.sellerVerifiedBusiness ||
+      seller?.businessProfile?.verificationStatus === 'verified'
+  );
   const hasExplicitContact =
     listing.contact_phone !== undefined || listing.whatsapp_phone !== undefined;
-  const callPhone = listing.hidePhone
-    ? undefined
-    : hasExplicitContact
-    ? listing.contact_phone
-    : seller?.phone;
-  const whatsappPhone = listing.hidePhone ? undefined : listing.whatsapp_phone;
+  const callPhone =
+    isHiddenSeller || listing.hidePhone
+      ? undefined
+      : hasExplicitContact
+      ? listing.contact_phone
+      : seller?.phone;
+  const whatsappPhone =
+    isHiddenSeller || listing.hidePhone ? undefined : listing.whatsapp_phone;
 
   const images = listing.images.length
     ? listing.images
@@ -545,16 +558,36 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             {seller && (
               <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] font-heading text-lg font-extrabold text-[var(--primary)]">
-                    {getInitials(seller.name)}
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--primary-soft)] font-heading text-lg font-extrabold text-[var(--primary)]">
+                    {isHiddenSeller ? (
+                      <User className="h-6 w-6" />
+                    ) : isBusinessSeller && seller.businessProfile?.logoUrl ? (
+                      <img
+                        src={seller.businessProfile.logoUrl}
+                        alt={seller.businessProfile.companyName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : isBusinessSeller ? (
+                      <Building2 className="h-6 w-6" />
+                    ) : (
+                      getInitials(seller.name)
+                    )}
                   </div>
                   <div className="min-w-0">
-                    <Link
-                      href={`/profil/${seller.id}`}
-                      className="block truncate font-heading text-base font-bold text-[var(--text)] hover:text-[var(--primary)]"
-                    >
-                      {seller.name}
-                    </Link>
+                    {isHiddenSeller ? (
+                      <p className="truncate font-heading text-base font-bold text-[var(--text)]">
+                        Vânzător privat
+                      </p>
+                    ) : (
+                      <Link
+                        href={isBusinessSeller ? `/vanzator/${seller.id}` : `/profil/${seller.id}`}
+                        className="block truncate font-heading text-base font-bold text-[var(--text)] hover:text-[var(--primary)]"
+                      >
+                        {isBusinessSeller && seller.businessProfile
+                          ? seller.businessProfile.companyName
+                          : seller.name}
+                      </Link>
+                    )}
                     <p className="text-xs text-[var(--text-muted)]">
                       Pe Zoona din {formatMemberSinceRo(seller.created_at)}
                     </p>
@@ -585,7 +618,13 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {seller.phone_verified && (
+                  {!isHiddenSeller && isVerifiedBiz && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Firmă verificată
+                    </span>
+                  )}
+                  {!isHiddenSeller && seller.phone_verified && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">
                       <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
                       Telefon verificat
@@ -597,12 +636,16 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                   </span>
                 </div>
 
-                <Link
-                  href={`/profil/${seller.id}`}
-                  className="mt-4 block w-full rounded-xl border border-[var(--border)] py-2.5 text-center text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
-                >
-                  Vezi celelalte anunțuri ale vânzătorului →
-                </Link>
+                {!isHiddenSeller && (
+                  <Link
+                    href={isBusinessSeller ? `/vanzator/${seller.id}` : `/profil/${seller.id}`}
+                    className="mt-4 block w-full rounded-xl border border-[var(--border)] py-2.5 text-center text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                  >
+                    {isBusinessSeller
+                      ? 'Vezi pagina firmei și toate anunțurile →'
+                      : 'Vezi celelalte anunțuri ale vânzătorului →'}
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -703,7 +746,12 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
           >
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-heading text-lg font-bold text-[var(--text)]">
-                Trimite mesaj către {seller?.name || 'vânzător'}
+                Trimite mesaj către{' '}
+                {isHiddenSeller
+                  ? 'vânzător privat'
+                  : isBusinessSeller && seller?.businessProfile
+                  ? seller.businessProfile.companyName
+                  : seller?.name || 'vânzător'}
               </h3>
               <button type="button" onClick={() => setMsgModalOpen(false)}>
                 <X className="h-5 w-5 text-[var(--text-subtle)]" />

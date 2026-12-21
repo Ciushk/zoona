@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck,
+  Building2,
   CheckCircle2,
   Clock,
   Edit3,
@@ -39,10 +40,12 @@ import {
 } from '@/lib/ratings';
 import type { Listing } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
+import { BusinessAccountTab } from '@/components/BusinessAccountTab';
+import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { MyReviewsPanel } from '@/components/MyReviewsPanel';
 
-type MyListingsFilter = 'all' | 'active' | 'expired' | 'closed';
+type MyListingsFilter = 'all' | 'active' | 'pending_review' | 'expired' | 'closed';
 
 export default function AccountPage() {
   const {
@@ -63,7 +66,8 @@ export default function AccountPage() {
     updateUserProfile,
     showToast,
   } = useMarketplace();
-  const [tab, setTab] = useState<'listings' | 'reviews' | 'settings'>('listings');
+  const [tab, setTab] = useState<'listings' | 'reviews' | 'business' | 'settings'>('listings');
+  const [upgradeBusinessOpen, setUpgradeBusinessOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<MyListingsFilter>('all');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -136,16 +140,20 @@ export default function AccountPage() {
       const eff = getEffectiveListingStatus(item);
       acc.all += 1;
       if (eff === 'active') acc.active += 1;
+      else if (eff === 'pending_review' || eff === 'rejected') acc.pending_review += 1;
       else if (eff === 'expired') acc.expired += 1;
       else if (eff === 'sold' || eff === 'paused') acc.closed += 1;
       return acc;
     },
-    { all: 0, active: 0, expired: 0, closed: 0 }
+    { all: 0, active: 0, pending_review: 0, expired: 0, closed: 0 }
   );
 
   const filteredListings = myListings.filter((item) => {
     const eff = getEffectiveListingStatus(item);
     if (statusFilter === 'active' && eff !== 'active') return false;
+    if (statusFilter === 'pending_review' && eff !== 'pending_review' && eff !== 'rejected') {
+      return false;
+    }
     if (statusFilter === 'expired' && eff !== 'expired') return false;
     if (statusFilter === 'closed' && eff !== 'sold' && eff !== 'paused') return false;
     if (searchQuery.trim()) {
@@ -252,6 +260,33 @@ export default function AccountPage() {
         </div>
       </div>
 
+      {/* Discreet upgrade card for individual accounts */}
+      {currentUser.accountType !== 'business' && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+              <Building2 className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-xs font-bold text-[var(--text)]">
+                Vinzi în numele unei firme?
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Activează contul de firmă cu verificare automată CUI la ANAF.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="cont-upgrade-business-btn"
+            onClick={() => setUpgradeBusinessOpen(true)}
+            className="rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-3.5 py-1.5 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+          >
+            Treci la cont de firmă
+          </button>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto border-b border-[var(--border)] pb-2">
         <button
@@ -281,6 +316,20 @@ export default function AccountPage() {
             </span>
           )}
         </button>
+        {currentUser.accountType === 'business' && (
+          <button
+            type="button"
+            onClick={() => setTab('business')}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+              tab === 'business'
+                ? 'bg-[var(--primary)] text-white'
+                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+            }`}
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            <span>Date firmă</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setTab('settings')}
@@ -333,6 +382,7 @@ export default function AccountPage() {
                 [
                   { id: 'all', label: `Toate (${counts.all})` },
                   { id: 'active', label: `Active (${counts.active})` },
+                  { id: 'pending_review', label: `În verificare (${counts.pending_review})` },
                   { id: 'expired', label: `Expirate (${counts.expired})` },
                   { id: 'closed', label: `Încheiate (${counts.closed})` },
                 ] as { id: MyListingsFilter; label: string }[]
@@ -389,7 +439,17 @@ export default function AccountPage() {
                       : primary;
 
                   const statusBadge =
-                    effStatus === 'sold'
+                    effStatus === 'pending_review'
+                      ? {
+                          label: 'În verificare',
+                          cls: 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300',
+                        }
+                      : effStatus === 'rejected'
+                      ? {
+                          label: 'Respins',
+                          cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300',
+                        }
+                      : effStatus === 'sold'
                       ? {
                           label: 'Vândut',
                           cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
@@ -553,6 +613,41 @@ export default function AccountPage() {
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                               Editează
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteListing(item.id)}
+                              aria-label="Șterge anunțul"
+                              className="ml-auto rounded-xl border border-[var(--border)] p-2 text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+
+                        {(effStatus === 'pending_review' || effStatus === 'rejected') && (
+                          <>
+                            {effStatus === 'rejected' && item.moderationNote && (
+                              <p className="w-full rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+                                <strong>Motiv respingere:</strong> {item.moderationNote}
+                              </p>
+                            )}
+                            {effStatus === 'pending_review' && (
+                              <p className="w-full rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                                Anunțul este în curs de verificare (de obicei sub câteva ore).
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingListing(item);
+                                setEditTitle(item.title);
+                                setEditPrice(String(item.price));
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)]"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              {effStatus === 'rejected' ? 'Editează și retrimite' : 'Editează'}
                             </button>
                             <button
                               type="button"
@@ -780,7 +875,53 @@ export default function AccountPage() {
             </div>
           </div>
         )}
+
+        {tab === 'business' && <BusinessAccountTab />}
       </div>
+
+      {/* Upgrade to Business Modal */}
+      {upgradeBusinessOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-heading text-lg font-extrabold text-[var(--text)]">
+                  Treci la cont de firmă
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Verificăm automat CUI-ul la ANAF pentru a activa profilul de firmă.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUpgradeBusinessOpen(false)}
+                className="rounded-full p-1.5 text-[var(--text-subtle)] hover:bg-[var(--surface-muted)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <BusinessRegistrationForm
+              initialPhone={currentUser.phone || ''}
+              onCancel={() => setUpgradeBusinessOpen(false)}
+              onSuccess={async ({ businessProfile, phone }) => {
+                await updateUserProfile({
+                  accountType: 'business',
+                  onboardingCompleted: true,
+                  phone,
+                  businessProfile,
+                });
+                setUpgradeBusinessOpen(false);
+                setTab('business');
+                showToast('Contul de firmă a fost activat și trimis spre verificare!');
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Quick Edit Modal */}
       {editingListing && (
@@ -797,6 +938,7 @@ export default function AccountPage() {
               updateListing(editingListing.id, {
                 title: editTitle.trim(),
                 price: Number.isNaN(numPrice) ? editingListing.price : Math.max(0, numPrice),
+                ...(editingListing.status === 'rejected' ? { status: 'pending_review' } : {}),
               });
               setEditingListing(null);
             }}

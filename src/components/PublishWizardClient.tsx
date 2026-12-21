@@ -79,6 +79,7 @@ interface DraftData {
   whatsappSameAsPhone: boolean;
   whatsappPhone: string;
   hidePhone: boolean;
+  hideSellerProfile: boolean;
 }
 
 function isValidRomanianPhone(raw: string): boolean {
@@ -87,11 +88,13 @@ function isValidRomanianPhone(raw: string): boolean {
 }
 
 export function PublishWizardClient() {
-  const { currentUser, openAuthModal, addListing, selectedCity, showToast } = useMarketplace();
+  const { currentUser, openAuthModal, addListing, updateListing, selectedCity, showToast } =
+    useMarketplace();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const [publishedDone, setPublishedDone] = useState(false);
+  const [publishedPendingNote, setPublishedPendingNote] = useState<string | null>(null);
   const [createdListing, setCreatedListing] = useState<{ id: string; slug: string } | null>(null);
   const [selectedPromo, setSelectedPromo] = useState<'none' | ActivePromotionTier>('none');
   const [acceptWaiver, setAcceptWaiver] = useState(false);
@@ -147,6 +150,7 @@ export function PublishWizardClient() {
     whatsappSameAsPhone: true,
     whatsappPhone: '',
     hidePhone: false,
+    hideSellerProfile: false,
   });
 
   const hasMeaningfulDraft = (d: Partial<DraftData>) =>
@@ -258,6 +262,7 @@ export function PublishWizardClient() {
       whatsappSameAsPhone: true,
       whatsappPhone: '',
       hidePhone: false,
+      hideSellerProfile: false,
     });
     setDraftRestored(false);
     setStep(1);
@@ -502,6 +507,11 @@ export function PublishWizardClient() {
         ? Number(draft.salaryFrom || draft.salaryTo || 0)
         : Number(draft.price || 0);
 
+    const isBusinessUser = currentUser?.accountType === 'business';
+    const effectiveHideSellerProfile = isBusinessUser ? false : Boolean(draft.hideSellerProfile);
+    const effectiveHidePhone = effectiveHideSellerProfile ? true : draft.hidePhone;
+    const initialStatus = isFirebaseConfigured && auth?.currentUser ? 'pending_review' : 'active';
+
     const created = addListing({
       user_id: ownerId,
       category_id: activeCategory.id,
@@ -519,7 +529,10 @@ export function PublishWizardClient() {
       salaryTo: draft.salaryTo ? Number(draft.salaryTo) : undefined,
       negotiable: draft.priceType === 'negotiable',
       condition: draft.condition,
-      seller_type: draft.sellerType,
+      seller_type: isBusinessUser ? 'firma' : draft.sellerType,
+      sellerType: isBusinessUser ? 'business' : 'individual',
+      sellerVerifiedBusiness: false,
+      hideSellerProfile: effectiveHideSellerProfile,
       is_accessory: draft.isAccessory,
       attributes: draft.attributes,
       county: draft.county,
@@ -530,12 +543,12 @@ export function PublishWizardClient() {
       lng: coords.lng,
       local_pickup_only: !draft.shipsByCourier,
       ships_by_courier: draft.shipsByCourier,
-      contact_phone: draft.hidePhone ? undefined : draft.phone.trim() || undefined,
-      whatsapp_phone: draft.hidePhone
+      contact_phone: effectiveHidePhone ? undefined : draft.phone.trim() || undefined,
+      whatsapp_phone: effectiveHidePhone
         ? undefined
         : (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim() || undefined,
-      hidePhone: draft.hidePhone,
-      status: 'active',
+      hidePhone: effectiveHidePhone,
+      status: initialStatus,
       promoted_until: null,
       promotion_tier: 'none',
       market_price_hint: null,
@@ -560,6 +573,45 @@ export function PublishWizardClient() {
     localStorage.removeItem(DRAFT_KEY);
     if (isFirebaseConfigured) {
       await createFirestoreListing(created);
+      const token = await auth?.currentUser?.getIdToken().catch(() => null);
+      if (token) {
+        try {
+          const checkRes = await fetch('/api/listings/publish-check', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ listingId: created.id }),
+          });
+          if (checkRes.ok) {
+            const checkData = (await checkRes.json()) as {
+              status: 'active' | 'pending_review';
+              moderationNote?: string;
+              sellerType?: 'individual' | 'business';
+              sellerVerifiedBusiness?: boolean;
+              hideSellerProfile?: boolean;
+            };
+            updateListing(created.id, {
+              status: checkData.status,
+              moderationNote: checkData.moderationNote || '',
+              sellerType: checkData.sellerType,
+              sellerVerifiedBusiness: checkData.sellerVerifiedBusiness,
+              hideSellerProfile: checkData.hideSellerProfile,
+            });
+            if (checkData.status === 'pending_review') {
+              setPublishedPendingNote(
+                checkData.moderationNote ||
+                  'Anunțul a fost trimis în verificare și va fi publicat în curând.'
+              );
+            } else {
+              setPublishedPendingNote(null);
+            }
+          }
+        } catch {
+          // keep local state if publish-check network call fails
+        }
+      }
     }
 
     const ref = { id: created.id, slug: created.slug };
@@ -584,7 +636,7 @@ export function PublishWizardClient() {
       return;
     }
 
-    if (!draft.hidePhone) {
+    if (!draft.hidePhone && !draft.hideSellerProfile) {
       const callVal = draft.phone.trim();
       const waVal = (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim();
 
@@ -866,16 +918,30 @@ export function PublishWizardClient() {
         )}
 
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-bg)] text-[var(--success)]">
-            <CheckCircle2 className="h-8 w-8" />
+          <span
+            className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+              publishedPendingNote
+                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                : 'bg-[var(--success-bg)] text-[var(--success)]'
+            }`}
+          >
+            {publishedPendingNote ? (
+              <AlertCircle className="h-8 w-8" />
+            ) : (
+              <CheckCircle2 className="h-8 w-8" />
+            )}
           </span>
           <h1 className="mt-4 font-heading text-2xl font-extrabold text-[var(--text)]">
-            Anunțul tău este live gratuit!
+            {publishedPendingNote
+              ? 'Anunțul a fost trimis în verificare'
+              : 'Anunțul tău este live gratuit!'}
           </h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
-            „{draft.title}” este acum vizibil pentru cumpărătorii din{' '}
-            {draft.city === '__custom__' ? draft.customCity || draft.county : draft.city},{' '}
-            {draft.county}.
+            {publishedPendingNote
+              ? publishedPendingNote
+              : `„${draft.title}” este acum vizibil pentru cumpărătorii din ${
+                  draft.city === '__custom__' ? draft.customCity || draft.county : draft.city
+                }, ${draft.county}.`}
           </p>
 
           <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
@@ -1551,12 +1617,48 @@ export function PublishWizardClient() {
               </div>
             </label>
 
+            {/* Hidden Seller Profile (FINN.no style — only for individual accounts) */}
+            {currentUser?.accountType === 'business' ? (
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-4 py-3 text-xs text-[var(--text-muted)]">
+                <strong className="text-[var(--text)]">Cont de firmă:</strong> Conturile de firmă
+                afișează denumirea și CUI-ul conform legislației ANPC / UE (profilul ascuns este
+                disponibil doar persoanelor fizice).
+              </div>
+            ) : (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
+                <input
+                  id="pub-hide-seller-profile"
+                  type="checkbox"
+                  checked={draft.hideSellerProfile}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    updateDraft({
+                      hideSellerProfile: checked,
+                      ...(checked ? { hidePhone: true } : {}),
+                    });
+                    if (checked) setPhoneError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="block text-xs font-bold text-[var(--text)] sm:text-sm">
+                    Ascunde profilul meu pe anunț
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    Numele tău, numărul de telefon și celelalte anunțuri rămân ascunse public.
+                    Cumpărătorul îți vede profilul doar după ce îi răspunzi în chat.
+                  </span>
+                </div>
+              </label>
+            )}
+
             {/* Contact Phone & WhatsApp + Hide Phone option */}
             <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
               <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--text)]">
                 <input
                   type="checkbox"
-                  checked={draft.hidePhone}
+                  checked={draft.hidePhone || draft.hideSellerProfile}
+                  disabled={draft.hideSellerProfile}
                   onChange={(e) => {
                     updateDraft({ hidePhone: e.target.checked });
                     if (e.target.checked) setPhoneError(null);
@@ -1567,7 +1669,7 @@ export function PublishWizardClient() {
                 <span>Ascunde numărul de telefon — contact doar prin chat Zoona</span>
               </label>
 
-              {!draft.hidePhone && (
+              {!draft.hidePhone && !draft.hideSellerProfile && (
                 <>
                   <div>
                     <label htmlFor="pub-phone" className="mb-1.5 block text-sm font-bold text-[var(--text)]">

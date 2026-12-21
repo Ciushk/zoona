@@ -53,11 +53,38 @@ export async function upsertUserProfile(profile: UserProfile): Promise<void> {
   });
 }
 
-export async function fetchFirestoreListings(): Promise<Listing[]> {
+export async function fetchFirestoreListings(currentUid?: string): Promise<Listing[]> {
   if (!db) return [];
-  const q = query(collection(db, 'listings'), orderBy('created_at', 'desc'));
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as Listing);
+  const publicQuery = query(
+    collection(db, 'listings'),
+    where('status', 'in', ['active', 'sold', 'expired', 'paused']),
+    orderBy('created_at', 'desc')
+  );
+  const publicSnap = await getDocs(publicQuery);
+  const items = publicSnap.docs.map((d) => d.data() as Listing);
+
+  if (currentUid) {
+    try {
+      const ownQuery = query(
+        collection(db, 'listings'),
+        where('user_id', '==', currentUid)
+      );
+      const ownSnap = await getDocs(ownQuery);
+      const map = new Map<string, Listing>();
+      for (const item of items) map.set(item.id, item);
+      for (const d of ownSnap.docs) {
+        const ownItem = d.data() as Listing;
+        map.set(ownItem.id, ownItem);
+      }
+      return Array.from(map.values()).sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+    } catch {
+      return items;
+    }
+  }
+
+  return items;
 }
 
 export async function fetchFirestoreListingById(id: string): Promise<Listing | null> {
@@ -160,16 +187,39 @@ export async function createFirestoreConversation(
   );
 }
 
-export async function addFirestoreMessage(convId: string, msg: Message): Promise<void> {
+export async function addFirestoreMessage(
+  convId: string,
+  msg: Message,
+  convPatch?: Partial<Conversation>
+): Promise<void> {
   if (!db) return;
   await setDoc(
     doc(db, 'conversations', convId, 'messages', msg.id),
     stripUndefined(msg as unknown as Record<string, unknown>)
   );
+  await updateDoc(
+    doc(db, 'conversations', convId),
+    stripUndefined({
+      last_message_at: msg.created_at,
+      unread_count: 0,
+      ...(convPatch || {}),
+    })
+  );
+}
+
+export async function revealFirestoreConversationProfile(
+  convId: string,
+  systemMsg: Message
+): Promise<void> {
+  if (!db) return;
   await updateDoc(doc(db, 'conversations', convId), {
-    last_message_at: msg.created_at,
-    unread_count: 0,
+    sellerProfileRevealed: true,
+    last_message_at: systemMsg.created_at,
   });
+  await setDoc(
+    doc(db, 'conversations', convId, 'messages', systemMsg.id),
+    stripUndefined(systemMsg as unknown as Record<string, unknown>)
+  );
 }
 
 export async function fetchUserTransactions(uid: string): Promise<Transaction[]> {

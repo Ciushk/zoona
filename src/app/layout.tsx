@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { AuthModal } from '@/components/AuthModal';
+import { OnboardingModal } from '@/components/OnboardingModal';
 import { PwaRegister } from '@/components/PwaRegister';
 import { SplashScreen } from '@/components/SplashScreen';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
@@ -102,6 +103,7 @@ export default function RootLayout({
             <MobileBottomNav />
           </div>
           <AuthModal />
+          <OnboardingModal />
           <CookieConsentBanner />
         </MarketplaceProvider>
       </body>

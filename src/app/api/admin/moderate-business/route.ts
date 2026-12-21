@@ -1,0 +1,99 @@
+import { NextResponse } from 'next/server';
+import { verifyAdminRequest } from '@/lib/admin-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
+
+export async function POST(req: Request) {
+  const authResult = await verifyAdminRequest(req);
+  if (!authResult.isAdmin) {
+    return NextResponse.json(
+      { error: authResult.error || 'Acces interzis.' },
+      { status: authResult.status }
+    );
+  }
+
+  const adminDb = getAdminDb();
+  if (!adminDb) {
+    return NextResponse.json({ error: 'Firebase Admin indisponibil.' }, { status: 500 });
+  }
+
+  let body: {
+    userId?: string;
+    action?: 'approve' | 'reject';
+    reason?: string;
+    approvePendingListings?: boolean;
+  };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: 'Payload invalid.' }, { status: 400 });
+  }
+
+  const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+  const action = body.action;
+  if (!userId || (action !== 'approve' && action !== 'reject')) {
+    return NextResponse.json({ error: 'Parametri invalizi.' }, { status: 400 });
+  }
+
+  const userRef = adminDb.collection('users').doc(userId);
+  const userSnap = await userRef.get();
+  if (!userSnap.exists) {
+    return NextResponse.json({ error: 'Utilizatorul nu există.' }, { status: 404 });
+  }
+
+  const nowIso = new Date().toISOString();
+
+  if (action === 'approve') {
+    await userRef.update({
+      accountType: 'business',
+      'businessProfile.verificationStatus': 'verified',
+      'businessProfile.verifiedAt': nowIso,
+      'businessProfile.rejectionReason': '',
+    });
+
+    let approvedListingsCount = 0;
+    if (body.approvePendingListings !== false) {
+      const pendingSnap = await adminDb
+        .collection('listings')
+        .where('user_id', '==', userId)
+        .where('status', '==', 'pending_review')
+        .get();
+
+      const batch = adminDb.batch();
+      pendingSnap.docs.forEach((docSnap) => {
+        batch.update(docSnap.ref, {
+          status: 'active',
+          sellerVerifiedBusiness: true,
+          moderationNote: '',
+          updated_at: nowIso,
+        });
+        approvedListingsCount += 1;
+      });
+      if (approvedListingsCount > 0) {
+        await batch.commit();
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      verificationStatus: 'verified',
+      approvedListingsCount,
+    });
+  }
+
+  const reason =
+    typeof body.reason === 'string' && body.reason.trim()
+      ? body.reason.trim()
+      : 'Datele firmei nu au putut fi validate.';
+
+  await userRef.update({
+    'businessProfile.verificationStatus': 'rejected',
+    'businessProfile.rejectionReason': reason,
+    'businessProfile.verifiedAt': null,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    verificationStatus: 'rejected',
+    reason,
+  });
+}

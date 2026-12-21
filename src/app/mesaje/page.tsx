@@ -23,6 +23,7 @@ function MessagesContent() {
     currentUser,
     openAuthModal,
     sendReplyInConversation,
+    revealConversationProfile,
   } = useMarketplace();
 
   const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
@@ -114,6 +115,10 @@ function MessagesContent() {
             {sortedConvs.map((conv) => {
               const listing = getListingById(conv.listing_id);
               const other = getUserById(conv.seller_id === myId ? conv.buyer_id : conv.seller_id);
+              const isMaskedSeller = conv.sellerProfileRevealed === false && conv.buyer_id === myId;
+              const displayOtherName = isMaskedSeller
+                ? 'Vânzător privat'
+                : other?.name || 'Utilizator Zoona';
               const lastMsg = messages.filter((m) => m.conversation_id === conv.id).slice(-1)[0];
               const isSelected = conv.id === activeConv?.id;
 
@@ -127,12 +132,12 @@ function MessagesContent() {
                   }`}
                 >
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-muted)] font-heading text-sm font-bold text-[var(--primary)]">
-                    {other ? getInitials(other.name) : 'Z'}
+                    {isMaskedSeller ? 'V' : other ? getInitials(other.name) : 'Z'}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-sm font-bold text-[var(--text)]">
-                        {other?.name || 'Utilizator Zoona'}
+                        {displayOtherName}
                       </p>
                       <span className="shrink-0 text-[10px] text-[var(--text-subtle)]">
                         {formatRelativeTimeRo(conv.last_message_at)}
@@ -170,7 +175,10 @@ function MessagesContent() {
                     {activeListing.title}
                   </Link>
                   <p className="text-xs text-[var(--text-muted)]">
-                    {activeOtherUser?.name} · {formatPrice(activeListing.price, activeListing.currency)}
+                    {activeConv?.sellerProfileRevealed === false && activeConv.buyer_id === myId
+                      ? 'Vânzător privat'
+                      : activeOtherUser?.name}{' '}
+                    · {formatPrice(activeListing.price, activeListing.currency)}
                   </p>
                 </div>
               </div>
@@ -220,6 +228,24 @@ function MessagesContent() {
               );
             })()}
 
+          {/* Hidden seller profile banner (for seller before replying) */}
+          {activeConv &&
+            activeConv.sellerProfileRevealed === false &&
+            activeConv.seller_id === myId && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--primary-soft)]/60 px-4 py-2 text-xs">
+                <span className="font-medium text-[var(--text)]">
+                  Profilul tău este ascuns în această conversație. Când trimiți primul mesaj, numele tău va deveni vizibil pentru acest cumpărător.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => revealConversationProfile(activeConv.id)}
+                  className="shrink-0 rounded-lg bg-[var(--primary)] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[var(--primary-hover)]"
+                >
+                  Arată profilul meu
+                </button>
+              </div>
+            )}
+
           {/* Safety tip */}
           <div className="flex items-center gap-2 bg-[var(--warning-bg)] px-4 py-2 text-[11px] text-[#92400E]">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
@@ -229,6 +255,15 @@ function MessagesContent() {
           {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {activeMessages.map((msg) => {
+              if (msg.sender_id === 'system') {
+                return (
+                  <div key={msg.id} className="flex justify-center">
+                    <span className="rounded-full bg-[var(--surface-muted)] px-3 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      {msg.text}
+                    </span>
+                  </div>
+                );
+              }
               const mine = msg.sender_id === myId;
               return (
                 <div

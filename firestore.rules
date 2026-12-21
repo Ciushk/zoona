@@ -10,30 +10,53 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
     // Profiluri utilizatori: citire publică (pentru pagina vânzătorului), scriere doar de către proprietar
+    // Fără auto-aprobare din client pentru role, verificationStatus sau verifiedAt
     match /users/{userId} {
       allow read: if true;
-      allow create, update: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && !('role' in request.resource.data)
+        && (!('businessProfile' in request.resource.data) || request.resource.data.businessProfile.verificationStatus == 'pending');
+      allow update: if isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) == false
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['businessProfile']) || (
+          resource.data.businessProfile != null
+          && request.resource.data.businessProfile.verificationStatus == resource.data.businessProfile.verificationStatus
+          && request.resource.data.businessProfile.verifiedAt == resource.data.businessProfile.verifiedAt
+          && request.resource.data.businessProfile.rejectionReason == resource.data.businessProfile.rejectionReason
+        ));
       allow delete: if false;
     }
 
-    // Anunțuri: citire publică, creare autentificată cu user_id == auth.uid (fără auto-promovare),
-    // modificare/ștergere doar de către proprietar fără modificarea câmpurilor de promovare plătite
+    // Anunțuri: citire publică doar dacă nu e pending_review / rejected (acestea doar pentru proprietar sau admin)
+    // Creare/modificare fără auto-promovare, fără auto-verificare firmă și fără auto-aprobare din pending_review/rejected
     match /listings/{listingId} {
-      allow read: if true;
+      allow read: if (resource.data.status != 'pending_review' && resource.data.status != 'rejected')
+        || (isSignedIn() && (resource.data.user_id == request.auth.uid || isAdmin()));
       allow create: if isSignedIn()
         && request.resource.data.user_id == request.auth.uid
+        && (!('sellerVerifiedBusiness' in request.resource.data) || request.resource.data.sellerVerifiedBusiness == false)
+        && request.resource.data.status != 'rejected'
         && (!('promotion_tier' in request.resource.data) || request.resource.data.promotion_tier == 'none')
         && (!('promoted_until' in request.resource.data) || request.resource.data.promoted_until == null)
         && (!('homepage_promoted_until' in request.resource.data) || request.resource.data.homepage_promoted_until == null);
       allow update: if isSignedIn()
         && resource.data.user_id == request.auth.uid
+        && !(resource.data.status in ['pending_review', 'rejected'] && request.resource.data.status == 'active')
         && request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'promotion_tier',
           'promoted_until',
           'homepage_promoted_until',
           'auto_bumps_remaining',
-          'next_bump_at'
+          'next_bump_at',
+          'sellerVerifiedBusiness',
+          'moderationNote'
         ]) == false;
       allow delete: if isSignedIn() && resource.data.user_id == request.auth.uid;
     }

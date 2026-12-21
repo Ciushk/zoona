@@ -36,6 +36,7 @@ import {
   fetchUserProfile,
   fetchUserPromotionOrders,
   fetchUserTransactions,
+  revealFirestoreConversationProfile,
   saveUserPreferences,
   updateFirestoreListing,
   updateFirestoreReview,
@@ -141,6 +142,7 @@ interface MarketplaceState {
   markNotificationsRead: () => void;
   sendMessage: (listingId: string, sellerId: string, text: string) => string;
   sendReplyInConversation: (conversationId: string, text: string) => void;
+  revealConversationProfile: (conversationId: string) => void;
   addReport: (report: Omit<Report, 'id' | 'created_at'>) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -186,6 +188,8 @@ function buildProfileFromFirebaseUser(fbUser: FirebaseUser, fallbackCity: string
     id_verified: Boolean(fbUser.emailVerified || authProvider === 'google'),
     email_verified: Boolean(fbUser.emailVerified || authProvider === 'google'),
     auth_provider: authProvider,
+    accountType: 'individual',
+    onboardingCompleted: false,
     avg_response_minutes: 15,
     rating_avg: 0,
     rating_count: 0,
@@ -388,12 +392,16 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           return Array.from(map.values());
         });
 
-        const [prefs, convData, userTxs, userOrders] = await Promise.all([
+        const [prefs, convData, userTxs, userOrders, userScopedListings] = await Promise.all([
           fetchUserPreferences(fbUser.uid).catch(() => null),
           fetchUserConversations(fbUser.uid).catch(() => ({ conversations: [], messages: [] })),
           fetchUserTransactions(fbUser.uid).catch(() => []),
           fetchUserPromotionOrders(fbUser.uid).catch(() => []),
+          fetchFirestoreListings(fbUser.uid).catch(() => []),
         ]);
+        if (userScopedListings.length > 0) {
+          setFirestoreListings(userScopedListings);
+        }
         setPromotionOrders(userOrders);
 
         if (prefs) {
@@ -694,14 +702,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         map.set(updated.id, updated);
         return Array.from(map.values());
       });
-      if (isFirebaseConfigured) {
+      if (isFirebaseConfigured && !patch.businessProfile) {
         try {
           await upsertUserProfile(updated);
           showToast('Profilul a fost actualizat în baza de date.');
         } catch (err) {
           showToast(mapFirestoreError(err));
         }
-      } else {
+      } else if (!patch.businessProfile) {
         showToast('Profilul a fost actualizat.');
       }
     },
@@ -906,6 +914,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       );
       const convId = existing?.id || `conv-${Date.now()}`;
       const now = new Date().toISOString();
+      const targetListing = listings.find((l) => l.id === listingId);
 
       const newMsg: Message = {
         id: `msg-${Date.now()}`,
@@ -922,6 +931,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           listing_id: listingId,
           buyer_id: senderId,
           seller_id: sellerId,
+          sellerProfileRevealed: targetListing?.hideSellerProfile ? false : true,
           last_message_at: now,
           unread_count: 0,
         };
@@ -942,13 +952,19 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       showToast('Mesaj trimis vânzătorului!');
       return convId;
     },
-    [conversations, currentUser, showToast]
+    [conversations, currentUser, listings, showToast]
   );
 
   const sendReplyInConversation = useCallback(
     (conversationId: string, text: string) => {
       const senderId = currentUser?.id || DEMO_CURRENT_USER_ID;
       const now = new Date().toISOString();
+      const conv = conversations.find((c) => c.id === conversationId);
+      const shouldReveal =
+        Boolean(conv) &&
+        conv!.seller_id === senderId &&
+        conv!.sellerProfileRevealed === false;
+
       const newMsg: Message = {
         id: `msg-${Date.now()}`,
         conversation_id: conversationId,
@@ -957,17 +973,72 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         created_at: now,
         read: true,
       };
-      setMessages((prev) => [...prev, newMsg]);
+
+      const systemMsg: Message | null = shouldReveal
+        ? {
+            id: `msg-sys-${Date.now() + 1}`,
+            conversation_id: conversationId,
+            sender_id: 'system',
+            text: 'Profilul vânzătorului este acum vizibil în această conversație.',
+            created_at: new Date(Date.now() + 1).toISOString(),
+            read: true,
+          }
+        : null;
+
+      setMessages((prev) => (systemMsg ? [...prev, newMsg, systemMsg] : [...prev, newMsg]));
       setConversations((prev) =>
         prev.map((c) =>
-          c.id === conversationId ? { ...c, last_message_at: now, unread_count: 0 } : c
+          c.id === conversationId
+            ? {
+                ...c,
+                last_message_at: now,
+                unread_count: 0,
+                ...(shouldReveal ? { sellerProfileRevealed: true } : {}),
+              }
+            : c
         )
       );
       if (isFirebaseConfigured && currentUser) {
-        addFirestoreMessage(conversationId, newMsg).catch(() => {});
+        addFirestoreMessage(
+          conversationId,
+          newMsg,
+          shouldReveal ? { sellerProfileRevealed: true } : undefined
+        ).catch(() => {});
+        if (systemMsg) {
+          revealFirestoreConversationProfile(conversationId, systemMsg).catch(() => {});
+        }
       }
     },
-    [currentUser]
+    [conversations, currentUser]
+  );
+
+  const revealConversationProfile = useCallback(
+    (conversationId: string) => {
+      const conv = conversations.find((c) => c.id === conversationId);
+      if (!conv || conv.sellerProfileRevealed !== false) return;
+      const now = new Date().toISOString();
+      const systemMsg: Message = {
+        id: `msg-sys-${Date.now()}`,
+        conversation_id: conversationId,
+        sender_id: 'system',
+        text: 'Profilul vânzătorului este acum vizibil în această conversație.',
+        created_at: now,
+        read: true,
+      };
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversationId
+            ? { ...c, sellerProfileRevealed: true, last_message_at: now }
+            : c
+        )
+      );
+      setMessages((prev) => [...prev, systemMsg]);
+      if (isFirebaseConfigured && currentUser) {
+        revealFirestoreConversationProfile(conversationId, systemMsg).catch(() => {});
+      }
+      showToast('Profilul tău este acum vizibil în această conversație.');
+    },
+    [conversations, currentUser, showToast]
   );
 
   const markListingAsSold = useCallback(
@@ -1368,6 +1439,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         markNotificationsRead,
         sendMessage,
         sendReplyInConversation,
+        revealConversationProfile,
         addReport,
         toastMessage,
         showToast,

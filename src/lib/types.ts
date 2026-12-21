@@ -2,7 +2,18 @@ export type Currency = 'RON' | 'EUR';
 
 export type ListingCondition = 'nou' | 'ca_nou' | 'folosit' | 'defect';
 export type SellerType = 'persoana_fizica' | 'firma';
-export type ListingStatus = 'active' | 'expired' | 'sold' | 'paused' | 'draft';
+export type AccountType = 'individual' | 'business';
+export type BusinessVerificationStatus = 'pending' | 'verified' | 'rejected';
+export type AnafStatus = 'active' | 'inactive' | 'deregistered';
+export type ListingStatus =
+  | 'active'
+  | 'pending_review'
+  | 'rejected'
+  | 'expired'
+  | 'sold'
+  | 'paused'
+  | 'archived'
+  | 'draft';
 export type CategoryPriceTier = 'standard' | 'medium' | 'premium';
 export type PromotionTier =
   | 'none'
@@ -12,6 +23,25 @@ export type PromotionTier =
   | 'pro_30d'
   | 'promoted_7d'
   | 'boost_14d';
+
+export interface BusinessProfile {
+  cui: string;
+  companyName: string;
+  regCom?: string;
+  address: string;
+  county?: string;
+  vatPayer: boolean;
+  anafStatus: AnafStatus;
+  anafCheckedAt: string;
+  phone?: string;
+  website?: string;
+  description?: string;
+  schedule?: string;
+  logoUrl?: string;
+  verificationStatus: BusinessVerificationStatus;
+  rejectionReason?: string;
+  verifiedAt?: string | null;
+}
 
 export interface UserProfile {
   id: string;
@@ -23,6 +53,10 @@ export interface UserProfile {
   id_verified: boolean;
   email_verified?: boolean;
   auth_provider?: 'google' | 'facebook' | 'email';
+  accountType?: AccountType;
+  onboardingCompleted?: boolean;
+  role?: 'user' | 'admin';
+  businessProfile?: BusinessProfile;
   avg_response_minutes: number;
   rating_avg: number;
   rating_count: number;
@@ -121,6 +155,10 @@ export interface Listing {
   contact_phone?: string;
   whatsapp_phone?: string;
   hidePhone?: boolean;
+  sellerType?: AccountType;
+  sellerVerifiedBusiness?: boolean;
+  hideSellerProfile?: boolean;
+  moderationNote?: string;
   status: ListingStatus;
   expires_at?: string;
   promoted_until?: string | null;
@@ -175,6 +213,7 @@ export interface Conversation {
   listing_id: string;
   buyer_id: string;
   seller_id: string;
+  sellerProfileRevealed?: boolean;
   last_message_at: string;
   unread_count: number;
 }
