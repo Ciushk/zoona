@@ -109,7 +109,8 @@ export interface UserProfile {
   suspendedAt?: string | null;
   spamStrikes?: number;
   blockedUsers?: string[];
-  avg_response_minutes: number;
+  avg_response_minutes?: number | null;
+  response_sample_count?: number;
   rating_avg: number;
   rating_count: number;
   city: string;

@@ -10,7 +10,12 @@ import {
   MessageSquareReply,
   Star,
 } from 'lucide-react';
-import { formatMemberSinceRo, formatRelativeTimeRo, getInitials } from '@/lib/diacritics';
+import {
+  formatMemberSinceRo,
+  formatRelativeTimeRo,
+  formatResponseTimeRo,
+  getInitials,
+} from '@/lib/diacritics';
 import {
   computeUserRatingStats,
   formatScore10,
@@ -91,10 +96,16 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
                   Telefon verificat
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 font-medium text-[var(--text-muted)]">
-                <Clock className="h-3.5 w-3.5" />
-                Răspunde în ~{seller.avg_response_minutes} min
-              </span>
+              {(() => {
+                const responseLabel = formatResponseTimeRo(seller);
+                if (!responseLabel) return null;
+                return (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 font-medium text-[var(--text-muted)]">
+                    <Clock className="h-3.5 w-3.5" />
+                    {responseLabel}
+                  </span>
+                );
+              })()}
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 font-medium text-[var(--text-muted)]">
                 <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
                 {seller.city}

@@ -151,3 +151,29 @@ export function formatWhatsAppUrl(phone: string, listingTitle?: string): string 
     : 'Salut! Te contactez pentru anunțul tău de pe Zoona.';
   return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
 }
+
+export function formatResponseTimeRo(
+  seller?: {
+    id?: string;
+    avg_response_minutes?: number | null;
+    response_sample_count?: number;
+  } | null
+): string | null {
+  if (!seller) return null;
+  const mins = seller.avg_response_minutes;
+  if (typeof mins !== 'number' || !Number.isFinite(mins) || mins <= 0) return null;
+
+  const isSeedDemoUser = Boolean(seller.id?.startsWith('user-'));
+  const hasSamples = (seller.response_sample_count ?? 0) > 0;
+  if (!isSeedDemoUser && !hasSamples) return null;
+
+  if (mins < 60) {
+    return `Răspunde în ~${Math.max(1, Math.round(mins))} min`;
+  }
+  if (mins < 24 * 60) {
+    const hours = Math.max(1, Math.round(mins / 60));
+    return hours === 1 ? 'Răspunde în ~1 oră' : `Răspunde în ~${hours} ore`;
+  }
+  const days = Math.max(1, Math.round(mins / (24 * 60)));
+  return days === 1 ? 'Răspunde în ~1 zi' : `Răspunde în ~${days} zile`;
+}

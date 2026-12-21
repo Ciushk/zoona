@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BadgeCheck,
+  Bookmark,
   Briefcase,
   Building2,
   CheckCircle2,
@@ -41,6 +42,7 @@ import {
   formatDualPrice,
   formatMemberSinceRo,
   formatRelativeTimeRo,
+  formatResponseTimeRo,
   formatWhatsAppUrl,
   getInitials,
   maskPhone,
@@ -635,7 +637,19 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 }`}
               >
                 <Heart className={`h-3.5 w-3.5 ${fav ? 'fill-[var(--danger)]' : ''}`} />
-                <span>{fav ? 'Salvat' : 'Favorite'}</span>
+                <span>Favorite</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleFavorite(listing.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  fav
+                    ? 'border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]'
+                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
+                }`}
+              >
+                <Bookmark className={`h-3.5 w-3.5 ${fav ? 'fill-[var(--primary)]' : ''}`} />
+                <span>{fav ? 'Salvat' : 'Salvează'}</span>
               </button>
               <button
                 type="button"
@@ -969,12 +983,16 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                       Telefon verificat
                     </span>
                   )}
-                  {seller && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
-                      <Clock className="h-3 w-3" />
-                      Răspunde în ~{seller.avg_response_minutes} min
-                    </span>
-                  )}
+                  {(() => {
+                    const responseLabel = formatResponseTimeRo(seller);
+                    if (!responseLabel) return null;
+                    return (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                        <Clock className="h-3 w-3" />
+                        {responseLabel}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 {!isHiddenSeller && seller && (

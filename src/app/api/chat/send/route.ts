@@ -403,12 +403,71 @@ export async function POST(req: Request) {
       ...(shouldReveal ? { sellerProfileRevealed: true } : {}),
     };
 
+    // Calculate real response time if uid is replying to recipientId's message(s)
+    let responseDeltaMinutes: number | null = null;
+    try {
+      const recentSnap = await convRef
+        .collection('messages')
+        .orderBy('created_at', 'desc')
+        .limit(20)
+        .get();
+
+      let burstStartMs: number | null = null;
+      for (const mDoc of recentSnap.docs) {
+        const m = mDoc.data() as Message;
+        if (m.sender_id === 'system') continue;
+        if (m.sender_id === uid) {
+          // Stopped at uid's own previous message; if we haven't seen recipientId yet, this is a follow-up, not a reply
+          break;
+        }
+        if (m.sender_id === recipientId) {
+          const ts = new Date(m.created_at).getTime();
+          if (Number.isFinite(ts)) {
+            burstStartMs = ts;
+          }
+        }
+      }
+
+      if (burstStartMs !== null && nowMs >= burstStartMs) {
+        const rawMinutes = Math.round((nowMs - burstStartMs) / 60000);
+        // Ignore stale replies older than 7 days to avoid skewing normal responsiveness, minimum 1 min
+        if (rawMinutes <= 7 * 24 * 60) {
+          responseDeltaMinutes = Math.max(1, rawMinutes);
+        }
+      }
+    } catch {
+      // Non-blocking
+    }
+
     await convRef.collection('messages').doc(msgId).set(newMsg);
     await convRef.update({
       last_message_at: nowIso,
       unread_count: 0,
       ...(shouldReveal ? { sellerProfileRevealed: true } : {}),
     });
+
+    if (responseDeltaMinutes !== null) {
+      const prevCount = Number(senderProfile?.response_sample_count ?? 0);
+      const prevAvg = Number(senderProfile?.avg_response_minutes ?? 0);
+      const nextCount = prevCount > 0 ? prevCount + 1 : 1;
+      const windowWeight = prevCount > 0 && prevAvg > 0 ? Math.min(prevCount, 20) : 0;
+      const nextAvg =
+        windowWeight > 0
+          ? Math.max(
+              1,
+              Math.round((prevAvg * windowWeight + responseDeltaMinutes) / (windowWeight + 1))
+            )
+          : responseDeltaMinutes;
+
+      await adminDb
+        .collection('users')
+        .doc(uid)
+        .update({
+          avg_response_minutes: nextAvg,
+          response_sample_count: nextCount,
+        })
+        .catch(() => {});
+    }
 
     if (shouldReveal) {
       const sysIso = new Date(nowMs + 1).toISOString();

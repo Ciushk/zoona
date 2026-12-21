@@ -19,6 +19,7 @@ import {
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import { AdvancedSearchModal } from './AdvancedSearchModal';
+import { ChristmasHeaderGarland } from './ChristmasHeaderGarland';
 import { useMarketplace } from './MarketplaceProvider';
 
 export function Header() {
@@ -329,6 +330,7 @@ export function Header() {
 
         </div>
       </div>
+      <ChristmasHeaderGarland />
     </header>
     <AdvancedSearchModal
       open={advancedOpen}
