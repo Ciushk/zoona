@@ -32,6 +32,15 @@ service cloud.firestore {
           && request.resource.data.businessProfile.rejectionReason == resource.data.businessProfile.rejectionReason
         ));
       allow delete: if false;
+
+      match /pushSubscriptions/{subId} {
+        allow read, write, delete: if isOwner(userId);
+      }
+    }
+
+    // Token-uri de handoff PWA pentru iOS (citire/scriere exclusiv din server Admin SDK)
+    match /pwaHandoffTokens/{tokenId} {
+      allow read, write: if false;
     }
 
     // Anunțuri: citire publică doar dacă nu e pending_review / rejected (acestea doar pentru proprietar sau admin)
@@ -125,6 +134,28 @@ service cloud.firestore {
     match /sponsored_ads/{adId} {
       allow read: if resource.data.active == true;
       allow write: if false;
+    }
+
+    // Profiluri CV (Joburi): accesibile EXCLUSIV proprietarului (GDPR)
+    match /jobProfiles/{userId} {
+      allow read, write, delete: if isOwner(userId);
+    }
+
+    // Aplicări la joburi: citire doar de candidat sau firmă; creare de candidat; actualizare status/notițe doar de firmă
+    match /jobApplications/{appId} {
+      allow read: if isSignedIn() &&
+        (resource.data.applicantId == request.auth.uid || resource.data.employerId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        request.resource.data.applicantId == request.auth.uid &&
+        request.resource.data.status == 'new';
+      allow update: if isSignedIn() &&
+        resource.data.employerId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'employerNotes',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && resource.data.applicantId == request.auth.uid;
     }
   }
 }

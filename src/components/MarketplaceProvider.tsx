@@ -812,6 +812,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   const updateListing = useCallback(
     (id: string, patch: Partial<Listing>) => {
+      const existing = listings.find((l) => l.id === id);
       const updatedPatch = { ...patch, updated_at: new Date().toISOString() };
       setListingPatches((prev) => ({
         ...prev,
@@ -822,10 +823,36 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       }));
       if (isFirebaseConfigured) {
         updateFirestoreListing(id, updatedPatch).catch((err) => showToast(mapFirestoreError(err)));
+        if (
+          existing &&
+          typeof patch.price === 'number' &&
+          patch.price >= 0 &&
+          patch.price < existing.price &&
+          auth?.currentUser
+        ) {
+          auth.currentUser
+            .getIdToken()
+            .then((token) =>
+              fetch('/api/notifications/trigger', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                  type: 'price_drop',
+                  listingId: id,
+                  oldPrice: existing.price,
+                  newPrice: patch.price,
+                }),
+              })
+            )
+            .catch(() => {});
+        }
       }
       showToast('Modificările au fost salvate.');
     },
-    [showToast]
+    [listings, showToast]
   );
 
   const republishListing = useCallback(
@@ -948,6 +975,29 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         }
       }
 
+      if (isFirebaseConfigured && currentUser && auth?.currentUser && sellerId !== senderId) {
+        auth.currentUser
+          .getIdToken()
+          .then((token) =>
+            fetch('/api/notifications/trigger', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                type: 'chat_message',
+                recipientId: sellerId,
+                listingId,
+                conversationId: convId,
+                previewText: text.trim(),
+                senderName: currentUser.name,
+              }),
+            })
+          )
+          .catch(() => {});
+      }
+
       setMessages((prev) => [...prev, newMsg]);
       showToast('Mesaj trimis vânzătorului!');
       return convId;
@@ -1006,6 +1056,35 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         ).catch(() => {});
         if (systemMsg) {
           revealFirestoreConversationProfile(conversationId, systemMsg).catch(() => {});
+        }
+        if (conv && auth?.currentUser) {
+          const recipientId = conv.seller_id === senderId ? conv.buyer_id : conv.seller_id;
+          const senderDisplay =
+            conv.seller_id === senderId && conv.sellerProfileRevealed === false && !shouldReveal
+              ? 'Vânzător privat'
+              : currentUser.name;
+          if (recipientId && recipientId !== senderId) {
+            auth.currentUser
+              .getIdToken()
+              .then((token) =>
+                fetch('/api/notifications/trigger', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({
+                    type: 'chat_message',
+                    recipientId,
+                    listingId: conv.listing_id,
+                    conversationId,
+                    previewText: text.trim(),
+                    senderName: senderDisplay,
+                  }),
+                })
+              )
+              .catch(() => {});
+          }
         }
       }
     },

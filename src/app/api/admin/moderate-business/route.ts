@@ -41,6 +41,7 @@ export async function POST(req: Request) {
   }
 
   const nowIso = new Date().toISOString();
+  const { notifyUser } = await import('@/lib/notifications');
 
   if (action === 'approve') {
     await userRef.update({
@@ -73,6 +74,15 @@ export async function POST(req: Request) {
       }
     }
 
+    void notifyUser(userId, {
+      category: 'business',
+      title: 'Contul de firmă a fost verificat ✓',
+      body: 'Felicitări! Profilul firmei tale are acum badge-ul „Firmă verificată” pe Zoona.',
+      url: '/cont',
+      tag: `biz-mod-${userId}`,
+      ctaLabel: 'Deschide Contul meu',
+    });
+
     return NextResponse.json({
       ok: true,
       verificationStatus: 'verified',
@@ -89,6 +99,15 @@ export async function POST(req: Request) {
     'businessProfile.verificationStatus': 'rejected',
     'businessProfile.rejectionReason': reason,
     'businessProfile.verifiedAt': null,
+  });
+
+  void notifyUser(userId, {
+    category: 'business',
+    title: 'Verificarea contului de firmă a fost respinsă',
+    body: `Motiv: ${reason}. Poți actualiza datele din Contul meu.`,
+    url: '/cont',
+    tag: `biz-mod-${userId}`,
+    ctaLabel: 'Actualizează datele',
   });
 
   return NextResponse.json({

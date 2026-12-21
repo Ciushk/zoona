@@ -194,6 +194,19 @@ export function PublishWizardClient() {
       if (!hasSavedPhone && currentUser?.phone) {
         setDraft((prev) => ({ ...prev, phone: currentUser.phone }));
       }
+      if (typeof window !== 'undefined') {
+        const catParam = new URLSearchParams(window.location.search).get('categorie');
+        if (catParam) {
+          const matchedCat = getCategoryBySlug(catParam);
+          if (matchedCat) {
+            setDraft((prev) => ({
+              ...prev,
+              categorySlug: matchedCat.slug,
+              subcategorySlug: matchedCat.subcategories[0]?.slug || '',
+            }));
+          }
+        }
+      }
       setHydrated(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -449,6 +462,12 @@ export function PublishWizardClient() {
       setStepError('Așteaptă finalizarea optimizării și încărcării fotografiilor.');
       return false;
     }
+    if (draft.categorySlug === 'locuri-de-munca' && currentUser?.accountType !== 'business') {
+      setStepError(
+        'Anunțurile de angajare pot fi publicate doar de firme verificate. Treci la cont de firmă din Contul meu.'
+      );
+      return false;
+    }
     if (draft.title.trim().length < 5) {
       setStepError('Scrie un titlu clar de cel puțin 5 caractere.');
       return false;
@@ -558,16 +577,20 @@ export function PublishWizardClient() {
         undefined,
       imageThumbs:
         draft.imageThumbs && draft.imageThumbs.length > 0 ? draft.imageThumbs : undefined,
-      images: (draft.images.length ? draft.images : ['/images/iphone_14_pro.jpg']).map(
-        (url, i) => ({
-          id: `img-new-${Date.now()}-${i}`,
-          listing_id: 'temp',
-          url,
-          thumbUrl: draft.imageThumbs?.[i] || undefined,
-          alt: draft.title,
-          position: i,
-        })
-      ),
+      images: (
+        draft.images.length
+          ? draft.images
+          : draft.categorySlug === 'locuri-de-munca'
+          ? []
+          : ['/images/iphone_14_pro.jpg']
+      ).map((url, i) => ({
+        id: `img-new-${Date.now()}-${i}`,
+        listing_id: 'temp',
+        url,
+        thumbUrl: draft.imageThumbs?.[i] || undefined,
+        alt: draft.title,
+        position: i,
+      })),
     });
 
     localStorage.removeItem(DRAFT_KEY);
@@ -1251,6 +1274,25 @@ export function PublishWizardClient() {
                 </select>
               </div>
             </div>
+
+            {draft.categorySlug === 'locuri-de-munca' && currentUser?.accountType !== 'business' && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 text-xs dark:border-amber-800 dark:bg-amber-950/50">
+                <div className="min-w-0 flex-1 text-amber-950 dark:text-amber-200">
+                  <p className="font-bold">
+                    Anunțurile de angajare pot fi publicate doar de firme verificate
+                  </p>
+                  <p className="mt-0.5 text-[11px] opacity-90">
+                    Activează contul de firmă gratuit cu CUI-ul ANAF pentru a publica oferte de job și a primi CV-uri.
+                  </p>
+                </div>
+                <Link
+                  href="/cont"
+                  className="shrink-0 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-bold text-white hover:bg-[var(--primary-hover)]"
+                >
+                  Treci la cont de firmă →
+                </Link>
+              </div>
+            )}
 
             <button
               type="button"

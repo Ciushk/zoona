@@ -1,18 +1,22 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BadgeCheck,
+  Briefcase,
   Building2,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   Edit3,
   Eye,
+  FileText,
   Flag,
   Heart,
+  Loader2,
   MapPin,
   Maximize2,
   MessageCircle,
@@ -42,8 +46,14 @@ import {
   sellerTypeLabel,
   slugifyRo,
 } from '@/lib/diacritics';
+import {
+  createJobApplication,
+  fetchJobProfile,
+  fetchMyJobApplications,
+} from '@/lib/jobs-service';
 import { isListingPromoted } from '@/lib/search';
 import { computeUserRatingStats, formatScore10 } from '@/lib/ratings';
+import type { JobApplication, JobProfile } from '@/lib/types';
 import { useMarketplace } from './MarketplaceProvider';
 import { ListingCard } from './ListingCard';
 
@@ -52,6 +62,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const {
     currency,
     currentUser,
+    openAuthModal,
     getListingById,
     getUserById,
     listings,
@@ -73,6 +84,35 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Preț sau descriere suspectă');
   const [reportDetails, setReportDetails] = useState('');
+
+  const isJob = listing?.category_id === 'cat-munca';
+  const [jobProfile, setJobProfile] = useState<JobProfile | null>(null);
+  const [existingApplication, setExistingApplication] = useState<JobApplication | null>(null);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [attachPdf, setAttachPdf] = useState(true);
+  const [coverNote, setCoverNote] = useState('');
+  const [submittingApply, setSubmittingApply] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!isJob || !currentUser || !listing) {
+      setJobProfile(null);
+      setExistingApplication(null);
+      return;
+    }
+    Promise.all([
+      fetchJobProfile(currentUser.id),
+      fetchMyJobApplications(currentUser.id),
+    ]).then(([prof, apps]) => {
+      if (!active) return;
+      setJobProfile(prof);
+      const found = apps.find((a) => a.jobId === listing.id) || null;
+      setExistingApplication(found);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isJob, currentUser, listing?.id]);
 
   const similar = useMemo(() => {
     if (!listing) return [];
@@ -203,6 +243,56 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     });
     setReportModalOpen(false);
     setReportDetails('');
+  };
+
+  const handleApplyClick = () => {
+    if (!currentUser) {
+      openAuthModal();
+      return;
+    }
+    if (existingApplication) return;
+    if (!jobProfile) {
+      const returnPath = `/anunt/${listing.slug}-${listing.id}`;
+      router.push(`/cont?tab=joburi&returnTo=${encodeURIComponent(returnPath)}`);
+      return;
+    }
+    setAttachPdf(Boolean(jobProfile.cvPdfKey));
+    setApplyModalOpen(true);
+  };
+
+  const handleSubmitApplication = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !jobProfile) return;
+    setSubmittingApply(true);
+    try {
+      const now = new Date().toISOString();
+      const app: JobApplication = {
+        id: `app-${listing.id}-${currentUser.id}`,
+        jobId: listing.id,
+        jobSlug: `${listing.slug}-${listing.id}`,
+        jobTitle: listing.title,
+        employerId: listing.user_id,
+        employerName: seller?.businessProfile?.companyName || seller?.name || 'Angajator',
+        applicantId: currentUser.id,
+        applicantSnapshot: jobProfile,
+        attachOriginalPdf: Boolean(attachPdf && jobProfile.cvPdfKey),
+        cvPdfKey: attachPdf ? jobProfile.cvPdfKey || null : null,
+        cvPdfName: attachPdf ? jobProfile.cvPdfName || null : null,
+        coverNote: coverNote.trim() || undefined,
+        status: 'new',
+        createdAt: now,
+        updatedAt: now,
+      };
+      await createJobApplication(app);
+      setExistingApplication(app);
+      setApplyModalOpen(false);
+      setCoverNote('');
+      showToast('Ai aplicat cu succes! Angajatorul a primit CV-ul tău.');
+    } catch {
+      showToast('Nu am putut trimite aplicarea. Încearcă din nou.');
+    } finally {
+      setSubmittingApply(false);
+    }
   };
 
   return (
@@ -361,10 +451,54 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
             <div className="mt-3 flex flex-wrap items-baseline gap-2">
               <span className="font-heading text-3xl font-extrabold text-[var(--text)]">
-                {primary}
+                {isJob && (listing.salaryFrom || listing.salaryTo)
+                  ? `${listing.salaryFrom ?? ''}${listing.salaryFrom && listing.salaryTo ? ' – ' : ''}${listing.salaryTo ?? ''} ${listing.currency}${listing.attributes?.salary_type ? ` (${listing.attributes.salary_type})` : ''}`
+                  : isJob && listing.price <= 0
+                  ? 'Salariu negociabil / confidențial'
+                  : primary}
               </span>
-              <span className="text-sm font-medium text-[var(--text-subtle)]">{secondary}</span>
+              {!isJob && (
+                <span className="text-sm font-medium text-[var(--text-subtle)]">{secondary}</span>
+              )}
             </div>
+
+            {isJob && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Boolean(listing.attributes?.job_type) && (
+                  <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
+                    Program: {String(listing.attributes.job_type)}
+                  </span>
+                )}
+                {Boolean(listing.attributes?.work_mode) && (
+                  <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
+                    Mod lucru: {String(listing.attributes.work_mode)}
+                  </span>
+                )}
+                {Boolean(listing.attributes?.contract_type) && (
+                  <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
+                    Contract: {String(listing.attributes.contract_type)}
+                  </span>
+                )}
+                {Boolean(listing.attributes?.experience) && (
+                  <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
+                    Experiență: {String(listing.attributes.experience)}
+                  </span>
+                )}
+                {Array.isArray(listing.attributes?.benefits) &&
+                  listing.attributes.benefits.length > 0 && (
+                    <div className="mt-1 flex w-full flex-wrap gap-1.5">
+                      {listing.attributes.benefits.map((b) => (
+                        <span
+                          key={String(b)}
+                          className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        >
+                          ✓ {String(b)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            )}
 
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               {listing.negotiable && (
@@ -502,10 +636,35 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
           <div className="lg:sticky lg:top-20 lg:space-y-4">
             {/* Desktop Action Card */}
             <div className="hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:block">
+              {isJob && !isOwner && (
+                existingApplication ? (
+                  <Link
+                    href="/cont?tab=joburi"
+                    className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 transition hover:opacity-90 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Ai aplicat deja pe{' '}
+                    {new Date(existingApplication.createdAt).toLocaleDateString('ro-RO')}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleApplyClick}
+                    className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
+                  >
+                    <Briefcase className="h-4 w-4" />
+                    Aplică cu CV-ul tău
+                  </button>
+                )
+              )}
               <button
                 type="button"
                 onClick={() => setMsgModalOpen(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+                className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold transition ${
+                  isJob && !isOwner
+                    ? 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
+                    : 'bg-[var(--primary)] text-white shadow-sm hover:bg-[var(--primary-hover)]'
+                }`}
               >
                 <MessageCircle className="h-4 w-4" />
                 Trimite mesaj
@@ -669,13 +828,37 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
       {/* Mobile Sticky Bottom CTAs */}
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2.5 backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">
+          {isJob && !isOwner ? (
+            existingApplication ? (
+              <Link
+                href="/cont?tab=joburi"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-3 text-xs font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                Aplicat
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={handleApplyClick}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-3 text-xs font-bold text-white"
+              >
+                <Briefcase className="h-4 w-4 shrink-0" />
+                Aplică cu CV
+              </button>
+            )
+          ) : null}
           <button
             type="button"
             onClick={() => setMsgModalOpen(true)}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-3 py-3 text-xs font-bold text-white"
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-xs font-bold ${
+              isJob && !isOwner
+                ? 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                : 'bg-[var(--primary)] text-white'
+            }`}
           >
             <MessageCircle className="h-4 w-4" />
-            Trimite mesaj
+            {isJob && !isOwner ? 'Mesaj' : 'Trimite mesaj'}
           </button>
           {callPhone && (
             phoneRevealed ? (
@@ -810,6 +993,106 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               className="mt-3 w-full rounded-xl bg-[var(--danger)] py-3 text-sm font-bold text-white"
             >
               Trimite raportarea
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Quick Apply with CV Modal */}
+      {applyModalOpen && jobProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setApplyModalOpen(false)}
+        >
+          <form
+            onSubmit={(e) => void handleSubmitApplication(e)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="font-heading text-lg font-extrabold text-[var(--text)]">
+                  Aplică cu CV-ul tău
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">{listing.title}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApplyModalOpen(false)}
+                className="rounded-xl p-1 text-[var(--text-subtle)] hover:bg-[var(--surface-muted)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-[var(--text)]">{jobProfile.fullName}</p>
+                  <p className="text-[var(--primary)] font-semibold">
+                    {jobProfile.desiredTitle || 'Profil CV Zoona'}
+                  </p>
+                  <p className="mt-0.5 text-[var(--text-muted)]">
+                    {jobProfile.phone} · {jobProfile.email}
+                  </p>
+                </div>
+                <Link
+                  href={`/cont?tab=joburi&returnTo=${encodeURIComponent(`/anunt/${listing.slug}-${listing.id}`)}`}
+                  className="shrink-0 font-bold text-[var(--primary)] hover:underline"
+                >
+                  Editează CV
+                </Link>
+              </div>
+            </div>
+
+            {jobProfile.cvPdfKey && (
+              <label className="mt-3 flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  checked={attachPdf}
+                  onChange={(e) => setAttachPdf(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--primary)]"
+                />
+                <FileText className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                <span className="truncate">
+                  Atașează și CV-ul PDF original ({jobProfile.cvPdfName || 'CV.pdf'})
+                </span>
+              </label>
+            )}
+
+            <div className="mt-3">
+              <div className="mb-1 flex items-center justify-between text-xs">
+                <label className="font-bold text-[var(--text)]">
+                  Mesaj scurt către angajator (opțional)
+                </label>
+                <span className="text-[var(--text-muted)]">{coverNote.length}/300</span>
+              </div>
+              <textarea
+                rows={3}
+                maxLength={300}
+                value={coverNote}
+                onChange={(e) => setCoverNote(e.target.value)}
+                placeholder="Ex: Am experiență 3 ani pe un post similar și pot începe imediat."
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs text-[var(--text)] outline-none focus:border-[var(--primary)] sm:text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submittingApply}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3 text-sm font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+            >
+              {submittingApply ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Se trimite aplicarea...
+                </>
+              ) : (
+                <>
+                  <Briefcase className="h-4 w-4" />
+                  Trimite aplicarea
+                </>
+              )}
             </button>
           </form>
         </div>

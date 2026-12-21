@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { Heart, MapPin, Truck } from 'lucide-react';
+import { Building2, Heart, MapPin, Truck } from 'lucide-react';
 import {
   formatDualPrice,
   formatRelativeTimeRo,
+  getInitials,
 } from '@/lib/diacritics';
 import { isListingPromoted, isListingTopBadge } from '@/lib/listing-lifecycle';
 import type { Listing } from '@/lib/types';
@@ -17,12 +18,21 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing, layout = 'grid', distance }: ListingCardProps) {
-  const { currency, isFavorite, toggleFavorite } = useMarketplace();
+  const { currency, isFavorite, toggleFavorite, getUserById } = useMarketplace();
   const promoted = isListingPromoted(listing);
   const boosted = isListingTopBadge(listing);
   const promoBadgeLabel = boosted ? 'Top' : 'Promovat';
   const fav = isFavorite(listing.id);
   const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
+  const isJob = listing.category_id === 'cat-munca';
+  const seller = getUserById(listing.user_id);
+  const hasRealImage = listing.images.length > 0 || Boolean(listing.thumbnailUrl);
+  const companyName =
+    seller?.businessProfile?.companyName ||
+    (typeof listing.attributes?.company_name === 'string' && listing.attributes.company_name) ||
+    seller?.name ||
+    'Angajator';
+  const companyLogo = seller?.businessProfile?.logoUrl;
   const imageUrl =
     listing.thumbnailUrl ||
     listing.imageThumbs?.[0] ||
@@ -48,12 +58,31 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           href={href}
           className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-muted)] sm:h-36 sm:w-44"
         >
-          <img
-            src={imageUrl}
-            alt={listing.title}
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-            loading="lazy"
-          />
+          {isJob && !hasRealImage ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[var(--primary-soft)]/70 p-2 text-center">
+              {companyLogo ? (
+                <img
+                  src={companyLogo}
+                  alt={companyName}
+                  className="h-12 w-12 rounded-xl border border-[var(--border)] bg-[var(--surface)] object-cover"
+                />
+              ) : (
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary)] font-heading text-sm font-extrabold text-white">
+                  {getInitials(companyName)}
+                </span>
+              )}
+              <span className="line-clamp-1 text-[10px] font-bold text-[var(--primary)]">
+                {companyName}
+              </span>
+            </div>
+          ) : (
+            <img
+              src={imageUrl}
+              alt={listing.title}
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              loading="lazy"
+            />
+          )}
           {promoted && (
             <span className="absolute left-2 top-2 rounded-md bg-[var(--accent)]/95 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
               {promoBadgeLabel}
@@ -132,12 +161,32 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
         href={href}
         className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--surface-muted)]"
       >
-        <img
-          src={imageUrl}
-          alt={listing.title}
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-          loading="lazy"
-        />
+        {isJob && !hasRealImage ? (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--primary-soft)]/70 p-4 text-center">
+            {companyLogo ? (
+              <img
+                src={companyLogo}
+                alt={companyName}
+                className="h-14 w-14 rounded-2xl border border-[var(--border)] bg-[var(--surface)] object-cover shadow-sm"
+              />
+            ) : (
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary)] font-heading text-lg font-extrabold text-white shadow-sm">
+                {getInitials(companyName)}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--primary)] shadow-sm">
+              <Building2 className="h-3 w-3" />
+              <span className="max-w-[140px] truncate">{companyName}</span>
+            </span>
+          </div>
+        ) : (
+          <img
+            src={imageUrl}
+            alt={listing.title}
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
+        )}
         {promoted && (
           <span className="absolute left-2.5 top-2.5 rounded-md bg-[var(--accent)]/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
             {promoBadgeLabel}

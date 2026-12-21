@@ -4,6 +4,8 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck,
+  Bell,
+  Briefcase,
   Building2,
   CheckCircle2,
   Clock,
@@ -20,6 +22,7 @@ import {
   Trash2,
   TrendingUp,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
@@ -42,8 +45,11 @@ import type { Listing } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import { BusinessAccountTab } from '@/components/BusinessAccountTab';
 import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
+import { EmployerJobsTab } from '@/components/EmployerJobsTab';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { MyReviewsPanel } from '@/components/MyReviewsPanel';
+import { NotificationsSettingsTab } from '@/components/NotificationsSettingsTab';
+import { UserJobsTab } from '@/components/UserJobsTab';
 
 type MyListingsFilter = 'all' | 'active' | 'pending_review' | 'expired' | 'closed';
 
@@ -66,7 +72,10 @@ export default function AccountPage() {
     updateUserProfile,
     showToast,
   } = useMarketplace();
-  const [tab, setTab] = useState<'listings' | 'reviews' | 'business' | 'settings'>('listings');
+  const [tab, setTab] = useState<
+    'listings' | 'reviews' | 'business' | 'employer_jobs' | 'notifications' | 'jobs' | 'settings'
+  >('listings');
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const [upgradeBusinessOpen, setUpgradeBusinessOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<MyListingsFilter>('all');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -81,6 +90,29 @@ export default function AccountPage() {
   const [editCounty, setEditCounty] = useState(currentUser?.county || 'Constanța');
   const [editCity, setEditCity] = useState(currentUser?.city || 'Constanța');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab')?.toLowerCase();
+    const ret = params.get('returnTo');
+    if (ret && ret.startsWith('/')) {
+      setReturnTo(ret);
+    }
+    if (tabParam === 'joburi' || tabParam === 'jobs') {
+      setTab('jobs');
+    } else if (tabParam === 'angajator' || tabParam === 'employer_jobs') {
+      setTab('employer_jobs');
+    } else if (tabParam === 'notificari' || tabParam === 'notifications') {
+      setTab('notifications');
+    } else if (tabParam === 'evaluari' || tabParam === 'reviews') {
+      setTab('reviews');
+    } else if (tabParam === 'firma' || tabParam === 'business') {
+      setTab('business');
+    } else if (tabParam === 'setari' || tabParam === 'settings') {
+      setTab('settings');
+    }
+  }, []);
 
   React.useEffect(() => {
     setAvatarError(false);
@@ -330,6 +362,44 @@ export default function AccountPage() {
             <span>Date firmă</span>
           </button>
         )}
+        {currentUser.accountType === 'business' && (
+          <button
+            type="button"
+            onClick={() => setTab('employer_jobs')}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+              tab === 'employer_jobs'
+                ? 'bg-[var(--primary)] text-white'
+                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>Joburi & Candidați</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setTab('notifications')}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            tab === 'notifications'
+              ? 'bg-[var(--primary)] text-white'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+          }`}
+        >
+          <Bell className="h-3.5 w-3.5" />
+          <span>Notificări</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('jobs')}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            tab === 'jobs'
+              ? 'bg-[var(--primary)] text-white'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+          }`}
+        >
+          <Briefcase className="h-3.5 w-3.5" />
+          <span>Joburi</span>
+        </button>
         <button
           type="button"
           onClick={() => setTab('settings')}
@@ -876,7 +946,13 @@ export default function AccountPage() {
           </div>
         )}
 
+        {tab === 'notifications' && <NotificationsSettingsTab />}
+
+        {tab === 'jobs' && <UserJobsTab returnTo={returnTo} />}
+
         {tab === 'business' && <BusinessAccountTab />}
+
+        {tab === 'employer_jobs' && <EmployerJobsTab />}
       </div>
 
       {/* Upgrade to Business Modal */}

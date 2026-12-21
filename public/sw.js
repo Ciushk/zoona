@@ -85,3 +85,66 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Web Push Notifications (works when PWA/browser is closed)
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+
+  let payload = {
+    title: 'Zoona',
+    body: 'Ai o notificare nouă pe Zoona.',
+    url: '/',
+    tag: 'zoona-general',
+    icon: '/icons/icon-192.png',
+  };
+
+  try {
+    const parsed = event.data.json();
+    if (parsed && typeof parsed === 'object') {
+      payload = {
+        title: parsed.title || 'Zoona',
+        body: parsed.body || 'Ai o notificare nouă pe Zoona.',
+        url: parsed.url || '/',
+        tag: parsed.tag || 'zoona-general',
+        icon: parsed.icon || '/icons/icon-192.png',
+      };
+    }
+  } catch {
+    const text = event.data.text();
+    if (text) payload.body = text;
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon,
+      badge: '/icons/icon-192.png',
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetPath =
+    (event.notification && event.notification.data && event.notification.data.url) || '/';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).then((navigated) => (navigated || client).focus());
+          }
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});

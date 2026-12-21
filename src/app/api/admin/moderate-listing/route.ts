@@ -40,6 +40,8 @@ export async function POST(req: Request) {
   }
 
   const nowIso = new Date().toISOString();
+  const listing = snap.data() as import('@/lib/types').Listing;
+  const { notifyUser } = await import('@/lib/notifications');
 
   if (action === 'approve') {
     await listingRef.update({
@@ -47,6 +49,16 @@ export async function POST(req: Request) {
       moderationNote: '',
       updated_at: nowIso,
     });
+    void notifyUser(listing.user_id, {
+      category: 'my_listings',
+      title: 'Anunțul tău a fost aprobat!',
+      body: `„${listing.title}” este acum activ și vizibil pe Zoona.`,
+      url: `/anunt/${listing.slug}-${listing.id}`,
+      tag: `mod-listing-${listing.id}`,
+      ctaLabel: 'Vezi anunțul',
+    });
+    const { notifySavedSearchMatchesForListing } = await import('@/lib/notification-triggers');
+    void notifySavedSearchMatchesForListing({ ...listing, status: 'active' });
     return NextResponse.json({ ok: true, status: 'active' });
   }
 
@@ -59,6 +71,15 @@ export async function POST(req: Request) {
     status: 'rejected',
     moderationNote: reason,
     updated_at: nowIso,
+  });
+
+  void notifyUser(listing.user_id, {
+    category: 'my_listings',
+    title: 'Anunțul necesită modificări',
+    body: `„${listing.title}” nu a putut fi publicat: ${reason}`,
+    url: '/cont',
+    tag: `mod-listing-${listing.id}`,
+    ctaLabel: 'Editează în Contul meu',
   });
 
   return NextResponse.json({ ok: true, status: 'rejected', reason });

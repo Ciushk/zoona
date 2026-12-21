@@ -85,6 +85,18 @@ export async function POST(req: Request) {
     updated_at: new Date().toISOString(),
   });
 
+  if (nextStatus === 'active') {
+    const { notifySavedSearchMatchesForListing } = await import('@/lib/notification-triggers');
+    const updatedListing = {
+      ...(listingData as Record<string, unknown>),
+      status: nextStatus,
+      sellerType,
+      sellerVerifiedBusiness: isVerifiedBusiness,
+      hideSellerProfile,
+    } as unknown as import('@/lib/types').Listing;
+    void notifySavedSearchMatchesForListing(updatedListing);
+  }
+
   return NextResponse.json({
     ok: true,
     status: nextStatus,

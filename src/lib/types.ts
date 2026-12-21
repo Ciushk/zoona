@@ -43,12 +43,45 @@ export interface BusinessProfile {
   verifiedAt?: string | null;
 }
 
+export type NotificationCategory =
+  | 'chat'
+  | 'saved_searches'
+  | 'price_drops'
+  | 'my_listings'
+  | 'reviews'
+  | 'business';
+
+export interface NotificationChannelPreference {
+  push: boolean;
+  email: boolean;
+}
+
+export type NotificationPreferences = Record<NotificationCategory, NotificationChannelPreference>;
+
+export interface PushSubscriptionRecord {
+  id: string;
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  deviceLabel: string;
+  userAgent: string;
+  createdAt: string;
+  lastUsedAt: string;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
   avatar_url?: string | null;
   phone: string;
   email?: string;
+  notificationEmail?: string;
+  emailNotificationsEnabled?: boolean;
+  notificationsMuted?: boolean;
+  notificationPromptDismissedAt?: string | null;
+  notificationPreferences?: Partial<NotificationPreferences>;
   phone_verified: boolean;
   id_verified: boolean;
   email_verified?: boolean;
@@ -325,4 +358,80 @@ export interface SearchFilters {
   kmMax?: number;
   fuel?: string;
   gearbox?: string;
+}
+
+export type JobApplicationStatus =
+  | 'new'
+  | 'seen'
+  | 'reviewing'
+  | 'interview'
+  | 'hired'
+  | 'rejected';
+
+export interface JobExperienceItem {
+  id: string;
+  role: string;
+  company: string;
+  city?: string;
+  startDate: string;
+  endDate?: string;
+  current?: boolean;
+  description?: string;
+}
+
+export interface JobEducationItem {
+  id: string;
+  institution: string;
+  degree: string;
+  period: string;
+}
+
+export interface JobLanguageItem {
+  id: string;
+  language: string;
+  level: 'Începător A1–A2' | 'Mediu B1–B2' | 'Avansat C1–C2' | 'Nativ';
+}
+
+export interface JobProfile {
+  uid: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  county: string;
+  city: string;
+  desiredTitle: string;
+  summary: string;
+  experience: JobExperienceItem[];
+  education: JobEducationItem[];
+  languages?: JobLanguageItem[];
+  skills?: string[];
+  drivingLicenses?: string[];
+  certifications?: string[];
+  links?: string[];
+  availability?: 'Imediat' | 'Preaviz 15 zile' | 'Preaviz 30 zile';
+  expectedSalary?: string;
+  cvPdfKey?: string | null;
+  cvPdfName?: string | null;
+  missingOrUncertainFields?: string[];
+  updatedAt: string;
+  createdAt?: string;
+}
+
+export interface JobApplication {
+  id: string;
+  jobId: string;
+  jobSlug?: string;
+  jobTitle: string;
+  employerId: string;
+  employerName?: string;
+  applicantId: string;
+  applicantSnapshot: JobProfile;
+  attachOriginalPdf?: boolean;
+  cvPdfKey?: string | null;
+  cvPdfName?: string | null;
+  coverNote?: string;
+  status: JobApplicationStatus;
+  employerNotes?: string;
+  createdAt: string;
+  updatedAt: string;
 }

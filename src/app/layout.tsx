@@ -7,6 +7,8 @@ import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { AuthModal } from '@/components/AuthModal';
 import { OnboardingModal } from '@/components/OnboardingModal';
+import { NotificationOnboardingModal } from '@/components/NotificationOnboardingModal';
+import { PwaInstallProvider } from '@/components/PwaInstallProvider';
 import { PwaRegister } from '@/components/PwaRegister';
 import { SplashScreen } from '@/components/SplashScreen';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
@@ -95,17 +97,20 @@ export default function RootLayout({
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
         <SplashScreen />
         <PwaRegister />
-        <MarketplaceProvider>
-          <div className="flex min-h-screen flex-col">
-            <Header />
-            <main className="pb-safe-nav flex-1 md:pb-24">{children}</main>
-            <Footer />
-            <MobileBottomNav />
-          </div>
-          <AuthModal />
-          <OnboardingModal />
-          <CookieConsentBanner />
-        </MarketplaceProvider>
+        <PwaInstallProvider>
+          <MarketplaceProvider>
+            <div className="flex min-h-screen flex-col">
+              <Header />
+              <main className="pb-safe-nav flex-1 md:pb-24">{children}</main>
+              <Footer />
+              <MobileBottomNav />
+            </div>
+            <AuthModal />
+            <OnboardingModal />
+            <NotificationOnboardingModal />
+            <CookieConsentBanner />
+          </MarketplaceProvider>
+        </PwaInstallProvider>
       </body>
     </html>
   );
