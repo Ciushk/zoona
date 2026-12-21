@@ -408,9 +408,24 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
     if (!auth) return;
     if (typeof window !== 'undefined' && window.sessionStorage.getItem('zoona_auth_redirect') === '1') {
+      const savedRedirectProvider = window.sessionStorage.getItem('zoona_auth_redirect_provider');
       window.sessionStorage.removeItem('zoona_auth_redirect');
+      window.sessionStorage.removeItem('zoona_auth_redirect_provider');
       getRedirectResult(auth).catch((err) => {
-        if (err) showToast(mapFirebaseAuthError(err));
+        if (!err) return;
+        const errObj =
+          typeof err === 'object' && err !== null
+            ? (err as { providerId?: unknown; customData?: { providerId?: unknown } })
+            : {};
+        const rawProviderId = String(
+          errObj.customData?.providerId ?? errObj.providerId ?? savedRedirectProvider ?? ''
+        ).toLowerCase();
+        const detectedProvider: 'google' | 'facebook' | undefined = rawProviderId.includes('facebook')
+          ? 'facebook'
+          : rawProviderId.includes('google')
+            ? 'google'
+            : undefined;
+        showToast(mapFirebaseAuthError(err, detectedProvider));
       });
     }
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
@@ -665,11 +680,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           ? String((err as { code: unknown }).code)
           : '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        if (typeof window !== 'undefined') window.sessionStorage.setItem('zoona_auth_redirect', '1');
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.setItem('zoona_auth_redirect', '1');
+          window.sessionStorage.setItem('zoona_auth_redirect_provider', 'google');
+        }
         await signInWithRedirect(auth, googleProvider);
         throw new Error('Se redirecționează către Google...');
       }
-      throw new Error(mapFirebaseAuthError(err));
+      throw new Error(mapFirebaseAuthError(err, 'google'));
     }
   }, [loginDemo, syncFirebaseUser]);
 
@@ -686,11 +704,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           ? String((err as { code: unknown }).code)
           : '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        if (typeof window !== 'undefined') window.sessionStorage.setItem('zoona_auth_redirect', '1');
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.setItem('zoona_auth_redirect', '1');
+          window.sessionStorage.setItem('zoona_auth_redirect_provider', 'facebook');
+        }
         await signInWithRedirect(auth, facebookProvider);
         throw new Error('Se redirecționează către Facebook...');
       }
-      throw new Error(mapFirebaseAuthError(err));
+      throw new Error(mapFirebaseAuthError(err, 'facebook'));
     }
   }, [loginDemo, syncFirebaseUser]);
 
@@ -703,7 +724,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         const cred = await signInWithEmailAndPassword(auth, email, password);
         return await syncFirebaseUser(cred.user);
       } catch (err) {
-        throw new Error(mapFirebaseAuthError(err));
+        throw new Error(mapFirebaseAuthError(err, 'email'));
       }
     },
     [loginDemo, syncFirebaseUser]
@@ -738,7 +759,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
         return profile;
       } catch (err) {
-        throw new Error(mapFirebaseAuthError(err));
+        throw new Error(mapFirebaseAuthError(err, 'email'));
       }
     },
     [loginDemo, syncFirebaseUser]
@@ -863,7 +884,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
         showToast('Parola a fost modificată cu succes. Ți-am trimis un email de confirmare.');
       } catch (err) {
-        throw new Error(mapFirebaseAuthError(err));
+        throw new Error(mapFirebaseAuthError(err, 'email'));
       }
     },
     [showToast]

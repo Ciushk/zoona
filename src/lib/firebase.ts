@@ -69,7 +69,10 @@ export function mapFirestoreError(error: unknown): string {
   }
 }
 
-export function mapFirebaseAuthError(error: unknown): string {
+export function mapFirebaseAuthError(
+  error: unknown,
+  provider?: 'email' | 'google' | 'facebook'
+): string {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code: unknown }).code)
@@ -77,6 +80,13 @@ export function mapFirebaseAuthError(error: unknown): string {
 
   switch (code) {
     case 'auth/invalid-credential':
+      if (provider === 'facebook') {
+        return 'Nu am putut finaliza autentificarea cu Facebook. Încearcă din nou sau folosește altă metodă.';
+      }
+      if (provider === 'google') {
+        return 'Nu am putut finaliza autentificarea cu Google. Încearcă din nou sau folosește altă metodă.';
+      }
+      return 'Emailul sau parola este incorectă.';
     case 'auth/wrong-password':
     case 'auth/user-not-found':
       return 'Emailul sau parola este incorectă.';
@@ -92,18 +102,19 @@ export function mapFirebaseAuthError(error: unknown): string {
     case 'auth/popup-blocked':
       return 'Browserul a blocat fereastra de autentificare. Permite pop-up-urile și încearcă din nou.';
     case 'auth/account-exists-with-different-credential':
-      return 'Există deja un cont cu acest email folosind altă metodă de autentificare.';
+      return 'Există deja un cont cu acest email folosind altă metodă de autentificare. Conectează-te cu metoda folosită inițial pentru acest email.';
     case 'auth/unauthorized-domain':
-      return 'Acest domeniu nu este autorizat în Firebase Console → Authentication → Settings → Authorized domains.';
-    case 'auth/network-request-failed':
-      return 'Eroare de rețea la conectarea cu Firebase. Verifică conexiunea și încearcă din nou.';
     case 'auth/operation-not-allowed':
-      return 'Această metodă de autentificare nu este activată în Firebase Console → Authentication → Sign-in method.';
+      console.error('[Firebase Auth Error]', code, provider ?? 'unknown', error);
+      return 'Această metodă de autentificare este temporar indisponibilă. Încearcă altă variantă.';
+    case 'auth/network-request-failed':
+      return 'Eroare de rețea la conectare. Verifică conexiunea la internet și încearcă din nou.';
     case 'auth/too-many-requests':
       return 'Prea multe încercări. Te rugăm să încerci din nou peste câteva minute.';
     default:
-      return code
-        ? `Nu am putut finaliza autentificarea (${code}). Încearcă din nou.`
-        : 'Nu am putut finaliza autentificarea. Încearcă din nou.';
+      if (code) {
+        console.error('[Firebase Auth Error]', code, provider ?? 'unknown', error);
+      }
+      return 'Nu am putut finaliza autentificarea. Încearcă din nou.';
   }
 }

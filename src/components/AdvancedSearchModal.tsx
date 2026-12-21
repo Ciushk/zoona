@@ -17,6 +17,7 @@ import {
 import { filterAndSortListings } from '@/lib/search';
 import type { Currency, ListingCondition, SearchFilters } from '@/lib/types';
 import { useMarketplace } from './MarketplaceProvider';
+import { MobileSelectField } from './MobileSelectField';
 
 interface AdvancedSearchModalProps {
   open: boolean;
@@ -256,36 +257,32 @@ export function AdvancedSearchModal({
       <div
         className={
           inline
-            ? 'mb-4 flex items-center justify-between gap-2'
-            : 'flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5 sm:px-6'
+            ? 'mb-4 flex items-start gap-2.5'
+            : 'flex items-start gap-2.5 border-b border-[var(--border)] px-4 py-3.5 sm:px-6'
         }
       >
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
-            <SlidersHorizontal className="h-4 w-4" />
-          </span>
-          <div>
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+          <SlidersHorizontal className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
             <h2 id="adv-search-title" className="font-heading text-base font-extrabold text-[var(--text)]">
               Căutare avansată
             </h2>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Filtrează rapid după categorie, mărimi, zonă și detalii specifice
-            </p>
+            <button
+              type="button"
+              id="adv-search-close-btn"
+              onClick={onClose}
+              aria-label="Închide căutarea avansată"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
+          <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-muted)]">
+            Filtrează rapid după categorie, mărimi, zonă și detalii specifice
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Închide căutarea avansată"
-          className={
-            inline
-              ? 'flex items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
-              : 'flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
-          }
-        >
-          <X className="h-4 w-4" />
-          {inline && <span>Restrânge</span>}
-        </button>
       </div>
 
       {/* Body */}
@@ -335,11 +332,16 @@ export function AdvancedSearchModal({
               <label htmlFor="adv-category" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
                 Categorie
               </label>
-              <select
+              <MobileSelectField
                 id="adv-category"
+                title="Categorie"
                 value={categorySlug}
-                onChange={(e) => {
-                  setCategorySlug(e.target.value);
+                options={[
+                  { value: '', label: 'Toate categoriile' },
+                  ...CATEGORIES.map((c) => ({ value: c.slug, label: c.name })),
+                ]}
+                onChange={(nextVal) => {
+                  setCategorySlug(nextVal);
                   setSubcategorySlug('');
                   setMultiAttrs({});
                   setRangeAttrs({});
@@ -347,42 +349,34 @@ export function AdvancedSearchModal({
                   setBoolAttrs({});
                   setOptionSearch({});
                 }}
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)]"
-              >
-                <option value="">Toate categoriile</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.slug}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
               <label htmlFor="adv-subcategory" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
                 Subcategorie
               </label>
-              <select
+              <MobileSelectField
                 id="adv-subcategory"
+                title="Subcategorie"
                 value={subcategorySlug}
                 disabled={!activeCategory}
-                onChange={(e) => {
-                  setSubcategorySlug(e.target.value);
+                options={[
+                  { value: '', label: 'Toate subcategoriile' },
+                  ...(activeCategory?.subcategories.map((sub) => ({
+                    value: sub.slug,
+                    label: sub.name,
+                  })) || []),
+                ]}
+                onChange={(nextVal) => {
+                  setSubcategorySlug(nextVal);
                   setMultiAttrs({});
                   setRangeAttrs({});
                   setTextAttrs({});
                   setBoolAttrs({});
                   setOptionSearch({});
                 }}
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
-              >
-                <option value="">Toate subcategoriile</option>
-                {activeCategory?.subcategories.map((sub) => (
-                  <option key={sub.slug} value={sub.slug}>
-                    {sub.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -393,11 +387,16 @@ export function AdvancedSearchModal({
               <span>Zonă & Rază</span>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <select
+              <MobileSelectField
                 id="adv-county"
+                title="Județ"
+                ariaLabel="Județ"
                 value={county}
-                onChange={(e) => {
-                  const nextCounty = e.target.value;
+                options={[
+                  { value: '', label: 'Toată țara' },
+                  ...ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c })),
+                ]}
+                onChange={(nextCounty) => {
                   setCounty(nextCounty);
                   if (!nextCounty) {
                     setCity('');
@@ -406,47 +405,34 @@ export function AdvancedSearchModal({
                     setCity(list[0]?.name || nextCounty);
                   }
                 }}
-                aria-label="Județ"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)]"
-              >
-                <option value="">Toată țara</option>
-                {ROMANIAN_COUNTIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              />
 
-              <select
+              <MobileSelectField
                 id="adv-city"
+                title="Oraș / Sector"
+                ariaLabel="Oraș / Sector"
                 value={city}
                 disabled={!county}
-                onChange={(e) => setCity(e.target.value)}
-                aria-label="Oraș / Sector"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
-              >
-                <option value="">{county ? `Tot județul ${county}` : 'Alege întâi județul'}</option>
-                {countyCities.map((c) => (
-                  <option key={c.slug} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: county ? `Tot județul ${county}` : 'Alege întâi județul' },
+                  ...countyCities.map((c) => ({ value: c.name, label: c.name })),
+                ]}
+                onChange={(nextCity) => setCity(nextCity)}
+              />
 
-              <select
+              <MobileSelectField
                 id="adv-radius"
+                title="Rază"
+                ariaLabel="Rază kilometri"
                 value={String(radiusKm)}
                 disabled={!city}
-                onChange={(e) => setRadiusKm(Number(e.target.value))}
-                aria-label="Rază kilometri"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
-              >
-                {RADIUS_OPTIONS.map((r) => (
-                  <option key={r.value} value={String(r.value)}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
+                searchable={false}
+                options={RADIUS_OPTIONS.map((r) => ({
+                  value: String(r.value),
+                  label: r.label,
+                }))}
+                onChange={(nextRadius) => setRadiusKm(Number(nextRadius))}
+              />
             </div>
           </div>
 
