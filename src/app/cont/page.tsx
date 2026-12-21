@@ -51,6 +51,7 @@ import type { BusinessProfile, Listing } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import { BusinessAccountTab } from '@/components/BusinessAccountTab';
 import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
+import { DeleteListingModal } from '@/components/DeleteListingModal';
 import { EmployerJobsTab } from '@/components/EmployerJobsTab';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { MyReviewsPanel } from '@/components/MyReviewsPanel';
@@ -72,7 +73,6 @@ export default function AccountPage() {
     transactions,
     promotionOrders,
     deleteListing,
-    updateListing,
     republishListing,
     currency,
     setCurrency,
@@ -102,9 +102,7 @@ export default function AccountPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
-  const [editingListing, setEditingListing] = useState<Listing | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editPrice, setEditPrice] = useState('');
+  const [deleteConfirmListing, setDeleteConfirmListing] = useState<Listing | null>(null);
 
   const [avatarError, setAvatarError] = useState(false);
   const [editName, setEditName] = useState(currentUser?.name || '');
@@ -832,35 +830,42 @@ export default function AccountPage() {
                       {/* Quick actions */}
                       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
                         {effStatus === 'active' && (
-                          <>
-                            <Link
-                              href={`/promoveaza/${item.id}`}
-                              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
-                            >
-                              <TrendingUp className="h-3.5 w-3.5" />
-                              Promovează
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingListing(item);
-                                setEditTitle(item.title);
-                                setEditPrice(String(item.price));
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)]"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                              Editează
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setMarkSoldListingId(item.id)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs font-bold text-[var(--primary)]"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Marchează vândut
-                            </button>
-                          </>
+                          <div className="w-full space-y-2">
+                            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                              <Link
+                                href={`/promoveaza/${item.id}`}
+                                className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-[var(--accent)] px-2 py-2 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+                              >
+                                <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                                <span>Promovează</span>
+                              </Link>
+                              <Link
+                                href={`/editeaza/${item.id}`}
+                                className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
+                              >
+                                <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Editează</span>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => setMarkSoldListingId(item.id)}
+                                className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-2 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Vândut</span>
+                              </button>
+                            </div>
+                            <div className="flex justify-center">
+                              <button
+                                type="button"
+                                onClick={() => setDeleteConfirmListing(item)}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-1.5 text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Șterge</span>
+                              </button>
+                            </div>
+                          </div>
                         )}
 
                         {effStatus === 'expired' && (
@@ -873,25 +878,21 @@ export default function AccountPage() {
                               <RefreshCw className="h-3.5 w-3.5" />
                               Republică gratuit (+30 zile)
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingListing(item);
-                                setEditTitle(item.title);
-                                setEditPrice(String(item.price));
-                              }}
+                            <Link
+                              href={`/editeaza/${item.id}`}
                               className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)]"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                               Editează
-                            </button>
+                            </Link>
                             <button
                               type="button"
-                              onClick={() => deleteListing(item.id)}
+                              onClick={() => setDeleteConfirmListing(item)}
                               aria-label="Șterge anunțul"
-                              className="ml-auto rounded-xl border border-[var(--border)] p-2 text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Șterge</span>
                             </button>
                           </>
                         )}
@@ -908,25 +909,21 @@ export default function AccountPage() {
                                 Anunțul este în curs de verificare (de obicei sub câteva ore).
                               </p>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingListing(item);
-                                setEditTitle(item.title);
-                                setEditPrice(String(item.price));
-                              }}
+                            <Link
+                              href={`/editeaza/${item.id}`}
                               className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)]"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                               {effStatus === 'rejected' ? 'Editează și retrimite' : 'Editează'}
-                            </button>
+                            </Link>
                             <button
                               type="button"
-                              onClick={() => deleteListing(item.id)}
+                              onClick={() => setDeleteConfirmListing(item)}
                               aria-label="Șterge anunțul"
-                              className="ml-auto rounded-xl border border-[var(--border)] p-2 text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Șterge</span>
                             </button>
                           </>
                         )}
@@ -943,11 +940,12 @@ export default function AccountPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => deleteListing(item.id)}
+                              onClick={() => setDeleteConfirmListing(item)}
                               aria-label="Șterge anunțul"
-                              className="ml-auto rounded-xl border border-[var(--border)] p-2 text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Șterge</span>
                             </button>
                           </>
                         )}
@@ -1882,81 +1880,17 @@ export default function AccountPage() {
         </div>
       )}
 
-      {/* Quick Edit Modal */}
-      {editingListing && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!editTitle.trim()) return;
-              const numPrice = Number(editPrice);
-              updateListing(editingListing.id, {
-                title: editTitle.trim(),
-                price: Number.isNaN(numPrice) ? editingListing.price : Math.max(0, numPrice),
-                ...(editingListing.status === 'rejected' ? { status: 'pending_review' } : {}),
-              });
-              setEditingListing(null);
-            }}
-            className="w-full max-w-md space-y-4 rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-heading text-base font-bold text-[var(--text)]">
-                Editează rapid anunțul
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingListing(null)}
-                className="rounded-full p-1 text-[var(--text-subtle)] hover:bg-[var(--surface-muted)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[var(--text-subtle)]">
-                Titlu
-              </label>
-              <input
-                type="text"
-                required
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[var(--text-subtle)]">
-                Preț ({editingListing.currency})
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={editPrice}
-                onChange={(e) => setEditPrice(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)]"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setEditingListing(null)}
-                className="rounded-xl border border-[var(--border)] px-4 py-2 text-xs font-bold text-[var(--text-muted)]"
-              >
-                Anulează
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-[var(--primary)] px-5 py-2 text-xs font-bold text-white"
-              >
-                Salvează
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <DeleteListingModal
+        open={Boolean(deleteConfirmListing)}
+        listingTitle={deleteConfirmListing?.title || ''}
+        onCancel={() => setDeleteConfirmListing(null)}
+        onConfirm={() => {
+          if (deleteConfirmListing) {
+            deleteListing(deleteConfirmListing.id);
+          }
+          setDeleteConfirmListing(null);
+        }}
+      />
 
       <MarkSoldModal
         listingId={markSoldListingId}

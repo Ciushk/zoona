@@ -463,7 +463,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               Promovează
             </Link>
             <Link
-              href={`/cont?edit=${listing.id}`}
+              href={`/editeaza/${listing.id}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
             >
               <Edit3 className="h-3.5 w-3.5" />
@@ -1058,14 +1058,14 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               setMsgError(null);
               setMsgModalOpen(true);
             }}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-xs font-bold ${
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-3 text-xs font-bold ${
               isJob && !isOwner
                 ? 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
                 : 'bg-[var(--primary)] text-white'
             }`}
           >
-            <MessageCircle className="h-4 w-4" />
-            {isJob && !isOwner ? 'Mesaj' : 'Trimite mesaj'}
+            <MessageCircle className="h-4 w-4 shrink-0" />
+            <span>Mesaj</span>
           </button>
           {(callPhone || whatsappPhone) && (
             phoneRevealed ? (

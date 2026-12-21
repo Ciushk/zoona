@@ -28,6 +28,7 @@ export function HomeClient() {
     gpsLoading,
     requestGpsLocation,
     currency,
+    largeText,
   } = useMarketplace();
   const [query, setQuery] = useState('');
   const [countyChoice, setCountyChoice] = useState<string>('__gps__');
@@ -401,21 +402,43 @@ export function HomeClient() {
           </div>
         </div>
 
-        <div className="grid auto-rows-fr grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
+        <div
+          id="home-categories-grid"
+          className={`grid auto-rows-fr ${
+            largeText
+              ? 'grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4'
+              : 'grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6'
+          }`}
+        >
           {CATEGORIES.map((cat, idx) => {
             const hiddenOnMobile = !showAllCategories && idx >= 5;
             return (
               <Link
                 key={cat.id}
                 href={`/anunturi/${cat.slug}`}
-                className={`group h-full min-h-[108px] flex-col items-center justify-start gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-2 pb-3 pt-3.5 text-center transition hover:border-[var(--primary)]/40 hover:shadow-sm ${
-                  hiddenOnMobile ? 'hidden sm:flex' : 'flex'
-                }`}
+                className={`group h-full flex-col items-center justify-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-center transition hover:border-[var(--primary)]/40 hover:shadow-sm ${
+                  largeText
+                    ? 'min-h-[132px] gap-2.5 px-3 pb-4 pt-4'
+                    : 'min-h-[108px] gap-2 px-2 pb-3 pt-3.5'
+                } ${hiddenOnMobile ? 'hidden sm:flex' : 'flex'}`}
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] transition group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
-                  <CategoryIcon name={cat.icon} className="h-5 w-5" />
+                <span
+                  className={`flex shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] transition group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white ${
+                    largeText ? 'h-14 w-14' : 'h-11 w-11'
+                  }`}
+                >
+                  <CategoryIcon
+                    name={cat.icon}
+                    className={largeText ? 'h-7 w-7' : 'h-5 w-5'}
+                  />
                 </span>
-                <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--text)] sm:text-xs">
+                <span
+                  className={`line-clamp-2 text-[var(--text)] ${
+                    largeText
+                      ? 'text-sm font-bold leading-snug'
+                      : 'text-[11px] font-semibold leading-tight sm:text-xs'
+                  }`}
+                >
                   {cat.name}
                 </span>
               </Link>
@@ -427,12 +450,26 @@ export function HomeClient() {
               type="button"
               id="home-show-all-categories"
               onClick={() => setShowAllCategories(true)}
-              className="group flex h-full min-h-[108px] flex-col items-center justify-start gap-2 rounded-2xl border border-dashed border-[var(--primary)]/40 bg-[var(--primary-soft)]/60 px-2 pb-3 pt-3.5 text-center transition hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] sm:hidden"
+              className={`group flex h-full flex-col items-center justify-start rounded-2xl border border-dashed border-[var(--primary)]/40 bg-[var(--primary-soft)]/60 text-center transition hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] sm:hidden ${
+                largeText
+                  ? 'min-h-[132px] gap-2.5 px-3 pb-4 pt-4'
+                  : 'min-h-[108px] gap-2 px-2 pb-3 pt-3.5'
+              }`}
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-white transition group-hover:scale-105">
-                <LayoutGrid className="h-5 w-5" />
+              <span
+                className={`flex shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-white transition group-hover:scale-105 ${
+                  largeText ? 'h-14 w-14' : 'h-11 w-11'
+                }`}
+              >
+                <LayoutGrid className={largeText ? 'h-7 w-7' : 'h-5 w-5'} />
               </span>
-              <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--primary)]">
+              <span
+                className={`line-clamp-2 text-[var(--primary)] ${
+                  largeText
+                    ? 'text-sm font-bold leading-snug'
+                    : 'text-[11px] font-semibold leading-tight'
+                }`}
+              >
                 Vezi toate categoriile
               </span>
             </button>
