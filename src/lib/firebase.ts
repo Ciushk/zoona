@@ -1,10 +1,12 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   FacebookAuthProvider,
   getAuth,
   GoogleAuthProvider,
-  setPersistence,
+  indexedDBLocalPersistence,
+  initializeAuth,
   type Auth,
 } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
@@ -33,9 +35,18 @@ let db: Firestore | null = null;
 
 if (isFirebaseConfigured) {
   app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-  auth = getAuth(app);
   if (typeof window !== 'undefined') {
-    setPersistence(auth, browserLocalPersistence).catch(() => {});
+    try {
+      auth = initializeAuth(app, {
+        persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+        popupRedirectResolver: browserPopupRedirectResolver,
+      });
+    } catch {
+      // Already initialized (e.g. during HMR)
+      auth = getAuth(app);
+    }
+  } else {
+    auth = getAuth(app);
   }
   db = getFirestore(app, process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || 'default');
 }

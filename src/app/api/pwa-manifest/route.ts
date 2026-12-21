@@ -1,8 +1,23 @@
 import { NextResponse } from 'next/server';
 
+const HANDOFF_COOKIE_NAME = 'zoona_pwa_handoff';
+
+function getHandoffFromCookie(req: Request): string {
+  const cookieHeader = req.headers.get('cookie') || '';
+  for (const part of cookieHeader.split(';')) {
+    const [k, ...rest] = part.trim().split('=');
+    if (k === HANDOFF_COOKIE_NAME) {
+      return decodeURIComponent(rest.join('=') || '').trim();
+    }
+  }
+  return '';
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const handoff = (searchParams.get('handoff') || '').trim();
+  const queryHandoff = (searchParams.get('handoff') || '').trim();
+  const rawHandoff = queryHandoff || getHandoffFromCookie(req);
+  const handoff = /^[a-f0-9]{16,128}$/i.test(rawHandoff) ? rawHandoff : '';
   const startUrl = handoff ? `/?pwa_handoff=${encodeURIComponent(handoff)}` : '/';
 
   const manifest = {
@@ -41,13 +56,30 @@ export async function GET(req: Request) {
         purpose: 'maskable',
       },
     ],
+    shortcuts: [
+      {
+        name: 'Publică gratuit',
+        short_name: 'Publică',
+        description: 'Publică un anunț gratuit în sub 60 de secunde',
+        url: '/publica',
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+      },
+      {
+        name: 'Explorează anunțuri',
+        short_name: 'Anunțuri',
+        description: 'Caută anunțuri aproape de tine',
+        url: '/anunturi',
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+      },
+    ],
   };
 
   return new NextResponse(JSON.stringify(manifest), {
     status: 200,
     headers: {
       'Content-Type': 'application/manifest+json; charset=utf-8',
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'private, no-store, max-age=0',
+      Vary: 'Cookie',
     },
   });
 }

@@ -69,6 +69,14 @@ function canSendGoogle(): boolean {
   return Boolean(consent?.analytics || consent?.marketing);
 }
 
+function canSendGoogleAdsConversion(): boolean {
+  if (typeof window === 'undefined' || typeof window.gtag !== 'function') {
+    return false;
+  }
+  const consent = readCookieConsent();
+  return Boolean(consent?.marketing);
+}
+
 function canSendMeta(): boolean {
   if (typeof window === 'undefined' || !HAS_META_PIXEL || typeof window.fbq !== 'function') {
     return false;
@@ -86,6 +94,11 @@ export function trackSignUp(method: string = 'email'): void {
   try {
     if (canSendGoogle()) {
       window.gtag!('event', 'sign_up', { method });
+    }
+    if (canSendGoogleAdsConversion()) {
+      window.gtag!('event', 'conversion', {
+        send_to: 'AW-18567914744/mmQyCPOMrdEdEPjJ75VF',
+      });
     }
     if (canSendMeta()) {
       window.fbq!('track', 'CompleteRegistration', {
@@ -119,6 +132,11 @@ export function trackListingPublished(params: {
       window.gtag!('event', 'listing_published', {
         ...(params.category ? { category: params.category } : {}),
         ...(cleanValue !== undefined ? { value: cleanValue, currency: cleanCurrency } : {}),
+      });
+    }
+    if (canSendGoogleAdsConversion()) {
+      window.gtag!('event', 'conversion', {
+        send_to: 'AW-18567914744/zM5nCPaMrdEdEPjJ75VF',
       });
     }
     if (canSendMeta()) {

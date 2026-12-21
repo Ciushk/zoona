@@ -188,21 +188,26 @@ export async function unsubscribeCurrentDeviceFromPush(): Promise<void> {
   }
 }
 
+function replaceManifestLink(href: string): void {
+  if (typeof document === 'undefined') return;
+  const existing = document.querySelectorAll('link[rel="manifest"]');
+  existing.forEach((node) => node.parentNode?.removeChild(node));
+
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = href;
+  document.head.appendChild(link);
+}
+
 export function applyIosHandoffToUrlAndManifest(handoffToken: string): void {
   if (!handoffToken) return;
 
-  if (typeof document !== 'undefined') {
-    let link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement('link');
-      link.rel = 'manifest';
-      document.head.appendChild(link);
-    }
-    link.href = `/api/pwa-manifest?handoff=${encodeURIComponent(handoffToken)}`;
-  }
+  // Replace the <link rel="manifest"> node (instead of mutating href in place)
+  // so iOS Safari/WebKit re-reads the updated manifest start_url.
+  replaceManifestLink(`/api/pwa-manifest?handoff=${encodeURIComponent(handoffToken)}`);
 
   // iOS Safari salvează URL-ul curent din bara de adrese la „Add to Home Screen”
-  // și ignoră modificările dinamice ale manifest.start_url.
+  // în anumite versiuni de iOS și ignoră modificările dinamice ale manifest.start_url.
   if (typeof window !== 'undefined') {
     try {
       const url = new URL(window.location.href);
@@ -215,6 +220,25 @@ export function applyIosHandoffToUrlAndManifest(handoffToken: string): void {
       // Ignore URL / history errors
     }
   }
+}
+
+export async function clearIosPwaHandoff(): Promise<void> {
+  replaceManifestLink('/api/pwa-manifest');
+  if (typeof window !== 'undefined') {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('pwa_handoff')) {
+        params.delete('pwa_handoff');
+        const cleanUrl = `${window.location.pathname}${
+          params.toString() ? `?${params.toString()}` : ''
+        }${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    } catch {
+      // Ignore URL / history errors
+    }
+  }
+  await fetch('/api/auth/pwa-handoff', { method: 'DELETE' }).catch(() => {});
 }
 
 export async function prepareIosPwaHandoff(): Promise<string | null> {

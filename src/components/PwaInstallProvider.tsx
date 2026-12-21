@@ -14,6 +14,7 @@ import { onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import {
   applyIosHandoffToUrlAndManifest,
+  clearIosPwaHandoff,
   detectDevicePlatform,
   prepareIosPwaHandoff,
   type DevicePlatformInfo,
@@ -95,6 +96,7 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
 
   const handoffPreparedForUidRef = useRef<string | null>(null);
   const activeHandoffTokenRef = useRef<string | null>(null);
+  const handoffConsumedRef = useRef(false);
 
   useEffect(() => {
     const onBeforeInstall = (e: Event) => {
@@ -113,15 +115,25 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     // Consumăm token-ul DOAR când aplicația rulează în modul standalone (PWA instalat),
     // niciodată în tab-ul Safari normal (altfel s-ar consuma înainte de „Add to Home Screen”).
     const detectedPlatform = detectDevicePlatform();
-    if (detectedPlatform.isStandalone) {
+    if (detectedPlatform.isStandalone && !handoffConsumedRef.current) {
       const params = new URLSearchParams(window.location.search);
       const handoffToken = params.get('pwa_handoff');
       if (handoffToken) {
-        params.delete('pwa_handoff');
-        const cleanUrl = `${window.location.pathname}${
-          params.toString() ? `?${params.toString()}` : ''
-        }${window.location.hash}`;
-        window.history.replaceState({}, '', cleanUrl);
+        handoffConsumedRef.current = true;
+
+        const stripHandoffFromUrl = () => {
+          try {
+            const currentParams = new URLSearchParams(window.location.search);
+            if (!currentParams.has('pwa_handoff')) return;
+            currentParams.delete('pwa_handoff');
+            const cleanUrl = `${window.location.pathname}${
+              currentParams.toString() ? `?${currentParams.toString()}` : ''
+            }${window.location.hash}`;
+            window.history.replaceState({}, '', cleanUrl);
+          } catch {
+            // Ignore history errors
+          }
+        };
 
         fetch('/api/auth/pwa-exchange', {
           method: 'POST',
@@ -131,6 +143,9 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
           .then((r) => (r.ok ? r.json() : null))
           .then(async (data: { customToken?: string } | null) => {
             if (data?.customToken && auth) {
+              if (typeof auth.authStateReady === 'function') {
+                await auth.authStateReady().catch(() => {});
+              }
               await signInWithCustomToken(auth, data.customToken);
               setOpenedFromIosHandoff(true);
               setNotificationModalOpen(true);
@@ -138,6 +153,9 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
           })
           .catch(() => {
             // If expired or already used, existing IndexedDB session remains active silently
+          })
+          .finally(() => {
+            stripHandoffFromUrl();
           });
       }
     }
@@ -155,17 +173,13 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
 
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       if (!fbUser) {
+        const hadPrepared = Boolean(
+          handoffPreparedForUidRef.current || activeHandoffTokenRef.current
+        );
         handoffPreparedForUidRef.current = null;
         activeHandoffTokenRef.current = null;
-        if (typeof window !== 'undefined') {
-          const params = new URLSearchParams(window.location.search);
-          if (params.has('pwa_handoff')) {
-            params.delete('pwa_handoff');
-            const cleanUrl = `${window.location.pathname}${
-              params.toString() ? `?${params.toString()}` : ''
-            }${window.location.hash}`;
-            window.history.replaceState({}, '', cleanUrl);
-          }
+        if (hadPrepared || new URLSearchParams(window.location.search).has('pwa_handoff')) {
+          void clearIosPwaHandoff();
         }
         return;
       }
@@ -185,12 +199,25 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     return () => unsubscribe();
   }, [platform.isIos, platform.isStandalone]);
 
-  // Păstrează token-ul deja generat în bara de adrese la navigarea client-side pe iOS Safari
-  // fără a regenera un nou token pe server.
+  // Păstrează token-ul deja generat în bara de adrese și manifest la navigarea client-side pe iOS
+  // fără a regenera un nou token pe server; dacă pregătirea anterioară a eșuat, reîncearcă.
   useEffect(() => {
     if (!platform.isIos || platform.isStandalone) return;
-    if (!activeHandoffTokenRef.current) return;
-    applyIosHandoffToUrlAndManifest(activeHandoffTokenRef.current);
+    if (activeHandoffTokenRef.current) {
+      applyIosHandoffToUrlAndManifest(activeHandoffTokenRef.current);
+      return;
+    }
+    const uid = auth?.currentUser?.uid;
+    if (uid && handoffPreparedForUidRef.current !== uid) {
+      handoffPreparedForUidRef.current = uid;
+      void prepareIosPwaHandoff().then((token) => {
+        if (token) {
+          activeHandoffTokenRef.current = token;
+        } else {
+          handoffPreparedForUidRef.current = null;
+        }
+      });
+    }
   }, [pathname, platform.isIos, platform.isStandalone]);
 
   const promptNativeInstall = useCallback(async (): Promise<boolean> => {

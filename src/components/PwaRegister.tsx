@@ -13,6 +13,7 @@ export function PwaRegister() {
     let refreshing = false;
     const onControllerChange = () => {
       if (refreshing) return;
+      if (new URLSearchParams(window.location.search).has('pwa_handoff')) return;
       refreshing = true;
       window.location.reload();
     };

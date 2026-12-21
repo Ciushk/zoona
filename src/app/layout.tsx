@@ -28,7 +28,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://zoona.ro'),
-  manifest: '/manifest.webmanifest',
+  manifest: '/api/pwa-manifest',
   title: {
     default: 'Zoona — Anunțuri locale din România, publicare gratuită',
     template: '%s | Zoona.ro',

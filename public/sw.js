@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zoona-pwa-v3';
+const CACHE_NAME = 'zoona-pwa-v4';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [
@@ -45,17 +45,18 @@ self.addEventListener('fetch', (event) => {
 
   // Navigation requests: network-first with offline fallback
   if (request.mode === 'navigate') {
+    const hasHandoffParam = url.searchParams.has('pwa_handoff');
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && !hasHandoffParam) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
         })
         .catch(async () => {
-          const cached = await caches.match(request);
+          const cached = hasHandoffParam ? null : await caches.match(request);
           return cached || (await caches.match(OFFLINE_URL));
         })
     );
