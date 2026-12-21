@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/`, changeFrequency: 'daily', priority: 1 },
     { url: `${baseUrl}/anunturi`, changeFrequency: 'hourly', priority: 0.9 },
     { url: `${baseUrl}/publica`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${baseUrl}/angajatori`, changeFrequency: 'weekly', priority: 0.85 },
     { url: `${baseUrl}/termeni`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${baseUrl}/confidentialitate`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${baseUrl}/cookies`, changeFrequency: 'monthly', priority: 0.4 },

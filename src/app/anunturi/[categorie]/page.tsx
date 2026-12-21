@@ -11,11 +11,19 @@ export async function generateMetadata({
   const { categorie } = await params;
   const cat = getCategoryBySlug(categorie);
   if (!cat) {
-    return { title: 'Anunțuri' };
+    return {
+      title: 'Anunțuri',
+      alternates: {
+        canonical: `https://zoona.ro/anunturi/${categorie}`,
+      },
+    };
   }
   return {
     title: `${cat.name} — Anunțuri locale`,
     description: cat.description,
+    alternates: {
+      canonical: `https://zoona.ro/anunturi/${categorie}`,
+    },
   };
 }
 

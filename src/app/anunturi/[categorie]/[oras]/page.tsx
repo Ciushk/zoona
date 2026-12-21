@@ -17,6 +17,9 @@ export async function generateMetadata({
   return {
     title: `${catName} în ${cityName}`,
     description: `Vezi anunțuri din categoria ${catName} în ${cityName} și împrejurimi. Predare personală și publicare gratuită pe Zoona.ro.`,
+    alternates: {
+      canonical: `https://zoona.ro/anunturi/${categorie}/${oras}`,
+    },
   };
 }
 

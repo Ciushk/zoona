@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   title: 'Toate anunțurile locale din România',
   description:
     'Caută anunțuri aproape de tine cu filtrare după oraș, rază în km, stare, preț și specificații detaliate. Fără diacritice necesare.',
+  alternates: {
+    canonical: 'https://zoona.ro/anunturi',
+  },
 };
 
 export default function AllListingsPage() {

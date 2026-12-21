@@ -80,6 +80,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/angajatori" className="transition hover:text-[var(--primary)]">
+                  Pentru angajatori
+                </Link>
+              </li>
+              <li>
                 <Link href="/cont" className="transition hover:text-[var(--primary)]">
                   Contul meu
                 </Link>

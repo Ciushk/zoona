@@ -1436,6 +1436,22 @@ export function SearchCatalogClient({
             </span>
           </div>
 
+          {activeCategory?.slug === 'locuri-de-munca' && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/20 bg-[var(--primary-soft)]/60 px-3.5 py-2.5 text-xs sm:text-sm">
+              <span className="text-[var(--text)]">
+                Ești firmă și cauți angajați?{' '}
+                <strong className="font-semibold">Publică gratuit, verificat prin CUI.</strong>
+              </span>
+              <Link
+                href="/angajatori"
+                className="inline-flex items-center gap-1 font-bold text-[var(--primary)] transition hover:underline"
+              >
+                <span>Publică gratuit</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+
           {isNationwideFallback && (
             <div
               id="nationwide-fallback-banner"
