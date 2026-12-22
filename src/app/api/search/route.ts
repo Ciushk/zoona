@@ -4,6 +4,46 @@ import { filterAndSortListings } from '@/lib/search';
 import { SEED_LISTINGS } from '@/lib/seed-data';
 import type { Currency, Listing, SortOption } from '@/lib/types';
 
+const HTTP_URL_RE = /^https?:\/\//i;
+
+function compactListingImagesForSearch(listing: Listing): Listing {
+  const imgs = Array.isArray(listing.images) ? listing.images : [];
+  const httpsImgs = imgs.filter(
+    (img) => typeof img?.url === 'string' && HTTP_URL_RE.test(img.url)
+  );
+
+  if (httpsImgs.length > 0) {
+    const cleanThumbs = Array.isArray(listing.imageThumbs)
+      ? listing.imageThumbs.filter((u) => typeof u === 'string' && HTTP_URL_RE.test(u))
+      : undefined;
+    const cleanThumbUrl =
+      typeof listing.thumbnailUrl === 'string' && HTTP_URL_RE.test(listing.thumbnailUrl)
+        ? listing.thumbnailUrl
+        : httpsImgs[0].thumbUrl && HTTP_URL_RE.test(httpsImgs[0].thumbUrl)
+        ? httpsImgs[0].thumbUrl
+        : httpsImgs[0].url;
+
+    return {
+      ...listing,
+      images: httpsImgs,
+      thumbnailUrl: cleanThumbUrl,
+      ...(cleanThumbs ? { imageThumbs: cleanThumbs } : { imageThumbs: undefined }),
+    };
+  }
+
+  // Legacy listing with only base64 data:image/ — keep at most the first cover image
+  const coverOnly = imgs.slice(0, 1);
+  const coverThumbs = Array.isArray(listing.imageThumbs)
+    ? listing.imageThumbs.slice(0, 1)
+    : undefined;
+
+  return {
+    ...listing,
+    images: coverOnly,
+    ...(coverThumbs ? { imageThumbs: coverThumbs } : {}),
+  };
+}
+
 /**
  * Endpoint căutare tolerantă la diacritice, alimentat din Firestore.
  */
@@ -42,5 +82,6 @@ export async function GET(req: Request) {
   return NextResponse.json({
     engine: process.env.MEILISEARCH_HOST ? 'meilisearch_ready' : 'firestore',
     ...result,
+    items: result.items.map(compactListingImagesForSearch),
   });
 }

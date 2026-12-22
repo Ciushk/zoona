@@ -133,30 +133,37 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
 
   useEffect(() => {
     if (!listing || initializedId === listing.id) return;
-    const cat = getCategoryById(listing.category_id);
-    setInitializedId(listing.id);
-    setTitle(listing.title || '');
-    setDescription(listing.description || '');
-    setCategorySlug(cat?.slug || listing.category_id || '');
-    setSubcategorySlug(listing.subcategorySlug || '');
-    setCondition(listing.condition || 'folosit');
-    setPrice(listing.price !== null && listing.price !== undefined ? String(listing.price) : '');
-    setSalaryFrom(listing.salaryFrom !== undefined ? String(listing.salaryFrom) : '');
-    setSalaryTo(listing.salaryTo !== undefined ? String(listing.salaryTo) : '');
-    setCurrency(listing.currency || 'RON');
-    setPriceType(listing.priceType || (listing.negotiable ? 'negotiable' : 'fixed'));
-    setExchangeFor(listing.exchange_for || '');
-    setShipsByCourier(Boolean(listing.ships_by_courier));
-    setCounty(listing.county || 'Constanța');
-    setCity(listing.city || 'Constanța');
-    setStreetAddress(listing.streetAddress || '');
-    setContactName(listing.contact_name || '');
-    setContactPhone(listing.contact_phone || '');
-    setContactEmail(listing.contact_email || '');
-    setWhatsapp(listing.whatsapp_phone || '');
-    setHidePhone(Boolean(listing.hidePhone));
-    setImages(listing.images || []);
-    setAttributes({ ...(listing.attributes || {}) });
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const cat = getCategoryById(listing.category_id);
+      setInitializedId(listing.id);
+      setTitle(listing.title || '');
+      setDescription(listing.description || '');
+      setCategorySlug(cat?.slug || listing.category_id || '');
+      setSubcategorySlug(listing.subcategorySlug || '');
+      setCondition(listing.condition || 'folosit');
+      setPrice(listing.price !== null && listing.price !== undefined ? String(listing.price) : '');
+      setSalaryFrom(listing.salaryFrom !== undefined ? String(listing.salaryFrom) : '');
+      setSalaryTo(listing.salaryTo !== undefined ? String(listing.salaryTo) : '');
+      setCurrency(listing.currency || 'RON');
+      setPriceType(listing.priceType || (listing.negotiable ? 'negotiable' : 'fixed'));
+      setExchangeFor(listing.exchange_for || '');
+      setShipsByCourier(Boolean(listing.ships_by_courier));
+      setCounty(listing.county || 'Constanța');
+      setCity(listing.city || 'Constanța');
+      setStreetAddress(listing.streetAddress || '');
+      setContactName(listing.contact_name || '');
+      setContactPhone(listing.contact_phone || '');
+      setContactEmail(listing.contact_email || '');
+      setWhatsapp(listing.whatsapp_phone || '');
+      setHidePhone(Boolean(listing.hidePhone));
+      setImages(listing.images || []);
+      setAttributes({ ...(listing.attributes || {}) });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [listing, initializedId]);
 
   const activeCategory = useMemo(() => getCategoryBySlug(categorySlug), [categorySlug]);

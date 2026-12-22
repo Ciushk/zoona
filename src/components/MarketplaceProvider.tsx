@@ -319,65 +319,72 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   // Hydrate from localStorage on client mount & request GPS location on entry
   useEffect(() => {
-    let manualCity = false;
-    try {
-      const savedCurr = localStorage.getItem('zoona_currency');
-      if (savedCurr === 'EUR' || savedCurr === 'RON') {
-        setCurrencyState(savedCurr);
-      }
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as PersistedSlice;
-        if (!savedCurr && parsed.currency) setCurrencyState(parsed.currency);
-        if (parsed.selectedCity) {
-          setSelectedCityState(parsed.selectedCity);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      let manualCity = false;
+      try {
+        const savedCurr = localStorage.getItem('zoona_currency');
+        if (savedCurr === 'EUR' || savedCurr === 'RON') {
+          setCurrencyState(savedCurr);
         }
-        if (parsed.cityManuallySelected) {
-          setCityManuallySelected(true);
-          manualCity = true;
-        }
-        if (parsed.theme) {
-          setTheme(parsed.theme);
-          document.documentElement.classList.toggle('dark', parsed.theme === 'dark');
-          document.documentElement.setAttribute('data-theme', parsed.theme);
-        }
-        if (typeof parsed.largeText === 'boolean') {
-          setLargeText(parsed.largeText);
-          if (parsed.largeText) {
-            document.documentElement.setAttribute('data-zoom', 'large');
-          } else {
-            document.documentElement.removeAttribute('data-zoom');
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as PersistedSlice;
+          if (!savedCurr && parsed.currency) setCurrencyState(parsed.currency);
+          if (parsed.selectedCity) {
+            setSelectedCityState(parsed.selectedCity);
           }
+          if (parsed.cityManuallySelected) {
+            setCityManuallySelected(true);
+            manualCity = true;
+          }
+          if (parsed.theme) {
+            setTheme(parsed.theme);
+            document.documentElement.classList.toggle('dark', parsed.theme === 'dark');
+            document.documentElement.setAttribute('data-theme', parsed.theme);
+          }
+          if (typeof parsed.largeText === 'boolean') {
+            setLargeText(parsed.largeText);
+            if (parsed.largeText) {
+              document.documentElement.setAttribute('data-zoom', 'large');
+            } else {
+              document.documentElement.removeAttribute('data-zoom');
+            }
+          }
+          if (!isFirebaseConfigured && parsed.isLoggedIn) {
+            const demo = SEED_USERS.find((u) => u.id === DEMO_CURRENT_USER_ID) || null;
+            setCurrentUser(demo);
+          }
+          if (Array.isArray(parsed.favorites)) setFavorites(parsed.favorites);
+          if (Array.isArray(parsed.savedSearches)) setSavedSearches(parsed.savedSearches);
+          if (Array.isArray(parsed.customListings)) setCustomListings(parsed.customListings);
+          if (parsed.listingPatches) setListingPatches(parsed.listingPatches);
+          if (Array.isArray(parsed.deletedListingIds)) setDeletedListingIds(parsed.deletedListingIds);
+          if (Array.isArray(parsed.conversations)) {
+            const demoConvIds = new Set(['conv-1', 'conv-2', 'conv-3']);
+            setConversations(parsed.conversations.filter((c) => !demoConvIds.has(c.id)));
+          }
+          if (Array.isArray(parsed.messages)) {
+            const demoMsgIds = new Set(['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5']);
+            setMessages(parsed.messages.filter((m) => !demoMsgIds.has(m.id)));
+          }
+          if (Array.isArray(parsed.transactions)) setTransactions(parsed.transactions);
+          if (Array.isArray(parsed.reviews)) setReviews(parsed.reviews);
+          if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
         }
-        if (!isFirebaseConfigured && parsed.isLoggedIn) {
-          const demo = SEED_USERS.find((u) => u.id === DEMO_CURRENT_USER_ID) || null;
-          setCurrentUser(demo);
+      } catch {
+        // Ignore storage errors
+      } finally {
+        setReady(true);
+        if (!manualCity) {
+          requestGpsLocation(true);
         }
-        if (Array.isArray(parsed.favorites)) setFavorites(parsed.favorites);
-        if (Array.isArray(parsed.savedSearches)) setSavedSearches(parsed.savedSearches);
-        if (Array.isArray(parsed.customListings)) setCustomListings(parsed.customListings);
-        if (parsed.listingPatches) setListingPatches(parsed.listingPatches);
-        if (Array.isArray(parsed.deletedListingIds)) setDeletedListingIds(parsed.deletedListingIds);
-        if (Array.isArray(parsed.conversations)) {
-          const demoConvIds = new Set(['conv-1', 'conv-2', 'conv-3']);
-          setConversations(parsed.conversations.filter((c) => !demoConvIds.has(c.id)));
-        }
-        if (Array.isArray(parsed.messages)) {
-          const demoMsgIds = new Set(['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5']);
-          setMessages(parsed.messages.filter((m) => !demoMsgIds.has(m.id)));
-        }
-        if (Array.isArray(parsed.transactions)) setTransactions(parsed.transactions);
-        if (Array.isArray(parsed.reviews)) setReviews(parsed.reviews);
-        if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
       }
-    } catch {
-      // Ignore storage errors
-    } finally {
-      setReady(true);
-      if (!manualCity) {
-        requestGpsLocation(true);
-      }
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [requestGpsLocation]);
 
   // Load Firestore listings & subscribe to Firebase Auth state

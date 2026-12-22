@@ -411,6 +411,10 @@ export function SavedSearchStories() {
               pointerDownPosRef.current = null;
               setIsPaused(false);
             }}
+            onPointerLeave={() => {
+              pointerDownPosRef.current = null;
+              setIsPaused(false);
+            }}
           >
             {/* Background listing image */}
             <div className="absolute inset-0 bg-slate-900">
