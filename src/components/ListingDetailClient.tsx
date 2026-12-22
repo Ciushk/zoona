@@ -66,6 +66,7 @@ import { ListingCard } from './ListingCard';
 export function ListingDetailClient({ listingId }: { listingId: string }) {
   const router = useRouter();
   const {
+    ready,
     currency,
     currentUser,
     openAuthModal,
@@ -78,6 +79,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     toggleFavorite,
     sendMessage,
     addReport,
+    patchListingViewsLocal,
     showToast,
   } = useMarketplace();
 
@@ -135,6 +137,38 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
       active = false;
     };
   }, [isJob, currentUser, listing?.id]);
+
+  useEffect(() => {
+    if (!ready || !listing) return;
+    if (listing.status !== 'active') return;
+    if (currentUser?.id && currentUser.id === listing.user_id) return;
+
+    const storageKey = `zoona_viewed_${listing.id}`;
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage.getItem(storageKey) === '1') {
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(storageKey, '1');
+      }
+    } catch {
+      // sessionStorage may be blocked in private browsing
+    }
+
+    fetch(`/api/listings/${encodeURIComponent(listing.id)}/view`, {
+      method: 'POST',
+      keepalive: true,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; views_count?: number } | null) => {
+        if (data?.ok && typeof data.views_count === 'number') {
+          patchListingViewsLocal(listing.id, data.views_count);
+        }
+      })
+      .catch(() => {
+        // Ignore transient network errors
+      });
+  }, [ready, listing?.id, listing?.status, listing?.user_id, currentUser?.id, patchListingViewsLocal]);
 
   const similar = useMemo(() => {
     if (!listing) return [];

@@ -143,6 +143,7 @@ interface MarketplaceState {
     }
   ) => Promise<Listing>;
   updateListing: (id: string, patch: Partial<Listing>) => void;
+  patchListingViewsLocal: (listingId: string, viewsCount: number) => void;
   republishListing: (id: string) => void;
   deleteListing: (id: string) => Promise<void>;
   promoteListing: (listingId: string, tier: Exclude<PromotionTier, 'none'>) => void;
@@ -1104,6 +1105,16 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     },
     []
   );
+
+  const patchListingViewsLocal = useCallback((listingId: string, viewsCount: number) => {
+    setListingPatches((prev) => ({
+      ...prev,
+      [listingId]: {
+        ...prev[listingId],
+        views_count: viewsCount,
+      },
+    }));
+  }, []);
 
   const updateListing = useCallback(
     (id: string, patch: Partial<Listing>) => {
@@ -2070,6 +2081,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         removeSavedSearch,
         addListing,
         updateListing,
+        patchListingViewsLocal,
         republishListing,
         deleteListing,
         promoteListing,
