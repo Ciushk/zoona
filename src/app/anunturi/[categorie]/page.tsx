@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getCategoryBySlug } from '@/lib/categories';
 import { SearchCatalogClient } from '@/components/SearchCatalogClient';
 
@@ -12,10 +13,7 @@ export async function generateMetadata({
   const cat = getCategoryBySlug(categorie);
   if (!cat) {
     return {
-      title: 'Anunțuri',
-      alternates: {
-        canonical: `https://zoona.ro/anunturi/${categorie}`,
-      },
+      title: 'Categorie negăsită',
     };
   }
   return {
@@ -33,6 +31,10 @@ export default async function CategoryListingsPage({
   params: Promise<{ categorie: string }>;
 }) {
   const { categorie } = await params;
+  const cat = getCategoryBySlug(categorie);
+  if (!cat) {
+    notFound();
+  }
   return (
     <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-12 text-sm text-[var(--text-muted)]">Se încarcă categoria...</div>}>
       <SearchCatalogClient initialCategorySlug={categorie} />

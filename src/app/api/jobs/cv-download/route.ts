@@ -8,8 +8,7 @@ import type { JobApplication, JobProfile } from '@/lib/types';
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
-  const queryToken = (searchParams.get('token') || '').trim();
-  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : queryToken;
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
   if (!idToken) {
     return NextResponse.json({ error: 'Autentificare necesară.' }, { status: 401 });

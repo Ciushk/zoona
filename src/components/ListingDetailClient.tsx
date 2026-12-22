@@ -861,7 +861,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                       <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
                       <div>
                         <p className="text-sm font-semibold text-[var(--text)]">
-                          {categoryUx.courierOptionLabel} (la înțelegere între părți)
+                          {categoryUx.courierOptionLabel}
                         </p>
                         <p className="text-xs text-[var(--text-muted)]">
                           {safety.courierBody ||

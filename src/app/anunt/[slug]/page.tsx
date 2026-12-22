@@ -25,6 +25,9 @@ export async function generateMetadata({
   return {
     title: `${listing.title} — ${listing.city}`,
     description: listing.description.slice(0, 155),
+    alternates: {
+      canonical: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+    },
     openGraph: {
       title: listing.title,
       description: listing.description.slice(0, 155),
@@ -47,6 +50,10 @@ export default async function ListingDetailPage({
   }
   const category = getCategoryById(listing.category_id);
 
+  const shouldEmitOffer =
+    listing.priceType !== 'on_request' &&
+    !(listing.priceType === 'exchange' && (!listing.price || listing.price <= 0));
+
   // Schema.org JSON-LD (Product, Offer, BreadcrumbList)
   const jsonLd = listing
     ? [
@@ -56,13 +63,16 @@ export default async function ListingDetailPage({
           name: listing.title,
           description: listing.description,
           image: listing.images.map((i) => i.url),
-          ...(listing.priceType !== 'exchange'
+          ...(shouldEmitOffer
             ? {
                 offers: {
                   '@type': 'Offer',
                   price: listing.price,
                   priceCurrency: listing.currency,
-                  availability: 'https://schema.org/InStock',
+                  availability:
+                    listing.status === 'sold' || listing.status === 'expired'
+                      ? 'https://schema.org/OutOfStock'
+                      : 'https://schema.org/InStock',
                   itemCondition:
                     listing.condition === 'nou'
                       ? 'https://schema.org/NewCondition'

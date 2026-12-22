@@ -1,15 +1,33 @@
 import { NextResponse } from 'next/server';
-import { SEED_LISTINGS } from '@/lib/seed-data';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { filterAndSortListings } from '@/lib/search';
-import type { Currency, SortOption } from '@/lib/types';
+import { SEED_LISTINGS } from '@/lib/seed-data';
+import type { Currency, Listing, SortOption } from '@/lib/types';
 
 /**
- * Endpoint căutare tolerantă la diacritice, pregătit pentru Meilisearch / Typesense.
- * Folosește fallback local (și PostgreSQL FTS în producție cu Supabase).
+ * Endpoint căutare tolerantă la diacritice, alimentat din Firestore.
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const result = filterAndSortListings(SEED_LISTINGS, {
+
+  let sourceListings: Listing[] = [];
+  const adminDb = getAdminDb();
+  if (adminDb) {
+    try {
+      const snap = await adminDb
+        .collection('listings')
+        .where('status', '==', 'active')
+        .limit(500)
+        .get();
+      sourceListings = snap.docs.map((d) => d.data() as Listing);
+    } catch {
+      sourceListings = [];
+    }
+  } else {
+    sourceListings = SEED_LISTINGS;
+  }
+
+  const result = filterAndSortListings(sourceListings, {
     q: searchParams.get('q') || undefined,
     category: searchParams.get('categorie') || undefined,
     city: searchParams.get('oras') || undefined,
@@ -22,7 +40,7 @@ export async function GET(req: Request) {
   });
 
   return NextResponse.json({
-    engine: process.env.MEILISEARCH_HOST ? 'meilisearch_ready' : 'postgres_fallback_demo',
+    engine: process.env.MEILISEARCH_HOST ? 'meilisearch_ready' : 'firestore',
     ...result,
   });
 }

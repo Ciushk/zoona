@@ -49,16 +49,24 @@ export async function POST(req: Request) {
       moderationNote: '',
       updated_at: nowIso,
     });
-    void notifyUser(listing.user_id, {
-      category: 'my_listings',
-      title: 'Anunțul tău a fost aprobat!',
-      body: `„${listing.title}” este acum activ și vizibil pe Zoona.`,
-      url: `/anunt/${listing.slug}-${listing.id}`,
-      tag: `mod-listing-${listing.id}`,
-      ctaLabel: 'Vezi anunțul',
-    });
-    const { notifySavedSearchMatchesForListing } = await import('@/lib/notification-triggers');
-    void notifySavedSearchMatchesForListing({ ...listing, status: 'active' });
+    try {
+      await notifyUser(listing.user_id, {
+        category: 'my_listings',
+        title: 'Anunțul tău a fost aprobat!',
+        body: `„${listing.title}” este acum activ și vizibil pe Zoona.`,
+        url: `/anunt/${listing.slug}-${listing.id}`,
+        tag: `mod-listing-${listing.id}`,
+        ctaLabel: 'Vezi anunțul',
+      });
+    } catch (err) {
+      console.warn('[moderate-listing] notifyUser failed:', err);
+    }
+    try {
+      const { notifySavedSearchMatchesForListing } = await import('@/lib/notification-triggers');
+      await notifySavedSearchMatchesForListing({ ...listing, status: 'active' });
+    } catch (err) {
+      console.warn('[moderate-listing] notifySavedSearchMatchesForListing failed:', err);
+    }
     return NextResponse.json({ ok: true, status: 'active' });
   }
 
@@ -73,14 +81,18 @@ export async function POST(req: Request) {
     updated_at: nowIso,
   });
 
-  void notifyUser(listing.user_id, {
-    category: 'my_listings',
-    title: 'Anunțul necesită modificări',
-    body: `„${listing.title}” nu a putut fi publicat: ${reason}`,
-    url: '/cont',
-    tag: `mod-listing-${listing.id}`,
-    ctaLabel: 'Editează în Contul meu',
-  });
+  try {
+    await notifyUser(listing.user_id, {
+      category: 'my_listings',
+      title: 'Anunțul necesită modificări',
+      body: `„${listing.title}” nu a putut fi publicat: ${reason}`,
+      url: '/cont',
+      tag: `mod-listing-${listing.id}`,
+      ctaLabel: 'Editează în Contul meu',
+    });
+  } catch (err) {
+    console.warn('[moderate-listing] notifyUser failed:', err);
+  }
 
   return NextResponse.json({ ok: true, status: 'rejected', reason });
 }

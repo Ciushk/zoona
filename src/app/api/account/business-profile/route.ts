@@ -60,13 +60,16 @@ export async function POST(req: Request) {
   const existingSnap = await userRef.get();
   const existingData = existingSnap.exists ? existingSnap.data() : undefined;
 
-  // Mode: update_details (edit saved business defaults without resetting verificationStatus)
+  // Mode: update_details (edit saved business defaults; changing CUI or companyName resets verification and requires ANAF check)
   if (body.mode === 'update_details' && existingData?.businessProfile) {
     const currentBp = existingData.businessProfile as BusinessProfile;
     let nextCui = currentBp.cui;
     let nextAnafStatus = currentBp.anafStatus;
     let nextAnafCheckedAt = currentBp.anafCheckedAt;
     let nextVatPayer = currentBp.vatPayer;
+    let nextVerificationStatus = currentBp.verificationStatus;
+    let nextVerifiedAt = currentBp.verifiedAt;
+    let nextRejectionReason = currentBp.rejectionReason;
     let nextCompanyName =
       typeof body.companyName === 'string' && body.companyName.trim()
         ? body.companyName.trim()
@@ -78,12 +81,38 @@ export async function POST(req: Request) {
     let nextCounty =
       typeof body.county === 'string' ? body.county.trim() : currentBp.county;
 
-    if (body.reverifyAnaf && typeof body.cui === 'string' && body.cui.trim()) {
-      const normalized = normalizeCui(body.cui);
-      if (isValidCuiFormat(normalized)) {
-        const anaf = await lookupCuiAtAnaf(normalized);
+    const submittedNormalizedCui =
+      typeof body.cui === 'string' && body.cui.trim() ? normalizeCui(body.cui) : currentBp.cui;
+    const cuiChanged = submittedNormalizedCui !== currentBp.cui;
+    const companyNameChanged =
+      typeof body.companyName === 'string' &&
+      body.companyName.trim() !== '' &&
+      body.companyName.trim() !== currentBp.companyName;
+
+    if (cuiChanged || companyNameChanged || body.reverifyAnaf) {
+      nextVerificationStatus = 'pending';
+      nextVerifiedAt = null;
+      nextRejectionReason = '';
+
+      if (submittedNormalizedCui) {
+        if (!isValidCuiFormat(submittedNormalizedCui)) {
+          return NextResponse.json(
+            { error: 'CUI-ul trebuie să conțină între 2 și 10 cifre.' },
+            { status: 400 }
+          );
+        }
+        const anaf = await lookupCuiAtAnaf(submittedNormalizedCui);
+        if (anaf.found && (anaf.isInactive || anaf.isDeregistered)) {
+          return NextResponse.json(
+            {
+              error:
+                'Această firmă apare inactivă sau radiată în registrul ANAF și nu poate fi folosită.',
+            },
+            { status: 422 }
+          );
+        }
         if (anaf.found) {
-          nextCui = normalized;
+          nextCui = submittedNormalizedCui;
           nextCompanyName = anaf.companyName || nextCompanyName;
           nextRegCom = anaf.regCom || nextRegCom;
           nextAddress = anaf.address || nextAddress;
@@ -91,6 +120,8 @@ export async function POST(req: Request) {
           nextVatPayer = anaf.vatPayer;
           nextAnafStatus = anaf.status;
           nextAnafCheckedAt = new Date().toISOString();
+        } else {
+          nextCui = submittedNormalizedCui;
         }
       }
     }
@@ -106,6 +137,9 @@ export async function POST(req: Request) {
       vatPayer: nextVatPayer,
       anafStatus: nextAnafStatus,
       anafCheckedAt: nextAnafCheckedAt,
+      verificationStatus: nextVerificationStatus,
+      verifiedAt: nextVerifiedAt,
+      rejectionReason: nextRejectionReason,
       phone: typeof body.phone === 'string' ? body.phone.trim() : currentBp.phone,
       email: typeof body.email === 'string' ? body.email.trim() : currentBp.email,
       contactPerson:

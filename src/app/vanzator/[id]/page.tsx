@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { toPublicSellerProfile } from '@/lib/public-profile';
 import { SEED_USERS } from '@/lib/seed-data';
@@ -25,10 +26,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const seller = await loadSeller(id);
+  if (!seller) {
+    return { title: 'Profil negăsit' };
+  }
   const name =
-    seller?.accountType === 'business' && seller.businessProfile?.companyName
+    seller.accountType === 'business' && seller.businessProfile?.companyName
       ? seller.businessProfile.companyName
-      : seller?.name || 'Profil vânzător';
+      : seller.name || 'Profil vânzător';
   return {
     title: `${name} | Zoona`,
     description: `Vezi anunțurile active și evaluările pentru ${name} pe Zoona.`,
@@ -42,5 +46,8 @@ export default async function SellerPublicProfilePage({
 }) {
   const { id } = await params;
   const seller = await loadSeller(id);
+  if (!seller) {
+    notFound();
+  }
   return <SellerPublicProfileClient sellerId={id} initialSeller={seller} />;
 }

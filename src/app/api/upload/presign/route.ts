@@ -8,10 +8,14 @@ import { createR2Client, getR2Config, isR2Configured } from '@/lib/r2';
 const PRESIGN_EXPIRES_SECONDS = 300; // 5 minute
 const CACHE_CONTROL_IMMUTABLE = 'public, max-age=31536000, immutable';
 
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 interface PresignPayload {
   contentType?: unknown;
   kind?: unknown;
   hasThumb?: unknown;
+  fileSize?: unknown;
+  thumbSize?: unknown;
 }
 
 export async function POST(req: Request) {
@@ -54,6 +58,8 @@ export async function POST(req: Request) {
   const contentType = body.contentType;
   const kind = body.kind;
   const hasThumb = Boolean(body.hasThumb);
+  const fileSize = typeof body.fileSize === 'number' ? body.fileSize : NaN;
+  const thumbSize = typeof body.thumbSize === 'number' ? body.thumbSize : NaN;
 
   if (contentType !== 'image/webp' && contentType !== 'image/jpeg') {
     return NextResponse.json(
@@ -65,6 +71,20 @@ export async function POST(req: Request) {
   if (kind !== 'listing' && kind !== 'avatar') {
     return NextResponse.json(
       { error: 'Parametrul kind trebuie să fie listing sau avatar.' },
+      { status: 400 }
+    );
+  }
+
+  if (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > MAX_IMAGE_BYTES) {
+    return NextResponse.json(
+      { error: 'Dimensiunea fișierului este invalidă sau depășește limita de 10 MB.' },
+      { status: 400 }
+    );
+  }
+
+  if (hasThumb && (!Number.isFinite(thumbSize) || thumbSize <= 0 || thumbSize > MAX_IMAGE_BYTES)) {
+    return NextResponse.json(
+      { error: 'Dimensiunea miniaturii este invalidă sau depășește limita de 10 MB.' },
       { status: 400 }
     );
   }
@@ -95,6 +115,7 @@ export async function POST(req: Request) {
       Bucket: cfg.bucketName,
       Key: fullKey,
       ContentType: contentType,
+      ContentLength: Math.round(fileSize),
       CacheControl: CACHE_CONTROL_IMMUTABLE,
     });
     const fullUploadUrl = await getSignedUrl(r2, fullCommand, {
@@ -107,6 +128,7 @@ export async function POST(req: Request) {
         Bucket: cfg.bucketName,
         Key: thumbKey,
         ContentType: contentType,
+        ContentLength: Math.round(thumbSize),
         CacheControl: CACHE_CONTROL_IMMUTABLE,
       });
       const thumbUploadUrl = await getSignedUrl(r2, thumbCommand, {

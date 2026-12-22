@@ -409,7 +409,6 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
         price:
           priceMode === 'adoption' ||
           priceType === 'free' ||
-          priceType === 'exchange' ||
           priceType === 'on_request'
             ? 0
             : Math.max(0, Number.isNaN(parsedPrice) ? 0 : parsedPrice),
@@ -752,7 +751,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                     type="button"
                     onClick={() => {
                       setPriceType(opt.id);
-                      if (opt.id === 'free' || opt.id === 'exchange') setPrice('0');
+                      if (opt.id === 'free') setPrice('0');
                     }}
                     className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-bold transition ${
                       priceType === opt.id
@@ -782,7 +781,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                 </div>
               )}
 
-              {priceType !== 'free' && priceType !== 'on_request' && priceType !== 'exchange' && (
+              {priceType !== 'free' && priceType !== 'on_request' && (
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2">
                     <label htmlFor="edit-listing-price" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
@@ -792,6 +791,8 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                         ? 'Preț / noapte'
                         : priceMode === 'service'
                         ? 'Tarif orientativ'
+                        : priceType === 'exchange'
+                        ? 'Preț orientativ (opțional, lasă 0 dacă e doar schimb)'
                         : 'Preț'}
                     </label>
                     <input

@@ -43,6 +43,15 @@ const OPTIONAL_SECTION_LABELS: Record<OptionalSectionKey, string> = {
   availability: 'Disponibilitate & Așteptări salariale',
 };
 
+function MissingBadge({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <span className="ml-1.5 inline-flex items-center rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-950/80 dark:text-orange-300">
+      De completat
+    </span>
+  );
+}
+
 const DRIVING_CODES = ['A', 'B', 'C', 'CE', 'D', 'Tr'];
 
 interface JobProfileEditorProps {
@@ -101,13 +110,6 @@ export function JobProfileEditor({
         ? 'border-orange-400 bg-orange-50/70 focus:border-orange-500 dark:border-orange-600 dark:bg-orange-950/30'
         : 'border-[var(--border)] bg-[var(--surface-muted)] focus:border-[var(--primary)] focus:bg-[var(--surface)]'
     }`;
-
-  const MissingBadge = ({ field }: { field: string }) =>
-    isMissing(field) ? (
-      <span className="ml-1.5 inline-flex items-center rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-950/80 dark:text-orange-300">
-        De completat
-      </span>
-    ) : null;
 
   const citiesInCounty = form.county ? getCitiesByCounty(form.county) : [];
 
@@ -279,7 +281,7 @@ export function JobProfileEditor({
           <div>
             <label className="mb-1 block text-xs font-semibold text-[var(--text)]">
               Nume complet *
-              <MissingBadge field="fullName" />
+              <MissingBadge show={isMissing('fullName')} />
             </label>
             <input
               type="text"
@@ -296,7 +298,7 @@ export function JobProfileEditor({
           <div>
             <label className="mb-1 block text-xs font-semibold text-[var(--text)]">
               Titlu profesional dorit *
-              <MissingBadge field="desiredTitle" />
+              <MissingBadge show={isMissing('desiredTitle')} />
             </label>
             <input
               type="text"
@@ -313,7 +315,7 @@ export function JobProfileEditor({
           <div>
             <label className="mb-1 block text-xs font-semibold text-[var(--text)]">
               Email *
-              <MissingBadge field="email" />
+              <MissingBadge show={isMissing('email')} />
             </label>
             <input
               type="email"
@@ -329,7 +331,7 @@ export function JobProfileEditor({
           <div>
             <label className="mb-1 block text-xs font-semibold text-[var(--text)]">
               Telefon *
-              <MissingBadge field="phone" />
+              <MissingBadge show={isMissing('phone')} />
             </label>
             <input
               type="tel"
@@ -363,7 +365,7 @@ export function JobProfileEditor({
           <div>
             <label className="mb-1 block text-xs font-semibold text-[var(--text)]">
               Oraș / Localitate
-              <MissingBadge field="city" />
+              <MissingBadge show={isMissing('city')} />
             </label>
             <select
               value={form.city}
@@ -388,7 +390,7 @@ export function JobProfileEditor({
       <section className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
         <label className="block font-heading text-sm font-extrabold text-[var(--text)]">
           2. Despre mine
-          <MissingBadge field="summary" />
+          <MissingBadge show={isMissing('summary')} />
         </label>
         <textarea
           rows={3}
@@ -418,7 +420,7 @@ export function JobProfileEditor({
           <h3 className="inline-flex items-center gap-1.5 font-heading text-sm font-extrabold text-[var(--text)]">
             <Briefcase className="h-4 w-4 text-[var(--primary)]" />
             <span>3. Experiență profesională</span>
-            <MissingBadge field="experience" />
+            <MissingBadge show={isMissing('experience')} />
           </h3>
           <button
             type="button"
@@ -583,7 +585,7 @@ export function JobProfileEditor({
           <h3 className="inline-flex items-center gap-1.5 font-heading text-sm font-extrabold text-[var(--text)]">
             <GraduationCap className="h-4 w-4 text-[var(--primary)]" />
             <span>4. Educație & cursuri</span>
-            <MissingBadge field="education" />
+            <MissingBadge show={isMissing('education')} />
           </h3>
           <button
             type="button"

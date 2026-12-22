@@ -1,8 +1,12 @@
 import type { MetadataRoute } from 'next';
 import { CATEGORIES } from '@/lib/categories';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { SEED_LISTINGS } from '@/lib/seed-data';
+import type { Listing } from '@/lib/types';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://zoona.ro';
 
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -25,9 +29,26 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  const listingRoutes: MetadataRoute.Sitemap = SEED_LISTINGS.map((l) => ({
+  let activeListings: Listing[] = [];
+  const adminDb = getAdminDb();
+  if (adminDb) {
+    try {
+      const snap = await adminDb
+        .collection('listings')
+        .where('status', '==', 'active')
+        .limit(1000)
+        .get();
+      activeListings = snap.docs.map((d) => d.data() as Listing);
+    } catch {
+      activeListings = SEED_LISTINGS;
+    }
+  } else {
+    activeListings = SEED_LISTINGS;
+  }
+
+  const listingRoutes: MetadataRoute.Sitemap = activeListings.map((l) => ({
     url: `${baseUrl}/anunt/${l.slug}-${l.id}`,
-    lastModified: new Date(l.updated_at),
+    lastModified: l.updated_at ? new Date(l.updated_at) : undefined,
     changeFrequency: 'weekly',
     priority: 0.7,
   }));

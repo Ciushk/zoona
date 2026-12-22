@@ -1002,7 +1002,7 @@ export function PublishWizardClient() {
       };
 
       if (data.url) {
-        window.location.href = data.url;
+        window.location.assign(data.url);
         return;
       }
 
@@ -2042,7 +2042,7 @@ export function PublishWizardClient() {
                 <div>
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
                     <Truck className="h-4 w-4 text-[var(--primary)]" />
-                    {categoryUx.courierOptionLabel} (la înțelegere între părți)
+                    {categoryUx.courierOptionLabel}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
                     Zoona nu are contract cu curieri și nu oferă plată escrow integrată.

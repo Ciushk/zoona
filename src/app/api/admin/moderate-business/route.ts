@@ -74,14 +74,18 @@ export async function POST(req: Request) {
       }
     }
 
-    void notifyUser(userId, {
-      category: 'business',
-      title: 'Contul de firmă a fost verificat ✓',
-      body: 'Felicitări! Profilul firmei tale are acum badge-ul „Firmă verificată” pe Zoona.',
-      url: '/cont',
-      tag: `biz-mod-${userId}`,
-      ctaLabel: 'Deschide Contul meu',
-    });
+    try {
+      await notifyUser(userId, {
+        category: 'business',
+        title: 'Contul de firmă a fost verificat ✓',
+        body: 'Felicitări! Profilul firmei tale are acum badge-ul „Firmă verificată” pe Zoona.',
+        url: '/cont',
+        tag: `biz-mod-${userId}`,
+        ctaLabel: 'Deschide Contul meu',
+      });
+    } catch (err) {
+      console.warn('[moderate-business] notifyUser failed:', err);
+    }
 
     return NextResponse.json({
       ok: true,
@@ -101,14 +105,18 @@ export async function POST(req: Request) {
     'businessProfile.verifiedAt': null,
   });
 
-  void notifyUser(userId, {
-    category: 'business',
-    title: 'Verificarea contului de firmă a fost respinsă',
-    body: `Motiv: ${reason}. Poți actualiza datele din Contul meu.`,
-    url: '/cont',
-    tag: `biz-mod-${userId}`,
-    ctaLabel: 'Actualizează datele',
-  });
+  try {
+    await notifyUser(userId, {
+      category: 'business',
+      title: 'Verificarea contului de firmă a fost respinsă',
+      body: `Motiv: ${reason}. Poți actualiza datele din Contul meu.`,
+      url: '/cont',
+      tag: `biz-mod-${userId}`,
+      ctaLabel: 'Actualizează datele',
+    });
+  } catch (err) {
+    console.warn('[moderate-business] notifyUser failed:', err);
+  }
 
   return NextResponse.json({
     ok: true,

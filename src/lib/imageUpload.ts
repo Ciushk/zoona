@@ -95,6 +95,8 @@ export async function uploadCompressedImage(
           contentType: compressed.contentType,
           kind,
           hasThumb: true,
+          fileSize: compressed.fullBlob.size,
+          thumbSize: compressed.thumbBlob?.size,
         }),
       });
 

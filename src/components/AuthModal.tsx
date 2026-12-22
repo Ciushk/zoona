@@ -25,6 +25,17 @@ declare global {
 const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || '';
 
 export function AuthModal({ initialMode }: { initialMode?: AuthMode }) {
+  const { authModalOpen, authModalMode } = useMarketplace();
+  if (!authModalOpen) return null;
+  return (
+    <AuthModalContent
+      key={initialMode ?? authModalMode ?? 'options'}
+      initialMode={initialMode}
+    />
+  );
+}
+
+function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
   const {
     authModalOpen,
     authModalMode,
@@ -37,14 +48,6 @@ export function AuthModal({ initialMode }: { initialMode?: AuthMode }) {
   } = useMarketplace();
 
   const [mode, setMode] = useState<AuthMode>(initialMode ?? authModalMode ?? 'options');
-
-  useEffect(() => {
-    if (authModalOpen) {
-      setMode(initialMode ?? authModalMode ?? 'options');
-      setError(null);
-      setInfo(null);
-    }
-  }, [authModalOpen, authModalMode, initialMode]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -61,19 +64,14 @@ export function AuthModal({ initialMode }: { initialMode?: AuthMode }) {
 
   // Fallback interactive anti-bot check when NEXT_PUBLIC_RECAPTCHA_SITE_KEY is not set
   const [humanChecked, setHumanChecked] = useState(false);
-  const [challengeNums, setChallengeNums] = useState<[number, number]>([3, 4]);
+  const [challengeNums] = useState<[number, number]>(() => [
+    Math.floor(Math.random() * 6) + 2,
+    Math.floor(Math.random() * 6) + 2,
+  ]);
   const [challengeAnswer, setChallengeAnswer] = useState('');
 
   useEffect(() => {
     if (!authModalOpen || mode !== 'email-register') return;
-    setRecaptchaToken(null);
-    setHumanChecked(false);
-    setChallengeAnswer('');
-    setChallengeNums([
-      Math.floor(Math.random() * 6) + 2,
-      Math.floor(Math.random() * 6) + 2,
-    ]);
-
     if (!RECAPTCHA_SITE_KEY) return;
 
     const renderWidget = () => {
@@ -103,8 +101,6 @@ export function AuthModal({ initialMode }: { initialMode?: AuthMode }) {
       existingScript.addEventListener('load', renderWidget, { once: true });
     }
   }, [authModalOpen, mode]);
-
-  if (!authModalOpen) return null;
 
   const resetFormState = () => {
     setError(null);

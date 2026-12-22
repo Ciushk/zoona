@@ -150,7 +150,7 @@ export default function PromoteListingPage({
       }
 
       if (data.url) {
-        window.location.href = data.url;
+        window.location.assign(data.url);
         return;
       }
 

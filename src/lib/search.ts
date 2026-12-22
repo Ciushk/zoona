@@ -152,7 +152,10 @@ export function filterAndSortListings(
       ) {
         return false;
       }
-      const isFreeOrNeg = item.priceType === 'free' || item.price === 0 || item.negotiable;
+      const isFreeOrNeg =
+        item.priceType === 'free' ||
+        item.price === 0 ||
+        (item.priceType === 'exchange' && item.price <= 0);
       if (!(filters.includeFreeOrNegotiable && isFreeOrNeg)) {
         if (hasMin && priceInPreferred < (filters.minPrice as number)) return false;
         if (hasMax && priceInPreferred > (filters.maxPrice as number)) return false;

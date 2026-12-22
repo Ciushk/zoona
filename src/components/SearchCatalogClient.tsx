@@ -81,6 +81,7 @@ export function SearchCatalogClient({
     currency,
     saveSearch,
     selectedCity,
+    setSelectedCity,
     gpsCity,
     gpsLoading,
     requestGpsLocation,
@@ -127,9 +128,13 @@ export function SearchCatalogClient({
     searchParams.get('neg_gratuit') === '1'
   );
   const [withPriceOnly, setWithPriceOnly] = useState(searchParams.get('cu_pret') === '1');
-  const [offerType, setOfferType] = useState<'all' | 'priced' | 'exchange' | 'free'>(
-    (searchParams.get('oferta') as 'all' | 'priced' | 'exchange' | 'free') || 'all'
-  );
+  const [offerType, setOfferType] = useState<'all' | 'priced' | 'exchange' | 'free'>(() => {
+    const raw = (searchParams.get('oferta') || searchParams.get('tip_pret') || '').toLowerCase();
+    if (raw === 'schimb' || raw === 'exchange') return 'exchange';
+    if (raw === 'gratuit' || raw === 'free') return 'free';
+    if (raw === 'cu_pret' || raw === 'priced') return 'priced';
+    return 'all';
+  });
   const [conditions, setConditions] = useState<ListingCondition[]>(() => {
     const multi = searchParams.get('stari');
     if (multi) {
@@ -241,6 +246,12 @@ export function SearchCatalogClient({
     if (maxPrice) params.set('max', maxPrice);
     if (includeFreeOrNegotiable) params.set('neg_gratuit', '1');
     if (withPriceOnly) params.set('cu_pret', '1');
+    if (offerType !== 'all') {
+      params.set(
+        'oferta',
+        offerType === 'exchange' ? 'schimb' : offerType === 'free' ? 'gratuit' : 'cu_pret'
+      );
+    }
     if (conditions.length > 0) params.set('stari', conditions.join(','));
     if (sellerType) params.set('vanzator', sellerType);
     if (productScope !== 'all') params.set('tip', productScope);
@@ -277,6 +288,7 @@ export function SearchCatalogClient({
     maxPrice,
     includeFreeOrNegotiable,
     withPriceOnly,
+    offerType,
     conditions,
     sellerType,
     productScope,
@@ -1380,6 +1392,7 @@ export function SearchCatalogClient({
                 setCounty('');
                 setCity('Toată țara');
                 setRadiusKm(-1);
+                setSelectedCity('Toată țara');
               }}
               className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)]"
             >
@@ -1650,6 +1663,7 @@ export function SearchCatalogClient({
                         setCounty('');
                         setCity('Toată țara');
                         setRadiusKm(-1);
+                        setSelectedCity('Toată țara');
                       }}
                       className="rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
                     >
