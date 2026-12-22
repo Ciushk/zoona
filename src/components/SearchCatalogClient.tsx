@@ -1683,19 +1683,26 @@ export function SearchCatalogClient({
               </div>
 
               {hasLocationFilter && similarOtherCities.items.length > 0 && (
-                <section className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/40 p-4 sm:p-5">
-                  <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-[var(--primary)]" />
-                      <h2 className="font-heading text-base font-bold text-[var(--text)]">
-                        Anunțuri similare din alte orașe
-                      </h2>
+                <>
+                  <hr className="border-[var(--border)]" />
+                  <section className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/40 p-4 sm:p-5">
+                    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-[var(--primary)]" />
+                          <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                            Anunțuri de mai departe
+                          </h2>
+                        </div>
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                          Cele mai apropiate anunțuri din alte orașe
+                        </p>
+                      </div>
+                      <span className="text-xs text-[var(--text-muted)]">
+                        {similarOtherCities.items.length}{' '}
+                        {similarOtherCities.items.length === 1 ? 'sugestie' : 'sugestii'}
+                      </span>
                     </div>
-                    <span className="text-xs text-[var(--text-muted)]">
-                      {similarOtherCities.items.length}{' '}
-                      {similarOtherCities.items.length === 1 ? 'sugestie' : 'sugestii'}
-                    </span>
-                  </div>
                   <div
                     className={
                       layout === 'list'
@@ -1712,7 +1719,8 @@ export function SearchCatalogClient({
                       />
                     ))}
                   </div>
-                </section>
+                  </section>
+                </>
               )}
             </div>
           ) : (

@@ -137,7 +137,7 @@ export function HomeClient() {
     router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
   };
 
-  // Near you (filtered around selectedCity with 25 km default, fallback nationwide)
+  // Near you (strictly within 25 km around selectedCity, no silent fallback)
   const nearYou = useMemo(() => {
     const exact = filterAndSortListings(listings, {
       city: selectedCity,
@@ -145,12 +145,18 @@ export function HomeClient() {
       sort: 'aproape',
       currency,
     });
-    if (exact.items.length >= 4) {
-      return {
-        items: exact.items.slice(0, 8),
-        distances: exact.distances,
-      };
+    return {
+      items: exact.items.slice(0, 8),
+      distances: exact.distances,
+    };
+  }, [listings, selectedCity, currency]);
+
+  // Separate "Anunțuri de mai departe" when fewer than 4 local listings exist
+  const fartherListings = useMemo(() => {
+    if (nearYou.items.length >= 4) {
+      return { items: [] as typeof listings, distances: {} as Record<string, number> };
     }
+    const localIds = new Set(nearYou.items.slice(0, 4).map((l) => l.id));
     const wider = filterAndSortListings(listings, {
       city: selectedCity,
       radiusKm: -1,
@@ -158,10 +164,10 @@ export function HomeClient() {
       currency,
     });
     return {
-      items: wider.items.slice(0, 8),
+      items: wider.items.filter((item) => !localIds.has(item.id)).slice(0, 4),
       distances: wider.distances,
     };
-  }, [listings, selectedCity, currency]);
+  }, [listings, selectedCity, currency, nearYou.items]);
 
   // Homepage promoted listings (Pro 30d -> 7 days on homepage)
   const homepagePromoted = useMemo(() => {
@@ -523,6 +529,37 @@ export function HomeClient() {
           </div>
         )}
       </section>
+
+      {/* Anunțuri de mai departe (separate honest section when < 4 local listings) */}
+      {nearYou.items.length < 4 && fartherListings.items.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-3.5 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
+                Anunțuri de mai departe
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Cele mai apropiate anunțuri din alte orașe
+              </p>
+            </div>
+            <Link
+              href="/anunturi?sort=aproape"
+              className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+            >
+              Vezi toate <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {fartherListings.items.map((item) => (
+              <ListingCard
+                key={item.id}
+                listing={item}
+                distance={fartherListings.distances[item.id]}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Clean free-publish callout (subtle, not an intrusive banner/ad) */}
       <section className="mt-8 flex flex-col items-start justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--primary-soft)] p-5 sm:flex-row sm:items-center sm:p-6">
