@@ -1002,13 +1002,31 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   const isFavorite = useCallback((listingId: string) => favorites.includes(listingId), [favorites]);
 
+  const favInFlightRef = useRef<Set<string>>(new Set());
+
   const toggleFavorite = useCallback(
     (listingId: string) => {
+      const isAuthed = Boolean(isFirebaseConfigured && currentUser && auth?.currentUser);
       const wasFav = favorites.includes(listingId);
       const targetFavorited = !wasFav;
       const nextFavs = wasFav
         ? favorites.filter((id) => id !== listingId)
         : [listingId, ...favorites];
+
+      if (!isAuthed) {
+        setFavorites(nextFavs);
+        showToast(
+          wasFav
+            ? 'Anunțul a fost scos de la favorite.'
+            : 'Anunțul a fost adăugat la favorite.'
+        );
+        return;
+      }
+
+      if (favInFlightRef.current.has(listingId)) {
+        return;
+      }
+      favInFlightRef.current.add(listingId);
 
       setFavorites(nextFavs);
       showToast(
@@ -1035,36 +1053,58 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         },
       }));
 
-      if (isFirebaseConfigured && currentUser) {
-        saveUserPreferences(currentUser.id, nextFavs, savedSearches, currency).catch(() => {});
-        if (auth?.currentUser) {
-          auth.currentUser
-            .getIdToken()
-            .then((token) =>
-              fetch(`/api/listings/${encodeURIComponent(listingId)}/favorite`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ favorited: targetFavorited }),
-              })
-            )
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data: { ok?: boolean; favorites_count?: number } | null) => {
-              if (data?.ok && typeof data.favorites_count === 'number') {
-                setListingPatches((prev) => ({
-                  ...prev,
-                  [listingId]: {
-                    ...prev[listingId],
-                    favorites_count: data.favorites_count,
-                  },
-                }));
-              }
-            })
-            .catch(() => {});
-        }
-      }
+      saveUserPreferences(currentUser!.id, nextFavs, savedSearches, currency).catch(() => {});
+
+      auth!.currentUser!
+        .getIdToken()
+        .then((token) =>
+          fetch(`/api/listings/${encodeURIComponent(listingId)}/favorite`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ favorited: targetFavorited }),
+          })
+        )
+        .then(async (res) => {
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          return res.json() as Promise<{ ok?: boolean; favorites_count?: number }>;
+        })
+        .then((data) => {
+          if (data?.ok && typeof data.favorites_count === 'number') {
+            setListingPatches((prev) => ({
+              ...prev,
+              [listingId]: {
+                ...prev[listingId],
+                favorites_count: data.favorites_count,
+              },
+            }));
+          }
+        })
+        .catch(() => {
+          setFavorites((curr) =>
+            wasFav
+              ? curr.includes(listingId)
+                ? curr
+                : [listingId, ...curr]
+              : curr.filter((id) => id !== listingId)
+          );
+          setListingPatches((prev) => ({
+            ...prev,
+            [listingId]: {
+              ...prev[listingId],
+              favorites_count: prevCount,
+            },
+          }));
+          saveUserPreferences(currentUser!.id, favorites, savedSearches, currency).catch(() => {});
+          showToast('Nu am putut actualiza favoritele. Încearcă din nou.');
+        })
+        .finally(() => {
+          favInFlightRef.current.delete(listingId);
+        });
     },
     [currency, currentUser, favorites, listings, savedSearches, showToast]
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeftRight,
@@ -38,6 +38,8 @@ interface StoryGroup {
   firstUnseenIndex: number;
 }
 
+const subscribeNoop = () => () => {};
+
 function readSeenMap(): SeenMap {
   if (typeof window === 'undefined') return {};
   try {
@@ -69,9 +71,13 @@ export function SavedSearchStories() {
     toggleFavorite,
   } = useMarketplace();
 
-  const [seenMap, setSeenMap] = useState<SeenMap>({});
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  );
 
+  const [seenMap, setSeenMap] = useState<SeenMap>(() => readSeenMap());
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -79,12 +85,8 @@ export function SavedSearchStories() {
   // Keep snapshot of unseen IDs at the moment a story is opened so "Nou" badge stays visible on that slide
   const [openedUnseenIds, setOpenedUnseenIds] = useState<Set<string>>(() => new Set());
 
+  const progressRef = useRef(0);
   const pointerDownPosRef = useRef<{ x: number; y: number; time: number } | null>(null);
-
-  useEffect(() => {
-    setSeenMap(readSeenMap());
-    setHydrated(true);
-  }, []);
 
   const stories = useMemo<StoryGroup[]>(() => {
     if (savedSearches.length === 0) return [];
@@ -157,15 +159,21 @@ export function SavedSearchStories() {
       setOpenedUnseenIds(unseenSet);
       setActiveStoryIndex(storyIdx);
       setSlideIndex(group.firstUnseenIndex);
+      progressRef.current = 0;
       setProgress(0);
       setIsPaused(false);
+      const initialListing = group.items[group.firstUnseenIndex];
+      if (initialListing) {
+        markSlideSeen(group.search.id, initialListing.id);
+      }
     },
-    [stories, seenMap]
+    [stories, seenMap, markSlideSeen]
   );
 
   const closeStory = useCallback(() => {
     setActiveStoryIndex(null);
     setSlideIndex(0);
+    progressRef.current = 0;
     setProgress(0);
     setIsPaused(false);
   }, []);
@@ -178,8 +186,14 @@ export function SavedSearchStories() {
       return;
     }
     if (slideIndex + 1 < currentGroup.items.length) {
-      setSlideIndex((prev) => prev + 1);
+      const nextSlideIdx = slideIndex + 1;
+      setSlideIndex(nextSlideIdx);
+      progressRef.current = 0;
       setProgress(0);
+      const nextListing = currentGroup.items[nextSlideIdx];
+      if (nextListing) {
+        markSlideSeen(currentGroup.search.id, nextListing.id);
+      }
       return;
     }
     if (activeStoryIndex + 1 < stories.length) {
@@ -195,17 +209,29 @@ export function SavedSearchStories() {
       );
       setActiveStoryIndex(nextIdx);
       setSlideIndex(nextGroup.firstUnseenIndex);
+      progressRef.current = 0;
       setProgress(0);
+      const nextListing = nextGroup.items[nextGroup.firstUnseenIndex];
+      if (nextListing) {
+        markSlideSeen(nextGroup.search.id, nextListing.id);
+      }
       return;
     }
     closeStory();
-  }, [activeStoryIndex, slideIndex, stories, seenMap, closeStory]);
+  }, [activeStoryIndex, slideIndex, stories, seenMap, closeStory, markSlideSeen]);
 
   const goPrev = useCallback(() => {
     if (activeStoryIndex === null) return;
+    const currentGroup = stories[activeStoryIndex];
     if (slideIndex > 0) {
-      setSlideIndex((prev) => prev - 1);
+      const prevSlideIdx = slideIndex - 1;
+      setSlideIndex(prevSlideIdx);
+      progressRef.current = 0;
       setProgress(0);
+      const prevListing = currentGroup?.items[prevSlideIdx];
+      if (currentGroup && prevListing) {
+        markSlideSeen(currentGroup.search.id, prevListing.id);
+      }
       return;
     }
     if (activeStoryIndex > 0) {
@@ -219,47 +245,50 @@ export function SavedSearchStories() {
             .map((item) => item.id)
         )
       );
+      const targetSlideIdx = Math.max(0, prevGroup.items.length - 1);
       setActiveStoryIndex(prevIdx);
-      setSlideIndex(Math.max(0, prevGroup.items.length - 1));
+      setSlideIndex(targetSlideIdx);
+      progressRef.current = 0;
       setProgress(0);
+      const prevListing = prevGroup.items[targetSlideIdx];
+      if (prevListing) {
+        markSlideSeen(prevGroup.search.id, prevListing.id);
+      }
     } else {
+      progressRef.current = 0;
       setProgress(0);
     }
-  }, [activeStoryIndex, slideIndex, stories, seenMap]);
+  }, [activeStoryIndex, slideIndex, stories, seenMap, markSlideSeen]);
 
-  // Mark current slide as seen whenever it becomes active
+  const goNextRef = useRef(goNext);
   useEffect(() => {
-    if (!activeStory || !activeListing) return;
-    markSlideSeen(activeStory.search.id, activeListing.id);
-  }, [activeStory, activeListing, markSlideSeen]);
+    goNextRef.current = goNext;
+  }, [goNext]);
 
-  // Auto-advance timer (5s per slide, pauses on hold/hover)
+  // Auto-advance timer (5s per slide, pauses on press-and-hold)
   useEffect(() => {
     if (!activeStory || !activeListing || isPaused) return;
     const intervalMs = 50;
     const step = (intervalMs / STORY_DURATION_MS) * 100;
 
     const timer = window.setInterval(() => {
-      setProgress((prev) => {
-        if (prev + step >= 100) {
-          return 100;
-        }
-        return prev + step;
-      });
+      const next = progressRef.current + step;
+      if (next >= 100) {
+        progressRef.current = 0;
+        setProgress(0);
+        goNextRef.current();
+      } else {
+        progressRef.current = next;
+        setProgress(next);
+      }
     }, intervalMs);
 
     return () => window.clearInterval(timer);
   }, [activeStory, activeListing, isPaused]);
 
-  useEffect(() => {
-    if (progress >= 100 && activeStory) {
-      goNext();
-    }
-  }, [progress, activeStory, goNext]);
-
   // Keyboard navigation + body scroll lock while viewer is open
   useEffect(() => {
-    if (!activeStory) return;
+    if (!activeStory || !activeListing) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -274,7 +303,7 @@ export function SavedSearchStories() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKey);
     };
-  }, [activeStory, closeStory, goNext, goPrev]);
+  }, [activeStory, activeListing, closeStory, goNext, goPrev]);
 
   if (stories.length === 0) {
     return null;
@@ -345,14 +374,12 @@ export function SavedSearchStories() {
           role="dialog"
           aria-modal="true"
           aria-label={`Story: ${activeStory.label}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 sm:p-4"
+          className="fixed inset-0 z-[125] flex items-center justify-center bg-black/90 sm:p-4"
           onClick={closeStory}
         >
           <div
             className="relative flex h-full w-full select-none flex-col overflow-hidden bg-slate-950 text-white sm:h-[min(86vh,760px)] sm:w-full sm:max-w-[420px] sm:rounded-3xl sm:border sm:border-white/15 sm:shadow-2xl"
             onClick={(e) => e.stopPropagation()}
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => setIsPaused(false)}
             onPointerDown={(e) => {
               pointerDownPosRef.current = {
                 x: e.clientX,
@@ -521,7 +548,7 @@ export function SavedSearchStories() {
 
               <div className="flex items-center gap-2 pt-1">
                 <Link
-                  href={`/anunt/${activeListing.slug}`}
+                  href={`/anunt/${activeListing.slug}-${activeListing.id}`}
                   onClick={closeStory}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-white shadow-lg transition hover:bg-[var(--primary-hover)]"
                 >

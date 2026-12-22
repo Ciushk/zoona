@@ -103,6 +103,7 @@ service cloud.firestore {
         && request.resource.data.status != 'suspended'
         && (!('moderation_status' in request.resource.data) || request.resource.data.moderation_status == 'pending')
         && (!('views_count' in request.resource.data) || request.resource.data.views_count in [0, 1])
+        && (!('favorites_count' in request.resource.data) || request.resource.data.favorites_count == 0)
         && (!('promotion_tier' in request.resource.data) || request.resource.data.promotion_tier == 'none')
         && (!('promoted_until' in request.resource.data) || request.resource.data.promoted_until == null)
         && (!('homepage_promoted_until' in request.resource.data) || request.resource.data.homepage_promoted_until == null)
@@ -120,6 +121,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'user_id',
           'views_count',
+          'favorites_count',
           'promotion_tier',
           'promoted_until',
           'homepage_promoted_until',
@@ -134,6 +136,10 @@ service cloud.firestore {
           || (resource.data.status == 'expired' && request.resource.data.status == 'active')
         );
       allow delete: if request.auth != null && (resource == null || resource.data.user_id == request.auth.uid || isAdmin());
+
+      match /favorites/{uid} {
+        allow read, write: if false;
+      }
     }
 
     // Comenzi promovare Stripe: citire doar de către proprietar, scriere exclusiv din server (Admin SDK)

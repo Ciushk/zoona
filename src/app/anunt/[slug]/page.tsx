@@ -22,6 +22,9 @@ export async function generateMetadata({
   if (!listing) {
     return { title: 'Anunț negăsit' };
   }
+  const publicOgImages = listing.images
+    .map((i) => i.url)
+    .filter((url) => /^https?:\/\//i.test(url));
   return {
     title: `${listing.title} — ${listing.city}`,
     description: listing.description.slice(0, 155),
@@ -31,7 +34,7 @@ export async function generateMetadata({
     openGraph: {
       title: listing.title,
       description: listing.description.slice(0, 155),
-      images: listing.images[0]?.url ? [listing.images[0].url] : [],
+      images: publicOgImages[0] ? [publicOgImages[0]] : [],
     },
   };
 }
@@ -50,6 +53,10 @@ export default async function ListingDetailPage({
   }
   const category = getCategoryById(listing.category_id);
 
+  const publicImageUrls = listing.images
+    .map((i) => i.url)
+    .filter((url) => /^https?:\/\//i.test(url));
+
   const shouldEmitOffer =
     listing.priceType !== 'on_request' &&
     !(listing.priceType === 'exchange' && (!listing.price || listing.price <= 0));
@@ -62,7 +69,7 @@ export default async function ListingDetailPage({
           '@type': 'Product',
           name: listing.title,
           description: listing.description,
-          image: listing.images.map((i) => i.url),
+          image: publicImageUrls,
           ...(shouldEmitOffer
             ? {
                 offers: {

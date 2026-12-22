@@ -420,15 +420,15 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     const isZeroPrice =
       priceMode === 'adoption' ||
       priceType === 'free' ||
-      priceType === 'exchange' ||
       priceType === 'on_request';
+    const isPriceRequired = !isZeroPrice && priceType !== 'exchange';
 
     if (priceMode === 'salary') {
       if (priceType !== 'negotiable' && !salaryFrom.trim() && !salaryTo.trim()) {
         errors.salary = 'Introdu salariul orientativ sau alege „Negociabil / Confidențial”.';
         errorIds.push('edit-listing-salary-section');
       }
-    } else if (!isZeroPrice) {
+    } else if (isPriceRequired) {
       const numPrice = Number(price);
       if (price.trim() === '' || Number.isNaN(numPrice) || numPrice <= 0) {
         errors.price = 'Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb).';
