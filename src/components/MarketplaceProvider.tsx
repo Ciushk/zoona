@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+export type AuthMode = 'options' | 'email-login' | 'email-register' | 'reset';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
@@ -111,7 +112,8 @@ interface MarketplaceState {
   deleteAccount: () => Promise<void>;
   logout: () => void;
   authModalOpen: boolean;
-  openAuthModal: (onSuccess?: (user: UserProfile) => void) => void;
+  authModalMode: AuthMode;
+  openAuthModal: (onSuccess?: (user: UserProfile) => void, initialMode?: AuthMode) => void;
   closeAuthModal: () => void;
 
   // Data
@@ -136,11 +138,13 @@ interface MarketplaceState {
   saveSearch: (search: Omit<SavedSearch, 'id' | 'user_id' | 'created_at'>) => void;
   removeSavedSearch: (id: string) => void;
   addListing: (
-    listing: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'>
-  ) => Listing;
+    listing: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'> & {
+      id?: string;
+    }
+  ) => Promise<Listing>;
   updateListing: (id: string, patch: Partial<Listing>) => void;
   republishListing: (id: string) => void;
-  deleteListing: (id: string) => void;
+  deleteListing: (id: string) => Promise<void>;
   promoteListing: (listingId: string, tier: Exclude<PromotionTier, 'none'>) => void;
   markListingAsSold: (listingId: string, buyerId: string | null) => Transaction | null;
   assignTransactionBuyer: (transactionId: string, buyerId: string) => void;
@@ -256,6 +260,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthMode>('options');
   const [authCallback, setAuthCallback] = useState<((user: UserProfile) => void) | null>(null);
 
   const [firestoreListings, setFirestoreListings] = useState<Listing[]>([]);
@@ -263,6 +268,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [customListings, setCustomListings] = useState<Listing[]>([]);
   const [listingPatches, setListingPatches] = useState<Record<string, Partial<Listing>>>({});
   const [deletedListingIds, setDeletedListingIds] = useState<string[]>([]);
+  const deletingListingIdsRef = useRef<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<string[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>(SEED_CONVERSATIONS);
@@ -616,13 +622,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     });
   }, [showToast]);
 
-  const openAuthModal = useCallback((onSuccess?: (user: UserProfile) => void) => {
-    setAuthCallback(() => onSuccess || null);
-    setAuthModalOpen(true);
-  }, []);
+  const openAuthModal = useCallback(
+    (onSuccess?: (user: UserProfile) => void, initialMode: AuthMode = 'options') => {
+      setAuthCallback(() => onSuccess || null);
+      setAuthModalMode(initialMode);
+      setAuthModalOpen(true);
+    },
+    []
+  );
 
   const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
+    setAuthModalMode('options');
     setAuthCallback(null);
   }, []);
 
@@ -958,10 +969,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const updateUserProfile = useCallback(
     async (patch: Partial<UserProfile>) => {
       if (!currentUser) return;
+      const phoneChanged =
+        patch.phone !== undefined &&
+        patch.phone.trim() !== (currentUser.phone || '').trim();
       const updated: UserProfile = {
         ...currentUser,
         ...patch,
-        phone_verified: Boolean((patch.phone ?? currentUser.phone)?.trim()),
+        phone_verified: phoneChanged
+          ? false
+          : (patch.phone_verified ?? currentUser.phone_verified ?? false),
       };
       setCurrentUser(updated);
       setFirestoreUsers((prev) => {
@@ -1054,13 +1070,22 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   }, [currentUser]);
 
   const addListing = useCallback(
-    (
-      data: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'>
-    ): Listing => {
+    async (
+      data: Omit<Listing, 'id' | 'views_count' | 'favorites_count' | 'created_at' | 'updated_at' | 'bumped_at'> & {
+        id?: string;
+      }
+    ): Promise<Listing> => {
       const now = new Date().toISOString();
+      const id =
+        data.id ||
+        `lst-${
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+        }`;
       const created: Listing = {
         ...data,
-        id: `lst-${Date.now().toString().slice(-6)}`,
+        id,
         expires_at: data.expires_at || computeExpiresAt(now),
         views_count: 1,
         favorites_count: 0,
@@ -1068,17 +1093,23 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         created_at: now,
         updated_at: now,
       };
-      setCustomListings((prev) => [created, ...prev]);
       if (isFirebaseConfigured) {
-        createFirestoreListing(created).catch((err) => showToast(mapFirestoreError(err)));
+        await createFirestoreListing(created);
       }
+      setCustomListings((prev) => {
+        const filtered = prev.filter((item) => item.id !== created.id);
+        return [created, ...filtered];
+      });
       return created;
     },
-    [showToast]
+    []
   );
 
   const updateListing = useCallback(
     (id: string, patch: Partial<Listing>) => {
+      if (deletedListingIds.includes(id) || deletingListingIdsRef.current.has(id)) {
+        return;
+      }
       const existing = listings.find((l) => l.id === id);
       const updatedPatch = { ...patch, updated_at: new Date().toISOString() };
       setListingPatches((prev) => ({
@@ -1119,11 +1150,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       }
       showToast('Modificările au fost salvate.');
     },
-    [listings, showToast]
+    [deletedListingIds, listings, showToast]
   );
 
   const republishListing = useCallback(
     (id: string) => {
+      if (deletedListingIds.includes(id) || deletingListingIdsRef.current.has(id)) {
+        return;
+      }
       const now = new Date().toISOString();
       const patch: Partial<Listing> = {
         status: 'active',
@@ -1145,11 +1179,16 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       }
       showToast('Anunțul a fost republicat gratuit pentru încă 30 de zile!');
     },
-    [showToast]
+    [deletedListingIds, showToast]
   );
 
   const deleteListing = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (deletedListingIds.includes(id) || deletingListingIdsRef.current.has(id)) {
+        return;
+      }
+      deletingListingIdsRef.current.add(id);
+
       const target = listings.find((l) => l.id === id);
       const urlsToDelete: string[] = [];
       if (target) {
@@ -1163,20 +1202,45 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         }
       }
 
-      setDeletedListingIds((prev) => [...prev, id]);
-      if (isFirebaseConfigured) {
-        deleteFirestoreListing(id).catch((err) => showToast(mapFirestoreError(err)));
+      setDeletedListingIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      try {
+        let deleteSucceeded = true;
+        if (isFirebaseConfigured) {
+          try {
+            await deleteFirestoreListing(id);
+          } catch (err) {
+            const code = (err as { code?: string } | null)?.code || '';
+            const msg = err instanceof Error ? err.message.toLowerCase() : '';
+            if (
+              code === 'not-found' ||
+              code === 'firestore/not-found' ||
+              msg.includes('not-found')
+            ) {
+              // Documentul era deja șters
+            } else {
+              deleteSucceeded = false;
+              showToast(mapFirestoreError(err));
+            }
+          }
+        }
+        if (deleteSucceeded) {
+          if (urlsToDelete.length > 0) {
+            void deleteUploadedImages(urlsToDelete);
+          }
+          showToast('Anunțul a fost șters.');
+        }
+      } finally {
+        deletingListingIdsRef.current.delete(id);
       }
-      if (urlsToDelete.length > 0) {
-        void deleteUploadedImages(urlsToDelete);
-      }
-      showToast('Anunțul a fost șters.');
     },
-    [listings, showToast]
+    [deletedListingIds, listings, showToast]
   );
 
   const promoteListing = useCallback(
     (listingId: string, tier: Exclude<PromotionTier, 'none'>) => {
+      if (deletedListingIds.includes(listingId) || deletingListingIdsRef.current.has(listingId)) {
+        return;
+      }
       const pkg = getPromotionPackage(tier);
       if (!pkg) return;
       const now = new Date();
@@ -1199,7 +1263,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       }
       showToast(`Promovare activată: ${pkg.name}!`);
     },
-    [showToast]
+    [deletedListingIds, showToast]
   );
 
   const sendMessage = useCallback(
@@ -1612,6 +1676,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   const markListingAsSold = useCallback(
     (listingId: string, buyerId: string | null): Transaction | null => {
+      if (deletedListingIds.includes(listingId) || deletingListingIdsRef.current.has(listingId)) {
+        return null;
+      }
       const listing = listings.find((l) => l.id === listingId);
       if (!listing) return null;
       const now = new Date();
@@ -1709,7 +1776,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
       return tx;
     },
-    [conversations, currentUser, listings, showToast]
+    [conversations, currentUser, deletedListingIds, listings, showToast]
   );
 
   const assignTransactionBuyer = useCallback(
@@ -1980,6 +2047,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         deleteAccount,
         logout,
         authModalOpen,
+        authModalMode,
         openAuthModal,
         closeAuthModal,
         listings,

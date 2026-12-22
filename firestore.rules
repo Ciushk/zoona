@@ -117,7 +117,7 @@ service cloud.firestore {
           'sellerVerifiedBusiness',
           'moderationNote'
         ]) == false;
-      allow delete: if isSignedIn() && resource.data.user_id == request.auth.uid;
+      allow delete: if request.auth != null && (resource == null || resource.data.user_id == request.auth.uid || isAdmin());
     }
 
     // Comenzi promovare Stripe: citire doar de către proprietar, scriere exclusiv din server (Admin SDK)

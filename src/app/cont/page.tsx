@@ -268,13 +268,22 @@ export default function AccountPage() {
             Intră în cont pentru a gestiona anunțurile tale gratuite, statusul promovărilor și
             mesajele. (Poți publica și începe draftul oricând fără login!)
           </p>
-          <button
-            type="button"
-            onClick={() => openAuthModal()}
-            className="mt-6 w-full rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
-          >
-            Intră în cont
-          </button>
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => openAuthModal()}
+              className="flex-1 rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+            >
+              Intră în cont
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal(undefined, 'email-register')}
+              className="flex-1 rounded-xl border border-[var(--primary)] bg-[var(--surface)] py-3.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+            >
+              Creează cont
+            </button>
+          </div>
         </div>
       </div>
     );

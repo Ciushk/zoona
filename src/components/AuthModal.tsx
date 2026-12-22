@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Check, Mail, ShieldCheck, X } from 'lucide-react';
-import { useMarketplace } from './MarketplaceProvider';
+import { useMarketplace, type AuthMode } from './MarketplaceProvider';
 
 declare global {
   interface Window {
@@ -24,9 +24,10 @@ declare global {
 
 const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || '';
 
-export function AuthModal() {
+export function AuthModal({ initialMode }: { initialMode?: AuthMode }) {
   const {
     authModalOpen,
+    authModalMode,
     closeAuthModal,
     loginWithGoogle,
     loginWithFacebook,
@@ -35,7 +36,15 @@ export function AuthModal() {
     sendPasswordReset,
   } = useMarketplace();
 
-  const [mode, setMode] = useState<'options' | 'email-login' | 'email-register' | 'reset'>('options');
+  const [mode, setMode] = useState<AuthMode>(initialMode ?? authModalMode ?? 'options');
+
+  useEffect(() => {
+    if (authModalOpen) {
+      setMode(initialMode ?? authModalMode ?? 'options');
+      setError(null);
+      setInfo(null);
+    }
+  }, [authModalOpen, authModalMode, initialMode]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -311,6 +320,18 @@ export function AuthModal() {
             >
               <Mail className="h-4 w-4 text-[var(--primary)]" />
               Continuă cu Email și parolă
+            </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                resetFormState();
+                setMode('email-register');
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)]/50 px-4 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+            >
+              Creează cont cu email
             </button>
           </div>
         ) : (

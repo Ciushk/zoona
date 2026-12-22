@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import {
   AlertCircle,
   Bell,
@@ -22,7 +23,8 @@ import { useMarketplace } from './MarketplaceProvider';
 import { usePwaInstall } from './PwaInstallProvider';
 
 export function NotificationOnboardingModal() {
-  const { currentUser, updateUserProfile, showToast } = useMarketplace();
+  const pathname = usePathname() || '/';
+  const { currentUser, authModalOpen, updateUserProfile, showToast } = useMarketplace();
   const {
     platform,
     canInstallNatively,
@@ -38,22 +40,45 @@ export function NotificationOnboardingModal() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [autoShownForUser, setAutoShownForUser] = useState<string | null>(null);
   const [hasSub, setHasSub] = useState(false);
+  const [canAutoShowNow, setCanAutoShowNow] = useState(false);
 
   useEffect(() => {
     void getCurrentDevicePushEndpoint().then((ep) => setHasSub(Boolean(ep)));
   }, [currentUser?.id]);
 
-  // Auto-open immediately after OnboardingModal finishes (unless dismissed or already subscribed)
-  const shouldAutoShow = Boolean(
-    currentUser &&
+  // Afișează automat DOAR pe pagini de browsing (/, /anunturi/*, /cont), după onboarding și fără alt modal deschis
+  const isBrowsingPage =
+    pathname === '/' ||
+    pathname === '/anunturi' ||
+    pathname.startsWith('/anunturi/') ||
+    pathname === '/cont';
+
+  const eligibleForAutoShow = Boolean(
+    isBrowsingPage &&
+      currentUser &&
       currentUser.onboardingCompleted === true &&
+      !authModalOpen &&
       !currentUser.notificationPromptDismissedAt &&
       !currentUser.notificationsMuted &&
       !hasSub &&
       autoShownForUser !== currentUser.id
   );
 
-  const isOpen = notificationModalOpen || shouldAutoShow || openedFromIosHandoff;
+  useEffect(() => {
+    if (!eligibleForAutoShow) {
+      setCanAutoShowNow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const otherDialog = document.querySelector(
+        '[role="dialog"][aria-modal="true"]:not([aria-labelledby="notif-onboarding-title"])'
+      );
+      setCanAutoShowNow(!otherDialog);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [eligibleForAutoShow, pathname]);
+
+  const isOpen = notificationModalOpen || canAutoShowNow || openedFromIosHandoff;
 
   if (!currentUser || !isOpen) return null;
 

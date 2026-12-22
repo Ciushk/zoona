@@ -30,7 +30,6 @@ import {
 } from '@/lib/categories';
 import { normalizeRo, slugifyRo } from '@/lib/diacritics';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
-import { createFirestoreListing } from '@/lib/firestore-service';
 import { trackListingPublished } from '@/lib/analytics';
 import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
 import {
@@ -177,6 +176,13 @@ export function PublishWizardClient() {
   const [publishedDone, setPublishedDone] = useState(false);
   const [publishedPendingNote, setPublishedPendingNote] = useState<string | null>(null);
   const [createdListing, setCreatedListing] = useState<{ id: string; slug: string } | null>(null);
+  const [draftListingId] = useState<string>(() => {
+    const uuid =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    return `lst-${uuid}`;
+  });
   const [selectedPromo, setSelectedPromo] = useState<'none' | ActivePromotionTier>('none');
   const [acceptWaiver, setAcceptWaiver] = useState(false);
   const [showFreeSecondaryPromo, setShowFreeSecondaryPromo] = useState(false);
@@ -678,7 +684,8 @@ export function PublishWizardClient() {
     const contactPhoneSnapshot = effectiveHidePhone ? undefined : draft.phone.trim() || undefined;
     const streetSnapshot = draft.streetAddress.trim() || undefined;
 
-    const created = addListing({
+    const created = await addListing({
+      id: draftListingId,
       user_id: ownerId,
       category_id: activeCategory.id,
       subcategory: activeSubcategory.slug,
@@ -734,7 +741,7 @@ export function PublishWizardClient() {
         draft.imageThumbs && draft.imageThumbs.length > 0 ? draft.imageThumbs : undefined,
       images: draft.images.map((url, i) => ({
         id: `img-new-${Date.now()}-${i}`,
-        listing_id: 'temp',
+        listing_id: draftListingId,
         url,
         thumbUrl: draft.imageThumbs?.[i] || undefined,
         alt: draft.title,
@@ -742,72 +749,85 @@ export function PublishWizardClient() {
       })),
     });
 
-    // Auto-salvare la primul anunț (DOAR dacă lipsesc din profil — nu suprascrie niciodată datele deja salvate!)
+    // Marchează salvarea ca reușită imediat după scrierea anunțului
+    const ref = { id: created.id, slug: created.slug };
+    setCreatedListing(ref);
+    setPublishedId(created.id);
+    setPublishedSlug(created.slug);
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore storage errors
+    }
+
+    // Operații secundare non-critice izolate în propriile try/catch
     if (currentUser) {
-      const profilePatch: Partial<UserProfile> = {};
-      if (!isPostingAsBusiness) {
-        if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
-          profilePatch.phone = contactPhoneSnapshot;
-        }
-        if (
-          !currentUser.contactEmail?.trim() &&
-          contactEmailSnapshot &&
-          contactEmailSnapshot !== currentUser.email
-        ) {
-          profilePatch.contactEmail = contactEmailSnapshot;
-        }
-        if (
-          (!currentUser.savedAddress?.county || !currentUser.savedAddress?.city) &&
-          draft.county &&
-          finalCity
-        ) {
-          profilePatch.savedAddress = {
-            county: draft.county,
-            city: finalCity,
-            ...(streetSnapshot ? { streetAddress: streetSnapshot } : {}),
-          };
-          if (!currentUser.county) profilePatch.county = draft.county;
-          if (!currentUser.city) profilePatch.city = finalCity;
-        }
-      } else if (currentUser.businessProfile) {
-        const bp = currentUser.businessProfile;
-        const bpUpdates: Partial<typeof bp> = {};
-        if (!bp.phone?.trim() && contactPhoneSnapshot) bpUpdates.phone = contactPhoneSnapshot;
-        if (!bp.email?.trim() && contactEmailSnapshot) bpUpdates.email = contactEmailSnapshot;
-        if (!bp.county?.trim() && draft.county) bpUpdates.county = draft.county;
-        if (!bp.city?.trim() && finalCity) bpUpdates.city = finalCity;
-        if (!bp.address?.trim() && streetSnapshot) bpUpdates.address = streetSnapshot;
+      try {
+        const profilePatch: Partial<UserProfile> = {};
+        if (!isPostingAsBusiness) {
+          if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
+            profilePatch.phone = contactPhoneSnapshot;
+          }
+          if (
+            !currentUser.contactEmail?.trim() &&
+            contactEmailSnapshot &&
+            contactEmailSnapshot !== currentUser.email
+          ) {
+            profilePatch.contactEmail = contactEmailSnapshot;
+          }
+          if (
+            (!currentUser.savedAddress?.county || !currentUser.savedAddress?.city) &&
+            draft.county &&
+            finalCity
+          ) {
+            profilePatch.savedAddress = {
+              county: draft.county,
+              city: finalCity,
+              ...(streetSnapshot ? { streetAddress: streetSnapshot } : {}),
+            };
+            if (!currentUser.county) profilePatch.county = draft.county;
+            if (!currentUser.city) profilePatch.city = finalCity;
+          }
+        } else if (currentUser.businessProfile) {
+          const bp = currentUser.businessProfile;
+          const bpUpdates: Partial<typeof bp> = {};
+          if (!bp.phone?.trim() && contactPhoneSnapshot) bpUpdates.phone = contactPhoneSnapshot;
+          if (!bp.email?.trim() && contactEmailSnapshot) bpUpdates.email = contactEmailSnapshot;
+          if (!bp.county?.trim() && draft.county) bpUpdates.county = draft.county;
+          if (!bp.city?.trim() && finalCity) bpUpdates.city = finalCity;
+          if (!bp.address?.trim() && streetSnapshot) bpUpdates.address = streetSnapshot;
 
-        if (Object.keys(bpUpdates).length > 0) {
-          profilePatch.businessProfile = { ...bp, ...bpUpdates };
+          if (Object.keys(bpUpdates).length > 0) {
+            profilePatch.businessProfile = { ...bp, ...bpUpdates };
+          }
+          if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
+            profilePatch.phone = contactPhoneSnapshot;
+          }
+          if (
+            (!currentUser.savedAddress?.county || !currentUser.savedAddress?.city) &&
+            draft.county &&
+            finalCity
+          ) {
+            profilePatch.savedAddress = {
+              county: draft.county,
+              city: finalCity,
+              ...(streetSnapshot ? { streetAddress: streetSnapshot } : {}),
+            };
+          }
         }
-        if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
-          profilePatch.phone = contactPhoneSnapshot;
-        }
-        if (
-          (!currentUser.savedAddress?.county || !currentUser.savedAddress?.city) &&
-          draft.county &&
-          finalCity
-        ) {
-          profilePatch.savedAddress = {
-            county: draft.county,
-            city: finalCity,
-            ...(streetSnapshot ? { streetAddress: streetSnapshot } : {}),
-          };
-        }
-      }
 
-      if (Object.keys(profilePatch).length > 0) {
-        await updateUserProfile(profilePatch).catch(() => {});
+        if (Object.keys(profilePatch).length > 0) {
+          await updateUserProfile(profilePatch);
+        }
+      } catch (profileErr) {
+        console.warn('Non-critical profile auto-save failed:', profileErr);
       }
     }
 
-    localStorage.removeItem(DRAFT_KEY);
     if (isFirebaseConfigured) {
-      await createFirestoreListing(created);
-      const token = await auth?.currentUser?.getIdToken().catch(() => null);
-      if (token) {
-        try {
+      try {
+        const token = await auth?.currentUser?.getIdToken().catch(() => null);
+        if (token) {
           const checkRes = await fetch('/api/listings/publish-check', {
             method: 'POST',
             headers: {
@@ -846,22 +866,22 @@ export function PublishWizardClient() {
               setPublishedPendingNote(null);
             }
           }
-        } catch {
-          // keep local state if publish-check network call fails
         }
+      } catch (checkErr) {
+        console.warn('Non-critical publish-check failed:', checkErr);
       }
     }
 
-    trackListingPublished({
-      category: created.category_id,
-      value: created.price ?? undefined,
-      currency: created.currency || 'RON',
-    });
+    try {
+      trackListingPublished({
+        category: created.category_id,
+        value: created.price ?? undefined,
+        currency: created.currency || 'RON',
+      });
+    } catch (analyticsErr) {
+      console.warn('Non-critical analytics tracking failed:', analyticsErr);
+    }
 
-    const ref = { id: created.id, slug: created.slug };
-    setCreatedListing(ref);
-    setPublishedId(created.id);
-    setPublishedSlug(created.slug);
     return ref;
   };
 
@@ -914,13 +934,20 @@ export function PublishWizardClient() {
   };
 
   const executePublishFree = async (ownerId: string) => {
+    if (isSubmittingStep4) return;
     setIsSubmittingStep4(true);
     setCheckoutNotice(null);
     try {
       await ensureListingCreated(ownerId);
       setPublishedDone(true);
       showToast('Anunțul tău a fost publicat gratuit pe Zoona!');
-    } catch {
+    } catch (err) {
+      const errObj = err as { code?: string; message?: string } | null;
+      console.error('Publish listing failed:', {
+        code: errObj?.code,
+        message: errObj?.message,
+        error: err,
+      });
       setCheckoutNotice('A apărut o eroare la salvarea anunțului. Te rugăm să încerci din nou.');
     } finally {
       setIsSubmittingStep4(false);
@@ -942,6 +969,7 @@ export function PublishWizardClient() {
       await executePublishFree(ownerId);
       return;
     }
+    if (isSubmittingStep4) return;
 
     setIsSubmittingStep4(true);
     setCheckoutNotice(null);
@@ -985,7 +1013,13 @@ export function PublishWizardClient() {
         data.error ||
           'Nu am putut iniția plata pe Stripe. Anunțul tău a fost salvat gratuit — poți reîncerca sau continua fără promovare.'
       );
-    } catch {
+    } catch (err) {
+      const errObj = err as { code?: string; message?: string } | null;
+      console.error('Publish and pay failed:', {
+        code: errObj?.code,
+        message: errObj?.message,
+        error: err,
+      });
       setCheckoutNotice(
         'Eroare de conexiune la inițierea plății. Anunțul tău a fost salvat gratuit — poți reîncerca sau continua fără promovare.'
       );
