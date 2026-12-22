@@ -87,10 +87,44 @@ export function SellerPublicProfileClient({
 
   const publicLocation = (() => {
     if (!isBusiness) {
-      return [seller.city, seller.county].filter(Boolean).join(', ');
+      if (seller.savedAddress?.city || seller.savedAddress?.county) {
+        return [seller.savedAddress.city, seller.savedAddress.county].filter(Boolean).join(', ');
+      }
+      const hasStaleDefault =
+        seller.city === 'Constanța' &&
+        seller.county === 'Constanța' &&
+        (activeListings.length === 0 || activeListings.every((l) => l.city !== 'Constanța'));
+      if (seller.city && seller.county && !hasStaleDefault) {
+        return seller.city.toLowerCase() === seller.county.toLowerCase()
+          ? seller.city
+          : `${seller.city}, ${seller.county}`;
+      }
+      if (activeListings.length > 0) {
+        const counts = new Map<string, { city: string; county: string; count: number }>();
+        for (const item of activeListings) {
+          if (!item.city) continue;
+          const key = `${item.city}|${item.county || ''}`;
+          const prev = counts.get(key);
+          counts.set(key, {
+            city: item.city,
+            county: item.county || '',
+            count: (prev?.count || 0) + 1,
+          });
+        }
+        let best: { city: string; county: string; count: number } | null = null;
+        for (const entry of counts.values()) {
+          if (!best || entry.count > best.count) best = entry;
+        }
+        if (best) {
+          return best.county && best.city.toLowerCase() !== best.county.toLowerCase()
+            ? `${best.city}, ${best.county}`
+            : best.city;
+        }
+      }
+      return '';
     }
-    const city = bp?.city?.trim() || seller.city?.trim();
-    const county = bp?.county?.trim() || seller.county?.trim();
+    const city = bp?.city?.trim() || (seller.city !== 'Constanța' ? seller.city?.trim() : '');
+    const county = bp?.county?.trim() || (seller.county !== 'Constanța' ? seller.county?.trim() : '');
     if (city && county) {
       return city.toLowerCase() === county.toLowerCase() ? city : `${city}, ${county}`;
     }

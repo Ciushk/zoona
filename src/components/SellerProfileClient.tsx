@@ -106,10 +106,55 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
                   </span>
                 );
               })()}
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 font-medium text-[var(--text-muted)]">
-                <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
-                {seller.city}
-              </span>
+              {(() => {
+                let locLabel = '';
+                if (seller.savedAddress?.city || seller.savedAddress?.county) {
+                  locLabel = [seller.savedAddress.city, seller.savedAddress.county]
+                    .filter(Boolean)
+                    .join(', ');
+                } else {
+                  const hasStaleDefault =
+                    seller.city === 'Constanța' &&
+                    seller.county === 'Constanța' &&
+                    (sellerListings.length === 0 ||
+                      sellerListings.every((l) => l.city !== 'Constanța'));
+                  if (seller.city && !hasStaleDefault) {
+                    locLabel =
+                      seller.county && seller.city.toLowerCase() !== seller.county.toLowerCase()
+                        ? `${seller.city}, ${seller.county}`
+                        : seller.city;
+                  } else if (sellerListings.length > 0) {
+                    const counts = new Map<string, { city: string; county: string; count: number }>();
+                    for (const item of sellerListings) {
+                      if (!item.city) continue;
+                      const key = `${item.city}|${item.county || ''}`;
+                      const prev = counts.get(key);
+                      counts.set(key, {
+                        city: item.city,
+                        county: item.county || '',
+                        count: (prev?.count || 0) + 1,
+                      });
+                    }
+                    let best: { city: string; county: string; count: number } | null = null;
+                    for (const entry of counts.values()) {
+                      if (!best || entry.count > best.count) best = entry;
+                    }
+                    if (best) {
+                      locLabel =
+                        best.county && best.city.toLowerCase() !== best.county.toLowerCase()
+                          ? `${best.city}, ${best.county}`
+                          : best.city;
+                    }
+                  }
+                }
+                if (!locLabel) return null;
+                return (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 font-medium text-[var(--text-muted)]">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
+                    {locLabel}
+                  </span>
+                );
+              })()}
             </div>
 
             {/* Role distribution */}

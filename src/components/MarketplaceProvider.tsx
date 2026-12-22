@@ -243,8 +243,8 @@ function buildProfileFromFirebaseUser(fbUser: FirebaseUser, fallbackCity: string
     response_sample_count: 0,
     rating_avg: 0,
     rating_count: 0,
-    city: fallbackCity || 'Constanța',
-    county: fallbackCity || 'Constanța',
+    city: '',
+    county: '',
     created_at: new Date().toISOString(),
   };
 }
@@ -1101,9 +1101,23 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         const filtered = prev.filter((item) => item.id !== created.id);
         return [created, ...filtered];
       });
+      if (
+        currentUser &&
+        created.user_id === currentUser.id &&
+        created.city &&
+        created.county &&
+        !currentUser.savedAddress?.city &&
+        !currentUser.savedAddress?.county &&
+        (!currentUser.city ||
+          !currentUser.county ||
+          (currentUser.city === 'Constanța' && currentUser.county === 'Constanța')) &&
+        (currentUser.city !== created.city || currentUser.county !== created.county)
+      ) {
+        void updateUserProfile({ city: created.city, county: created.county });
+      }
       return created;
     },
-    []
+    [currentUser, updateUserProfile]
   );
 
   const patchListingViewsLocal = useCallback((listingId: string, viewsCount: number) => {

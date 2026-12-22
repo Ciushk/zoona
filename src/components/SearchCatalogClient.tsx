@@ -359,7 +359,6 @@ export function SearchCatalogClient({
     dynamicRangeAttrs,
   ]);
 
-  const [fallbackSeed] = useState(() => Math.floor(Math.random() * 1000000) + 1);
   const result = useMemo(() => filterAndSortListings(listings, filters), [listings, filters]);
   const hasLocationFilter = Boolean((city && city !== 'Toată țara') || county);
   const isJobsSearch = categorySlug === 'locuri-de-munca';
@@ -374,39 +373,11 @@ export function SearchCatalogClient({
     });
   }, [listings, filters, hasLocationFilter, result]);
 
-  const fallbackState = useMemo(() => {
-    if (!ready || result.total > 0) {
-      return {
-        active: false as const,
-        mode: null as 'nearby' | 'nationwide' | null,
-        result,
-      };
+  const similarOtherCities = useMemo(() => {
+    if (!ready || !hasLocationFilter || result.total > 0 || nationwideResult.total === 0) {
+      return { items: [] as Listing[], distances: {} as Record<string, number> };
     }
 
-    // 1. Candidate pool: same filters nationwide -> same category nationwide -> all active listings nationwide
-    let pool = nationwideResult;
-    if (pool.total === 0 && categorySlug) {
-      pool = filterAndSortListings(listings, {
-        category: categorySlug,
-        currency,
-        sort: 'noi',
-      });
-    }
-    if (pool.total === 0 && !isJobsSearch) {
-      pool = filterAndSortListings(listings, {
-        currency,
-        sort: 'noi',
-      });
-    }
-    if (pool.total === 0) {
-      return {
-        active: false as const,
-        mode: null as 'nearby' | 'nationwide' | null,
-        result,
-      };
-    }
-
-    // 2. Reference point for gradual distance: selected city/county, or GPS/device city
     const fallbackRefCityName =
       city && city !== 'Toată țara'
         ? city
@@ -416,7 +387,7 @@ export function SearchCatalogClient({
     const refCityObj = findCityByNameOrSlug(fallbackRefCityName);
 
     const distances: Record<string, number> = {};
-    const withDist = pool.items.map((item) => {
+    const withDist = nationwideResult.items.map((item) => {
       const dist = refCityObj
         ? distanceKm(refCityObj.lat, refCityObj.lng, item.lat, item.lng)
         : 0;
@@ -424,68 +395,19 @@ export function SearchCatalogClient({
       return { item, dist };
     });
 
-    // 3. Gradual distance bands: nearby cities first (<= 150 km), then rest of Romania
-    const band50: Listing[] = [];
-    const band100: Listing[] = [];
-    const band150: Listing[] = [];
-    const band300: Listing[] = [];
-    const bandFar: Listing[] = [];
-
-    for (const entry of withDist) {
-      if (entry.dist <= 50) band50.push(entry.item);
-      else if (entry.dist <= 100) band100.push(entry.item);
-      else if (entry.dist <= 150) band150.push(entry.item);
-      else if (entry.dist <= 300) band300.push(entry.item);
-      else bandFar.push(entry.item);
-    }
-
-    const nearbyItems = [
-      ...shuffleWithSeed(band50, fallbackSeed + 1),
-      ...shuffleWithSeed(band100, fallbackSeed + 2),
-      ...shuffleWithSeed(band150, fallbackSeed + 3),
-    ];
-
-    const farItems = [
-      ...shuffleWithSeed(band300, fallbackSeed + 4),
-      ...shuffleWithSeed(bandFar, fallbackSeed + 5),
-    ];
-
-    const hasNearby = refCityObj ? nearbyItems.length > 0 : false;
-    const orderedItems = hasNearby ? [...nearbyItems, ...farItems] : farItems.length > 0 ? farItems : shuffleWithSeed(pool.items, fallbackSeed);
+    withDist.sort((a, b) => a.dist - b.dist);
 
     return {
-      active: true as const,
-      mode: (hasNearby ? 'nearby' : 'nationwide') as 'nearby' | 'nationwide',
-      result: {
-        items: orderedItems,
-        total: orderedItems.length,
-        mainCount: orderedItems.filter((i) => !i.is_accessory).length,
-        accessoryCount: orderedItems.filter((i) => i.is_accessory).length,
-        distances,
-      },
+      items: withDist.slice(0, 6).map((entry) => entry.item),
+      distances,
     };
-  }, [
-    ready,
-    result,
-    nationwideResult,
-    categorySlug,
-    isJobsSearch,
-    listings,
-    currency,
-    city,
-    county,
-    gpsCity,
-    selectedCity,
-    fallbackSeed,
-  ]);
+  }, [ready, hasLocationFilter, result.total, nationwideResult, city, county, gpsCity, selectedCity]);
 
-  const isNationwideFallback = fallbackState.active;
-  const fallbackMode = fallbackState.mode;
-  const displayResult = fallbackState.active ? fallbackState.result : result;
+  const displayResult = result;
   const extraNationwide = useMemo(() => {
-    if (!hasLocationFilter || isNationwideFallback) return 0;
+    if (!hasLocationFilter) return 0;
     return Math.max(0, nationwideResult.total - result.total);
-  }, [hasLocationFilter, isNationwideFallback, nationwideResult.total, result.total]);
+  }, [hasLocationFilter, nationwideResult.total, result.total]);
   const totalPages = Math.max(1, Math.ceil(displayResult.items.length / PAGE_SIZE));
   const paginatedItems = displayResult.items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const locationFallbackLabel = useMemo(() => {
@@ -1604,7 +1526,7 @@ export function SearchCatalogClient({
           <div className="mb-3 flex items-baseline justify-between">
             <h1 className="font-heading text-xl font-extrabold text-[var(--text)] sm:text-2xl">
               {activeCategory ? activeCategory.name : q ? `Rezultate pentru „${q}”` : 'Toate anunțurile'}
-              {city !== 'Toată țara' && !isNationwideFallback ? ` · ${city}` : ''}
+              {city !== 'Toată țara' ? ` · ${city}` : ''}
             </h1>
             <span className="text-xs font-medium text-[var(--text-muted)]">
               {!ready
@@ -1626,51 +1548,6 @@ export function SearchCatalogClient({
                 <span>Publică gratuit</span>
                 <ChevronRight className="h-3.5 w-3.5" />
               </Link>
-            </div>
-          )}
-
-          {isNationwideFallback && (
-            <div
-              id="nationwide-fallback-banner"
-              role="status"
-              className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)]/70 px-4 py-3 text-xs text-[var(--text)] sm:flex-row sm:items-center sm:justify-between sm:text-sm"
-            >
-              <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
-                <p className="leading-snug">
-                  {fallbackMode === 'nearby' ? (
-                    <>
-                      Nu am găsit niciun {isJobsSearch ? 'job' : 'anunț'} în zona{' '}
-                      <strong className="font-bold">„{locationFallbackLabel}”</strong>, dar uite
-                      câteva {isJobsSearch ? 'oferte' : 'căutări'} în apropiere:
-                    </>
-                  ) : (
-                    <>
-                      Nu am găsit niciun {isJobsSearch ? 'job' : 'anunț'} în zona{' '}
-                      <strong className="font-bold">„{locationFallbackLabel}”</strong>, nici în
-                      orașele apropiate — îți arătăm din{' '}
-                      <strong className="font-bold">Toată România</strong> (în funcție de
-                      distanță):
-                    </>
-                  )}
-                </p>
-              </div>
-              <button
-                type="button"
-                id="nationwide-change-location-btn"
-                onClick={() => {
-                  if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-                    const el = document.querySelector<HTMLElement>('aside select');
-                    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    el?.focus();
-                  } else {
-                    setDrawerOpen(true);
-                  }
-                }}
-                className="shrink-0 self-start rounded-xl border border-[var(--primary)]/30 bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white sm:self-auto"
-              >
-                Schimbă locația
-              </button>
             </div>
           )}
 
@@ -1744,25 +1621,99 @@ export function SearchCatalogClient({
               ))}
             </div>
           ) : paginatedItems.length === 0 ? (
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center">
-              <p className="font-heading text-lg font-bold text-[var(--text)]">
-                Nu am găsit anunțuri potrivite
-              </p>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Încearcă să mărești raza în km, să schimbi cuvântul-cheie sau să resetezi filtrele.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setQ('');
-                  setCity('Toată țara');
-                  setRadiusKm(-1);
-                  resetFilters();
-                }}
-                className="mt-4 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white"
-              >
-                Resetează filtrele
-              </button>
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center sm:p-10">
+                <p className="font-heading text-lg font-bold text-[var(--text)]">
+                  {hasLocationFilter
+                    ? `Nu există încă ${isJobsSearch ? 'joburi' : 'anunțuri'} în ${locationFallbackLabel}`
+                    : 'Nu am găsit anunțuri potrivite'}
+                </p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">
+                  {hasLocationFilter
+                    ? 'Poți extinde raza de căutare, poți vedea anunțurile din toată țara sau poți salva căutarea pentru notificări.'
+                    : 'Încearcă să mărești raza în km, să schimbi cuvântul-cheie sau să resetezi filtrele.'}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  {hasLocationFilter && city && city !== 'Toată țara' && radiusKm >= 0 && radiusKm < 100 && (
+                    <button
+                      type="button"
+                      onClick={() => setRadiusKm(100)}
+                      className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+                    >
+                      Extinde la +100 km
+                    </button>
+                  )}
+                  {hasLocationFilter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCounty('');
+                        setCity('Toată țara');
+                        setRadiusKm(-1);
+                      }}
+                      className="rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                    >
+                      Vezi în toată țara
+                    </button>
+                  )}
+                  {hasLocationFilter ? (
+                    <button
+                      type="button"
+                      onClick={handleSaveSearch}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                    >
+                      <Bookmark className="h-4 w-4" />
+                      Salvează căutarea
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQ('');
+                        setCity('Toată țara');
+                        setRadiusKm(-1);
+                        resetFilters();
+                      }}
+                      className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white"
+                    >
+                      Resetează filtrele
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {hasLocationFilter && similarOtherCities.items.length > 0 && (
+                <section className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/40 p-4 sm:p-5">
+                  <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4 text-[var(--primary)]" />
+                      <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                        Anunțuri similare din alte orașe
+                      </h2>
+                    </div>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {similarOtherCities.items.length}{' '}
+                      {similarOtherCities.items.length === 1 ? 'sugestie' : 'sugestii'}
+                    </span>
+                  </div>
+                  <div
+                    className={
+                      layout === 'list'
+                        ? 'flex flex-col gap-3'
+                        : 'grid grid-cols-2 gap-3 sm:grid-cols-3'
+                    }
+                  >
+                    {similarOtherCities.items.map((item) => (
+                      <ListingCard
+                        key={item.id}
+                        listing={item}
+                        layout={layout}
+                        distance={similarOtherCities.distances[item.id]}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           ) : (
             <div
@@ -1834,7 +1785,7 @@ export function SearchCatalogClient({
             </div>
           )}
 
-          {city !== 'Toată țara' && extraNationwide > 0 && result.total < 6 && (
+          {city !== 'Toată țara' && extraNationwide > 0 && result.total > 0 && result.total < 6 && (
             <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-4 py-3.5 sm:flex-row sm:items-center">
               <p className="text-sm font-medium text-[var(--text)]">
                 Încă <strong>{extraNationwide}</strong>{' '}
