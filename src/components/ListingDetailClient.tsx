@@ -745,10 +745,10 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               {specRows.map((row) => (
                 <div
                   key={row.label}
-                  className="flex items-center justify-between rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
+                  className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
                 >
-                  <dt className="text-[var(--text-muted)]">{row.label}</dt>
-                  <dd className="font-semibold text-[var(--text)]">{row.value}</dd>
+                  <dt className="shrink-0 text-[var(--text-muted)]">{row.label}</dt>
+                  <dd className="text-right font-semibold text-[var(--text)]">{row.value}</dd>
                 </div>
               ))}
             </dl>
