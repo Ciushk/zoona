@@ -69,6 +69,7 @@ export interface ListingPriceDisplay {
   secondary?: string;
   suffix?: string;
   subtext?: string;
+  acceptsExchange?: boolean;
   isZeroOrUnpriced: boolean;
 }
 
@@ -85,10 +86,33 @@ export function getListingPriceDisplay(
       typeof listing.exchange_for === 'string' && listing.exchange_for.trim()
         ? listing.exchange_for.trim()
         : undefined;
+    if (listing.price > 0) {
+      const suffix =
+        options?.priceMode === 'rent'
+          ? '/lună'
+          : options?.priceMode === 'stay'
+          ? '/noapte'
+          : undefined;
+      const { primary, secondary } = formatDualPrice(
+        listing.price,
+        listing.currency,
+        targetCurrency
+      );
+      return {
+        kind: 'priced',
+        primary: suffix ? `${primary}${suffix}` : primary,
+        secondary: preferredCurrency ? secondary : undefined,
+        suffix,
+        subtext: exchangeFor,
+        acceptsExchange: true,
+        isZeroOrUnpriced: false,
+      };
+    }
     return {
       kind: 'exchange',
       primary: 'Schimb',
       subtext: exchangeFor,
+      acceptsExchange: true,
       isZeroOrUnpriced: true,
     };
   }

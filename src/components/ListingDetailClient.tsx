@@ -678,8 +678,8 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
             {isExchange ? (
               <div className="mt-3 space-y-2">
-                <span className="inline-flex items-center gap-2 rounded-2xl bg-indigo-100 px-3.5 py-1.5 font-heading text-xl font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                  <ArrowLeftRight className="h-5 w-5" />
+                <span className="inline-flex items-center gap-2 font-heading text-2xl font-extrabold text-[var(--text)] sm:text-3xl">
+                  <ArrowLeftRight className="h-5 w-5 text-[var(--primary)]" />
                   Schimb
                 </span>
                 {priceDisplay.subtext && (
@@ -690,14 +690,27 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 )}
               </div>
             ) : (
-              <div className="mt-3 flex flex-wrap items-baseline gap-2">
-                <span className="font-heading text-3xl font-extrabold text-[var(--text)]">
-                  {priceDisplay.primary}
-                </span>
-                {!isJob && priceDisplay.secondary && (
-                  <span className="text-sm font-medium text-[var(--text-subtle)]">
-                    {priceDisplay.secondary}
+              <div className="mt-3 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-heading text-3xl font-extrabold text-[var(--text)]">
+                    {priceDisplay.primary}
                   </span>
+                  {!isJob && priceDisplay.secondary && (
+                    <span className="text-sm font-medium text-[var(--text-subtle)]">
+                      {priceDisplay.secondary}
+                    </span>
+                  )}
+                  {priceDisplay.acceptsExchange && (
+                    <span className="inline-flex items-center rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
+                      Acceptă schimb
+                    </span>
+                  )}
+                </div>
+                {priceDisplay.acceptsExchange && priceDisplay.subtext && (
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]">
+                    <span className="text-[var(--text-muted)]">Acceptă schimb cu: </span>
+                    <span className="font-semibold">{priceDisplay.subtext}</span>
+                  </div>
                 )}
               </div>
             )}

@@ -117,7 +117,6 @@ export function filterAndSortListings(
         filters.offerType === 'priced' &&
         (item.price <= 0 ||
           item.priceType === 'free' ||
-          item.priceType === 'exchange' ||
           item.priceType === 'on_request')
       ) {
         return false;
@@ -129,7 +128,6 @@ export function filterAndSortListings(
       filters.withPriceOnly &&
       (item.price <= 0 ||
         item.priceType === 'free' ||
-        item.priceType === 'exchange' ||
         item.priceType === 'on_request')
     ) {
       return false;
@@ -148,7 +146,10 @@ export function filterAndSortListings(
       filters.maxPrice > 0;
 
     if (hasMin || hasMax) {
-      if (item.priceType === 'exchange' || item.priceType === 'on_request') {
+      if (
+        item.priceType === 'on_request' ||
+        (item.priceType === 'exchange' && item.price <= 0)
+      ) {
         return false;
       }
       const isFreeOrNeg = item.priceType === 'free' || item.price === 0 || item.negotiable;
@@ -280,8 +281,8 @@ export function filterAndSortListings(
   const sort = filters.sort || 'relevanta';
   const sorted = [...scoped].sort((a, b) => {
     if (sort === 'pret_asc') {
-      const aUnpriced = a.priceType === 'exchange' || a.priceType === 'on_request';
-      const bUnpriced = b.priceType === 'exchange' || b.priceType === 'on_request';
+      const aUnpriced = a.priceType === 'on_request' || (a.priceType === 'exchange' && a.price <= 0);
+      const bUnpriced = b.priceType === 'on_request' || (b.priceType === 'exchange' && b.price <= 0);
       if (aUnpriced !== bUnpriced) return aUnpriced ? 1 : -1;
       return (
         convertPrice(a.price, a.currency, preferredCurrency) -

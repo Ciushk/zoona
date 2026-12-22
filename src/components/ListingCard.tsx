@@ -133,8 +133,8 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
 
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {isExchange ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 font-heading text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1.5 font-heading text-base font-extrabold text-[var(--text)] sm:text-lg">
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--primary)]" />
                   Schimb
                 </span>
               ) : (
@@ -147,6 +147,11 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                   )}
                 </>
               )}
+              {priceDisplay.acceptsExchange && priceDisplay.kind === 'priced' && (
+                <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--primary)]">
+                  Acceptă schimb
+                </span>
+              )}
               {!isExchange && listing.negotiable && priceDisplay.kind === 'priced' && (
                 <span className="rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
                   Negociabil
@@ -158,7 +163,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                 </span>
               )}
             </div>
-            {isExchange && priceDisplay.subtext && (
+            {priceDisplay.subtext && (
               <p className="mt-1 line-clamp-1 text-[11px] text-[var(--text-muted)]">
                 Schimb cu: <span className="font-medium text-[var(--text)]">{priceDisplay.subtext}</span>
               </p>
@@ -270,8 +275,8 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
 
         <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
           {isExchange ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 font-heading text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-              <ArrowLeftRight className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1.5 font-heading text-base font-extrabold text-[var(--text)]">
+              <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--primary)]" />
               Schimb
             </span>
           ) : (
@@ -286,13 +291,14 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           )}
         </div>
 
-        {isExchange && priceDisplay.subtext && (
+        {priceDisplay.subtext && (
           <p className="mt-1 line-clamp-1 text-[11px] text-[var(--text-muted)]">
             Schimb cu: <span className="font-medium text-[var(--text)]">{priceDisplay.subtext}</span>
           </p>
         )}
 
         {(isBusinessListing ||
+          (priceDisplay.acceptsExchange && priceDisplay.kind === 'priced') ||
           (!isExchange && listing.negotiable && priceDisplay.kind === 'priced') ||
           (!isExchange && listing.market_price_hint === 'pret_bun')) && (
           <div className="mt-1.5 flex flex-wrap gap-1">
@@ -300,6 +306,11 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary)]">
                 <Building2 className="h-2.5 w-2.5" />
                 Firmă
+              </span>
+            )}
+            {priceDisplay.acceptsExchange && priceDisplay.kind === 'priced' && (
+              <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--primary)]">
+                Acceptă schimb
               </span>
             )}
             {!isExchange && listing.market_price_hint === 'pret_bun' && (
