@@ -98,6 +98,38 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const focusFirstError = (elementIds: string[]) => {
+    if (typeof document === 'undefined') return;
+    requestAnimationFrame(() => {
+      for (const id of elementIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (
+          el instanceof HTMLInputElement ||
+          el instanceof HTMLTextAreaElement ||
+          el instanceof HTMLSelectElement
+        ) {
+          el.focus({ preventScroll: true });
+        } else {
+          const focusable = el.querySelector<HTMLElement>('input, textarea, select, button');
+          focusable?.focus({ preventScroll: true });
+        }
+        break;
+      }
+    });
+  };
 
   useEffect(() => {
     if (!listing || initializedId === listing.id) return;
@@ -205,37 +237,49 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
 
   const renderDynamicField = (field: AttributeField) => {
     const val = attributes[field.key];
+    const attrError = fieldErrors[`attr_${field.key}`];
+
     if (field.type === 'boolean') {
       return (
-        <label
-          key={field.key}
-          className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-3.5 py-2.5 text-sm font-medium text-[var(--text)]"
-        >
-          <input
-            type="checkbox"
-            checked={Boolean(val)}
-            onChange={(e) =>
-              setAttributes((prev) => ({ ...prev, [field.key]: e.target.checked }))
-            }
-            className="h-4 w-4 accent-[var(--primary)]"
-          />
-          <span>{field.label}</span>
-        </label>
+        <div key={field.key} id={`edit-attr-${field.key}`} className="scroll-mt-24">
+          <label
+            className={`flex cursor-pointer items-center gap-2.5 rounded-xl border bg-[var(--surface-muted)]/60 px-3.5 py-2.5 text-sm font-medium text-[var(--text)] ${
+              attrError ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(val)}
+              onChange={(e) => {
+                clearFieldError(`attr_${field.key}`);
+                setAttributes((prev) => ({ ...prev, [field.key]: e.target.checked }));
+              }}
+              className="h-4 w-4 accent-[var(--primary)]"
+            />
+            <span>{field.label}</span>
+          </label>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+        </div>
       );
     }
 
     if (field.type === 'select' && field.options && field.options.length > 0) {
       return (
-        <div key={field.key}>
+        <div key={field.key} className="scroll-mt-24">
           <label className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
             {field.label}
+            {field.required ? ' *' : ''}
           </label>
           <select
+            id={`edit-attr-${field.key}`}
             value={val !== undefined && val !== null ? String(val) : ''}
-            onChange={(e) =>
-              setAttributes((prev) => ({ ...prev, [field.key]: e.target.value }))
-            }
-            className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)]"
+            onChange={(e) => {
+              clearFieldError(`attr_${field.key}`);
+              setAttributes((prev) => ({ ...prev, [field.key]: e.target.value }));
+            }}
+            className={`h-11 w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)] ${
+              attrError ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+            }`}
           >
             <option value="">Selectează...</option>
             {field.options.map((opt) => (
@@ -244,21 +288,25 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
               </option>
             ))}
           </select>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
         </div>
       );
     }
 
     return (
-      <div key={field.key}>
+      <div key={field.key} className="scroll-mt-24">
         <label className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
           {field.label}
+          {field.required ? ' *' : ''}
           {field.unit ? ` (${field.unit})` : ''}
         </label>
         <input
+          id={`edit-attr-${field.key}`}
           type={field.type === 'number' || field.type === 'range' ? 'number' : 'text'}
           value={val !== undefined && val !== null ? String(val) : ''}
           onChange={(e) => {
             const raw = e.target.value;
+            clearFieldError(`attr_${field.key}`);
             setAttributes((prev) => ({
               ...prev,
               [field.key]:
@@ -270,8 +318,11 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
             }));
           }}
           placeholder={field.placeholder || field.label}
-          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+          className={`h-11 w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)] ${
+            attrError ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+          }`}
         />
+        {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
       </div>
     );
   };
@@ -355,15 +406,15 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedTitle = title.trim();
-    if (cleanedTitle.length < 3) {
-      showToast('Titlul trebuie să aibă cel puțin 3 caractere.');
-      return;
-    }
-
     const cleanedPhone = contactPhone.replace(/\s+/g, ' ').trim();
-    if (cleanedPhone && !/^(\+?4?0)?7\d{8}$/.test(cleanedPhone.replace(/\s+/g, ''))) {
-      showToast('Introdu un număr de telefon românesc valid (07xx xxx xxx).');
-      return;
+    const cleanedWhatsapp = whatsapp.replace(/\s+/g, ' ').trim();
+
+    const errors: Record<string, string> = {};
+    const errorIds: string[] = [];
+
+    if (cleanedTitle.length < 3) {
+      errors.title = 'Titlul trebuie să aibă cel puțin 3 caractere.';
+      errorIds.push('edit-listing-title');
     }
 
     const isZeroPrice =
@@ -371,21 +422,63 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
       priceType === 'free' ||
       priceType === 'exchange' ||
       priceType === 'on_request';
+
+    if (priceMode === 'salary') {
+      if (priceType !== 'negotiable' && !salaryFrom.trim() && !salaryTo.trim()) {
+        errors.salary = 'Introdu salariul orientativ sau alege „Negociabil / Confidențial”.';
+        errorIds.push('edit-listing-salary-section');
+      }
+    } else if (!isZeroPrice) {
+      const numPrice = Number(price);
+      if (price.trim() === '' || Number.isNaN(numPrice) || numPrice <= 0) {
+        errors.price = 'Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb).';
+        errorIds.push('edit-listing-price');
+      }
+    }
+
+    for (const field of activeSubcategory?.attributes_schema ?? []) {
+      if (!field.required) continue;
+      if (field.conditionalOn) {
+        const parentVal = attributes[field.conditionalOn.key];
+        if (!field.conditionalOn.values.includes(String(parentVal || ''))) {
+          continue;
+        }
+      }
+      const val = attributes[field.key];
+      const missing =
+        val === undefined ||
+        val === null ||
+        val === '' ||
+        (Array.isArray(val) && val.length === 0);
+      if (missing) {
+        errors[`attr_${field.key}`] = `Completează câmpul obligatoriu: „${field.label}”.`;
+        errorIds.push(`edit-attr-${field.key}`);
+      }
+    }
+
+    if (cleanedPhone && !/^(\+?4?0)?7\d{8}$/.test(cleanedPhone.replace(/\s+/g, ''))) {
+      errors.phone = 'Introdu un număr de telefon românesc valid (07xx xxx xxx).';
+      errorIds.push('edit-listing-phone');
+    }
+
+    if (cleanedWhatsapp && !/^(\+?4?0)?7\d{8}$/.test(cleanedWhatsapp.replace(/\s+/g, ''))) {
+      errors.whatsapp = 'Introdu un număr de WhatsApp românesc valid (07xx xxx xxx).';
+      errorIds.push('edit-listing-whatsapp');
+    }
+
+    if (errorIds.length > 0) {
+      setFieldErrors(errors);
+      showToast(Object.values(errors)[0]);
+      focusFirstError(errorIds);
+      return;
+    }
+
     const parsedPrice =
       priceMode === 'salary'
         ? Number(salaryFrom || salaryTo || 0)
         : isZeroPrice
         ? 0
         : Number(price || 0);
-    if (
-      !isZeroPrice &&
-      priceMode !== 'salary' &&
-      price !== '' &&
-      (Number.isNaN(parsedPrice) || parsedPrice < 0)
-    ) {
-      showToast('Introdu un preț valid.');
-      return;
-    }
 
     setSaving(true);
     try {
@@ -560,12 +653,20 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
             <input
               id="edit-listing-title"
               type="text"
-              required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                clearFieldError('title');
+              }}
               placeholder={categoryUx.titlePlaceholder}
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+              aria-invalid={Boolean(fieldErrors.title)}
+              className={`h-11 w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)] ${
+                fieldErrors.title ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+              }`}
             />
+            {fieldErrors.title && (
+              <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.title}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -659,7 +760,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
               Anunțurile de adopție se publică gratuit. Nu este nevoie să introduci un preț.
             </div>
           ) : priceMode === 'salary' ? (
-            <div className="space-y-3">
+            <div id="edit-listing-salary-section" className="space-y-3 scroll-mt-24">
               <div className="flex flex-wrap gap-2">
                 {[
                   { id: 'fixed' as PriceType, label: 'Interval salarial' },
@@ -668,7 +769,10 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setPriceType(opt.id)}
+                    onClick={() => {
+                      setPriceType(opt.id);
+                      clearFieldError('salary');
+                    }}
                     className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-bold transition ${
                       priceType === opt.id
                         ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
@@ -689,9 +793,14 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                     type="number"
                     min={0}
                     value={salaryFrom}
-                    onChange={(e) => setSalaryFrom(e.target.value)}
+                    onChange={(e) => {
+                      setSalaryFrom(e.target.value);
+                      clearFieldError('salary');
+                    }}
                     placeholder="ex. 4500"
-                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    className={`h-11 w-full rounded-xl border bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)] ${
+                      fieldErrors.salary ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                    }`}
                   />
                 </div>
                 <div>
@@ -703,9 +812,14 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                     type="number"
                     min={0}
                     value={salaryTo}
-                    onChange={(e) => setSalaryTo(e.target.value)}
+                    onChange={(e) => {
+                      setSalaryTo(e.target.value);
+                      clearFieldError('salary');
+                    }}
                     placeholder="ex. 6500"
-                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    className={`h-11 w-full rounded-xl border bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)] ${
+                      fieldErrors.salary ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                    }`}
                   />
                 </div>
                 <div>
@@ -723,6 +837,9 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                   </select>
                 </div>
               </div>
+              {fieldErrors.salary && (
+                <p className="text-xs font-medium text-red-600">{fieldErrors.salary}</p>
+              )}
             </div>
           ) : (
             <>
@@ -752,6 +869,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                     onClick={() => {
                       setPriceType(opt.id);
                       if (opt.id === 'free') setPrice('0');
+                      clearFieldError('price');
                     }}
                     className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-bold transition ${
                       priceType === opt.id
@@ -801,9 +919,18 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                       min={0}
                       step="any"
                       value={price}
-                      onChange={(e) => setPrice(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                      onChange={(e) => {
+                        setPrice(e.target.value);
+                        clearFieldError('price');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.price)}
+                      className={`h-11 w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)] ${
+                        fieldErrors.price ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                      }`}
                     />
+                    {fieldErrors.price && (
+                      <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.price}</p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="edit-listing-currency" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
@@ -938,10 +1065,19 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                 id="edit-listing-phone"
                 type="tel"
                 value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
+                onChange={(e) => {
+                  setContactPhone(e.target.value);
+                  clearFieldError('phone');
+                }}
                 placeholder="07xx xxx xxx"
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                aria-invalid={Boolean(fieldErrors.phone)}
+                className={`h-11 w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)] ${
+                  fieldErrors.phone ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                }`}
               />
+              {fieldErrors.phone && (
+                <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.phone}</p>
+              )}
             </div>
           </div>
 
@@ -967,10 +1103,19 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                 id="edit-listing-whatsapp"
                 type="tel"
                 value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
+                onChange={(e) => {
+                  setWhatsapp(e.target.value);
+                  clearFieldError('whatsapp');
+                }}
                 placeholder="07xx xxx xxx"
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                aria-invalid={Boolean(fieldErrors.whatsapp)}
+                className={`h-11 w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)] ${
+                  fieldErrors.whatsapp ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                }`}
               />
+              {fieldErrors.whatsapp && (
+                <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.whatsapp}</p>
+              )}
             </div>
           </div>
 

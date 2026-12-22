@@ -197,6 +197,38 @@ export function PublishWizardClient() {
   const [catSearch, setCatSearch] = useState('');
   const [stepError, setStepError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const focusFirstError = (elementIds: string[]) => {
+    if (typeof document === 'undefined') return;
+    requestAnimationFrame(() => {
+      for (const id of elementIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (
+          el instanceof HTMLInputElement ||
+          el instanceof HTMLTextAreaElement ||
+          el instanceof HTMLSelectElement
+        ) {
+          el.focus({ preventScroll: true });
+        } else {
+          const focusable = el.querySelector<HTMLElement>('input, textarea, select, button');
+          focusable?.focus({ preventScroll: true });
+        }
+        break;
+      }
+    });
+  };
 
   const initialAccountMode: AccountType =
     currentUser?.accountType === 'business' ? 'business' : 'individual';
@@ -503,6 +535,7 @@ export function PublishWizardClient() {
   };
 
   const setAttribute = (key: string, value: AttributeValue) => {
+    clearFieldError(`attr_${key}`);
     setDraft((prev) => ({
       ...prev,
       attributes: { ...prev.attributes, [key]: value },
@@ -604,45 +637,78 @@ export function PublishWizardClient() {
       setStepError('Așteaptă finalizarea optimizării și încărcării fotografiilor.');
       return false;
     }
+
+    const errors: Record<string, string> = {};
+    const errorIds: string[] = [];
+
     if (draft.categorySlug === 'locuri-de-munca' && currentUser?.accountType !== 'business') {
-      setStepError(
-        'Anunțurile de angajare pot fi publicate doar de firme verificate. Treci la cont de firmă din Contul meu.'
-      );
-      return false;
+      errors.category =
+        'Anunțurile de angajare pot fi publicate doar de firme verificate. Treci la cont de firmă din Contul meu.';
+      errorIds.push('pub-category');
     }
     if (draft.title.trim().length < 5) {
-      setStepError('Scrie un titlu clar de cel puțin 5 caractere.');
+      errors.title = 'Scrie un titlu clar de cel puțin 5 caractere.';
+      errorIds.push('pub-title');
+    }
+
+    if (errorIds.length > 0) {
+      setFieldErrors((prev) => ({ ...prev, ...errors }));
+      setStepError(Object.values(errors)[0]);
+      focusFirstError(errorIds);
       return false;
     }
+
     setStepError(null);
     return true;
   };
 
   const validateStep2 = (): boolean => {
+    const errors: Record<string, string> = {};
+    const errorIds: string[] = [];
+
     if (priceMode === 'salary') {
       if (draft.priceType !== 'negotiable' && !draft.salaryFrom && !draft.salaryTo) {
-        setStepError('Introdu salariul orientativ sau alege „Negociabil / Confidențial”.');
-        return false;
+        errors.salary = 'Introdu salariul orientativ sau alege „Negociabil / Confidențial”.';
+        errorIds.push('pub-salary-section');
       }
-    } else if (priceMode !== 'adoption' && draft.priceType !== 'free' && draft.priceType !== 'on_request' && draft.priceType !== 'exchange') {
+    } else if (
+      priceMode !== 'adoption' &&
+      draft.priceType !== 'free' &&
+      draft.priceType !== 'on_request' &&
+      draft.priceType !== 'exchange'
+    ) {
       if (!draft.price || Number(draft.price) <= 0) {
-        setStepError('Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb).');
-        return false;
+        errors.price = 'Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb).';
+        errorIds.push('pub-price');
       }
     }
 
     for (const field of activeSubcategory.attributes_schema) {
       if (!field.required) continue;
+      if (field.conditionalOn) {
+        const parentVal = draft.attributes[field.conditionalOn.key];
+        if (!field.conditionalOn.values.includes(String(parentVal || ''))) {
+          continue;
+        }
+      }
       const val = draft.attributes[field.key];
       const missing =
         val === undefined ||
         val === '' ||
         (Array.isArray(val) && val.length === 0);
       if (missing) {
-        setStepError(`Completează câmpul obligatoriu: „${field.label}”.`);
-        return false;
+        errors[`attr_${field.key}`] = `Completează câmpul obligatoriu: „${field.label}”.`;
+        errorIds.push(`pub-attr-${field.key}`);
       }
     }
+
+    if (errorIds.length > 0) {
+      setFieldErrors((prev) => ({ ...prev, ...errors }));
+      setStepError(Object.values(errors)[0]);
+      focusFirstError(errorIds);
+      return false;
+    }
+
     setStepError(null);
     return true;
   };
@@ -900,9 +966,12 @@ export function PublishWizardClient() {
       return;
     }
 
+    const errors: Record<string, string> = {};
+    const errorIds: string[] = [];
+
     if (draft.city === '__custom__' && !draft.customCity.trim()) {
-      setPhoneError('Introdu numele localității sau alege un oraș din listă.');
-      return;
+      errors.customCity = 'Introdu numele localității sau alege un oraș din listă.';
+      errorIds.push('pub-custom-city');
     }
 
     if (!draft.hidePhone && !draft.hideSellerProfile) {
@@ -910,20 +979,43 @@ export function PublishWizardClient() {
       const waVal = (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim();
 
       if (!callVal && !waVal) {
-        setPhoneError(
-          'Introdu cel puțin un număr pentru apeluri/WhatsApp sau bifează „Ascunde telefonul”.'
-        );
+        const msg =
+          'Introdu cel puțin un număr pentru apeluri/WhatsApp sau bifează „Ascunde telefonul”.';
+        errors.phone = msg;
+        errorIds.push('pub-phone');
+        setPhoneError(msg);
         showToast('Completează un număr de contact sau ascunde telefonul.');
-        return;
-      }
-      if ((callVal && !isValidRomanianPhone(callVal)) || (waVal && !isValidRomanianPhone(waVal))) {
-        setPhoneError(
-          'Numărul de telefon / WhatsApp trebuie să fie în format românesc valid (07xx xxx xxx).'
-        );
-        showToast('Verifică formatul numărului de telefon (07xx xxx xxx).');
-        return;
+      } else {
+        if (callVal && !isValidRomanianPhone(callVal)) {
+          errors.phone =
+            'Numărul de telefon trebuie să fie în format românesc valid (07xx xxx xxx).';
+          errorIds.push('pub-phone');
+        }
+        if (waVal && !isValidRomanianPhone(waVal)) {
+          const targetKey = draft.whatsappSameAsPhone ? 'phone' : 'whatsappPhone';
+          const targetId = draft.whatsappSameAsPhone ? 'pub-phone' : 'pub-whatsapp';
+          errors[targetKey] =
+            'Numărul de WhatsApp trebuie să fie în format românesc valid (07xx xxx xxx).';
+          if (!errorIds.includes(targetId)) {
+            errorIds.push(targetId);
+          }
+        }
+        if (errors.phone || errors.whatsappPhone) {
+          setPhoneError(errors.phone || errors.whatsappPhone);
+          showToast('Verifică formatul numărului de telefon (07xx xxx xxx).');
+        }
       }
     }
+
+    if (errorIds.length > 0) {
+      setFieldErrors((prev) => ({ ...prev, ...errors }));
+      if (!errors.phone && !errors.whatsappPhone && errors.customCity) {
+        setPhoneError(errors.customCity);
+      }
+      focusFirstError(errorIds);
+      return;
+    }
+
     setPhoneError(null);
     setCheckoutNotice(null);
 
@@ -1039,8 +1131,11 @@ export function PublishWizardClient() {
       return;
     }
     if (!acceptWaiver) {
-      setCheckoutNotice('Bifează acordul OUG 34/2014 pentru activarea imediată a promovării.');
+      const msg = 'Bifează acordul OUG 34/2014 pentru activarea imediată a promovării.';
+      setFieldErrors((prev) => ({ ...prev, acceptWaiver: msg }));
+      setCheckoutNotice(msg);
       showToast('Bifează acordul OUG 34/2014 pentru a continua spre plată.');
+      focusFirstError(['step4-waiver-box']);
       return;
     }
     if (!currentUser) {
@@ -1060,15 +1155,20 @@ export function PublishWizardClient() {
       }
     }
     const val = draft.attributes[field.key];
+    const attrError = fieldErrors[`attr_${field.key}`];
 
     if (field.type === 'chips' && field.options) {
       return (
-        <div key={field.key} className="sm:col-span-2">
+        <div key={field.key} id={`pub-attr-${field.key}`} className="sm:col-span-2 scroll-mt-24">
           <label className="mb-1.5 block text-xs font-bold text-[var(--text)]">
             {field.label}
             {field.required ? ' *' : ''}
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div
+            className={`flex flex-wrap gap-2 ${
+              attrError ? 'rounded-2xl border border-red-500 p-2 ring-2 ring-red-500/20' : ''
+            }`}
+          >
             {field.options.map((opt) => {
               const selected = val === opt;
               return (
@@ -1087,6 +1187,7 @@ export function PublishWizardClient() {
               );
             })}
           </div>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
         </div>
       );
     }
@@ -1094,19 +1195,26 @@ export function PublishWizardClient() {
     if (field.type === 'multiselect' && field.options) {
       const selectedArr = Array.isArray(val) ? (val as string[]) : [];
       return (
-        <div key={field.key} className="sm:col-span-2">
+        <div key={field.key} id={`pub-attr-${field.key}`} className="sm:col-span-2 scroll-mt-24">
           <label className="mb-1.5 block text-xs font-bold text-[var(--text)]">
             {field.label}
             {field.required ? ' *' : ''}
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div
+            className={`flex flex-wrap gap-2 ${
+              attrError ? 'rounded-2xl border border-red-500 p-2 ring-2 ring-red-500/20' : ''
+            }`}
+          >
             {field.options.map((opt) => {
               const active = selectedArr.includes(opt);
               return (
                 <button
                   key={opt}
                   type="button"
-                  onClick={() => toggleMultiselectOption(field.key, opt)}
+                  onClick={() => {
+                    clearFieldError(`attr_${field.key}`);
+                    toggleMultiselectOption(field.key, opt);
+                  }}
                   className={`min-h-[44px] rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
                     active
                       ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
@@ -1118,14 +1226,19 @@ export function PublishWizardClient() {
               );
             })}
           </div>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
         </div>
       );
     }
 
     if (field.type === 'boolean') {
       return (
-        <div key={field.key} className="sm:col-span-2">
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--text)]">
+        <div key={field.key} id={`pub-attr-${field.key}`} className="sm:col-span-2 scroll-mt-24">
+          <label
+            className={`flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border bg-[var(--surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--text)] ${
+              attrError ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+            }`}
+          >
             <input
               type="checkbox"
               checked={Boolean(val)}
@@ -1134,21 +1247,25 @@ export function PublishWizardClient() {
             />
             <span>{field.label}</span>
           </label>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
         </div>
       );
     }
 
     if (field.type === 'select') {
       return (
-        <div key={field.key}>
+        <div key={field.key} className="scroll-mt-24">
           <label className="mb-1 block text-xs font-bold text-[var(--text)]">
             {field.label}
             {field.required ? ' *' : ''}
           </label>
           <select
+            id={`pub-attr-${field.key}`}
             value={typeof val === 'string' ? val : ''}
             onChange={(e) => setAttribute(field.key, e.target.value)}
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
+            className={`min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] ${
+              attrError ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+            }`}
           >
             <option value="">Selectează</option>
             {field.options?.map((opt) => (
@@ -1157,25 +1274,27 @@ export function PublishWizardClient() {
               </option>
             ))}
           </select>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
         </div>
       );
     }
 
     return (
-      <div key={field.key}>
+      <div key={field.key} className="scroll-mt-24">
         <label className="mb-1 block text-xs font-bold text-[var(--text)]">
           {field.label}
           {field.required ? ' *' : ''}
         </label>
         <div className="relative flex items-center">
           <input
+            id={`pub-attr-${field.key}`}
             type={field.type === 'number' ? 'number' : 'text'}
             placeholder={field.placeholder || ''}
             value={typeof val === 'string' || typeof val === 'number' ? String(val) : ''}
             onChange={(e) => setAttribute(field.key, e.target.value)}
-            className={`min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] ${
-              field.unit ? 'pr-14' : ''
-            }`}
+            className={`min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] ${
+              attrError ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+            } ${field.unit ? 'pr-14' : ''}`}
           />
           {field.unit && (
             <span className="pointer-events-none absolute right-3 text-xs font-bold text-[var(--text-subtle)]">
@@ -1183,6 +1302,7 @@ export function PublishWizardClient() {
             </span>
           )}
         </div>
+        {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
       </div>
     );
   };
@@ -1475,11 +1595,18 @@ export function PublishWizardClient() {
                 value={draft.title}
                 onChange={(e) => {
                   updateDraft({ title: e.target.value });
+                  clearFieldError('title');
                   if (stepError) setStepError(null);
                 }}
                 placeholder={categoryUx.titlePlaceholder}
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-3 text-sm text-[var(--text)]"
+                aria-invalid={Boolean(fieldErrors.title)}
+                className={`min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 py-3 text-sm text-[var(--text)] ${
+                  fieldErrors.title ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                }`}
               />
+              {fieldErrors.title && (
+                <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.title}</p>
+              )}
             </div>
 
             {/* Smart Category + Subcategory Suggestion */}
@@ -1546,8 +1673,14 @@ export function PublishWizardClient() {
                 <select
                   id="pub-category"
                   value={activeCategory.slug}
-                  onChange={(e) => selectCategoryAndSub(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+                  onChange={(e) => {
+                    selectCategoryAndSub(e.target.value);
+                    clearFieldError('category');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.category)}
+                  className={`min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)] ${
+                    fieldErrors.category ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                  }`}
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat.id} value={cat.slug}>
@@ -1555,6 +1688,9 @@ export function PublishWizardClient() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.category && (
+                  <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.category}</p>
+                )}
               </div>
 
               <div>
@@ -1629,7 +1765,7 @@ export function PublishWizardClient() {
                   Adopțiile responsabile pe Zoona sunt gratuite (0 lei).
                 </div>
               ) : priceMode === 'salary' ? (
-                <div className="space-y-3">
+                <div id="pub-salary-section" className="space-y-3 scroll-mt-24">
                   <div className="flex flex-wrap gap-2">
                     {[
                       { id: 'fixed' as PriceType, label: 'Salariu fix / interval' },
@@ -1638,7 +1774,11 @@ export function PublishWizardClient() {
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => updateDraft({ priceType: opt.id })}
+                        onClick={() => {
+                          updateDraft({ priceType: opt.id });
+                          clearFieldError('salary');
+                          if (stepError) setStepError(null);
+                        }}
                         className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                           draft.priceType === opt.id
                             ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
@@ -1658,9 +1798,15 @@ export function PublishWizardClient() {
                         type="number"
                         min="0"
                         value={draft.salaryFrom}
-                        onChange={(e) => updateDraft({ salaryFrom: e.target.value })}
+                        onChange={(e) => {
+                          updateDraft({ salaryFrom: e.target.value });
+                          clearFieldError('salary');
+                          if (stepError) setStepError(null);
+                        }}
                         placeholder="ex. 4000"
-                        className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm"
+                        className={`min-h-[44px] w-full rounded-xl border bg-[var(--surface-muted)] px-3 py-2 text-sm ${
+                          fieldErrors.salary ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                        }`}
                       />
                     </div>
                     <div>
@@ -1671,9 +1817,15 @@ export function PublishWizardClient() {
                         type="number"
                         min="0"
                         value={draft.salaryTo}
-                        onChange={(e) => updateDraft({ salaryTo: e.target.value })}
+                        onChange={(e) => {
+                          updateDraft({ salaryTo: e.target.value });
+                          clearFieldError('salary');
+                          if (stepError) setStepError(null);
+                        }}
                         placeholder="ex. 6500"
-                        className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm"
+                        className={`min-h-[44px] w-full rounded-xl border bg-[var(--surface-muted)] px-3 py-2 text-sm ${
+                          fieldErrors.salary ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                        }`}
                       />
                     </div>
                     <div>
@@ -1690,6 +1842,9 @@ export function PublishWizardClient() {
                       </select>
                     </div>
                   </div>
+                  {fieldErrors.salary && (
+                    <p className="text-xs font-medium text-red-600">{fieldErrors.salary}</p>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1721,6 +1876,7 @@ export function PublishWizardClient() {
                             priceType: opt.id,
                             ...(opt.id === 'free' || opt.id === 'exchange' ? { price: '0' } : {}),
                           });
+                          clearFieldError('price');
                           if (stepError) setStepError(null);
                         }}
                         className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
@@ -1773,11 +1929,18 @@ export function PublishWizardClient() {
                           value={draft.price}
                           onChange={(e) => {
                             updateDraft({ price: e.target.value });
+                            clearFieldError('price');
                             if (stepError) setStepError(null);
                           }}
                           placeholder="ex. 2500"
-                          className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text)]"
+                          aria-invalid={Boolean(fieldErrors.price)}
+                          className={`min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text)] ${
+                            fieldErrors.price ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                          }`}
                         />
+                        {fieldErrors.price && (
+                          <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.price}</p>
+                        )}
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-bold text-[var(--text)]">
@@ -1981,13 +2144,25 @@ export function PublishWizardClient() {
                   )}
                 </select>
                 {draft.city === '__custom__' && (
-                  <input
-                    type="text"
-                    value={draft.customCity}
-                    onChange={(e) => updateDraft({ customCity: e.target.value })}
-                    placeholder="Scrie numele localității / comunei"
-                    className="mt-2 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm"
-                  />
+                  <div>
+                    <input
+                      id="pub-custom-city"
+                      type="text"
+                      value={draft.customCity}
+                      onChange={(e) => {
+                        updateDraft({ customCity: e.target.value });
+                        clearFieldError('customCity');
+                      }}
+                      placeholder="Scrie numele localității / comunei"
+                      aria-invalid={Boolean(fieldErrors.customCity)}
+                      className={`mt-2 min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3.5 py-2 text-sm ${
+                        fieldErrors.customCity ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                      }`}
+                    />
+                    {fieldErrors.customCity && (
+                      <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.customCity}</p>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -2130,7 +2305,11 @@ export function PublishWizardClient() {
                   disabled={draft.hideSellerProfile}
                   onChange={(e) => {
                     updateDraft({ hidePhone: e.target.checked });
-                    if (e.target.checked) setPhoneError(null);
+                    if (e.target.checked) {
+                      setPhoneError(null);
+                      clearFieldError('phone');
+                      clearFieldError('whatsappPhone');
+                    }
                   }}
                   className="h-4 w-4 accent-[var(--primary)]"
                 />
@@ -2151,16 +2330,22 @@ export function PublishWizardClient() {
                       onChange={(e) => {
                         const val = e.target.value;
                         updateDraft({ phone: val });
+                        clearFieldError('phone');
                         if (phoneError && isValidRomanianPhone(val)) {
                           setPhoneError(null);
                         }
                       }}
                       placeholder="07xx xxx xxx"
-                      aria-invalid={Boolean(phoneError)}
-                      className={`min-h-[44px] w-full rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-sm ${
-                        phoneError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                      aria-invalid={Boolean(fieldErrors.phone || phoneError)}
+                      className={`min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-sm ${
+                        fieldErrors.phone || phoneError
+                          ? 'border-red-500 ring-2 ring-red-500/20'
+                          : 'border-[var(--border)]'
                       }`}
                     />
+                    {fieldErrors.phone && (
+                      <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.phone}</p>
+                    )}
                   </div>
 
                   <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
@@ -2187,15 +2372,22 @@ export function PublishWizardClient() {
                         onChange={(e) => {
                           const val = e.target.value;
                           updateDraft({ whatsappPhone: val });
+                          clearFieldError('whatsappPhone');
                           if (phoneError && isValidRomanianPhone(val)) {
                             setPhoneError(null);
                           }
                         }}
                         placeholder="07xx xxx xxx"
-                        className={`min-h-[44px] w-full rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-sm ${
-                          phoneError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                        aria-invalid={Boolean(fieldErrors.whatsappPhone)}
+                        className={`min-h-[44px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-sm ${
+                          fieldErrors.whatsappPhone
+                            ? 'border-red-500 ring-2 ring-red-500/20'
+                            : 'border-[var(--border)]'
                         }`}
                       />
+                      {fieldErrors.whatsappPhone && (
+                        <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.whatsappPhone}</p>
+                      )}
                     </div>
                   )}
 
@@ -2466,7 +2658,14 @@ export function PublishWizardClient() {
               )}
 
               {selectedPromo !== 'none' && (
-                <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
+                <div
+                  id="step4-waiver-box"
+                  className={`space-y-3 scroll-mt-24 rounded-2xl border bg-[var(--surface-muted)]/60 p-3.5 ${
+                    fieldErrors.acceptWaiver
+                      ? 'border-red-500 ring-2 ring-red-500/20'
+                      : 'border-[var(--border)]'
+                  }`}
+                >
                   <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[var(--text)]">
                     <input
                       type="checkbox"
@@ -2474,7 +2673,10 @@ export function PublishWizardClient() {
                       checked={acceptWaiver}
                       onChange={(e) => {
                         setAcceptWaiver(e.target.checked);
-                        if (e.target.checked) setCheckoutNotice(null);
+                        if (e.target.checked) {
+                          setCheckoutNotice(null);
+                          clearFieldError('acceptWaiver');
+                        }
                       }}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                     />
@@ -2488,6 +2690,9 @@ export function PublishWizardClient() {
                       începerea prestării serviciului digital.
                     </span>
                   </label>
+                  {fieldErrors.acceptWaiver && (
+                    <p className="text-xs font-medium text-red-600">{fieldErrors.acceptWaiver}</p>
+                  )}
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                     <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>Plată securizată cu cardul prin Stripe</span>
@@ -2529,7 +2734,7 @@ export function PublishWizardClient() {
                       type="button"
                       id="publish-pay-btn"
                       onClick={handlePublishAndPay}
-                      disabled={!acceptWaiver || isSubmittingStep4}
+                      disabled={isSubmittingStep4}
                       className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isSubmittingStep4
