@@ -46,12 +46,21 @@ export function NotificationOnboardingModal() {
     void getCurrentDevicePushEndpoint().then((ep) => setHasSub(Boolean(ep)));
   }, [currentUser?.id]);
 
-  // Afișează automat DOAR pe pagini de browsing (/, /anunturi/*, /cont), după onboarding și fără alt modal deschis
+  // Afișează automat DOAR pe pagini reale de browsing (/, /anunturi, /anunturi/*), după onboarding și fără alt modal deschis
   const isBrowsingPage =
     pathname === '/' ||
     pathname === '/anunturi' ||
-    pathname.startsWith('/anunturi/') ||
-    pathname === '/cont';
+    pathname.startsWith('/anunturi/');
+
+  let locallyDismissed = false;
+  if (currentUser && typeof window !== 'undefined') {
+    try {
+      locallyDismissed =
+        window.localStorage.getItem(`zoona_notif_prompt_dismissed_${currentUser.id}`) === '1';
+    } catch {
+      locallyDismissed = false;
+    }
+  }
 
   const eligibleForAutoShow = Boolean(
     isBrowsingPage &&
@@ -59,6 +68,7 @@ export function NotificationOnboardingModal() {
       currentUser.onboardingCompleted === true &&
       !authModalOpen &&
       !currentUser.notificationPromptDismissedAt &&
+      !locallyDismissed &&
       !currentUser.notificationsMuted &&
       !hasSub &&
       autoShownForUser !== currentUser.id
@@ -74,7 +84,7 @@ export function NotificationOnboardingModal() {
         '[role="dialog"][aria-modal="true"]:not([aria-labelledby="notif-onboarding-title"])'
       );
       setCanAutoShowNow(!otherDialog);
-    }, 350);
+    }, 2500);
     return () => window.clearTimeout(timer);
   }, [eligibleForAutoShow, pathname]);
 
@@ -86,6 +96,11 @@ export function NotificationOnboardingModal() {
     setAutoShownForUser(currentUser.id);
     clearIosHandoffFlag();
     closeNotificationModal();
+    try {
+      window.localStorage.setItem(`zoona_notif_prompt_dismissed_${currentUser.id}`, '1');
+    } catch {
+      // Ignore storage errors
+    }
     if (!currentUser.notificationPromptDismissedAt) {
       await updateUserProfile({
         notificationPromptDismissedAt: new Date().toISOString(),
