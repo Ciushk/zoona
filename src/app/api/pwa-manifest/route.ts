@@ -18,14 +18,19 @@ export async function GET(req: Request) {
   const queryHandoff = (searchParams.get('handoff') || '').trim();
   const rawHandoff = queryHandoff || getHandoffFromCookie(req);
   const handoff = /^[a-f0-9]{16,128}$/i.test(rawHandoff) ? rawHandoff : '';
-  const startUrl = handoff ? `/?pwa_handoff=${encodeURIComponent(handoff)}` : '/';
+  const userAgent = req.headers.get('user-agent') || '';
+  const isIos = /iPhone|iPad|iPod/i.test(userAgent);
 
-  const manifest = {
+  const manifest: Record<string, unknown> = {
     name: 'Zoona — Anunțuri locale din România',
     short_name: 'Zoona',
     description:
       'Descoperă anunțuri locale aproape de tine pe Zoona.ro și publică 100% gratuit cu predare personală.',
-    start_url: startUrl,
+    ...(handoff
+      ? { start_url: `/?pwa_handoff=${encodeURIComponent(handoff)}` }
+      : !isIos
+      ? { start_url: '/' }
+      : {}),
     scope: '/',
     launch_handler: {
       client_mode: ['navigate-existing', 'auto'],
@@ -78,8 +83,8 @@ export async function GET(req: Request) {
     status: 200,
     headers: {
       'Content-Type': 'application/manifest+json; charset=utf-8',
-      'Cache-Control': 'private, no-store, max-age=0',
-      Vary: 'Cookie',
+      'Cache-Control': 'no-store',
+      Vary: 'Cookie, User-Agent',
     },
   });
 }

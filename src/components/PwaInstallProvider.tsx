@@ -135,28 +135,40 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
           }
         };
 
-        fetch('/api/auth/pwa-exchange', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: handoffToken }),
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then(async (data: { customToken?: string } | null) => {
+        void (async () => {
+          try {
+            if (auth && typeof auth.authStateReady === 'function') {
+              await auth.authStateReady().catch(() => {});
+            }
+
+            if (auth?.currentUser) {
+              return;
+            }
+
+            const res = await fetch('/api/auth/pwa-exchange', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: handoffToken }),
+            });
+
+            if (!res.ok) {
+              const errBody = await res.text().catch(() => '');
+              console.error('[PWA Handoff] Exchange failed:', res.status, errBody);
+              return;
+            }
+
+            const data = (await res.json()) as { customToken?: string } | null;
             if (data?.customToken && auth) {
-              if (typeof auth.authStateReady === 'function') {
-                await auth.authStateReady().catch(() => {});
-              }
               await signInWithCustomToken(auth, data.customToken);
               setOpenedFromIosHandoff(true);
               setNotificationModalOpen(true);
             }
-          })
-          .catch(() => {
-            // If expired or already used, existing IndexedDB session remains active silently
-          })
-          .finally(() => {
+          } catch (err) {
+            console.error('[PWA Handoff] Exchange error:', err);
+          } finally {
             stripHandoffFromUrl();
-          });
+          }
+        })();
       }
     }
 
