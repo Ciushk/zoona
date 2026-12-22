@@ -21,6 +21,7 @@ import {
   Truck,
   User,
 } from 'lucide-react';
+import { getCategoryUx } from '@/lib/category-ux';
 import {
   CATEGORIES,
   getCategoryBySlug,
@@ -52,6 +53,7 @@ import type {
   SellerType,
   UserProfile,
 } from '@/lib/types';
+import { CategoryIcon } from './CategoryIcon';
 import { useMarketplace } from './MarketplaceProvider';
 
 const DRAFT_KEY = 'zoona_publish_draft_v2';
@@ -410,7 +412,14 @@ export function PublishWizardClient() {
     getSubcategoryBySlug(activeCategory.slug, draft.subcategorySlug) ||
     activeCategory.subcategories[0];
 
-  const priceMode = activeSubcategory.priceMode || 'sale';
+  const categoryUx = getCategoryUx(activeCategory.slug, activeSubcategory.slug);
+  const rawPriceMode = activeSubcategory.priceMode || 'sale';
+  const priceMode =
+    rawPriceMode === 'property_mixed'
+      ? draft.attributes.transaction_type === 'Închiriere'
+        ? 'rent'
+        : 'sale'
+      : rawPriceMode;
 
   const titleSuggestion = useMemo(() => {
     if (draft.title.trim().length < 10) return null;
@@ -471,11 +480,13 @@ export function PublishWizardClient() {
         ? 'on_request'
         : 'negotiable';
 
+    const nextUx = getCategoryUx(cat.slug, sub.slug);
     updateDraft({
       categorySlug: cat.slug,
       subcategorySlug: sub.slug,
       isAccessory: sub.slug === 'accesorii-telefoane' || sub.slug === 'accesorii-auto' || sub.slug === 'accesorii-animale',
       priceType: defaultPriceType,
+      ...(!nextUx.showCourierOption ? { shipsByCourier: false } : {}),
       attributes: {},
     });
     setStepError(null);
@@ -676,14 +687,14 @@ export function PublishWizardClient() {
       slug,
       description:
         draft.description.trim() ||
-        'Produs îngrijit, disponibil pentru predare personală pe Zoona.',
+        categoryUx.autoDescriptionFallback(draft.title, finalCity),
       price: numericPrice,
       currency: draft.currency,
       priceType: draft.priceType,
       salaryFrom: draft.salaryFrom ? Number(draft.salaryFrom) : undefined,
       salaryTo: draft.salaryTo ? Number(draft.salaryTo) : undefined,
       negotiable: draft.priceType === 'negotiable',
-      condition: draft.condition,
+      ...(categoryUx.showGenericCondition ? { condition: draft.condition } : {}),
       seller_type: isPostingAsBusiness ? 'firma' : 'persoana_fizica',
       sellerType: effectiveSellerType,
       sellerVerifiedBusiness: false,
@@ -696,8 +707,8 @@ export function PublishWizardClient() {
       showExactAddress: !draft.approximateOnly,
       lat: coords.lat,
       lng: coords.lng,
-      local_pickup_only: !draft.shipsByCourier,
-      ships_by_courier: draft.shipsByCourier,
+      local_pickup_only: categoryUx.showCourierOption ? !draft.shipsByCourier : true,
+      ships_by_courier: categoryUx.showCourierOption ? draft.shipsByCourier : false,
       contact_phone: contactPhoneSnapshot,
       contact_email: contactEmailSnapshot,
       contact_name: contactNameSnapshot,
@@ -721,13 +732,7 @@ export function PublishWizardClient() {
         undefined,
       imageThumbs:
         draft.imageThumbs && draft.imageThumbs.length > 0 ? draft.imageThumbs : undefined,
-      images: (
-        draft.images.length
-          ? draft.images
-          : draft.categorySlug === 'locuri-de-munca'
-          ? []
-          : ['/images/iphone_14_pro.jpg']
-      ).map((url, i) => ({
+      images: draft.images.map((url, i) => ({
         id: `img-new-${Date.now()}-${i}`,
         listing_id: 'temp',
         url,
@@ -1178,7 +1183,7 @@ export function PublishWizardClient() {
           <p className="mt-2 text-sm text-[var(--text-muted)]">
             {publishedPendingNote
               ? publishedPendingNote
-              : `„${draft.title}” este acum vizibil pentru cumpărătorii din ${
+              : `„${draft.title}” este acum ${categoryUx.audienceLabel.replace('…', '')} ${
                   draft.city === '__custom__' ? draft.customCity || draft.county : draft.city
                 }, ${draft.county}.`}
           </p>
@@ -1319,7 +1324,7 @@ export function PublishWizardClient() {
             {/* Photos */}
             <div>
               <label className="mb-2 block text-sm font-bold text-[var(--text)]">
-                Poze produs (prima poză va fi coperta)
+                {categoryUx.photosSectionTitle} (prima poză va fi coperta)
               </label>
               <label
                 onDragOver={(e) => {
@@ -1423,7 +1428,7 @@ export function PublishWizardClient() {
                   updateDraft({ title: e.target.value });
                   if (stepError) setStepError(null);
                 }}
-                placeholder="ex. iPhone 14 Pro 256 GB, VW Golf 7, Apartament 2 camere"
+                placeholder={categoryUx.titlePlaceholder}
                 className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-3 text-sm text-[var(--text)]"
               />
             </div>
@@ -1680,6 +1685,8 @@ export function PublishWizardClient() {
                         <label htmlFor="pub-price" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
                           {priceMode === 'rent'
                             ? 'Chirie / lună *'
+                            : priceMode === 'stay'
+                            ? 'Preț / noapte *'
                             : priceMode === 'service'
                             ? 'Tarif orientativ'
                             : 'Preț *'}
@@ -1719,7 +1726,7 @@ export function PublishWizardClient() {
             {/* Seller type per listing */}
             <div>
               <label className="mb-1.5 block text-xs font-bold text-[var(--text)]">
-                Tip vânzător pentru acest anunț
+                {categoryUx.sellerTypeSectionLabel}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -1769,7 +1776,7 @@ export function PublishWizardClient() {
                 rows={4}
                 value={draft.description}
                 onChange={(e) => updateDraft({ description: e.target.value })}
-                placeholder="Menționează starea reală, accesoriile incluse și detalii utile..."
+                placeholder={categoryUx.descriptionPlaceholder}
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--text)]"
               />
             </div>
@@ -1949,23 +1956,25 @@ export function PublishWizardClient() {
             </div>
 
             {/* Honest handover options */}
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
-              <input
-                type="checkbox"
-                checked={draft.shipsByCourier}
-                onChange={(e) => updateDraft({ shipsByCourier: e.target.checked })}
-                className="mt-1 h-4 w-4 accent-[var(--primary)]"
-              />
-              <div>
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
-                  <Truck className="h-4 w-4 text-[var(--primary)]" />
-                  Trimit și prin curier (la înțelegere între părți)
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Zoona nu are contract cu curieri și nu oferă plată escrow integrată.
-                </p>
-              </div>
-            </label>
+            {categoryUx.showCourierOption && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
+                <input
+                  type="checkbox"
+                  checked={draft.shipsByCourier}
+                  onChange={(e) => updateDraft({ shipsByCourier: e.target.checked })}
+                  className="mt-1 h-4 w-4 accent-[var(--primary)]"
+                />
+                <div>
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
+                    <Truck className="h-4 w-4 text-[var(--primary)]" />
+                    {categoryUx.courierOptionLabel} (la înțelegere între părți)
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Zoona nu are contract cu curieri și nu oferă plată escrow integrată.
+                  </p>
+                </div>
+              </label>
+            )}
 
             {/* Hidden Seller Profile (only when posting as individual) */}
             {currentUser?.accountType === 'business' && draft.postAs === 'business' ? (
@@ -2188,7 +2197,7 @@ export function PublishWizardClient() {
                 ? `${draft.salaryFrom || '...'} – ${draft.salaryTo || '...'} ${draft.currency === 'EUR' ? '€' : 'lei'}`
                 : 'Salariu negociabil'
               : `${Number(draft.price || 0).toLocaleString('ro-RO')} ${draft.currency === 'EUR' ? '€' : 'lei'}${
-                  priceMode === 'rent' ? '/lună' : ''
+                  priceMode === 'rent' ? '/lună' : priceMode === 'stay' ? '/noapte' : ''
                 }`;
 
           return (
@@ -2204,11 +2213,17 @@ export function PublishWizardClient() {
 
               {/* Mini-preview */}
               <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3">
-                <img
-                  src={draft.images[0] || '/images/iphone_14_pro.jpg'}
-                  alt={draft.title || 'Previzualizare anunț'}
-                  className="h-16 w-20 shrink-0 rounded-xl object-cover bg-[var(--surface)]"
-                />
+                {draft.images[0] ? (
+                  <img
+                    src={draft.images[0]}
+                    alt={draft.title || 'Previzualizare anunț'}
+                    className="h-16 w-20 shrink-0 rounded-xl object-cover bg-[var(--surface)]"
+                  />
+                ) : (
+                  <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                    <CategoryIcon name={activeCategory.icon} className="h-6 w-6" />
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-heading text-sm font-bold text-[var(--text)]">
                     {draft.title || 'Anunț nou'}

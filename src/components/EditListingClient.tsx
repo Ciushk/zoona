@@ -14,6 +14,7 @@ import {
   Trash2,
   Truck,
 } from 'lucide-react';
+import { getCategoryUx } from '@/lib/category-ux';
 import {
   CATEGORIES,
   getCategoryById,
@@ -75,6 +76,8 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
   const [subcategorySlug, setSubcategorySlug] = useState('');
   const [condition, setCondition] = useState<ListingCondition>('folosit');
   const [price, setPrice] = useState('');
+  const [salaryFrom, setSalaryFrom] = useState('');
+  const [salaryTo, setSalaryTo] = useState('');
   const [currency, setCurrency] = useState<Currency>('RON');
   const [priceType, setPriceType] = useState<PriceType>('fixed');
   const [shipsByCourier, setShipsByCourier] = useState(false);
@@ -105,6 +108,8 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     setSubcategorySlug(listing.subcategorySlug || '');
     setCondition(listing.condition || 'folosit');
     setPrice(listing.price !== null && listing.price !== undefined ? String(listing.price) : '');
+    setSalaryFrom(listing.salaryFrom !== undefined ? String(listing.salaryFrom) : '');
+    setSalaryTo(listing.salaryTo !== undefined ? String(listing.salaryTo) : '');
     setCurrency(listing.currency || 'RON');
     setPriceType(listing.priceType || (listing.negotiable ? 'negotiable' : 'fixed'));
     setShipsByCourier(Boolean(listing.ships_by_courier));
@@ -128,6 +133,17 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
         : undefined,
     [activeCategory, subcategorySlug]
   );
+  const categoryUx = useMemo(
+    () => getCategoryUx(activeCategory?.slug || categorySlug, activeSubcategory?.slug || subcategorySlug),
+    [activeCategory?.slug, categorySlug, activeSubcategory?.slug, subcategorySlug]
+  );
+  const rawPriceMode = activeSubcategory?.priceMode || 'sale';
+  const priceMode =
+    rawPriceMode === 'property_mixed'
+      ? attributes.transaction_type === 'Închiriere'
+        ? 'rent'
+        : 'sale'
+      : rawPriceMode;
   const citiesInCounty = useMemo(() => getCitiesByCounty(county), [county]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -348,10 +364,20 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
       return;
     }
 
-    const parsedPrice = priceType === 'free' || priceType === 'exchange' ? 0 : Number(price || 0);
+    const isZeroPrice =
+      priceMode === 'adoption' ||
+      priceType === 'free' ||
+      priceType === 'exchange' ||
+      priceType === 'on_request';
+    const parsedPrice =
+      priceMode === 'salary'
+        ? Number(salaryFrom || salaryTo || 0)
+        : isZeroPrice
+        ? 0
+        : Number(price || 0);
     if (
-      priceType !== 'free' &&
-      priceType !== 'exchange' &&
+      !isZeroPrice &&
+      priceMode !== 'salary' &&
       price !== '' &&
       (Number.isNaN(parsedPrice) || parsedPrice < 0)
     ) {
@@ -363,21 +389,27 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     try {
       const coords = resolveCityCoords(city, county);
       const nextSlug = slugifyRo(cleanedTitle) || listing.slug;
+      const mergedAttributes: Listing['attributes'] = { ...attributes };
+      if (priceMode === 'salary') {
+        if (salaryFrom.trim()) mergedAttributes.salary_from = Number(salaryFrom);
+        else delete mergedAttributes.salary_from;
+        if (salaryTo.trim()) mergedAttributes.salary_to = Number(salaryTo);
+        else delete mergedAttributes.salary_to;
+      }
+      const nextShipsByCourier = categoryUx.showCourierOption ? shipsByCourier : false;
       const patch: Partial<Listing> = {
         title: cleanedTitle,
         slug: nextSlug,
         description: description.trim(),
         category_id: activeCategory?.id || listing.category_id,
         subcategorySlug: activeSubcategory?.slug || subcategorySlug || listing.subcategorySlug,
-        condition,
-        price:
-          priceType === 'free' || priceType === 'exchange'
-            ? 0
-            : Math.max(0, parsedPrice),
+        ...(categoryUx.showGenericCondition ? { condition } : { condition: undefined }),
+        price: Math.max(0, Number.isNaN(parsedPrice) ? 0 : parsedPrice),
         currency,
-        priceType,
+        priceType: priceMode === 'adoption' ? 'free' : priceType,
         negotiable: priceType === 'negotiable',
-        ships_by_courier: shipsByCourier,
+        ships_by_courier: nextShipsByCourier,
+        local_pickup_only: !nextShipsByCourier,
         county,
         city,
         streetAddress: streetAddress.trim() || undefined,
@@ -389,7 +421,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
         whatsapp_phone: whatsapp.trim() || undefined,
         hidePhone,
         images: images.map((img, pos) => ({ ...img, position: pos })),
-        attributes,
+        attributes: mergedAttributes,
         ...(listing.status === 'rejected' ? { status: 'pending_review' } : {}),
       };
 
@@ -507,10 +539,10 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
           )}
         </section>
 
-        {/* 2. Titlu, Categorie, Stare & Descriere */}
+        {/* 2. Detalii principale */}
         <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
           <h2 className="font-heading text-sm font-bold text-[var(--text)] sm:text-base">
-            Informații principale
+            {categoryUx.detailsSectionTitle}
           </h2>
 
           <div>
@@ -523,6 +555,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              placeholder={categoryUx.titlePlaceholder}
               className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
             />
           </div>
@@ -569,26 +602,28 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
             </div>
           </div>
 
-          <div>
-            <span className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">Stare</span>
-            <div className="flex flex-wrap gap-2">
-              {CONDITION_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setCondition(opt.value)}
-                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition ${
-                    condition === opt.value
-                      ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {condition === opt.value && <Check className="h-3.5 w-3.5" />}
-                  {opt.label}
-                </button>
-              ))}
+          {categoryUx.showGenericCondition && (
+            <div>
+              <span className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">Stare</span>
+              <div className="flex flex-wrap gap-2">
+                {CONDITION_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setCondition(opt.value)}
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition ${
+                      condition === opt.value
+                        ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {condition === opt.value && <Check className="h-3.5 w-3.5" />}
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <label htmlFor="edit-listing-desc" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
@@ -599,85 +634,174 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
               rows={5}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descrie starea, accesoriile și detaliile importante..."
+              placeholder={categoryUx.descriptionPlaceholder}
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-sm text-[var(--text)]"
             />
           </div>
         </section>
 
-        {/* 3. Preț și livrare */}
+        {/* 3. Preț / Salariu / Tarif */}
         <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
           <h2 className="font-heading text-sm font-bold text-[var(--text)] sm:text-base">
-            Preț și livrare
+            {categoryUx.priceSectionTitle}
           </h2>
 
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { id: 'fixed', label: 'Preț fix' },
-                { id: 'negotiable', label: 'Negociabil' },
-                { id: 'free', label: 'Gratuit' },
-                { id: 'exchange', label: 'Schimb' },
-              ] as { id: PriceType; label: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setPriceType(opt.id)}
-                className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-bold transition ${
-                  priceType === opt.id
-                    ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {priceType !== 'free' && priceType !== 'exchange' && (
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
-                <label htmlFor="edit-listing-price" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
-                  Preț
-                </label>
-                <input
-                  id="edit-listing-price"
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
-                />
+          {priceMode === 'adoption' ? (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              Anunțurile de adopție se publică gratuit. Nu este nevoie să introduci un preț.
+            </div>
+          ) : priceMode === 'salary' ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'fixed' as PriceType, label: 'Interval salarial' },
+                  { id: 'negotiable' as PriceType, label: 'Negociabil / Confidențial' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPriceType(opt.id)}
+                    className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-bold transition ${
+                      priceType === opt.id
+                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-              <div>
-                <label htmlFor="edit-listing-currency" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
-                  Monedă
-                </label>
-                <select
-                  id="edit-listing-currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value as Currency)}
-                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-semibold text-[var(--text)]"
-                >
-                  <option value="RON">RON (lei)</option>
-                  <option value="EUR">EUR (€)</option>
-                </select>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="edit-salary-from" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+                    Salariu de la
+                  </label>
+                  <input
+                    id="edit-salary-from"
+                    type="number"
+                    min={0}
+                    value={salaryFrom}
+                    onChange={(e) => setSalaryFrom(e.target.value)}
+                    placeholder="ex. 4500"
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-salary-to" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+                    Până la
+                  </label>
+                  <input
+                    id="edit-salary-to"
+                    type="number"
+                    min={0}
+                    value={salaryTo}
+                    onChange={(e) => setSalaryTo(e.target.value)}
+                    placeholder="ex. 6500"
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-listing-currency" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+                    Monedă
+                  </label>
+                  <select
+                    id="edit-listing-currency"
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value as Currency)}
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-semibold text-[var(--text)]"
+                  >
+                    <option value="RON">RON (lei)</option>
+                    <option value="EUR">EUR (€)</option>
+                  </select>
+                </div>
               </div>
             </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { id: 'negotiable', label: priceMode === 'rent' ? 'Chirie negociabilă' : 'Negociabil' },
+                    { id: 'fixed', label: 'Preț fix' },
+                    ...(priceMode === 'sale' || priceMode === 'sale_or_free'
+                      ? [
+                          { id: 'free' as PriceType, label: 'Gratuit' },
+                          { id: 'exchange' as PriceType, label: 'Schimb' },
+                        ]
+                      : []),
+                    ...(priceMode === 'service'
+                      ? [{ id: 'on_request' as PriceType, label: 'Preț la cerere' }]
+                      : []),
+                  ] as { id: PriceType; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPriceType(opt.id)}
+                    className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-bold transition ${
+                      priceType === opt.id
+                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {priceType !== 'free' && priceType !== 'on_request' && (
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="col-span-2">
+                    <label htmlFor="edit-listing-price" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+                      {priceMode === 'rent'
+                        ? 'Chirie / lună'
+                        : priceMode === 'stay'
+                        ? 'Preț / noapte'
+                        : priceMode === 'service'
+                        ? 'Tarif orientativ'
+                        : 'Preț'}
+                    </label>
+                    <input
+                      id="edit-listing-price"
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-listing-currency" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+                      Monedă
+                    </label>
+                    <select
+                      id="edit-listing-currency"
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value as Currency)}
+                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-semibold text-[var(--text)]"
+                    >
+                      <option value="RON">RON (lei)</option>
+                      <option value="EUR">EUR (€)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[var(--text)]">
-            <input
-              type="checkbox"
-              checked={shipsByCourier}
-              onChange={(e) => setShipsByCourier(e.target.checked)}
-              className="h-4 w-4 accent-[var(--primary)]"
-            />
-            <Truck className="h-4 w-4 text-[var(--primary)]" />
-            <span>Trimit și prin curier</span>
-          </label>
+          {categoryUx.showCourierOption && (
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={shipsByCourier}
+                onChange={(e) => setShipsByCourier(e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              <Truck className="h-4 w-4 text-[var(--primary)]" />
+              <span>{categoryUx.courierOptionLabel}</span>
+            </label>
+          )}
         </section>
 
         {/* 4. Detalii specifice subcategorie */}

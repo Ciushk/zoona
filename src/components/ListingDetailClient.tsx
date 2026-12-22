@@ -36,6 +36,7 @@ import {
   getSubcategoryBySlug,
   getSubcategorySchema,
 } from '@/lib/categories';
+import { getCategoryUx } from '@/lib/category-ux';
 import { trackContactSeller } from '@/lib/analytics';
 import {
   conditionLabel,
@@ -58,6 +59,7 @@ import {
 import { isListingPromoted } from '@/lib/search';
 import { computeUserRatingStats, formatScore10 } from '@/lib/ratings';
 import type { JobApplication, JobProfile } from '@/lib/types';
+import { CategoryIcon } from './CategoryIcon';
 import { useMarketplace } from './MarketplaceProvider';
 import { ListingCard } from './ListingCard';
 
@@ -95,7 +97,9 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   } | null>(null);
 
   const [msgModalOpen, setMsgModalOpen] = useState(false);
-  const [msgText, setMsgText] = useState('Salut! Mai este valabil anunțul? Putem stabili o întâlnire pentru predare personală?');
+  const [msgText, setMsgText] = useState(() =>
+    getCategoryUx(listing?.category_id, listing?.subcategorySlug || listing?.subcategory).defaultChatMessage
+  );
   const [sendingMsg, setSendingMsg] = useState(false);
   const [msgError, setMsgError] = useState<{ message: string; code?: string } | null>(null);
 
@@ -183,6 +187,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const subSlug = listing.subcategorySlug || listing.subcategory;
   const subcategory = getSubcategoryBySlug(category?.slug, subSlug);
   const subSchema = getSubcategorySchema(category?.slug, subSlug);
+  const categoryUx = getCategoryUx(listing.category_id, subSlug);
   const seller = getUserById(listing.user_id);
   const fav = isFavorite(listing.id);
   const promoted = isListingPromoted(listing);
@@ -209,7 +214,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     : undefined;
   const displaySellerName = isBusinessSeller
     ? displayCompanyName
-    : listing.contact_name || seller?.name || 'Vânzător';
+    : listing.contact_name || seller?.name || categoryUx.sellerLabel;
   const hasExplicitContact =
     listing.contact_phone !== undefined || listing.whatsapp_phone !== undefined;
   const callPhone =
@@ -222,14 +227,14 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     isHiddenSeller || listing.hidePhone ? undefined : listing.whatsapp_phone;
   const contactEmail = isHiddenSeller ? undefined : listing.contact_email;
 
-  const images = listing.images.length
-    ? listing.images
-    : [{ id: 'fallback', listing_id: listing.id, url: '/images/iphone_14_pro.jpg', alt: listing.title, position: 0 }];
+  const images = listing.images;
   const currentImg = images[activeImageIdx] || images[0];
 
   const specRows: { label: string; value: string }[] = [
-    { label: 'Stare', value: conditionLabel(listing.condition) },
-    { label: 'Vânzător', value: sellerTypeLabel(isBusinessSeller ? 'firma' : 'persoana_fizica') },
+    ...(categoryUx.showGenericCondition && listing.condition
+      ? [{ label: 'Stare', value: conditionLabel(listing.condition) }]
+      : []),
+    { label: categoryUx.sellerLabel, value: sellerTypeLabel(isBusinessSeller ? 'firma' : 'persoana_fizica') },
   ];
 
   if (subSchema.length > 0) {
@@ -526,32 +531,48 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 }
               }}
             >
-              <img
-                src={currentImg.url}
-                alt={currentImg.alt || listing.title}
-                draggable={false}
-                onClick={() => {
-                  if (didSwipeRef.current) {
-                    didSwipeRef.current = false;
-                    return;
-                  }
-                  setFullscreen(true);
-                }}
-                className="h-full w-full cursor-zoom-in object-cover"
-              />
+              {currentImg ? (
+                <img
+                  src={currentImg.url}
+                  alt={currentImg.alt || listing.title}
+                  draggable={false}
+                  onClick={() => {
+                    if (didSwipeRef.current) {
+                      didSwipeRef.current = false;
+                      return;
+                    }
+                    setFullscreen(true);
+                  }}
+                  className="h-full w-full cursor-zoom-in object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--primary-soft)]/50 p-6 text-center">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--primary)] shadow-sm">
+                    <CategoryIcon name={category?.icon || 'package'} className="h-8 w-8" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="font-heading text-sm font-bold text-[var(--text)]">
+                      {category?.name || 'Anunț'}
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">Fără fotografii atașate</p>
+                  </div>
+                </div>
+              )}
               {promoted && (
                 <span className="absolute left-3 top-3 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white shadow">
                   Promovat
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => setFullscreen(true)}
-                aria-label="Deschide galeria pe tot ecranul"
-                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/60 text-white shadow-md backdrop-blur-sm transition hover:bg-black/80"
-              >
-                <Maximize2 className="h-4 w-4" />
-              </button>
+              {currentImg && (
+                <button
+                  type="button"
+                  onClick={() => setFullscreen(true)}
+                  aria-label="Deschide galeria pe tot ecranul"
+                  className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/60 text-white shadow-md backdrop-blur-sm transition hover:bg-black/80"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                </button>
+              )}
 
               {images.length > 1 && (
                 <>
@@ -743,49 +764,61 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             </p>
           </div>
 
-          {/* Handover & Safety Block (HONEST: NO integrated courier / escrow claims!) */}
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-            <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
-              Predare și siguranță
-            </h2>
-            <div className="space-y-2.5">
-              <div className="flex items-start gap-3 rounded-2xl border border-[var(--success)]/30 bg-[var(--success-bg)] p-3.5">
-                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
-                <div>
-                  <p className="text-sm font-bold text-[#065F46]">
-                    Predare personală în {listing.city}
-                    {listing.neighborhood ? ` (${listing.neighborhood})` : ''}
-                  </p>
-                  <p className="text-xs text-[#047857]">
-                    Cea mai sigură metodă: verifici produsul pe loc înainte de plată.
-                  </p>
-                </div>
-              </div>
+          {/* Handover / Viewing / Safety Block (category-specific + dark-mode readable) */}
+          {(() => {
+            const safety = categoryUx.getSafetySection({
+              city: listing.city,
+              workMode:
+                typeof listing.attributes?.work_mode === 'string'
+                  ? listing.attributes.work_mode
+                  : undefined,
+              shipsByCourier: listing.ships_by_courier,
+            });
+            return (
+              <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+                <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
+                  {safety.title}
+                </h2>
+                <div className="space-y-2.5">
+                  <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-50 p-3.5 dark:bg-emerald-950/40">
+                    <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <div>
+                      <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                        {safety.greenTitle}
+                      </p>
+                      <p className="text-xs text-emerald-800 dark:text-emerald-300/90">
+                        {safety.greenBody}
+                      </p>
+                    </div>
+                  </div>
 
-              {listing.ships_by_courier && (
-                <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
-                  <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--text)]">
-                      Trimit și prin curier (la înțelegere între părți)
-                    </p>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Zoona nu intermediază transportul sau plata — stabiliți direct cu vânzătorul
-                      condițiile de expediere.
-                    </p>
+                  {categoryUx.showCourierOption && listing.ships_by_courier && (
+                    <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+                      <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
+                      <div>
+                        <p className="text-sm font-semibold text-[var(--text)]">
+                          {categoryUx.courierOptionLabel} (la înțelegere între părți)
+                        </p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {safety.courierBody ||
+                            `Zoona nu intermediază transportul sau plata — stabiliți direct cu ${categoryUx.sellerLabel.toLowerCase()} condițiile de expediere.`}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <ul className="space-y-1">
+                      {safety.tips.map((tip, idx) => (
+                        <li key={idx}>• {tip}</li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
-              )}
-
-              <div className="flex items-start gap-2.5 rounded-2xl bg-[var(--warning-bg)] p-3.5 text-xs leading-relaxed text-[#92400E]">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
-                <ul className="space-y-1">
-                  <li>• Nu trimite niciodată datele cardului, codul CVV sau coduri SMS în chat.</li>
-                  <li>• Evită să trimiți avans necunoscuților și preferă întâlnirile în locuri publice.</li>
-                </ul>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Approximate Location Map */}
           <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
@@ -960,7 +993,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                   <div className="min-w-0">
                     {isHiddenSeller ? (
                       <p className="truncate font-heading text-base font-bold text-[var(--text)]">
-                        Vânzător privat
+                        {categoryUx.sellerLabel} privat
                       </p>
                     ) : seller ? (
                       <Link
@@ -1190,7 +1223,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
       </div>
 
       {/* Fullscreen Lightbox */}
-      {fullscreen && (
+      {fullscreen && currentImg && (
         <div className="fixed inset-0 z-50 flex flex-col bg-black/95 select-none">
           {/* Top bar */}
           <div className="flex shrink-0 items-center justify-between px-4 py-3">
@@ -1307,10 +1340,10 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               <h3 className="font-heading text-lg font-bold text-[var(--text)]">
                 Trimite mesaj către{' '}
                 {isHiddenSeller
-                  ? 'vânzător privat'
+                  ? `${categoryUx.sellerLabel.toLowerCase()} privat`
                   : isBusinessSeller && seller?.businessProfile
                   ? seller.businessProfile.companyName
-                  : seller?.name || 'vânzător'}
+                  : seller?.name || categoryUx.sellerLabel.toLowerCase()}
               </h3>
               <button type="button" onClick={() => setMsgModalOpen(false)}>
                 <X className="h-5 w-5 text-[var(--text-subtle)]" />

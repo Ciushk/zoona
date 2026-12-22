@@ -20,6 +20,7 @@ import {
   getFilterFieldsForSelection,
   getSubcategoryBySlug,
 } from '@/lib/categories';
+import { getCategoryUx } from '@/lib/category-ux';
 import { formatPrice } from '@/lib/diacritics';
 import {
   distanceKm,
@@ -199,6 +200,15 @@ export function SearchCatalogClient({
   });
 
   const [optionSearch, setOptionSearch] = useState<Record<string, string>>({});
+
+  const selectedCategoryObj = categorySlug ? getCategoryBySlug(categorySlug) : undefined;
+  const activeCategoryUx = selectedCategoryObj
+    ? getCategoryUx(selectedCategoryObj.id, subcategorySlug || undefined)
+    : null;
+  const showConditionFilter =
+    !activeCategoryUx ||
+    (activeCategoryUx.showGenericCondition && activeCategoryUx.interactionMode !== 'vehicle');
+  const showCourierFilter = !activeCategoryUx || activeCategoryUx.showCourierOption;
 
   // UI state
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
@@ -1171,42 +1181,44 @@ export function SearchCatalogClient({
       )}
 
       {/* Condition (multi-select) */}
-      <div>
-        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-          Stare produs
-        </label>
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(CONDITION_LABELS) as ListingCondition[]).map((c) => {
-            const active = conditions.includes(c);
-            return (
-              <button
-                key={c}
-                type="button"
-                onClick={() => toggleCondition(c)}
-                className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
-                  active
-                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
-                }`}
-              >
-                {active ? `✓ ${CONDITION_LABELS[c]}` : CONDITION_LABELS[c]}
-              </button>
-            );
-          })}
+      {showConditionFilter && (
+        <div>
+          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+            Stare produs
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(CONDITION_LABELS) as ListingCondition[]).map((c) => {
+              const active = conditions.includes(c);
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => toggleCondition(c)}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                    active
+                      ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {active ? `✓ ${CONDITION_LABELS[c]}` : CONDITION_LABELS[c]}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Seller Type */}
       <div>
         <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-          Vânzător
+          {activeCategoryUx ? activeCategoryUx.sellerLabel : 'Vânzător'}
         </label>
         <select
           value={sellerType}
           onChange={(e) => setSellerType(e.target.value as SellerType | '')}
           className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
         >
-          <option value="">Toți vânzătorii</option>
+          <option value="">Toți</option>
           <option value="persoana_fizica">Persoană fizică</option>
           <option value="firma">Firmă</option>
         </select>
@@ -1232,15 +1244,17 @@ export function SearchCatalogClient({
           />
           <span>Doar cu preț afișat</span>
         </label>
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
-          <input
-            type="checkbox"
-            checked={shipsByCourier}
-            onChange={(e) => setShipsByCourier(e.target.checked)}
-            className="h-4 w-4 rounded accent-[var(--primary)]"
-          />
-          <span>Trimite și prin curier (la înțelegere)</span>
-        </label>
+        {showCourierFilter && (
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+            <input
+              type="checkbox"
+              checked={shipsByCourier}
+              onChange={(e) => setShipsByCourier(e.target.checked)}
+              className="h-4 w-4 rounded accent-[var(--primary)]"
+            />
+            <span>{activeCategoryUx?.courierOptionLabel || 'Trimite și prin curier'} (la înțelegere)</span>
+          </label>
+        )}
       </div>
 
       {activeFilterCount > 0 && (
@@ -1396,42 +1410,46 @@ export function SearchCatalogClient({
 
         {/* Integrated toolbar: Product vs Accessory separation + Save Search + Sort + Map + Grid/List */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-          {/* Separation Main Product vs Accessories */}
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Separare produse și accesorii">
-            <button
-              type="button"
-              onClick={() => setProductScope('all')}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                productScope === 'all'
-                  ? 'bg-[var(--primary)] text-white'
-                  : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              Toate ({result.mainCount + result.accessoryCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setProductScope('main')}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                productScope === 'main'
-                  ? 'bg-[var(--primary)] text-white'
-                  : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              Produse principale ({result.mainCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setProductScope('accessory')}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                productScope === 'accessory'
-                  ? 'bg-[var(--primary)] text-white'
-                  : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              Accesorii / Piese ({result.accessoryCount})
-            </button>
-          </div>
+          {/* Separation Main Product vs Accessories (only for product categories or global search) */}
+          {(!activeCategoryUx || activeCategoryUx.interactionMode === 'product') ? (
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Separare produse și accesorii">
+              <button
+                type="button"
+                onClick={() => setProductScope('all')}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  productScope === 'all'
+                    ? 'bg-[var(--primary)] text-white'
+                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Toate ({result.mainCount + result.accessoryCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setProductScope('main')}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  productScope === 'main'
+                    ? 'bg-[var(--primary)] text-white'
+                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Produse principale ({result.mainCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setProductScope('accessory')}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  productScope === 'accessory'
+                    ? 'bg-[var(--primary)] text-white'
+                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Accesorii / Piese ({result.accessoryCount})
+              </button>
+            </div>
+          ) : (
+            <div />
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Mobile Filter Drawer button */}

@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { getCategoryBySlug } from '@/lib/categories';
+import { getCategorySeoDescription } from '@/lib/category-ux';
 import { findCityByNameOrSlug } from '@/lib/locations';
 import { SearchCatalogClient } from '@/components/SearchCatalogClient';
 
@@ -16,7 +17,7 @@ export async function generateMetadata({
   const cityName = city?.name || oras;
   return {
     title: `${catName} în ${cityName}`,
-    description: `Vezi anunțuri din categoria ${catName} în ${cityName} și împrejurimi. Predare personală și publicare gratuită pe Zoona.ro.`,
+    description: getCategorySeoDescription(categorie, catName, cityName),
     alternates: {
       canonical: `https://zoona.ro/anunturi/${categorie}/${oras}`,
     },

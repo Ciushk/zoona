@@ -127,7 +127,7 @@ export function filterAndSortListings(
     }
 
     if (filters.conditions && filters.conditions.length > 0) {
-      if (!filters.conditions.includes(item.condition)) return false;
+      if (!item.condition || !filters.conditions.includes(item.condition)) return false;
     } else if (filters.condition && item.condition !== filters.condition) {
       return false;
     }

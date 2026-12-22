@@ -119,10 +119,25 @@ export interface UserProfile {
   created_at: string;
 }
 
+export type InteractionMode =
+  | 'product'
+  | 'vehicle'
+  | 'property_sale'
+  | 'property_rent'
+  | 'stay'
+  | 'property_mixed'
+  | 'job'
+  | 'service'
+  | 'pet'
+  | 'ticket'
+  | 'local_food';
+
 export type SubcategoryPriceMode =
   | 'sale'
   | 'sale_or_free'
   | 'rent'
+  | 'stay'
+  | 'property_mixed'
   | 'salary'
   | 'service'
   | 'adoption';
@@ -151,6 +166,7 @@ export type CategoryAttribute = AttributeField;
 export interface Subcategory {
   slug: string;
   name: string;
+  interactionMode?: InteractionMode;
   priceMode?: SubcategoryPriceMode;
   conditionRequired?: boolean;
   attributes_schema: AttributeField[];
@@ -164,6 +180,7 @@ export interface Category {
   shortName: string;
   icon: string;
   description: string;
+  defaultInteractionMode?: InteractionMode;
   attributes_schema?: AttributeField[];
   subcategories: Subcategory[];
 }
@@ -192,7 +209,7 @@ export interface Listing {
   salaryFrom?: number;
   salaryTo?: number;
   negotiable: boolean;
-  condition: ListingCondition;
+  condition?: ListingCondition;
   seller_type: SellerType;
   is_accessory: boolean;
   attributes: Record<string, string | number | boolean | string[]>;

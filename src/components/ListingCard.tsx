@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { Building2, Heart, MapPin, Truck } from 'lucide-react';
+import { getCategoryById } from '@/lib/categories';
+import { getCategoryUx } from '@/lib/category-ux';
 import {
   formatDualPrice,
   formatRelativeTimeRo,
@@ -9,6 +11,7 @@ import {
 } from '@/lib/diacritics';
 import { isListingPromoted, isListingTopBadge } from '@/lib/listing-lifecycle';
 import type { Listing } from '@/lib/types';
+import { CategoryIcon } from './CategoryIcon';
 import { useMarketplace } from './MarketplaceProvider';
 
 interface ListingCardProps {
@@ -25,6 +28,8 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
   const fav = isFavorite(listing.id);
   const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
   const isJob = listing.category_id === 'cat-munca';
+  const category = getCategoryById(listing.category_id);
+  const categoryUx = getCategoryUx(listing.category_id, listing.subcategorySlug);
   const seller = getUserById(listing.user_id);
   const hasRealImage = listing.images.length > 0 || Boolean(listing.thumbnailUrl);
   const isBusinessListing =
@@ -44,7 +49,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
     listing.imageThumbs?.[0] ||
     listing.images[0]?.thumbUrl ||
     listing.images[0]?.url ||
-    '/images/iphone_14_pro.jpg';
+    '';
   const href = `/anunt/${listing.slug}-${listing.id}`;
 
   const handleFav = (e: React.MouseEvent) => {
@@ -79,6 +84,15 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
               )}
               <span className="line-clamp-1 text-[10px] font-bold text-[var(--primary)]">
                 {companyName}
+              </span>
+            </div>
+          ) : !hasRealImage ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[var(--primary-soft)]/50 p-2 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)] shadow-sm">
+                <CategoryIcon name={category?.icon || 'package'} className="h-5 w-5" />
+              </span>
+              <span className="line-clamp-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                {category?.name || 'Fără fotografii'}
               </span>
             </div>
           ) : (
@@ -147,7 +161,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                   Firmă
                 </span>
               )}
-              {listing.ships_by_courier && (
+              {categoryUx.showCourierOption && listing.ships_by_courier && (
                 <span className="hidden items-center gap-1 text-[var(--text-subtle)] sm:inline-flex">
                   <Truck className="h-3 w-3" />
                   Și curier
@@ -189,6 +203,15 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--primary)] shadow-sm">
               <Building2 className="h-3 w-3" />
               <span className="max-w-[140px] truncate">{companyName}</span>
+            </span>
+          </div>
+        ) : !hasRealImage ? (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--primary-soft)]/50 p-4 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--primary)] shadow-sm">
+              <CategoryIcon name={category?.icon || 'package'} className="h-6 w-6" />
+            </span>
+            <span className="line-clamp-1 rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] shadow-sm">
+              {category?.name || 'Fără fotografii'}
             </span>
           </div>
         ) : (
