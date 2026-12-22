@@ -524,7 +524,7 @@ export default function AccountPage() {
       )}
 
       {/* Tabs */}
-      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto border-b border-[var(--border)] pb-2">
+      <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto border-b border-[var(--border)] pb-2 md:flex-wrap md:gap-2">
         <button
           type="button"
           onClick={() => setTab('listings')}

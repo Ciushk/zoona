@@ -1605,7 +1605,9 @@ export function PublishWizardClient() {
                 </>
               ) : (
                 <>
-                  Continuă la detalii și preț
+                  {draft.categorySlug === 'locuri-de-munca'
+                    ? 'Continuă la detalii job și salariu'
+                    : 'Continuă la detalii și preț'}
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
