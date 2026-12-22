@@ -34,6 +34,7 @@ export async function GET(req: Request) {
 
   let cvPdfKey: string | null | undefined = null;
   let cvPdfName = 'cv-zoona.pdf';
+  let ownerUid = uid;
 
   if (self) {
     const profSnap = await adminDb.collection('jobProfiles').doc(uid).get();
@@ -43,6 +44,7 @@ export async function GET(req: Request) {
     const prof = profSnap.data() as JobProfile;
     cvPdfKey = prof.cvPdfKey;
     cvPdfName = prof.cvPdfName || cvPdfName;
+    ownerUid = uid;
   } else if (applicationId) {
     const appSnap = await adminDb.collection('jobApplications').doc(applicationId).get();
     if (!appSnap.exists) {
@@ -57,11 +59,24 @@ export async function GET(req: Request) {
     }
     cvPdfKey = app.cvPdfKey;
     cvPdfName = app.cvPdfName || cvPdfName;
+    ownerUid = app.applicantId;
   } else {
     return NextResponse.json({ error: 'Parametri lipsă (self=1 sau applicationId).' }, { status: 400 });
   }
 
-  if (!cvPdfKey || !isR2Configured()) {
+  if (
+    !cvPdfKey ||
+    typeof cvPdfKey !== 'string' ||
+    cvPdfKey.includes('..') ||
+    !cvPdfKey.startsWith(`cv/${ownerUid}/`)
+  ) {
+    return NextResponse.json(
+      { error: 'Cheie CV invalidă sau neautorizată.' },
+      { status: 403 }
+    );
+  }
+
+  if (!isR2Configured()) {
     return NextResponse.json(
       { error: 'Fișierul PDF original nu este disponibil.' },
       { status: 404 }

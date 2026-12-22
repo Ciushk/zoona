@@ -1076,11 +1076,6 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                         CUI: <strong>{displayCompanyCui}</strong>
                       </p>
                     )}
-                    {!isHiddenSeller && contactEmail && (
-                      <p className="truncate text-[11px] text-[var(--text-muted)]">
-                        Email: {contactEmail}
-                      </p>
-                    )}
                     {seller && (
                       <p className="text-xs text-[var(--text-muted)]">
                         Pe Zoona din {formatMemberSinceRo(seller.created_at)}

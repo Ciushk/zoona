@@ -121,13 +121,25 @@ export async function POST(req: Request) {
     // 3. Delete Firestore documents
     await deleteDocBatch(adminDb, refsToDelete);
 
-    // 4. Best-effort cleanup of R2 media & CV PDF
+    // 4. Best-effort cleanup of R2 media & CV PDF (strictly scoped to user-owned prefixes)
+    const allowedPrefixes = [
+      `listings/${uid}/`,
+      `avatars/${uid}/`,
+      `cv/${uid}/`,
+      `logos/${uid}/`,
+    ];
+    const safeR2Keys = Array.from(r2KeysToDelete).filter(
+      (key) =>
+        typeof key === 'string' &&
+        !key.includes('..') &&
+        allowedPrefixes.some((prefix) => key.startsWith(prefix))
+    );
     const r2Cfg = getR2Config();
-    if (r2Cfg && r2KeysToDelete.size > 0) {
+    if (r2Cfg && safeR2Keys.length > 0) {
       try {
         const s3 = createR2Client();
         await Promise.all(
-          Array.from(r2KeysToDelete).map((key) =>
+          safeR2Keys.map((key) =>
             s3
               .send(
                 new DeleteObjectCommand({

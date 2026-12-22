@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { toPublicSellerProfile } from '@/lib/public-profile';
 import { SEED_USERS } from '@/lib/seed-data';
 import type { UserProfile } from '@/lib/types';
 import { SellerPublicProfileClient } from '@/components/SellerPublicProfileClient';
 
 async function loadSeller(id: string): Promise<UserProfile | null> {
   const seeded = SEED_USERS.find((u) => u.id === id);
-  if (seeded) return seeded;
+  if (seeded) return toPublicSellerProfile(seeded);
   const adminDb = getAdminDb();
   if (!adminDb) return null;
   try {
     const snap = await adminDb.collection('users').doc(id).get();
-    return snap.exists ? (snap.data() as UserProfile) : null;
+    return snap.exists ? toPublicSellerProfile(snap.data() as UserProfile) : null;
   } catch {
     return null;
   }

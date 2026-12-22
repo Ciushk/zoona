@@ -37,10 +37,12 @@ export async function fetchUserProfile(uid: string): Promise<UserProfile | null>
 }
 
 export async function fetchFirestoreUsers(): Promise<UserProfile[]> {
-  if (!db) return [];
+  if (typeof window === 'undefined') return [];
   try {
-    const snap = await getDocs(collection(db, 'users'));
-    return snap.docs.map((d) => d.data() as UserProfile);
+    const res = await fetch('/api/users/public');
+    if (!res.ok) return [];
+    const data = (await res.json()) as { users?: UserProfile[] };
+    return Array.isArray(data.users) ? data.users : [];
   } catch {
     return [];
   }

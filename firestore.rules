@@ -26,10 +26,10 @@ service cloud.firestore {
       );
     }
 
-    // Profiluri utilizatori: citire publică (pentru pagina vânzătorului), scriere doar de către proprietar
+    // Profiluri utilizatori: citire strictă doar pentru proprietar sau admin (profilurile publice sunt servite cu allowlist prin /api/users/public și Server Components)
     // Fără auto-aprobare din client pentru role, verificationStatus, verifiedAt sau câmpuri anti-spam
     match /users/{userId} {
-      allow read: if true;
+      allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId)
         && !('role' in request.resource.data)
         && !('banned' in request.resource.data)
@@ -87,7 +87,7 @@ service cloud.firestore {
     }
 
     // Anunțuri: citire publică doar dacă nu e pending_review / rejected / suspended (acestea doar pentru proprietar sau admin)
-    // Creare/modificare fără auto-promovare, fără auto-verificare firmă și fără auto-aprobare din pending_review/rejected/suspended
+    // Creare/modificare fără auto-promovare, fără falsificare views_count/bumped_at, fără auto-verificare firmă și fără ocolirea moderării
     match /listings/{listingId} {
       allow read: if (
           resource.data.status != 'pending_review' &&
@@ -101,22 +101,38 @@ service cloud.firestore {
         && (!('sellerVerifiedBusiness' in request.resource.data) || request.resource.data.sellerVerifiedBusiness == false)
         && request.resource.data.status != 'rejected'
         && request.resource.data.status != 'suspended'
+        && (!('moderation_status' in request.resource.data) || request.resource.data.moderation_status == 'pending')
+        && (!('views_count' in request.resource.data) || request.resource.data.views_count in [0, 1])
         && (!('promotion_tier' in request.resource.data) || request.resource.data.promotion_tier == 'none')
         && (!('promoted_until' in request.resource.data) || request.resource.data.promoted_until == null)
-        && (!('homepage_promoted_until' in request.resource.data) || request.resource.data.homepage_promoted_until == null);
+        && (!('homepage_promoted_until' in request.resource.data) || request.resource.data.homepage_promoted_until == null)
+        && (!('auto_bumps_remaining' in request.resource.data) || request.resource.data.auto_bumps_remaining == 0)
+        && (!('next_bump_at' in request.resource.data) || request.resource.data.next_bump_at == null);
       allow update: if isSignedIn()
         && isNotSuspendedOrBanned()
         && resource.data.user_id == request.auth.uid
-        && !(resource.data.status in ['pending_review', 'rejected', 'suspended'] && request.resource.data.status == 'active')
+        && !(resource.data.status in ['pending_review', 'rejected', 'suspended']
+             && request.resource.data.status in ['active', 'expired', 'draft'])
+        && !(request.resource.data.status == 'active'
+             && !(resource.data.status in ['active', 'expired']))
+        && !(resource.data.get('moderation_status', '') in ['pending_review', 'rejected', 'suspended']
+             && request.resource.data.status == 'active')
         && request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'user_id',
+          'views_count',
           'promotion_tier',
           'promoted_until',
           'homepage_promoted_until',
           'auto_bumps_remaining',
           'next_bump_at',
           'sellerVerifiedBusiness',
-          'moderationNote'
-        ]) == false;
+          'moderationNote',
+          'moderation_status'
+        ]) == false
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['bumped_at'])
+          || (resource.data.status == 'expired' && request.resource.data.status == 'active')
+        );
       allow delete: if request.auth != null && (resource == null || resource.data.user_id == request.auth.uid || isAdmin());
     }
 
@@ -131,12 +147,11 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
-    // Conversații și mesaje: accesibile doar participanților; utilizatorii banned/chatSuspended NU pot scrie
+    // Conversații și mesaje: crearea conversațiilor și a mesajelor de utilizator trece exclusiv prin /api/chat/send (anti-spam/anti-phishing)
     match /conversations/{convId} {
       allow read: if isSignedIn() &&
         (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
-      allow create: if isNotSuspendedOrBanned() &&
-        (request.resource.data.buyer_id == request.auth.uid || request.resource.data.seller_id == request.auth.uid);
+      allow create: if false;
       allow update: if isNotSuspendedOrBanned() &&
         (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
 
@@ -146,7 +161,9 @@ service cloud.firestore {
            get(/databases/$(database)/documents/conversations/$(convId)).data.seller_id == request.auth.uid);
         allow create: if isNotSuspendedOrBanned() &&
           (get(/databases/$(database)/documents/conversations/$(convId)).data.buyer_id == request.auth.uid ||
-           get(/databases/$(database)/documents/conversations/$(convId)).data.seller_id == request.auth.uid);
+           get(/databases/$(database)/documents/conversations/$(convId)).data.seller_id == request.auth.uid) &&
+          request.resource.data.get('is_system', false) == true &&
+          request.resource.data.sender_id == 'system';
       }
     }
 
@@ -158,13 +175,33 @@ service cloud.firestore {
       allow update: if isSignedIn() && resource.data.seller_id == request.auth.uid;
     }
 
-    // Evaluări reciproce: publicate vizibile public, nepublicate vizibile doar participanților
+    // Evaluări reciproce: blochează auto-evaluarea; reviewee_id poate scrie DOAR reply sau marca is_published=true la publicarea reciprocă
     match /reviews/{reviewId} {
       allow read: if (resource.data.is_published == true && resource.data.deleted_by_author_at == null) ||
         (isSignedIn() && (resource.data.reviewer_id == request.auth.uid || resource.data.reviewee_id == request.auth.uid));
-      allow create: if isSignedIn() && request.resource.data.reviewer_id == request.auth.uid;
-      allow update: if isSignedIn() &&
-        (resource.data.reviewer_id == request.auth.uid || resource.data.reviewee_id == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.reviewer_id == request.auth.uid
+        && request.resource.data.reviewee_id != request.auth.uid;
+      allow update: if isSignedIn() && (
+        (
+          resource.data.reviewer_id == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'reviewer_id',
+            'reviewee_id'
+          ]) == false
+        ) || (
+          resource.data.reviewee_id == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'reply_text',
+            'reply_at',
+            'is_published'
+          ])
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['is_published'])
+            || request.resource.data.is_published == true
+          )
+        )
+      );
     }
 
     // Raportări DSA / conținut ilegal: creare validată, fără citire sau modificare publică
