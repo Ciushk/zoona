@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   Bookmark,
   Briefcase,
+  ArrowLeftRight,
   Building2,
   CheckCircle2,
   ChevronLeft,
@@ -40,12 +41,12 @@ import { getCategoryUx } from '@/lib/category-ux';
 import { trackContactSeller } from '@/lib/analytics';
 import {
   conditionLabel,
-  formatDualPrice,
   formatMemberSinceRo,
   formatRelativeTimeRo,
   formatResponseTimeRo,
   formatWhatsAppUrl,
   getInitials,
+  getListingPriceDisplay,
   maskPhone,
   sellerTypeLabel,
   slugifyRo,
@@ -100,7 +101,9 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
   const [msgModalOpen, setMsgModalOpen] = useState(false);
   const [msgText, setMsgText] = useState(() =>
-    getCategoryUx(listing?.category_id, listing?.subcategorySlug || listing?.subcategory).defaultChatMessage
+    listing?.priceType === 'exchange'
+      ? 'Bună! Ce te-ar interesa la schimb pentru acest anunț?'
+      : getCategoryUx(listing?.category_id, listing?.subcategorySlug || listing?.subcategory).defaultChatMessage
   );
   const [sendingMsg, setSendingMsg] = useState(false);
   const [msgError, setMsgError] = useState<{ message: string; code?: string } | null>(null);
@@ -225,7 +228,8 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const seller = getUserById(listing.user_id);
   const fav = isFavorite(listing.id);
   const promoted = isListingPromoted(listing);
-  const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
+  const priceDisplay = getListingPriceDisplay(listing, currency);
+  const isExchange = priceDisplay.kind === 'exchange';
   const isOwner = Boolean(currentUser && currentUser.id === listing.user_id);
   const isHiddenSeller = Boolean(listing.hideSellerProfile && !isOwner);
   const isBusinessSeller =
@@ -672,18 +676,31 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               {listing.title}
             </h1>
 
-            <div className="mt-3 flex flex-wrap items-baseline gap-2">
-              <span className="font-heading text-3xl font-extrabold text-[var(--text)]">
-                {isJob && (listing.salaryFrom || listing.salaryTo)
-                  ? `${listing.salaryFrom ?? ''}${listing.salaryFrom && listing.salaryTo ? ' – ' : ''}${listing.salaryTo ?? ''} ${listing.currency}${listing.attributes?.salary_type ? ` (${listing.attributes.salary_type})` : ''}`
-                  : isJob && listing.price <= 0
-                  ? 'Salariu negociabil / confidențial'
-                  : primary}
-              </span>
-              {!isJob && (
-                <span className="text-sm font-medium text-[var(--text-subtle)]">{secondary}</span>
-              )}
-            </div>
+            {isExchange ? (
+              <div className="mt-3 space-y-2">
+                <span className="inline-flex items-center gap-2 rounded-2xl bg-indigo-100 px-3.5 py-1.5 font-heading text-xl font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <ArrowLeftRight className="h-5 w-5" />
+                  Schimb
+                </span>
+                {priceDisplay.subtext && (
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]">
+                    <span className="text-[var(--text-muted)]">Acceptă schimb cu: </span>
+                    <span className="font-semibold">{priceDisplay.subtext}</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-baseline gap-2">
+                <span className="font-heading text-3xl font-extrabold text-[var(--text)]">
+                  {priceDisplay.primary}
+                </span>
+                {!isJob && priceDisplay.secondary && (
+                  <span className="text-sm font-medium text-[var(--text-subtle)]">
+                    {priceDisplay.secondary}
+                  </span>
+                )}
+              </div>
+            )}
 
             {isJob && (
               <div className="mt-3 flex flex-wrap gap-2">
@@ -914,7 +931,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 }`}
               >
                 <MessageCircle className="h-4 w-4" />
-                Trimite mesaj
+                {isExchange ? 'Propune un schimb' : 'Trimite mesaj'}
               </button>
 
               {(callPhone || whatsappPhone) && (

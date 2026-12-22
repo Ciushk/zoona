@@ -21,7 +21,7 @@ import {
   getSubcategoryBySlug,
 } from '@/lib/categories';
 import { getCategoryUx } from '@/lib/category-ux';
-import { formatPrice } from '@/lib/diacritics';
+import { formatListingPriceText } from '@/lib/diacritics';
 import {
   distanceKm,
   findCityByNameOrSlug,
@@ -127,6 +127,9 @@ export function SearchCatalogClient({
     searchParams.get('neg_gratuit') === '1'
   );
   const [withPriceOnly, setWithPriceOnly] = useState(searchParams.get('cu_pret') === '1');
+  const [offerType, setOfferType] = useState<'all' | 'priced' | 'exchange' | 'free'>(
+    (searchParams.get('oferta') as 'all' | 'priced' | 'exchange' | 'free') || 'all'
+  );
   const [conditions, setConditions] = useState<ListingCondition[]>(() => {
     const multi = searchParams.get('stari');
     if (multi) {
@@ -320,6 +323,7 @@ export function SearchCatalogClient({
       currency,
       includeFreeOrNegotiable,
       withPriceOnly,
+      offerType,
       conditions: conditions.length > 0 ? conditions : undefined,
       sellerType,
       productScope,
@@ -344,6 +348,7 @@ export function SearchCatalogClient({
     currency,
     includeFreeOrNegotiable,
     withPriceOnly,
+    offerType,
     conditions,
     sellerType,
     productScope,
@@ -525,6 +530,7 @@ export function SearchCatalogClient({
     setMaxPrice('');
     setIncludeFreeOrNegotiable(false);
     setWithPriceOnly(false);
+    setOfferType('all');
     setConditions([]);
     setSellerType('');
     setProductScope('all');
@@ -725,6 +731,18 @@ export function SearchCatalogClient({
         id: 'photos',
         label: 'Doar cu poze',
         onRemove: () => setWithPhotosOnly(false),
+      });
+    }
+    if (offerType !== 'all') {
+      const offerLabels: Record<'priced' | 'exchange' | 'free', string> = {
+        priced: 'Cu preț',
+        exchange: 'Doar la schimb',
+        free: 'Gratuit',
+      };
+      chips.push({
+        id: 'offer-type',
+        label: offerLabels[offerType],
+        onRemove: () => setOfferType('all'),
       });
     }
     if (withPriceOnly) {
@@ -979,9 +997,39 @@ export function SearchCatalogClient({
         </div>
       )}
 
-      {/* Price (hidden for jobs, which use salary range) */}
+      {/* Offer Type + Price (hidden for jobs, which use salary range) */}
       {!isJobsSearch && (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+              Tip ofertă
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'Toate' },
+                  { id: 'priced', label: 'Cu preț' },
+                  { id: 'exchange', label: 'Schimb' },
+                  { id: 'free', label: 'Gratuit' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setOfferType(opt.id)}
+                  className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    offerType === opt.id
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[var(--primary)]/40 hover:text-[var(--text)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
           <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
             Preț ({currency === 'EUR' ? '€' : 'lei'})
           </label>
@@ -1012,6 +1060,7 @@ export function SearchCatalogClient({
             />
             <span>Include negociabil / gratuit</span>
           </label>
+          </div>
         </div>
       )}
 
@@ -1668,7 +1717,7 @@ export function SearchCatalogClient({
                     onClick={() => router.push(`/anunt/${item.slug}-${item.id}`)}
                     className="rounded-full bg-[var(--primary-soft)] px-2.5 py-1 font-medium text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
                   >
-                    {item.city} · {formatPrice(item.price, item.currency)}
+                    {item.city} · {formatListingPriceText(item, currency)}
                   </button>
                 ))}
               </div>

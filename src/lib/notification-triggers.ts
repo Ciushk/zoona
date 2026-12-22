@@ -1,3 +1,4 @@
+import { formatListingPriceText } from './diacritics';
 import type { SavedSearchEmailListing } from './email';
 import { getAdminDb } from './firebase-admin';
 import { notifyUser } from './notifications';
@@ -42,7 +43,7 @@ export async function notifySavedSearchDigestForUser(params: {
         : `${total} anunțuri noi în căutările tale salvate`,
     body:
       total === 1
-        ? `${first.title} — ${first.price > 0 ? `${first.price} ${first.currency}` : 'Gratuit'} (${first.city})`
+        ? `${first.title} — ${formatListingPriceText(first)} (${first.city})`
         : `${first.title} și încă ${total - 1} ${total - 1 === 1 ? 'anunț nou' : 'anunțuri noi'} pe Zoona.`,
     url: total === 1 ? `/anunt/${first.slug}-${first.id}` : '/cont?tab=salvari&highlight=new',
     tag: total === 1 ? `saved-search-${first.id}` : `saved-search-digest-${params.uid}`,

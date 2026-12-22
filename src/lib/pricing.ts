@@ -236,6 +236,17 @@ export function getContextualPromoRecommendation(
     };
   }
 
+  if (priceType === 'exchange') {
+    return {
+      tier: 'start_3d',
+      recommendedPackageId: 'start_3d',
+      badge: 'Recomandat pentru schimburi',
+      headline: 'Găsește mai repede persoana potrivită pentru schimb',
+      description:
+        'Publicarea este gratuită 30 de zile. Dacă vrei vizibilitate rapidă, pachetul Start (3 zile) urcă anunțul în topul categoriei.',
+    };
+  }
+
   switch (slug) {
     case 'auto-moto':
       return {

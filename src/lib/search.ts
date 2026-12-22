@@ -101,8 +101,37 @@ export function filterAndSortListings(
       }
     }
 
+    // Offer type filter (Toate / Cu preț / Schimb / Gratuit)
+    if (filters.offerType && filters.offerType !== 'all') {
+      if (filters.offerType === 'exchange' && item.priceType !== 'exchange') {
+        return false;
+      }
+      if (
+        filters.offerType === 'free' &&
+        item.priceType !== 'free' &&
+        !(item.price <= 0 && item.priceType !== 'exchange' && item.priceType !== 'on_request')
+      ) {
+        return false;
+      }
+      if (
+        filters.offerType === 'priced' &&
+        (item.price <= 0 ||
+          item.priceType === 'free' ||
+          item.priceType === 'exchange' ||
+          item.priceType === 'on_request')
+      ) {
+        return false;
+      }
+    }
+
     // Price filters
-    if (filters.withPriceOnly && (item.price <= 0 || item.priceType === 'free')) {
+    if (
+      filters.withPriceOnly &&
+      (item.price <= 0 ||
+        item.priceType === 'free' ||
+        item.priceType === 'exchange' ||
+        item.priceType === 'on_request')
+    ) {
       return false;
     }
 
@@ -119,6 +148,9 @@ export function filterAndSortListings(
       filters.maxPrice > 0;
 
     if (hasMin || hasMax) {
+      if (item.priceType === 'exchange' || item.priceType === 'on_request') {
+        return false;
+      }
       const isFreeOrNeg = item.priceType === 'free' || item.price === 0 || item.negotiable;
       if (!(filters.includeFreeOrNegotiable && isFreeOrNeg)) {
         if (hasMin && priceInPreferred < (filters.minPrice as number)) return false;
@@ -248,6 +280,9 @@ export function filterAndSortListings(
   const sort = filters.sort || 'relevanta';
   const sorted = [...scoped].sort((a, b) => {
     if (sort === 'pret_asc') {
+      const aUnpriced = a.priceType === 'exchange' || a.priceType === 'on_request';
+      const bUnpriced = b.priceType === 'exchange' || b.priceType === 'on_request';
+      if (aUnpriced !== bUnpriced) return aUnpriced ? 1 : -1;
       return (
         convertPrice(a.price, a.currency, preferredCurrency) -
         convertPrice(b.price, b.currency, preferredCurrency)

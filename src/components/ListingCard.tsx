@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { Building2, Heart, MapPin, Truck } from 'lucide-react';
+import { ArrowLeftRight, Building2, Heart, MapPin, Truck } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
 import { getCategoryUx } from '@/lib/category-ux';
 import {
-  formatDualPrice,
   formatRelativeTimeRo,
   getInitials,
+  getListingPriceDisplay,
 } from '@/lib/diacritics';
 import { isListingPromoted, isListingTopBadge } from '@/lib/listing-lifecycle';
 import type { Listing } from '@/lib/types';
@@ -26,7 +26,8 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
   const boosted = isListingTopBadge(listing);
   const promoBadgeLabel = boosted ? 'Top' : 'Promovat';
   const fav = isFavorite(listing.id);
-  const { primary, secondary } = formatDualPrice(listing.price, listing.currency, currency);
+  const priceDisplay = getListingPriceDisplay(listing, currency);
+  const isExchange = priceDisplay.kind === 'exchange';
   const isJob = listing.category_id === 'cat-munca';
   const category = getCategoryById(listing.category_id);
   const categoryUx = getCategoryUx(listing.category_id, listing.subcategorySlug);
@@ -131,21 +132,37 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
             </div>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="font-heading text-base font-extrabold text-[var(--text)] sm:text-lg">
-                {primary}
-              </span>
-              <span className="text-xs text-[var(--text-subtle)]">{secondary}</span>
-              {listing.negotiable && (
+              {isExchange ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 font-heading text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  Schimb
+                </span>
+              ) : (
+                <>
+                  <span className="font-heading text-base font-extrabold text-[var(--text)] sm:text-lg">
+                    {priceDisplay.primary}
+                  </span>
+                  {priceDisplay.secondary && (
+                    <span className="text-xs text-[var(--text-subtle)]">{priceDisplay.secondary}</span>
+                  )}
+                </>
+              )}
+              {!isExchange && listing.negotiable && priceDisplay.kind === 'priced' && (
                 <span className="rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
                   Negociabil
                 </span>
               )}
-              {listing.market_price_hint === 'pret_bun' && (
+              {listing.market_price_hint === 'pret_bun' && !isExchange && (
                 <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">
                   Preț bun
                 </span>
               )}
             </div>
+            {isExchange && priceDisplay.subtext && (
+              <p className="mt-1 line-clamp-1 text-[11px] text-[var(--text-muted)]">
+                Schimb cu: <span className="font-medium text-[var(--text)]">{priceDisplay.subtext}</span>
+              </p>
+            )}
           </div>
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
@@ -252,13 +269,32 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
         </Link>
 
         <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
-          <span className="font-heading text-base font-extrabold text-[var(--text)]">
-            {primary}
-          </span>
-          <span className="text-[11px] text-[var(--text-subtle)]">{secondary}</span>
+          {isExchange ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 font-heading text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Schimb
+            </span>
+          ) : (
+            <>
+              <span className="font-heading text-base font-extrabold text-[var(--text)]">
+                {priceDisplay.primary}
+              </span>
+              {priceDisplay.secondary && (
+                <span className="text-[11px] text-[var(--text-subtle)]">{priceDisplay.secondary}</span>
+              )}
+            </>
+          )}
         </div>
 
-        {(isBusinessListing || listing.negotiable || listing.market_price_hint === 'pret_bun') && (
+        {isExchange && priceDisplay.subtext && (
+          <p className="mt-1 line-clamp-1 text-[11px] text-[var(--text-muted)]">
+            Schimb cu: <span className="font-medium text-[var(--text)]">{priceDisplay.subtext}</span>
+          </p>
+        )}
+
+        {(isBusinessListing ||
+          (!isExchange && listing.negotiable && priceDisplay.kind === 'priced') ||
+          (!isExchange && listing.market_price_hint === 'pret_bun')) && (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {isBusinessListing && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary)]">
@@ -266,12 +302,12 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                 Firmă
               </span>
             )}
-            {listing.market_price_hint === 'pret_bun' && (
+            {!isExchange && listing.market_price_hint === 'pret_bun' && (
               <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">
                 Preț bun
               </span>
             )}
-            {listing.negotiable && (
+            {!isExchange && listing.negotiable && priceDisplay.kind === 'priced' && (
               <span className="rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
                 Negociabil
               </span>

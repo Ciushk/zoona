@@ -80,6 +80,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
   const [salaryTo, setSalaryTo] = useState('');
   const [currency, setCurrency] = useState<Currency>('RON');
   const [priceType, setPriceType] = useState<PriceType>('fixed');
+  const [exchangeFor, setExchangeFor] = useState('');
   const [shipsByCourier, setShipsByCourier] = useState(false);
   const [county, setCounty] = useState('Constanța');
   const [city, setCity] = useState('Constanța');
@@ -112,6 +113,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     setSalaryTo(listing.salaryTo !== undefined ? String(listing.salaryTo) : '');
     setCurrency(listing.currency || 'RON');
     setPriceType(listing.priceType || (listing.negotiable ? 'negotiable' : 'fixed'));
+    setExchangeFor(listing.exchange_for || '');
     setShipsByCourier(Boolean(listing.ships_by_courier));
     setCounty(listing.county || 'Constanța');
     setCity(listing.city || 'Constanța');
@@ -404,9 +406,16 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
         category_id: activeCategory?.id || listing.category_id,
         subcategorySlug: activeSubcategory?.slug || subcategorySlug || listing.subcategorySlug,
         ...(categoryUx.showGenericCondition ? { condition } : { condition: undefined }),
-        price: Math.max(0, Number.isNaN(parsedPrice) ? 0 : parsedPrice),
+        price:
+          priceMode === 'adoption' ||
+          priceType === 'free' ||
+          priceType === 'exchange' ||
+          priceType === 'on_request'
+            ? 0
+            : Math.max(0, Number.isNaN(parsedPrice) ? 0 : parsedPrice),
         currency,
         priceType: priceMode === 'adoption' ? 'free' : priceType,
+        exchange_for: priceType === 'exchange' ? exchangeFor.trim() || undefined : undefined,
         negotiable: priceType === 'negotiable',
         ships_by_courier: nextShipsByCourier,
         local_pickup_only: !nextShipsByCourier,
@@ -723,9 +732,13 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                   [
                     { id: 'negotiable', label: priceMode === 'rent' ? 'Chirie negociabilă' : 'Negociabil' },
                     { id: 'fixed', label: 'Preț fix' },
-                    ...(priceMode === 'sale' || priceMode === 'sale_or_free'
+                    ...(priceMode === 'sale' ||
+                    priceMode === 'sale_or_free' ||
+                    (priceMode as string) === 'property_mixed'
                       ? [
-                          { id: 'free' as PriceType, label: 'Gratuit' },
+                          ...(priceMode === 'sale' || priceMode === 'sale_or_free'
+                            ? [{ id: 'free' as PriceType, label: 'Gratuit' }]
+                            : []),
                           { id: 'exchange' as PriceType, label: 'Schimb' },
                         ]
                       : []),
@@ -737,7 +750,10 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setPriceType(opt.id)}
+                    onClick={() => {
+                      setPriceType(opt.id);
+                      if (opt.id === 'free' || opt.id === 'exchange') setPrice('0');
+                    }}
                     className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-bold transition ${
                       priceType === opt.id
                         ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
@@ -749,7 +765,24 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                 ))}
               </div>
 
-              {priceType !== 'free' && priceType !== 'on_request' && (
+              {priceType === 'exchange' && (
+                <div>
+                  <label htmlFor="edit-listing-exchange-for" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+                    Cu ce ai dori să schimbi? <span className="font-normal">(opțional)</span>
+                  </label>
+                  <input
+                    id="edit-listing-exchange-for"
+                    type="text"
+                    maxLength={120}
+                    value={exchangeFor}
+                    onChange={(e) => setExchangeFor(e.target.value)}
+                    placeholder="Ex: alt telefon, bicicletă, laptop sau diferență"
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  />
+                </div>
+              )}
+
+              {priceType !== 'free' && priceType !== 'on_request' && priceType !== 'exchange' && (
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2">
                     <label htmlFor="edit-listing-price" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">

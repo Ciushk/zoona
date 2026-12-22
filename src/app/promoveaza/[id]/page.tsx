@@ -13,7 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
-import { formatPrice } from '@/lib/diacritics';
+import { formatListingPriceText } from '@/lib/diacritics';
 import { auth } from '@/lib/firebase';
 import { LEGAL_CONFIG } from '@/lib/legal';
 import {
@@ -218,7 +218,7 @@ export default function PromoteListingPage({
             {listing.title}
           </p>
           <p className="text-xs text-[var(--text-muted)]">
-            {formatPrice(listing.price, listing.currency)} · {listing.city}
+            {formatListingPriceText(listing)} · {listing.city}
           </p>
         </div>
       </div>

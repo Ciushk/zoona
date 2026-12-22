@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { CHAT_REPORT_REASONS, CHAT_SAFETY_WARNING_TEXT } from '@/lib/anti-spam';
-import { formatPrice, formatRelativeTimeRo, getInitials } from '@/lib/diacritics';
+import { formatListingPriceText, formatRelativeTimeRo, getInitials } from '@/lib/diacritics';
 import { isTransactionWindowOpen } from '@/lib/ratings';
 import { DEMO_CURRENT_USER_ID } from '@/lib/seed-data';
 import { useMarketplace } from '@/components/MarketplaceProvider';
@@ -281,7 +281,7 @@ function MessagesContent() {
                   <p className="truncate text-xs text-[var(--text-muted)]">
                     {activeOtherLabel}
                     {activeListing
-                      ? ` · ${formatPrice(activeListing.price, activeListing.currency)}`
+                      ? ` · ${formatListingPriceText(activeListing)}`
                       : ''}
                   </p>
                 </div>

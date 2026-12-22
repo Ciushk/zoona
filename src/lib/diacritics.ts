@@ -1,4 +1,4 @@
-import type { Currency } from './types';
+import type { Currency, PriceType, SubcategoryPriceMode } from './types';
 
 export const EUR_TO_RON_RATE = 4.97;
 
@@ -50,6 +50,136 @@ export function formatDualPrice(amount: number, currency: Currency, preferred: C
     secondaryCurrency
   )}`;
   return { primary, secondary };
+}
+
+export interface ListingPriceDisplayInput {
+  price: number;
+  currency: Currency;
+  priceType?: PriceType;
+  exchange_for?: string;
+  category_id?: string;
+  salaryFrom?: number;
+  salaryTo?: number;
+  attributes?: Record<string, string | number | boolean | string[]>;
+}
+
+export interface ListingPriceDisplay {
+  kind: 'exchange' | 'free' | 'on_request' | 'salary' | 'priced';
+  primary: string;
+  secondary?: string;
+  suffix?: string;
+  subtext?: string;
+  isZeroOrUnpriced: boolean;
+}
+
+export function getListingPriceDisplay(
+  listing: ListingPriceDisplayInput,
+  preferredCurrency?: Currency,
+  options?: { priceMode?: SubcategoryPriceMode }
+): ListingPriceDisplay {
+  const targetCurrency = preferredCurrency || listing.currency;
+  const isJob = listing.category_id === 'cat-munca' || options?.priceMode === 'salary';
+
+  if (listing.priceType === 'exchange') {
+    const exchangeFor =
+      typeof listing.exchange_for === 'string' && listing.exchange_for.trim()
+        ? listing.exchange_for.trim()
+        : undefined;
+    return {
+      kind: 'exchange',
+      primary: 'Schimb',
+      subtext: exchangeFor,
+      isZeroOrUnpriced: true,
+    };
+  }
+
+  if (listing.priceType === 'free') {
+    return {
+      kind: 'free',
+      primary: 'Gratuit',
+      isZeroOrUnpriced: true,
+    };
+  }
+
+  if (listing.priceType === 'on_request') {
+    return {
+      kind: 'on_request',
+      primary: 'Preț la cerere',
+      isZeroOrUnpriced: true,
+    };
+  }
+
+  if (isJob) {
+    const salaryType =
+      typeof listing.attributes?.salary_type === 'string'
+        ? listing.attributes.salary_type
+        : undefined;
+    if (listing.salaryFrom || listing.salaryTo) {
+      const range = `${listing.salaryFrom ?? ''}${
+        listing.salaryFrom && listing.salaryTo ? ' – ' : ''
+      }${listing.salaryTo ?? ''} ${listing.currency}`;
+      return {
+        kind: 'salary',
+        primary: salaryType ? `${range} (${salaryType})` : range,
+        subtext: salaryType,
+        isZeroOrUnpriced: false,
+      };
+    }
+    if (listing.price > 0) {
+      const { primary, secondary } = formatDualPrice(
+        listing.price,
+        listing.currency,
+        targetCurrency
+      );
+      return {
+        kind: 'salary',
+        primary,
+        secondary: preferredCurrency ? secondary : undefined,
+        subtext: salaryType,
+        isZeroOrUnpriced: false,
+      };
+    }
+    return {
+      kind: 'salary',
+      primary: 'Salariu negociabil / confidențial',
+      isZeroOrUnpriced: true,
+    };
+  }
+
+  if (!listing.price || listing.price <= 0) {
+    return {
+      kind: 'free',
+      primary: 'Gratuit',
+      isZeroOrUnpriced: true,
+    };
+  }
+
+  const suffix =
+    options?.priceMode === 'rent'
+      ? '/lună'
+      : options?.priceMode === 'stay'
+      ? '/noapte'
+      : undefined;
+  const { primary, secondary } = formatDualPrice(
+    listing.price,
+    listing.currency,
+    targetCurrency
+  );
+  return {
+    kind: 'priced',
+    primary: suffix ? `${primary}${suffix}` : primary,
+    secondary: preferredCurrency ? secondary : undefined,
+    suffix,
+    isZeroOrUnpriced: false,
+  };
+}
+
+export function formatListingPriceText(
+  listing: ListingPriceDisplayInput,
+  preferredCurrency?: Currency,
+  options?: { priceMode?: SubcategoryPriceMode }
+): string {
+  return getListingPriceDisplay(listing, preferredCurrency, options).primary;
 }
 
 /**

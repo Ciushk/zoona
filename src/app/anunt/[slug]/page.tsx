@@ -56,17 +56,21 @@ export default async function ListingDetailPage({
           name: listing.title,
           description: listing.description,
           image: listing.images.map((i) => i.url),
-          offers: {
-            '@type': 'Offer',
-            price: listing.price,
-            priceCurrency: listing.currency,
-            availability: 'https://schema.org/InStock',
-            itemCondition:
-              listing.condition === 'nou'
-                ? 'https://schema.org/NewCondition'
-                : 'https://schema.org/UsedCondition',
-            url: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
-          },
+          ...(listing.priceType !== 'exchange'
+            ? {
+                offers: {
+                  '@type': 'Offer',
+                  price: listing.price,
+                  priceCurrency: listing.currency,
+                  availability: 'https://schema.org/InStock',
+                  itemCondition:
+                    listing.condition === 'nou'
+                      ? 'https://schema.org/NewCondition'
+                      : 'https://schema.org/UsedCondition',
+                  url: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+                },
+              }
+            : {}),
         },
         {
           '@context': 'https://schema.org',

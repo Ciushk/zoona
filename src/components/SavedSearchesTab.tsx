@@ -13,7 +13,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { formatDualPrice } from '@/lib/diacritics';
+import { formatListingPriceText } from '@/lib/diacritics';
 import {
   buildSavedSearchHref,
   getListingThumbnailUrl,
@@ -234,15 +234,7 @@ export function SavedSearchesTab({ highlightNew = false }: { highlightNew?: bool
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {newMatches.map(({ listing, matchedLabels }) => {
                 const thumb = getListingThumbnailUrl(listing);
-                const { primary } = formatDualPrice(listing.price, listing.currency, currency);
-                const priceLabel =
-                  listing.priceType === 'free'
-                    ? 'Gratuit'
-                    : listing.priceType === 'exchange'
-                    ? 'Schimb'
-                    : listing.priceType === 'on_request'
-                    ? 'Preț la cerere'
-                    : primary;
+                const priceLabel = formatListingPriceText(listing, currency);
                 const locationLabel =
                   listing.county && listing.county !== listing.city
                     ? `${listing.city}, ${listing.county}`

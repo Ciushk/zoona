@@ -20,6 +20,7 @@ import {
   Trash2,
   Truck,
   User,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { getCategoryUx } from '@/lib/category-ux';
 import {
@@ -73,6 +74,7 @@ interface DraftData {
   contactEmail: string;
   price: string;
   priceType: PriceType;
+  exchangeFor: string;
   salaryFrom: string;
   salaryTo: string;
   currency: Currency;
@@ -214,6 +216,7 @@ export function PublishWizardClient() {
     contactEmail: initialDefaults.contactEmail,
     price: '',
     priceType: 'negotiable',
+    exchangeFor: '',
     salaryFrom: '',
     salaryTo: '',
     currency: 'RON',
@@ -389,6 +392,7 @@ export function PublishWizardClient() {
       contactEmail: defs.contactEmail,
       price: '',
       priceType: 'negotiable',
+      exchangeFor: '',
       salaryFrom: '',
       salaryTo: '',
       currency: 'RON',
@@ -658,7 +662,7 @@ export function PublishWizardClient() {
     const slug = slugifyRo(draft.title) || 'anunt-nou';
 
     const numericPrice =
-      priceMode === 'adoption' || draft.priceType === 'free'
+      priceMode === 'adoption' || draft.priceType === 'free' || draft.priceType === 'exchange'
         ? 0
         : priceMode === 'salary'
         ? Number(draft.salaryFrom || draft.salaryTo || 0)
@@ -698,6 +702,7 @@ export function PublishWizardClient() {
       price: numericPrice,
       currency: draft.currency,
       priceType: draft.priceType,
+      exchange_for: draft.priceType === 'exchange' ? draft.exchangeFor.trim() || undefined : undefined,
       salaryFrom: draft.salaryFrom ? Number(draft.salaryFrom) : undefined,
       salaryTo: draft.salaryTo ? Number(draft.salaryTo) : undefined,
       negotiable: draft.priceType === 'negotiable',
@@ -1693,9 +1698,13 @@ export function PublishWizardClient() {
                       [
                         { id: 'negotiable', label: priceMode === 'rent' ? 'Chirie negociabilă' : 'Negociabil' },
                         { id: 'fixed', label: 'Preț fix' },
-                        ...(priceMode === 'sale' || priceMode === 'sale_or_free'
+                        ...(priceMode === 'sale' ||
+                        priceMode === 'sale_or_free' ||
+                        (priceMode as string) === 'property_mixed'
                           ? [
-                              { id: 'free' as PriceType, label: 'Gratuit' },
+                              ...(priceMode === 'sale' || priceMode === 'sale_or_free'
+                                ? [{ id: 'free' as PriceType, label: 'Gratuit' }]
+                                : []),
                               { id: 'exchange' as PriceType, label: 'Schimb' },
                             ]
                           : []),
@@ -1710,7 +1719,7 @@ export function PublishWizardClient() {
                         onClick={() => {
                           updateDraft({
                             priceType: opt.id,
-                            ...(opt.id === 'free' ? { price: '0' } : {}),
+                            ...(opt.id === 'free' || opt.id === 'exchange' ? { price: '0' } : {}),
                           });
                           if (stepError) setStepError(null);
                         }}
@@ -1725,7 +1734,27 @@ export function PublishWizardClient() {
                     ))}
                   </div>
 
-                  {draft.priceType !== 'free' && draft.priceType !== 'on_request' && (
+                  {draft.priceType === 'exchange' && (
+                    <div>
+                      <label htmlFor="pub-exchange-for" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
+                        Cu ce ai dori să schimbi?{' '}
+                        <span className="font-normal text-[var(--text-muted)]">(opțional)</span>
+                      </label>
+                      <input
+                        id="pub-exchange-for"
+                        type="text"
+                        maxLength={120}
+                        value={draft.exchangeFor}
+                        onChange={(e) => updateDraft({ exchangeFor: e.target.value })}
+                        placeholder="Ex: alt telefon, bicicletă, laptop sau diferență"
+                        className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+                      />
+                    </div>
+                  )}
+
+                  {draft.priceType !== 'free' &&
+                    draft.priceType !== 'on_request' &&
+                    draft.priceType !== 'exchange' && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_110px]">
                       <div>
                         <label htmlFor="pub-price" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
@@ -2284,10 +2313,22 @@ export function PublishWizardClient() {
                         {finalCity}, {draft.county}
                       </span>
                     </span>
-                    <span className="font-heading text-sm font-extrabold text-[var(--primary)]">
-                      {priceDisplay}
-                    </span>
+                    {draft.priceType === 'exchange' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 font-heading text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                        <ArrowLeftRight className="h-3.5 w-3.5" />
+                        Schimb
+                      </span>
+                    ) : (
+                      <span className="font-heading text-sm font-extrabold text-[var(--primary)]">
+                        {priceDisplay}
+                      </span>
+                    )}
                   </div>
+                  {draft.priceType === 'exchange' && draft.exchangeFor.trim() && (
+                    <p className="mt-1 truncate text-[11px] text-[var(--text-muted)]">
+                      Schimb cu: <span className="font-semibold text-[var(--text)]">{draft.exchangeFor.trim()}</span>
+                    </p>
+                  )}
                 </div>
               </div>
 

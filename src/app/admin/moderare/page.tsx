@@ -17,7 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
-import { formatPrice, formatRelativeTimeRo } from '@/lib/diacritics';
+import { formatListingPriceText, formatRelativeTimeRo } from '@/lib/diacritics';
 import { auth } from '@/lib/firebase';
 import type { Listing, SpamIncident, UserProfile, UserReport } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
@@ -436,7 +436,7 @@ export default function AdminModerationPage() {
                         {item.title}
                       </p>
                       <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                        {catName} · {formatPrice(item.price, item.currency)} · Tip:{' '}
+                        {catName} · {formatListingPriceText(item)} · Tip:{' '}
                         <strong>{item.sellerType === 'business' ? 'Firmă' : 'Persoană fizică'}</strong>
                       </p>
                       {item.moderationNote && (

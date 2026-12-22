@@ -31,7 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
-import { formatDualPrice, getInitials } from '@/lib/diacritics';
+import { formatListingPriceText, getInitials } from '@/lib/diacritics';
 import {
   getDaysRemaining,
   getEffectiveListingStatus,
@@ -716,15 +716,7 @@ export default function AccountPage() {
                   const promoted = isListingPromoted(item);
                   const isTop = isListingTopBadge(item);
                   const categoryName = getCategoryById(item.category_id)?.name || 'Anunț';
-                  const { primary } = formatDualPrice(item.price, item.currency, currency);
-                  const priceLabel =
-                    item.priceType === 'free'
-                      ? 'Gratuit'
-                      : item.priceType === 'exchange'
-                      ? 'Schimb'
-                      : item.priceType === 'on_request'
-                      ? 'La cerere'
-                      : primary;
+                  const priceLabel = formatListingPriceText(item, currency);
 
                   const statusBadge =
                     effStatus === 'pending_review'

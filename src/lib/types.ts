@@ -206,6 +206,7 @@ export interface Listing {
   price: number;
   currency: Currency;
   priceType?: PriceType;
+  exchange_for?: string;
   salaryFrom?: number;
   salaryTo?: number;
   negotiable: boolean;
@@ -413,6 +414,7 @@ export interface SearchFilters {
   currency?: Currency;
   includeFreeOrNegotiable?: boolean;
   withPriceOnly?: boolean;
+  offerType?: 'all' | 'priced' | 'exchange' | 'free';
   condition?: ListingCondition | '';
   conditions?: ListingCondition[];
   sellerType?: SellerType | '';
