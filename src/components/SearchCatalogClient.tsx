@@ -76,6 +76,7 @@ export function SearchCatalogClient({
   const searchParams = useSearchParams();
   const {
     ready,
+    currentUser,
     listings,
     currency,
     saveSearch,
@@ -386,7 +387,7 @@ export function SearchCatalogClient({
         sort: 'noi',
       });
     }
-    if (pool.total === 0) {
+    if (pool.total === 0 && !isJobsSearch) {
       pool = filterAndSortListings(listings, {
         currency,
         sort: 'noi',
@@ -463,6 +464,7 @@ export function SearchCatalogClient({
     result,
     nationwideResult,
     categorySlug,
+    isJobsSearch,
     listings,
     currency,
     city,
@@ -882,130 +884,136 @@ export function SearchCatalogClient({
               </option>
             ))}
           </select>
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {activeCategory.subcategories.map((sub) => {
-              const active = subcategorySlug === sub.slug;
-              return (
-                <button
-                  key={sub.slug}
-                  type="button"
-                  onClick={() => {
-                    setSubcategorySlug(active ? '' : sub.slug);
-                    setDynamicMultiAttrs({});
-                    setDynamicRangeAttrs({});
-                  }}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                    active
-                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]/40'
-                  }`}
-                >
-                  {sub.name}
-                </button>
-              );
-            })}
-          </div>
+          {!isJobsSearch && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {activeCategory.subcategories.map((sub) => {
+                const active = subcategorySlug === sub.slug;
+                return (
+                  <button
+                    key={sub.slug}
+                    type="button"
+                    onClick={() => {
+                      setSubcategorySlug(active ? '' : sub.slug);
+                      setDynamicMultiAttrs({});
+                      setDynamicRangeAttrs({});
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]/40'
+                    }`}
+                  >
+                    {sub.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Location & Radius (2-step) */}
-      <div className="space-y-2">
-        <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-          Zonă & Rază
-        </label>
-        <select
-          value={county}
-          onChange={(e) => {
-            const nextCounty = e.target.value;
-            setCounty(nextCounty);
-            setCity('Toată țara');
-            setRadiusKm(-1);
-          }}
-          aria-label="Județ"
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
-        >
-          <option value="">Toate județele</option>
-          {ROMANIAN_COUNTIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-
-        {county && (
+      {/* Location & Radius (2-step) — top bar already provides location on jobs */}
+      {!isJobsSearch && (
+        <div className="space-y-2">
+          <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+            Zonă & Rază
+          </label>
           <select
-            value={city === 'Toată țara' ? '' : city}
+            value={county}
             onChange={(e) => {
-              const val = e.target.value;
-              if (!val) {
-                setCity('Toată țara');
-                setRadiusKm(-1);
-              } else {
-                setCity(val);
-                if (radiusKm < 0) setRadiusKm(25);
-              }
+              const nextCounty = e.target.value;
+              setCounty(nextCounty);
+              setCity('Toată țara');
+              setRadiusKm(-1);
             }}
-            aria-label="Oraș / Sector"
+            aria-label="Județ"
             className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
           >
-            <option value="">Tot județul {county}</option>
-            {availableCities.map((c) => (
-              <option key={c.slug} value={c.name}>
-                {c.name}
+            <option value="">Toate județele</option>
+            {ROMANIAN_COUNTIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
               </option>
             ))}
           </select>
-        )}
 
-        {city && city !== 'Toată țara' && (
-          <select
-            value={String(radiusKm)}
-            onChange={(e) => setRadiusKm(Number(e.target.value))}
-            aria-label="Rază km"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--text)]"
-          >
-            {RADIUS_OPTIONS.map((r) => (
-              <option key={r.value} value={String(r.value)}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+          {county && (
+            <select
+              value={city === 'Toată țara' ? '' : city}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (!val) {
+                  setCity('Toată țara');
+                  setRadiusKm(-1);
+                } else {
+                  setCity(val);
+                  if (radiusKm < 0) setRadiusKm(25);
+                }
+              }}
+              aria-label="Oraș / Sector"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
+            >
+              <option value="">Tot județul {county}</option>
+              {availableCities.map((c) => (
+                <option key={c.slug} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
 
-      {/* Price */}
-      <div className="space-y-2">
-        <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-          Preț ({currency === 'EUR' ? '€' : 'lei'})
-        </label>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="number"
-            min="0"
-            placeholder="Min"
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
-          />
-          <input
-            type="number"
-            min="0"
-            placeholder="Max"
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
-          />
+          {city && city !== 'Toată țara' && (
+            <select
+              value={String(radiusKm)}
+              onChange={(e) => setRadiusKm(Number(e.target.value))}
+              aria-label="Rază km"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--text)]"
+            >
+              {RADIUS_OPTIONS.map((r) => (
+                <option key={r.value} value={String(r.value)}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
-          <input
-            type="checkbox"
-            checked={includeFreeOrNegotiable}
-            onChange={(e) => setIncludeFreeOrNegotiable(e.target.checked)}
-            className="h-3.5 w-3.5 rounded accent-[var(--primary)]"
-          />
-          <span>Include negociabil / gratuit</span>
-        </label>
-      </div>
+      )}
+
+      {/* Price (hidden for jobs, which use salary range) */}
+      {!isJobsSearch && (
+        <div className="space-y-2">
+          <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+            Preț ({currency === 'EUR' ? '€' : 'lei'})
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              min="0"
+              placeholder="Min"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
+            />
+            <input
+              type="number"
+              min="0"
+              placeholder="Max"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
+            />
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+            <input
+              type="checkbox"
+              checked={includeFreeOrNegotiable}
+              onChange={(e) => setIncludeFreeOrNegotiable(e.target.checked)}
+              className="h-3.5 w-3.5 rounded accent-[var(--primary)]"
+            />
+            <span>Include negociabil / gratuit</span>
+          </label>
+        </div>
+      )}
 
       {/* Unified Dynamic Category & Subcategory Filters */}
       {unifiedFilterFields.length > 0 && (
@@ -1235,15 +1243,17 @@ export function SearchCatalogClient({
           />
           <span>Doar anunțuri cu poze</span>
         </label>
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
-          <input
-            type="checkbox"
-            checked={withPriceOnly}
-            onChange={(e) => setWithPriceOnly(e.target.checked)}
-            className="h-4 w-4 rounded accent-[var(--primary)]"
-          />
-          <span>Doar cu preț afișat</span>
-        </label>
+        {!isJobsSearch && (
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+            <input
+              type="checkbox"
+              checked={withPriceOnly}
+              onChange={(e) => setWithPriceOnly(e.target.checked)}
+              className="h-4 w-4 rounded accent-[var(--primary)]"
+            />
+            <span>Doar cu preț afișat</span>
+          </label>
+        )}
         {showCourierFilter && (
           <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
             <input
@@ -1554,7 +1564,7 @@ export function SearchCatalogClient({
             </span>
           </div>
 
-          {activeCategory?.slug === 'locuri-de-munca' && (
+          {activeCategory?.slug === 'locuri-de-munca' && currentUser?.accountType !== 'business' && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/20 bg-[var(--primary-soft)]/60 px-3.5 py-2.5 text-xs sm:text-sm">
               <span className="text-[var(--text)]">
                 Ești firmă și cauți angajați?{' '}

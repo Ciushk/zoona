@@ -1291,27 +1291,37 @@ export function PublishWizardClient() {
                 </>
               )}
             </span>
-            <button
-              type="button"
-              id="pub-top-post-as-toggle"
-              onClick={() =>
-                handleSwitchPostAs(draft.postAs === 'business' ? 'individual' : 'business')
-              }
-              className="rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--primary)] shadow-sm transition hover:bg-[var(--primary)] hover:text-white"
-            >
-              {draft.postAs === 'business'
-                ? 'Schimbă pe Persoană fizică'
-                : 'Revino la modul Firmă'}
-            </button>
+            {draft.categorySlug !== 'locuri-de-munca' && (
+              <button
+                type="button"
+                id="pub-top-post-as-toggle"
+                onClick={() =>
+                  handleSwitchPostAs(draft.postAs === 'business' ? 'individual' : 'business')
+                }
+                className="rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--primary)] shadow-sm transition hover:bg-[var(--primary)] hover:text-white"
+              >
+                {draft.postAs === 'business'
+                  ? 'Schimbă pe Persoană fizică'
+                  : 'Revino la modul Firmă'}
+              </button>
+            )}
           </div>
         )}
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            { num: 1, label: 'Poze & Categorie' },
-            { num: 2, label: 'Detalii & Preț' },
-            { num: 3, label: 'Locație & Contact' },
-            { num: 4, label: 'Publică / Promovează' },
-          ].map((s) => (
+          {(draft.categorySlug === 'locuri-de-munca'
+            ? [
+                { num: 1, label: 'Categorie & Rol' },
+                { num: 2, label: 'Detalii job & Salariu' },
+                { num: 3, label: 'Locație & Aplicare' },
+                { num: 4, label: 'Publică / Promovează' },
+              ]
+            : [
+                { num: 1, label: 'Poze & Categorie' },
+                { num: 2, label: 'Detalii & Preț' },
+                { num: 3, label: 'Locație & Contact' },
+                { num: 4, label: 'Publică / Promovează' },
+              ]
+          ).map((s) => (
             <button
               key={s.num}
               type="button"

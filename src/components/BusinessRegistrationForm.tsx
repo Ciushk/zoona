@@ -69,7 +69,7 @@ export function BusinessRegistrationForm({
 
     const cleaned = cuiInput.trim();
     if (!cleaned) {
-      setLookupError('Introdu CUI-ul firmei (ex. 54870881 sau RO54870881).');
+      setLookupError('Introdu CUI-ul firmei (ex. 12345678 sau RO12345678).');
       return;
     }
 
@@ -204,7 +204,7 @@ export function BusinessRegistrationForm({
             type="text"
             value={cuiInput}
             onChange={(e) => setCuiInput(e.target.value)}
-            placeholder="ex. 54870881 sau RO54870881"
+            placeholder="ex. 12345678 sau RO12345678"
             className="min-h-[44px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:outline-none"
           />
           <button

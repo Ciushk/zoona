@@ -60,7 +60,7 @@ const BENEFITS = [
     iconBg: 'bg-[var(--accent-soft)] text-[var(--accent)]',
     title: 'Panou dedicat Angajator',
     description:
-      'Din Contul meu → Angajator vezi toți candidații, descarci CV-ul PDF cu un click și răspunzi direct în chat.',
+      'Din Contul meu → Joburi & Candidați vezi toți candidații, descarci CV-ul PDF cu un click și răspunzi direct în chat.',
   },
   {
     icon: CreditCard,
@@ -133,7 +133,7 @@ const FAQS = [
   {
     question: 'Cum primesc CV-urile candidaților?',
     answer:
-      'Toate aplicațiile apar în panoul tău dedicat din Contul meu → Angajator (/cont?tab=angajator). Acolo poți descărca CV-ul PDF al fiecărui candidat și poți porni conversația direct în chat.',
+      'Toate aplicațiile apar în panoul tău dedicat din Contul meu → Joburi & Candidați (/cont?tab=angajator). Acolo poți descărca CV-ul PDF al fiecărui candidat și poți porni conversația direct în chat.',
   },
   {
     question: 'Pot posta și anunțuri personale de pe același cont?',

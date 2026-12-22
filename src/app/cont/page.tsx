@@ -604,18 +604,20 @@ export default function AccountPage() {
           <Bell className="h-3.5 w-3.5" />
           <span>Notificări</span>
         </button>
-        <button
-          type="button"
-          onClick={() => setTab('jobs')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-            tab === 'jobs'
-              ? 'bg-[var(--primary)] text-white'
-              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-          }`}
-        >
-          <Briefcase className="h-3.5 w-3.5" />
-          <span>Joburi</span>
-        </button>
+        {currentUser.accountType !== 'business' && (
+          <button
+            type="button"
+            onClick={() => setTab('jobs')}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+              tab === 'jobs'
+                ? 'bg-[var(--primary)] text-white'
+                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+            }`}
+          >
+            <Briefcase className="h-3.5 w-3.5" />
+            <span>Joburi</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setTab('settings')}

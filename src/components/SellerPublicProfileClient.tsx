@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import Link from 'next/link';
 import {
+  Briefcase,
   Building2,
   CheckCircle2,
   Clock,
@@ -38,6 +39,16 @@ export function SellerPublicProfileClient({
     );
   }, [listings, sellerId]);
 
+  const activeJobs = useMemo(
+    () => activeListings.filter((l) => l.category_id === 'locuri-de-munca'),
+    [activeListings]
+  );
+
+  const otherActiveListings = useMemo(
+    () => activeListings.filter((l) => l.category_id !== 'locuri-de-munca'),
+    [activeListings]
+  );
+
   const sellerReviews = useMemo(
     () =>
       reviews.filter(
@@ -53,7 +64,7 @@ export function SellerPublicProfileClient({
     return (
       <div className="mx-auto max-w-4xl px-4 py-12 text-center">
         <h1 className="font-heading text-xl font-bold text-[var(--text)]">
-          Vânzătorul nu a fost găsit
+          Profilul nu a fost găsit
         </h1>
         <p className="mt-2 text-sm text-[var(--text-muted)]">
           Acest profil nu există sau nu mai este disponibil.
@@ -73,6 +84,27 @@ export function SellerPublicProfileClient({
   const isVerifiedBiz = isBusiness && bp?.verificationStatus === 'verified';
   const displayName = isBusiness && bp ? bp.companyName : seller.name;
   const avatarSrc = isBusiness && bp?.logoUrl ? bp.logoUrl : seller.avatar_url;
+
+  const publicLocation = (() => {
+    if (!isBusiness) {
+      return [seller.city, seller.county].filter(Boolean).join(', ');
+    }
+    const city = bp?.city?.trim() || seller.city?.trim();
+    const county = bp?.county?.trim() || seller.county?.trim();
+    if (city && county) {
+      return city.toLowerCase() === county.toLowerCase() ? city : `${city}, ${county}`;
+    }
+    if (county) return county;
+    if (city) return city;
+    if (bp?.address) {
+      return bp.address
+        .replace(/,?\s*\b(bl\.?|bloc|sc\.?|scara|et\.?|etaj|ap\.?|apartament)\b[^,]*/gi, '')
+        .replace(/,\s*,+/g, ',')
+        .replace(/^,\s*|,\s*$/g, '')
+        .trim();
+    }
+    return '';
+  })();
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-3 py-5 sm:px-6 sm:py-8">
@@ -117,10 +149,12 @@ export function SellerPublicProfileClient({
               </div>
 
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
-                  {isBusiness && bp?.address ? bp.address : `${seller.city}, ${seller.county}`}
-                </span>
+                {publicLocation && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
+                    {publicLocation}
+                  </span>
+                )}
                 {isBusiness && bp?.cui && (
                   <span className="font-semibold text-[var(--text)]">
                     CUI: {bp.vatPayer ? `RO${bp.cui}` : bp.cui}
@@ -133,9 +167,9 @@ export function SellerPublicProfileClient({
                     {seller.rating_avg.toFixed(1).replace('.', ',')} / 10 ({seller.rating_count}{' '}
                     evaluări)
                   </span>
-                ) : (
+                ) : !isBusiness ? (
                   <span>Momentan fără evaluare</span>
-                )}
+                ) : null}
               </div>
 
               {isBusiness && bp?.description && (
@@ -178,23 +212,46 @@ export function SellerPublicProfileClient({
         )}
       </section>
 
-      {/* Active Listings */}
-      <section>
-        <h2 className="mb-3.5 font-heading text-lg font-bold text-[var(--text)]">
-          Anunțuri active ({activeListings.length})
-        </h2>
-        {activeListings.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-muted)]">
-            Acest vânzător nu are anunțuri publice active momentan.
+      {/* Active Jobs (dedicated section for business / employers) */}
+      {activeJobs.length > 0 && (
+        <section>
+          <div className="mb-3.5 flex items-center gap-2">
+            <Briefcase className="h-5 w-5 text-[var(--primary)]" />
+            <h2 className="font-heading text-lg font-bold text-[var(--text)]">
+              Joburi active ({activeJobs.length})
+            </h2>
           </div>
-        ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {activeListings.map((item) => (
+            {activeJobs.map((item) => (
               <ListingCard key={item.id} listing={item} />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
+
+      {/* Other Active Listings (or empty state when neither jobs nor listings exist) */}
+      {(otherActiveListings.length > 0 || activeListings.length === 0) && (
+        <section>
+          <h2 className="mb-3.5 font-heading text-lg font-bold text-[var(--text)]">
+            {activeJobs.length > 0
+              ? `Alte anunțuri active (${otherActiveListings.length})`
+              : `Anunțuri active (${otherActiveListings.length})`}
+          </h2>
+          {otherActiveListings.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-muted)]">
+              {isBusiness
+                ? 'Această firmă nu are anunțuri publice active momentan.'
+                : 'Acest vânzător nu are anunțuri publice active momentan.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {otherActiveListings.map((item) => (
+                <ListingCard key={item.id} listing={item} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Published Reviews */}
       {sellerReviews.length > 0 && (
