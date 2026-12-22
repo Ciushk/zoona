@@ -123,11 +123,16 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                 type="button"
                 onClick={handleFav}
                 aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
-                className="shrink-0 rounded-full p-1.5 text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--danger)]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--danger)]"
               >
                 <Heart
                   className={`h-4 w-4 ${fav ? 'fill-[var(--danger)] text-[var(--danger)]' : ''}`}
                 />
+                {listing.favorites_count >= 1 && (
+                  <span className={`tabular-nums ${fav ? 'text-[var(--danger)]' : ''}`}>
+                    {listing.favorites_count}
+                  </span>
+                )}
               </button>
             </div>
 
@@ -258,11 +263,18 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           type="button"
           onClick={handleFav}
           aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
-          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[var(--text-muted)] shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-[var(--danger)]"
+          className={`absolute right-2.5 top-2.5 flex h-8 items-center justify-center rounded-full bg-white/90 text-[var(--text-muted)] shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-[var(--danger)] ${
+            listing.favorites_count >= 1 ? 'gap-1 px-2.5' : 'w-8'
+          }`}
         >
           <Heart
             className={`h-4 w-4 ${fav ? 'fill-[var(--danger)] text-[var(--danger)]' : ''}`}
           />
+          {listing.favorites_count >= 1 && (
+            <span className={`text-[11px] font-bold tabular-nums ${fav ? 'text-[var(--danger)]' : ''}`}>
+              {listing.favorites_count}
+            </span>
+          )}
         </button>
       </Link>
 

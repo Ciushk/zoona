@@ -15,6 +15,7 @@ import { AdvancedSearchModal } from './AdvancedSearchModal';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
+import { SavedSearchStories } from './SavedSearchStories';
 
 const HOME_SEARCH_SESSION_KEY = 'zoona_home_search_draft';
 
@@ -382,6 +383,8 @@ export function HomeClient() {
           onClose={() => setIsAdvancedExpanded(false)}
         />
       </section>
+
+      <SavedSearchStories />
 
       {/* 12 Categories Grid (NO ads mixed in) */}
       <section className="mt-7">

@@ -775,6 +775,9 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 }`}
               >
                 <Heart className={`h-3.5 w-3.5 ${fav ? 'fill-[var(--danger)]' : ''}`} />
+                {listing.favorites_count >= 1 && (
+                  <span className="font-bold tabular-nums">{listing.favorites_count}</span>
+                )}
                 <span>Favorite</span>
               </button>
               <button

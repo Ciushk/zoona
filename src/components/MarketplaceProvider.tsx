@@ -1004,22 +1004,69 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   const toggleFavorite = useCallback(
     (listingId: string) => {
-      setFavorites((prev) => {
-        const next = prev.includes(listingId)
-          ? prev.filter((id) => id !== listingId)
-          : [listingId, ...prev];
-        showToast(
-          prev.includes(listingId)
-            ? 'Anunțul a fost scos de la favorite.'
-            : 'Anunțul a fost adăugat la favorite.'
-        );
-        if (isFirebaseConfigured && currentUser) {
-          saveUserPreferences(currentUser.id, next, savedSearches, currency).catch(() => {});
+      const wasFav = favorites.includes(listingId);
+      const targetFavorited = !wasFav;
+      const nextFavs = wasFav
+        ? favorites.filter((id) => id !== listingId)
+        : [listingId, ...favorites];
+
+      setFavorites(nextFavs);
+      showToast(
+        wasFav
+          ? 'Anunțul a fost scos de la favorite.'
+          : 'Anunțul a fost adăugat la favorite.'
+      );
+
+      const currentListing = listings.find((l) => l.id === listingId);
+      const prevCount =
+        typeof currentListing?.favorites_count === 'number' &&
+        Number.isFinite(currentListing.favorites_count)
+          ? Math.max(0, currentListing.favorites_count)
+          : 0;
+      const optimisticCount = targetFavorited
+        ? prevCount + 1
+        : Math.max(0, prevCount - 1);
+
+      setListingPatches((prev) => ({
+        ...prev,
+        [listingId]: {
+          ...prev[listingId],
+          favorites_count: optimisticCount,
+        },
+      }));
+
+      if (isFirebaseConfigured && currentUser) {
+        saveUserPreferences(currentUser.id, nextFavs, savedSearches, currency).catch(() => {});
+        if (auth?.currentUser) {
+          auth.currentUser
+            .getIdToken()
+            .then((token) =>
+              fetch(`/api/listings/${encodeURIComponent(listingId)}/favorite`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ favorited: targetFavorited }),
+              })
+            )
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data: { ok?: boolean; favorites_count?: number } | null) => {
+              if (data?.ok && typeof data.favorites_count === 'number') {
+                setListingPatches((prev) => ({
+                  ...prev,
+                  [listingId]: {
+                    ...prev[listingId],
+                    favorites_count: data.favorites_count,
+                  },
+                }));
+              }
+            })
+            .catch(() => {});
         }
-        return next;
-      });
+      }
     },
-    [currency, currentUser, savedSearches, showToast]
+    [currency, currentUser, favorites, listings, savedSearches, showToast]
   );
 
   const saveSearch = useCallback(
