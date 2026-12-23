@@ -75,7 +75,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
         } ${liveAnimClass}`}
       >
         <div
-          className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-muted)] sm:h-36 sm:w-44"
+          className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-muted)] sm:h-[165px] sm:w-[220px]"
         >
           {isJob && !hasRealImage ? (
             <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[var(--primary-soft)]/70 p-2 text-center">

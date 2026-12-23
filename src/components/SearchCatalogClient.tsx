@@ -859,193 +859,170 @@ export function SearchCatalogClient({
   };
 
   const filterControls = (
-    <div className="space-y-5">
-      {/* Category */}
-      <div>
-        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-          Categorie
-        </label>
-        <select
-          value={categorySlug}
-          onChange={(e) => handleCategoryChange(e.target.value)}
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
-        >
-          <option value="">Toate categoriile</option>
-          {CATEGORIES.map((cat) => (
-            <option key={cat.id} value={cat.slug}>
-              {cat.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Subcategory (dropdown + quick pills) */}
-      {activeCategory && activeCategory.subcategories.length > 0 && (
-        <div className="space-y-2">
-          <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-            Subcategorie
-          </label>
+    <div className="space-y-3">
+      {/* 1. Categorie */}
+      <details
+        open
+        className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
+      >
+        <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+          <span>Categorie</span>
+          <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="mt-2.5 space-y-2.5">
           <select
-            value={subcategorySlug}
-            onChange={(e) => {
-              setSubcategorySlug(e.target.value);
-              setDynamicMultiAttrs({});
-              setDynamicRangeAttrs({});
-              setOptionSearch({});
-            }}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
+            value={categorySlug}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+            aria-label="Categorie"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
           >
-            <option value="">Toate subcategoriile</option>
-            {activeCategory.subcategories.map((sub) => (
-              <option key={sub.slug} value={sub.slug}>
-                {sub.name}
+            <option value="">Toate categoriile</option>
+            {CATEGORIES.map((cat) => (
+              <option key={cat.id} value={cat.slug}>
+                {cat.name}
               </option>
             ))}
           </select>
-          {!isJobsSearch && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {activeCategory.subcategories.map((sub) => {
-                const active = subcategorySlug === sub.slug;
-                return (
-                  <button
-                    key={sub.slug}
-                    type="button"
-                    onClick={() => {
-                      setSubcategorySlug(active ? '' : sub.slug);
-                      setDynamicMultiAttrs({});
-                      setDynamicRangeAttrs({});
-                    }}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                      active
-                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]/40'
-                    }`}
-                  >
+
+          {activeCategory && activeCategory.subcategories.length > 0 && (
+            <div className="space-y-2">
+              <select
+                value={subcategorySlug}
+                onChange={(e) => {
+                  setSubcategorySlug(e.target.value);
+                  setDynamicMultiAttrs({});
+                  setDynamicRangeAttrs({});
+                  setOptionSearch({});
+                }}
+                aria-label="Subcategorie"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
+              >
+                <option value="">Toate subcategoriile</option>
+                {activeCategory.subcategories.map((sub) => (
+                  <option key={sub.slug} value={sub.slug}>
                     {sub.name}
-                  </button>
-                );
-              })}
+                  </option>
+                ))}
+              </select>
+              {!isJobsSearch && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {activeCategory.subcategories.map((sub) => {
+                    const active = subcategorySlug === sub.slug;
+                    return (
+                      <button
+                        key={sub.slug}
+                        type="button"
+                        onClick={() => {
+                          setSubcategorySlug(active ? '' : sub.slug);
+                          setDynamicMultiAttrs({});
+                          setDynamicRangeAttrs({});
+                        }}
+                        className={`min-h-[36px] rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                          active
+                            ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]/50'
+                        }`}
+                      >
+                        {sub.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
+      </details>
+
+      {/* 2. Tip ofertă (grilă 2x2) */}
+      {!isJobsSearch && (
+        <details
+          open
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
+        >
+          <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+            <span>Tip ofertă</span>
+            <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'Toate' },
+                { id: 'priced', label: 'Cu preț' },
+                { id: 'exchange', label: 'Schimb' },
+                { id: 'free', label: 'Gratuit' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOfferType(opt.id)}
+                className={`min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                  offerType === opt.id
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]/40 hover:text-[var(--text)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </details>
       )}
 
-      {/* Location & Radius (unified search) — top bar already provides location on jobs */}
+      {/* 3. Preț Min/Max */}
       {!isJobsSearch && (
-        <div className="space-y-2">
-          <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-            Zonă & Rază
-          </label>
-          <UnifiedLocationSearch
-            value={city}
-            county={county}
-            placeholder="Caută oraș, comună sau sat..."
-            ariaLabel="Caută oraș, comună sau sat"
-            onSelect={(item) => {
-              setCity(item.name);
-              setCounty(item.county);
-              if (radiusKm < 0) setRadiusKm(25);
-            }}
-            onClearToCountry={() => {
-              setCounty('');
-              setCity('Toată țara');
-              setRadiusKm(-1);
-            }}
-          />
-
-          {city && city !== 'Toată țara' && (
-            <select
-              value={String(radiusKm)}
-              onChange={(e) => setRadiusKm(Number(e.target.value))}
-              aria-label="Rază km"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--text)]"
-            >
-              {RADIUS_OPTIONS.map((r) => (
-                <option key={r.value} value={String(r.value)}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
-
-      {/* Offer Type + Price (hidden for jobs, which use salary range) */}
-      {!isJobsSearch && (
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-              Tip ofertă
+        <details
+          open
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
+        >
+          <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+            <span>Preț ({currency === 'EUR' ? '€' : 'lei'})</span>
+            <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <div className="mt-2.5 space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                min="0"
+                placeholder="Min"
+                value={minPrice}
+                onChange={(e) => setMinPrice(e.target.value)}
+                aria-label="Preț minim"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Max"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                aria-label="Preț maxim"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
+              />
+            </div>
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+              <input
+                type="checkbox"
+                checked={includeFreeOrNegotiable}
+                onChange={(e) => setIncludeFreeOrNegotiable(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#2563EB]"
+              />
+              <span>Include negociabil / gratuit</span>
             </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'Toate' },
-                  { id: 'priced', label: 'Cu preț' },
-                  { id: 'exchange', label: 'Schimb' },
-                  { id: 'free', label: 'Gratuit' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setOfferType(opt.id)}
-                  className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
-                    offerType === opt.id
-                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[var(--primary)]/40 hover:text-[var(--text)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
           </div>
-
-          <div className="space-y-2">
-          <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-            Preț ({currency === 'EUR' ? '€' : 'lei'})
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="number"
-              min="0"
-              placeholder="Min"
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
-            />
-            <input
-              type="number"
-              min="0"
-              placeholder="Max"
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
-            />
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
-            <input
-              type="checkbox"
-              checked={includeFreeOrNegotiable}
-              onChange={(e) => setIncludeFreeOrNegotiable(e.target.checked)}
-              className="h-3.5 w-3.5 rounded accent-[var(--primary)]"
-            />
-            <span>Include negociabil / gratuit</span>
-          </label>
-          </div>
-        </div>
+        </details>
       )}
 
-      {/* Unified Dynamic Category & Subcategory Filters */}
+      {/* Dynamic Category & Subcategory Filters */}
       {unifiedFilterFields.length > 0 && (
         <details
           open
-          className="group rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/40 p-3"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--primary-soft)]/35 p-3"
         >
-          <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-bold text-[var(--primary)]">
+          <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold text-[var(--primary)]">
             <span>Filtre {activeSubcategory?.name || activeCategory?.name}</span>
-            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
           <div className="mt-3 space-y-3">
             {unifiedFilterFields.map((field) => {
@@ -1058,7 +1035,7 @@ export function SearchCatalogClient({
                 const currentRange = dynamicRangeAttrs[field.key] || {};
                 return (
                   <div key={field.key} className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-[var(--text-muted)]">
+                    <label className="block text-xs font-semibold text-[var(--text-muted)]">
                       {field.label}
                       {field.unit ? ` (${field.unit})` : ''}
                     </label>
@@ -1074,7 +1051,7 @@ export function SearchCatalogClient({
                         }
                         placeholder="Min"
                         aria-label={`${field.label} minim`}
-                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-xs text-[var(--text)]"
+                        className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-base text-[var(--text)]"
                       />
                       <input
                         type="number"
@@ -1087,7 +1064,7 @@ export function SearchCatalogClient({
                         }
                         placeholder="Max"
                         aria-label={`${field.label} maxim`}
-                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-xs text-[var(--text)]"
+                        className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-base text-[var(--text)]"
                       />
                     </div>
                   </div>
@@ -1099,7 +1076,7 @@ export function SearchCatalogClient({
                 return (
                   <label
                     key={field.key}
-                    className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text)]"
+                    className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text)]"
                   >
                     <input
                       type="checkbox"
@@ -1112,7 +1089,7 @@ export function SearchCatalogClient({
                           return next;
                         })
                       }
-                      className="h-4 w-4 accent-[var(--primary)]"
+                      className="h-4 w-4 accent-[#2563EB]"
                     />
                     <span>{field.label}</span>
                   </label>
@@ -1129,7 +1106,7 @@ export function SearchCatalogClient({
                 return (
                   <div key={field.key} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)]">
+                      <label className="text-xs font-semibold text-[var(--text-muted)]">
                         {field.label}
                         {selected.length > 0 ? ` (${selected.length})` : ''}
                       </label>
@@ -1143,7 +1120,7 @@ export function SearchCatalogClient({
                               return next;
                             })
                           }
-                          className="text-[10px] font-bold text-[var(--primary)] hover:underline"
+                          className="text-[11px] font-bold text-[var(--primary)] hover:underline"
                         >
                           Șterge
                         </button>
@@ -1160,7 +1137,7 @@ export function SearchCatalogClient({
                           }))
                         }
                         placeholder={`Caută ${field.label.toLowerCase()}...`}
-                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                        className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
                       />
                     )}
                     <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto py-0.5">
@@ -1171,10 +1148,10 @@ export function SearchCatalogClient({
                             key={opt}
                             type="button"
                             onClick={() => toggleDynamicMulti(field.key, opt)}
-                            className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                            className={`min-h-[36px] rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                               active
-                                ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]/50'
+                                ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]/50'
                             }`}
                           >
                             {opt}
@@ -1189,7 +1166,7 @@ export function SearchCatalogClient({
               const val = (dynamicMultiAttrs[field.key] || [])[0] || '';
               return (
                 <div key={field.key}>
-                  <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
                     {field.label}
                     {field.unit ? ` (${field.unit})` : ''}
                   </label>
@@ -1205,7 +1182,7 @@ export function SearchCatalogClient({
                         return next;
                       })
                     }
-                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]"
+                    className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
                   />
                 </div>
               );
@@ -1214,13 +1191,17 @@ export function SearchCatalogClient({
         </details>
       )}
 
-      {/* Condition (multi-select) */}
+      {/* 4. Stare produs (pastile multi-select) */}
       {showConditionFilter && (
-        <div>
-          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-            Stare produs
-          </label>
-          <div className="flex flex-wrap gap-1.5">
+        <details
+          open
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
+        >
+          <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+            <span>Stare produs</span>
+            <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {(Object.keys(CONDITION_LABELS) as ListingCondition[]).map((c) => {
               const active = conditions.includes(c);
               return (
@@ -1228,10 +1209,10 @@ export function SearchCatalogClient({
                   key={c}
                   type="button"
                   onClick={() => toggleCondition(c)}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                  className={`min-h-[40px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
+                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]/40'
                   }`}
                 >
                   {active ? `✓ ${CONDITION_LABELS[c]}` : CONDITION_LABELS[c]}
@@ -1239,223 +1220,539 @@ export function SearchCatalogClient({
               );
             })}
           </div>
+        </details>
+      )}
+
+      {/* 5. Vânzător (implicit colapsat) */}
+      <details className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3">
+        <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+          <span>{activeCategoryUx ? activeCategoryUx.sellerLabel : 'Vânzător'}</span>
+          <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="mt-2.5">
+          <select
+            value={sellerType}
+            onChange={(e) => setSellerType(e.target.value as SellerType | '')}
+            aria-label={activeCategoryUx ? activeCategoryUx.sellerLabel : 'Vânzător'}
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
+          >
+            <option value="">Toți</option>
+            <option value="persoana_fizica">Persoană fizică</option>
+            <option value="firma">Firmă</option>
+          </select>
         </div>
-      )}
+      </details>
 
-      {/* Seller Type */}
-      <div>
-        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-          {activeCategoryUx ? activeCategoryUx.sellerLabel : 'Vânzător'}
-        </label>
-        <select
-          value={sellerType}
-          onChange={(e) => setSellerType(e.target.value as SellerType | '')}
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--text)]"
-        >
-          <option value="">Toți</option>
-          <option value="persoana_fizica">Persoană fizică</option>
-          <option value="firma">Firmă</option>
-        </select>
-      </div>
-
-      {/* Handover & Photos toggles */}
-      <div className="space-y-2.5 border-t border-[var(--border)] pt-4">
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
-          <input
-            type="checkbox"
-            checked={withPhotosOnly}
-            onChange={(e) => setWithPhotosOnly(e.target.checked)}
-            className="h-4 w-4 rounded accent-[var(--primary)]"
-          />
-          <span>Doar anunțuri cu poze</span>
-        </label>
-        {!isJobsSearch && (
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+      {/* 6. Opțiuni */}
+      <details
+        open
+        className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
+      >
+        <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+          <span>Opțiuni</span>
+          <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="mt-2.5 space-y-2.5">
+          <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
             <input
               type="checkbox"
-              checked={withPriceOnly}
-              onChange={(e) => setWithPriceOnly(e.target.checked)}
-              className="h-4 w-4 rounded accent-[var(--primary)]"
+              checked={withPhotosOnly}
+              onChange={(e) => setWithPhotosOnly(e.target.checked)}
+              className="h-4 w-4 rounded accent-[#2563EB]"
             />
-            <span>Doar cu preț afișat</span>
+            <span>Doar cu poze</span>
           </label>
-        )}
-        {showCourierFilter && (
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
-            <input
-              type="checkbox"
-              checked={shipsByCourier}
-              onChange={(e) => setShipsByCourier(e.target.checked)}
-              className="h-4 w-4 rounded accent-[var(--primary)]"
-            />
-            <span>{activeCategoryUx?.courierOptionLabel || 'Trimite și prin curier'} (la înțelegere)</span>
-          </label>
-        )}
-      </div>
-
-      {activeFilterCount > 0 && (
-        <button
-          type="button"
-          onClick={resetFilters}
-          className="w-full rounded-xl border border-[var(--border)] py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)]"
-        >
-          Resetează filtrele ({activeFilterCount})
-        </button>
-      )}
+          {!isJobsSearch && (
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={withPriceOnly}
+                onChange={(e) => setWithPriceOnly(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#2563EB]"
+              />
+              <span>Doar cu preț</span>
+            </label>
+          )}
+          {showCourierFilter && (
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={shipsByCourier}
+                onChange={(e) => setShipsByCourier(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#2563EB]"
+              />
+              <span>{activeCategoryUx?.courierOptionLabel || 'Curier'}</span>
+            </label>
+          )}
+        </div>
+      </details>
     </div>
   );
 
+  const handleSearchSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!categorySlug && !allCatsOverride) {
+      const intent = detectSearchCategoryIntent(q);
+      if (intent?.mode === 'exact_category') {
+        setCategorySlug(intent.categorySlug);
+        setSubcategorySlug('');
+        setQ('');
+        setAutoCategoryApplied(false);
+      } else if (intent?.mode === 'auto_category') {
+        setCategorySlug(intent.categorySlug);
+        setSubcategorySlug('');
+        setAutoCategoryApplied(true);
+      }
+    }
+  };
+
+  const quickRadiusPills: Array<{ label: string; value: number }> = [
+    ...(city && city !== 'Toată țara'
+      ? [
+          { label: `Doar ${city}`, value: 0 },
+          { label: '+10 km', value: 10 },
+          { label: '+25 km', value: 25 },
+          { label: '+50 km', value: 50 },
+        ]
+      : []),
+    { label: 'Toată țara', value: -1 },
+  ];
+
+  const headingTitle = activeCategory
+    ? activeCategory.name
+    : q
+    ? `Rezultate pentru „${q}”`
+    : 'Toate anunțurile';
+
+  const nextEmptyRadius = radiusKm < 25 ? 25 : radiusKm < 50 ? 50 : 100;
+
   return (
-    <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
+    <div className="mx-auto max-w-[1240px] px-3 pt-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-5">
       {/* Breadcrumbs */}
-      <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1 text-xs text-[var(--text-muted)]">
-        <Link href="/" className="hover:text-[var(--primary)]">Acasă</Link>
-        <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-        <Link href="/anunturi" className="hover:text-[var(--primary)]">Anunțuri</Link>
+      <nav
+        aria-label="Breadcrumb"
+        className="no-scrollbar mb-3 flex items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-[var(--text-muted)]"
+      >
+        <Link href="/" className="hover:text-[var(--primary)]">
+          Acasă
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+        <Link href="/anunturi" className="hover:text-[var(--primary)]">
+          Anunțuri
+        </Link>
         {activeCategory && (
           <>
-            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
             <span className="font-medium text-[var(--text)]">{activeCategory.name}</span>
           </>
         )}
         {city && city !== 'Toată țara' && (
           <>
-            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
             <span className="font-medium text-[var(--text)]">{city}</span>
           </>
         )}
       </nav>
 
-      {/* Top search & location bar */}
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-sm sm:p-4">
-        <div
-          className={`grid grid-cols-1 gap-2 ${
-            county ? 'sm:grid-cols-[1fr_180px_180px_130px]' : 'sm:grid-cols-[1fr_200px_140px]'
-          }`}
+      {/* DESKTOP (>= 1024px): Unified Search Bar + Quick Radius Pills & Detachable Active Chips */}
+      <div className="hidden lg:block">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm transition focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20"
         >
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
-            <input
-              type="text"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !categorySlug && !allCatsOverride) {
-                  const intent = detectSearchCategoryIntent(q);
-                  if (intent?.mode === 'exact_category') {
-                    setCategorySlug(intent.categorySlug);
-                    setSubcategorySlug('');
-                    setQ('');
-                    setAutoCategoryApplied(false);
-                  } else if (intent?.mode === 'auto_category') {
-                    setCategorySlug(intent.categorySlug);
-                    setSubcategorySlug('');
-                    setAutoCategoryApplied(true);
+          <div className="grid grid-cols-[1.45fr_1fr_140px_auto] items-center">
+            <div className="relative flex min-w-0 items-center pr-2">
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 shrink-0 text-[var(--text-subtle)]" />
+              <input
+                type="text"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Ce cauți? (ex. iPhone 14, mașină, apartament...)"
+                aria-label="Caută anunțuri"
+                className="min-h-[44px] w-full min-w-0 rounded-xl bg-transparent pl-9 pr-2 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex min-w-0 items-center border-l border-[var(--border)] px-2">
+              <UnifiedLocationSearch
+                id="catalog-location-search"
+                value={city}
+                county={county}
+                placeholder="Localitate..."
+                ariaLabel="Caută oraș, comună sau sat"
+                showGpsButton
+                gpsLoading={gpsLoading}
+                gpsCity={gpsCity}
+                onUseGps={async () => {
+                  const detected = await requestGpsLocation(false);
+                  if (detected) {
+                    const matched = findCityByNameOrSlug(detected);
+                    setCity(matched?.name || detected);
+                    setCounty(matched?.county || '');
+                    setRadiusKm(25);
                   }
-                }
-              }}
-              placeholder="Caută (fără diacritice: masina, constanta, iphone 14...)"
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-3 text-sm text-[var(--text)]"
-            />
+                }}
+                onSelect={(item) => {
+                  setCity(item.name);
+                  setCounty(item.county);
+                  if (radiusKm < 0) setRadiusKm(25);
+                }}
+                onClearToCountry={() => {
+                  setCounty('');
+                  setCity('Toată țara');
+                  setRadiusKm(-1);
+                  setSelectedCity('Toată țara');
+                }}
+                inputClassName="min-h-[44px] border-0 bg-transparent text-base shadow-none focus:ring-0"
+              />
+            </div>
+
+            <div className="flex items-center border-l border-[var(--border)] px-2">
+              <select
+                value={String(radiusKm)}
+                onChange={(e) => setRadiusKm(Number(e.target.value))}
+                disabled={city === 'Toată țara'}
+                aria-label="Rază"
+                className="min-h-[44px] w-full cursor-pointer rounded-xl bg-transparent px-1.5 py-2 text-base font-medium text-[var(--text)] focus:outline-none disabled:opacity-50"
+              >
+                {RADIUS_OPTIONS.map((r) => (
+                  <option key={r.value} value={String(r.value)}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-5 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span>Caută</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Single row below bar: Quick radius pills (left) + Detachable active filter chips (right) */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {quickRadiusPills.map((pill) => {
+              const active =
+                city === 'Toată țara'
+                  ? pill.value === -1
+                  : radiusKm === pill.value;
+              return (
+                <button
+                  key={pill.label}
+                  type="button"
+                  onClick={() => {
+                    if (pill.value === -1) {
+                      setCounty('');
+                      setCity('Toată țara');
+                      setRadiusKm(-1);
+                      setSelectedCity('Toată țara');
+                    } else {
+                      setRadiusKm(pill.value);
+                    }
+                  }}
+                  className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB] hover:text-[var(--primary)]'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
           </div>
 
-          <UnifiedLocationSearch
-            id="catalog-location-search"
-            value={city}
-            county={county}
-            placeholder="Caută oraș, comună sau sat..."
-            ariaLabel="Caută oraș, comună sau sat"
-            showGpsButton
-            gpsLoading={gpsLoading}
-            gpsCity={gpsCity}
-            onUseGps={async () => {
-              const detected = await requestGpsLocation(false);
-              if (detected) {
-                const matched = findCityByNameOrSlug(detected);
-                setCity(matched?.name || detected);
-                setCounty(matched?.county || '');
-                setRadiusKm(25);
-              }
-            }}
-            onSelect={(item) => {
-              setCity(item.name);
-              setCounty(item.county);
-              if (radiusKm < 0) setRadiusKm(25);
-            }}
-            onClearToCountry={() => {
-              setCounty('');
-              setCity('Toată țara');
-              setRadiusKm(-1);
-            }}
-          />
+          {activeChips.length > 0 && (
+            <div
+              className="flex flex-wrap items-center justify-end gap-1.5"
+              id="active-filter-chips"
+            >
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] transition hover:bg-[#2563EB] hover:text-white"
+                >
+                  <span>{chip.label}</span>
+                  <X className="h-3 w-3 shrink-0" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="min-h-[32px] rounded-full px-2.5 py-1 text-xs font-bold text-[var(--text-muted)] underline hover:text-[var(--text)]"
+              >
+                Șterge filtrele
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
 
-          <select
-            value={String(radiusKm)}
-            onChange={(e) => setRadiusKm(Number(e.target.value))}
-            disabled={city === 'Toată țara'}
-            aria-label="Rază"
-            className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
+      {/* MOBILE (< 1024px): Compact Above-the-Fold Header (~120px) */}
+      <div className="space-y-2 lg:hidden">
+        {/* Row 1: Simple search bar (Ce cauți? + 44x44 magnifying glass) */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex items-center gap-1.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xs"
+        >
+          <input
+            type="text"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Ce cauți?"
+            aria-label="Caută anunțuri"
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-transparent px-3 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
+          />
+          <button
+            type="submit"
+            aria-label="Caută"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white transition hover:bg-[#1D4ED8]"
           >
-            {RADIUS_OPTIONS.map((r) => (
-              <option key={r.value} value={String(r.value)}>{r.label}</option>
-            ))}
-          </select>
+            <Search className="h-5 w-5" />
+          </button>
+        </form>
+
+        {/* Row 2: Horizontal scrollable touch pills (>= 44px) */}
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            id="mobile-filters-btn"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+            <span>Filtre{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)]"
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+            <span>
+              {city !== 'Toată țara'
+                ? `${city}${radiusKm >= 0 ? ` +${radiusKm} km` : ''}`
+                : 'Toată țara'}
+            </span>
+          </button>
+
+          {!isJobsSearch && (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold ${
+                minPrice || maxPrice
+                  ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+              }`}
+            >
+              {minPrice || maxPrice ? `${minPrice || '0'}–${maxPrice || '∞'}` : 'Preț'}
+            </button>
+          )}
+
+          {showConditionFilter && (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold ${
+                conditions.length > 0
+                  ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+              }`}
+            >
+              {conditions.length > 0 ? `Stare (${conditions.length})` : 'Stare'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSaveSearch}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--primary)]"
+          >
+            <Bookmark className="h-3.5 w-3.5 shrink-0" />
+            <span>Salvează</span>
+          </button>
         </div>
 
-        {(county || city !== 'Toată țara') && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[var(--text-muted)]">
-              Locație activă: <strong className="text-[var(--text)]">{city !== 'Toată țara' ? city : `Jud. ${county}`}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setCounty('');
-                setCity('Toată țara');
-                setRadiusKm(-1);
-                setSelectedCity('Toată țara');
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)]"
-            >
-              <X className="h-3 w-3" />
-              Reset la Toată țara
-            </button>
+        {/* Row 3: Title + Count (left) + Sort dropdown (right) */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="min-w-0">
+            <h1 className="truncate font-heading text-lg font-extrabold text-[var(--text)]">
+              {headingTitle}
+            </h1>
+            <p className="text-xs font-medium text-[var(--text-muted)]">
+              {!ready
+                ? 'Se încarcă...'
+                : `${displayResult.total} ${displayResult.total === 1 ? 'rezultat' : 'rezultate'}`}
+            </p>
           </div>
-        )}
 
-        {autoCategoryApplied && categorySlug && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[var(--text-muted)]">
-              Categorie detectată automat:{' '}
-              <strong className="text-[var(--text)]">{activeCategory?.name || categorySlug}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setAllCatsOverride(true);
-                setAutoCategoryApplied(false);
-                setCategorySlug('');
-                setSubcategorySlug('');
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 font-semibold text-[var(--primary)] transition hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]"
-            >
-              Caută în toate categoriile
-            </button>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortOption)}
+            aria-label="Sortare"
+            className="min-h-[44px] max-w-[170px] shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-base font-semibold text-[var(--text)]"
+          >
+            <option value="relevanta">Relevanță</option>
+            <option value="noi">Cele mai noi</option>
+            <option value="pret_asc">Preț crescător</option>
+            <option value="pret_desc">Preț descrescător</option>
+            <option value="aproape" disabled={city === 'Toată țara' && !county}>
+              Cele mai aproape
+            </option>
+          </select>
+        </div>
+      </div>
+
+      {autoCategoryApplied && categorySlug && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[var(--text-muted)]">
+            Categorie detectată automat:{' '}
+            <strong className="text-[var(--text)]">{activeCategory?.name || categorySlug}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setAllCatsOverride(true);
+              setAutoCategoryApplied(false);
+              setCategorySlug('');
+              setSubcategorySlug('');
+            }}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-semibold text-[var(--primary)] transition hover:border-[#2563EB]"
+          >
+            Caută în toate categoriile
+          </button>
+        </div>
+      )}
+
+      {/* Main Catalog Layout: Sticky 276px Sidebar + Results */}
+      <div className="mt-4 grid grid-cols-1 gap-6 lg:mt-5 lg:grid-cols-[276px_minmax(0,1fr)]">
+        {/* Desktop Sticky Sidebar (276px) */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-[78px] max-h-[calc(100vh-108px)] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">Filtre</h2>
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-xs font-bold text-[var(--primary)] hover:underline"
+                >
+                  Resetează
+                </button>
+              )}
+            </div>
+            {filterControls}
           </div>
-        )}
+        </aside>
 
-        {/* Integrated toolbar: Product vs Accessory separation + Save Search + Sort + Map + Grid/List */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-          {/* Separation Main Product vs Accessories (only for product categories or global search) */}
-          {(!activeCategoryUx || activeCategoryUx.interactionMode === 'product') ? (
-            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Separare produse și accesorii">
+        {/* Results Column */}
+        <div className="min-w-0">
+          {/* Desktop Single-Row Results Toolbar */}
+          <div className="mb-3 hidden items-center justify-between gap-3 lg:flex">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h1 className="truncate font-heading text-[24px] font-extrabold leading-tight text-[var(--text)]">
+                {headingTitle}
+                {city !== 'Toată țara' ? ` · ${city}` : ''}
+              </h1>
+              <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-3 py-1 text-xs font-bold text-[var(--text-muted)]">
+                {!ready
+                  ? 'Se încarcă...'
+                  : `${displayResult.total} ${displayResult.total === 1 ? 'anunț' : 'anunțuri'}`}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveSearch}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--primary-soft)] px-3.5 text-xs font-bold text-[var(--primary)] transition hover:bg-[#2563EB] hover:text-white"
+              >
+                <Bookmark className="h-4 w-4 shrink-0" />
+                <span>Salvează căutarea</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMap((v) => !v)}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition ${
+                  showMap
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[#2563EB]'
+                }`}
+              >
+                <MapIcon className="h-4 w-4 shrink-0" />
+                <span>Hartă</span>
+              </button>
+
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortOption)}
+                aria-label="Sortare"
+                className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-semibold text-[var(--text)]"
+              >
+                <option value="relevanta">Relevanță</option>
+                <option value="noi">Cele mai noi</option>
+                <option value="pret_asc">Preț crescător</option>
+                <option value="pret_desc">Preț descrescător</option>
+                <option value="aproape" disabled={city === 'Toată țara' && !county}>
+                  {city === 'Toată țara' && !county
+                    ? 'Cele mai aproape (alege o locație)'
+                    : 'Cele mai aproape'}
+                </option>
+              </select>
+
+              <div className="flex h-[44px] items-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLayout('grid')}
+                  aria-label="Vizualizare grilă"
+                  className={`flex h-10 w-10 items-center justify-center rounded-lg transition ${
+                    layout === 'grid'
+                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-sm'
+                      : 'text-[var(--text-subtle)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <Grid className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLayout('list')}
+                  aria-label="Vizualizare listă"
+                  className={`flex h-10 w-10 items-center justify-center rounded-lg transition ${
+                    layout === 'list'
+                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-sm'
+                      : 'text-[var(--text-subtle)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Product vs Accessory tabs below toolbar */}
+          {(!activeCategoryUx || activeCategoryUx.interactionMode === 'product') && (
+            <div
+              className="no-scrollbar mb-4 flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              role="tablist"
+              aria-label="Separare produse și accesorii"
+            >
               <button
                 type="button"
                 onClick={() => setProductScope('all')}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   productScope === 'all'
-                    ? 'bg-[var(--primary)] text-white'
-                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[#2563EB] text-white'
+                    : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Toate ({result.mainCount + result.accessoryCount})
@@ -1463,10 +1760,10 @@ export function SearchCatalogClient({
               <button
                 type="button"
                 onClick={() => setProductScope('main')}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   productScope === 'main'
-                    ? 'bg-[var(--primary)] text-white'
-                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[#2563EB] text-white'
+                    : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Produse principale ({result.mainCount})
@@ -1474,121 +1771,16 @@ export function SearchCatalogClient({
               <button
                 type="button"
                 onClick={() => setProductScope('accessory')}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   productScope === 'accessory'
-                    ? 'bg-[var(--primary)] text-white'
-                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[#2563EB] text-white'
+                    : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Accesorii / Piese ({result.accessoryCount})
               </button>
             </div>
-          ) : (
-            <div />
           )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Mobile Filter Drawer button */}
-            <button
-              type="button"
-              id="mobile-filters-btn"
-              onClick={() => setDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] lg:hidden"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--primary)]" />
-              Filtre{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-            </button>
-
-            {/* Save Search integrated right in filter bar */}
-            <button
-              type="button"
-              onClick={handleSaveSearch}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              <span>Salvează căutarea</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowMap((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                showMap
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
-              }`}
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{showMap ? 'Ascunde harta' : 'Vezi pe hartă'}</span>
-            </button>
-
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortOption)}
-              aria-label="Sortare"
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)]"
-            >
-              <option value="relevanta">Relevanță</option>
-              <option value="noi">Cele mai noi</option>
-              <option value="pret_asc">Preț crescător</option>
-              <option value="pret_desc">Preț descrescător</option>
-              <option value="aproape" disabled={city === 'Toată țara' && !county}>
-                {city === 'Toată țara' && !county
-                  ? 'Cele mai aproape (alege o locație)'
-                  : 'Cele mai aproape'}
-              </option>
-            </select>
-
-            <div className="hidden items-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 sm:flex">
-              <button
-                type="button"
-                onClick={() => setLayout('grid')}
-                aria-label="Vizualizare grilă"
-                className={`rounded-lg p-1.5 ${
-                  layout === 'grid' ? 'bg-[var(--surface)] text-[var(--primary)] shadow-sm' : 'text-[var(--text-subtle)]'
-                }`}
-              >
-                <Grid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayout('list')}
-                aria-label="Vizualizare listă"
-                className={`rounded-lg p-1.5 ${
-                  layout === 'list' ? 'bg-[var(--surface)] text-[var(--primary)] shadow-sm' : 'text-[var(--text-subtle)]'
-                }`}
-              >
-                <List className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main layout: Sidebar filters + Results */}
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
-        {/* Desktop Filters Sidebar */}
-        <aside className="hidden h-fit rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:block">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-heading text-sm font-bold text-[var(--text)]">Filtre</h2>
-            <span className="text-xs text-[var(--text-subtle)]">{displayResult.total} rezultate</span>
-          </div>
-          {filterControls}
-        </aside>
-
-        {/* Results */}
-        <div className="min-w-0">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h1 className="font-heading text-xl font-extrabold text-[var(--text)] sm:text-2xl">
-              {activeCategory ? activeCategory.name : q ? `Rezultate pentru „${q}”` : 'Toate anunțurile'}
-              {city !== 'Toată țara' ? ` · ${city}` : ''}
-            </h1>
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {!ready
-                ? 'Se încarcă...'
-                : `${displayResult.total} ${displayResult.total === 1 ? 'anunț' : 'anunțuri'}`}
-            </span>
-          </div>
 
           {activeCategory?.slug === 'locuri-de-munca' && currentUser?.accountType !== 'business' && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/20 bg-[var(--primary-soft)]/60 px-3.5 py-2.5 text-xs sm:text-sm">
@@ -1598,34 +1790,11 @@ export function SearchCatalogClient({
               </span>
               <Link
                 href="/angajatori"
-                className="inline-flex items-center gap-1 font-bold text-[var(--primary)] transition hover:underline"
+                className="inline-flex min-h-[36px] items-center gap-1 font-bold text-[var(--primary)] transition hover:underline"
               >
                 <span>Publică gratuit</span>
                 <ChevronRight className="h-3.5 w-3.5" />
               </Link>
-            </div>
-          )}
-
-          {activeChips.length > 0 && (
-            <div className="mb-4 flex flex-wrap items-center gap-1.5" id="active-filter-chips">
-              {activeChips.map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={chip.onRemove}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
-                >
-                  <span>{chip.label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="rounded-full px-2.5 py-1 text-xs font-bold text-[var(--text-muted)] underline hover:text-[var(--text)]"
-              >
-                Resetează tot
-              </button>
             </div>
           )}
 
@@ -1647,7 +1816,7 @@ export function SearchCatalogClient({
                     key={item.id}
                     type="button"
                     onClick={() => router.push(`/anunt/${item.slug}-${item.id}`)}
-                    className="rounded-full bg-[var(--primary-soft)] px-2.5 py-1 font-medium text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
+                    className="min-h-[36px] rounded-full bg-[var(--primary-soft)] px-3 py-1 font-medium text-[var(--primary)] hover:bg-[#2563EB] hover:text-white"
                   >
                     {item.city} · {formatListingPriceText(item, currency)}
                   </button>
@@ -1659,15 +1828,12 @@ export function SearchCatalogClient({
           {!ready ? (
             <div
               aria-label="Se încarcă anunțurile"
-              className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+              className="grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-3"
             >
               {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="animate-pulse overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
-                >
-                  <div className="aspect-[4/3] w-full bg-[var(--surface-muted)]" />
-                  <div className="space-y-2 p-3">
+                <div key={idx} className="animate-pulse">
+                  <div className="aspect-[4/3] w-full rounded-2xl bg-[var(--surface-muted)]" />
+                  <div className="space-y-2 px-0.5 pt-2.5">
                     <div className="h-3.5 w-3/4 rounded bg-[var(--surface-muted)]" />
                     <div className="h-4 w-1/2 rounded bg-[var(--surface-muted)]" />
                     <div className="h-3 w-2/3 rounded bg-[var(--surface-muted)]" />
@@ -1677,25 +1843,28 @@ export function SearchCatalogClient({
             </div>
           ) : paginatedItems.length === 0 ? (
             <div className="space-y-6">
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center sm:p-10">
-                <p className="font-heading text-lg font-bold text-[var(--text)]">
+              <div className="rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] p-6 text-center sm:p-10">
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+                  <MapPin className="h-5 w-5" />
+                </span>
+                <p className="mt-3 font-heading text-lg font-bold text-[var(--text)]">
                   {hasLocationFilter
                     ? `Nu există încă ${isJobsSearch ? 'joburi' : 'anunțuri'} în ${locationFallbackLabel}`
                     : 'Nu am găsit anunțuri potrivite'}
                 </p>
                 <p className="mt-1 text-sm text-[var(--text-muted)]">
                   {hasLocationFilter
-                    ? 'Poți extinde raza de căutare, poți vedea anunțurile din toată țara sau poți salva căutarea pentru notificări.'
+                    ? 'Extinde raza, caută în toată țara sau salvează o alertă pentru notificări.'
                     : 'Încearcă să mărești raza în km, să schimbi cuvântul-cheie sau să resetezi filtrele.'}
                 </p>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   {hasLocationFilter && city && city !== 'Toată țara' && radiusKm >= 0 && radiusKm < 100 && (
                     <button
                       type="button"
-                      onClick={() => setRadiusKm(100)}
-                      className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+                      onClick={() => setRadiusKm(nextEmptyRadius)}
+                      className="min-h-[44px] rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
                     >
-                      Extinde la +100 km
+                      Caută pe +{nextEmptyRadius} km
                     </button>
                   )}
                   {hasLocationFilter && (
@@ -1707,34 +1876,32 @@ export function SearchCatalogClient({
                         setRadiusKm(-1);
                         setSelectedCity('Toată țara');
                       }}
-                      className="rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                      className="min-h-[44px] rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[#2563EB] hover:text-white"
                     >
-                      Vezi în toată țara
+                      Toată țara
                     </button>
                   )}
-                  {hasLocationFilter ? (
-                    <button
-                      type="button"
-                      onClick={handleSaveSearch}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                    >
-                      <Bookmark className="h-4 w-4" />
-                      Salvează căutarea
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQ('');
-                        setCity('Toată țara');
-                        setRadiusKm(-1);
-                        resetFilters();
-                      }}
-                      className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white"
-                    >
-                      Resetează filtrele
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleSaveSearch}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] transition hover:border-[#2563EB] hover:text-[var(--primary)]"
+                  >
+                    <Bookmark className="h-4 w-4" />
+                    <span>Salvează alertă</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQ('');
+                      setCity('Toată țara');
+                      setRadiusKm(-1);
+                      setSelectedCity('Toată țara');
+                      resetFilters();
+                    }}
+                    className="min-h-[44px] rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)]"
+                  >
+                    Resetează filtrele
+                  </button>
                 </div>
               </div>
 
@@ -1759,22 +1926,22 @@ export function SearchCatalogClient({
                         {similarOtherCities.items.length === 1 ? 'sugestie' : 'sugestii'}
                       </span>
                     </div>
-                  <div
-                    className={
-                      layout === 'list'
-                        ? 'flex flex-col gap-3'
-                        : 'grid grid-cols-2 gap-3 sm:grid-cols-3'
-                    }
-                  >
-                    {similarOtherCities.items.map((item) => (
-                      <ListingCard
-                        key={item.id}
-                        listing={item}
-                        layout={layout}
-                        distance={similarOtherCities.distances[item.id]}
-                      />
-                    ))}
-                  </div>
+                    <div
+                      className={
+                        layout === 'list'
+                          ? 'flex flex-col gap-3'
+                          : 'grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-3'
+                      }
+                    >
+                      {similarOtherCities.items.map((item) => (
+                        <ListingCard
+                          key={item.id}
+                          listing={item}
+                          layout={layout}
+                          distance={similarOtherCities.distances[item.id]}
+                        />
+                      ))}
+                    </div>
                   </section>
                 </>
               )}
@@ -1784,7 +1951,7 @@ export function SearchCatalogClient({
               className={
                 layout === 'list'
                   ? 'flex flex-col gap-3'
-                  : 'grid grid-cols-2 gap-3 sm:grid-cols-3'
+                  : 'grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-3'
               }
             >
               {feedItems.map((entry) => {
@@ -1826,7 +1993,6 @@ export function SearchCatalogClient({
                   );
                 }
 
-                // hybrid: prefer direct ad if available, otherwise fallback to adsense
                 if (directAd) {
                   return (
                     <InFeedAdCard
@@ -1860,17 +2026,18 @@ export function SearchCatalogClient({
                 onClick={() => {
                   setCity('Toată țara');
                   setRadiusKm(-1);
+                  setSelectedCity('Toată țara');
                 }}
-                className="shrink-0 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+                className="min-h-[44px] shrink-0 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
               >
                 Extinde căutarea
               </button>
             </div>
           )}
 
-          {/* Pagination */}
+          {/* Pagination (44x44px buttons, active #2563EB + #FFFFFF) */}
           {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-2">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
               {Array.from({ length: totalPages }).map((_, idx) => {
                 const p = idx + 1;
                 return (
@@ -1889,10 +2056,10 @@ export function SearchCatalogClient({
                         requestAnimationFrame(scrollTopNow);
                       }
                     }}
-                    className={`h-9 min-w-[36px] rounded-xl px-3 text-sm font-semibold transition ${
+                    className={`h-11 min-w-[44px] rounded-xl px-3 text-sm font-bold transition ${
                       page === p
-                        ? 'bg-[var(--primary)] text-white shadow-sm'
-                        : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]'
+                        ? 'bg-[#2563EB] text-white shadow-sm'
+                        : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]'
                     }`}
                   >
                     {p}
@@ -1904,30 +2071,116 @@ export function SearchCatalogClient({
         </div>
       </div>
 
-      {/* Mobile Filter Drawer */}
+      {/* Mobile Bottom-Sheet Filter Drawer (< 1024px) */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/45 lg:hidden">
-          <div className="flex h-full w-full max-w-sm flex-col bg-[var(--surface)] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <h2 className="font-heading text-base font-bold text-[var(--text)]">
-                Filtre căutare
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filtre căutare"
+          onClick={() => setDrawerOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full flex-col rounded-t-3xl border-t border-[var(--border)] bg-[var(--surface)] shadow-2xl"
+          >
+            {/* Sticky Header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-4 py-3">
+              <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
+                Filtre{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
               </h2>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                className="rounded-full p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="min-h-[44px] px-2 text-xs font-bold text-[var(--primary)] hover:underline"
+                  >
+                    Resetează
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Închide filtrele"
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
-            <div className="flex-1 overflow-y-auto p-4">{filterControls}</div>
-            <div className="border-t border-[var(--border)] p-4">
+
+            {/* Scrollable Body (includes location & radius on mobile) */}
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              {!isJobsSearch && (
+                <details
+                  open
+                  className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
+                >
+                  <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                    <span>Localitate & Rază</span>
+                    <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                  </summary>
+                  <div className="mt-2.5 space-y-2">
+                    <UnifiedLocationSearch
+                      id="mobile-drawer-location-search"
+                      value={city}
+                      county={county}
+                      placeholder="Caută oraș, comună sau sat..."
+                      ariaLabel="Caută oraș, comună sau sat"
+                      showGpsButton
+                      gpsLoading={gpsLoading}
+                      gpsCity={gpsCity}
+                      onUseGps={async () => {
+                        const detected = await requestGpsLocation(false);
+                        if (detected) {
+                          const matched = findCityByNameOrSlug(detected);
+                          setCity(matched?.name || detected);
+                          setCounty(matched?.county || '');
+                          setRadiusKm(25);
+                        }
+                      }}
+                      onSelect={(item) => {
+                        setCity(item.name);
+                        setCounty(item.county);
+                        if (radiusKm < 0) setRadiusKm(25);
+                      }}
+                      onClearToCountry={() => {
+                        setCounty('');
+                        setCity('Toată țara');
+                        setRadiusKm(-1);
+                        setSelectedCity('Toată țara');
+                      }}
+                      inputClassName="min-h-[44px] text-base"
+                    />
+                    {city && city !== 'Toată țara' && (
+                      <select
+                        value={String(radiusKm)}
+                        onChange={(e) => setRadiusKm(Number(e.target.value))}
+                        aria-label="Rază km"
+                        className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-medium text-[var(--text)]"
+                      >
+                        {RADIUS_OPTIONS.map((r) => (
+                          <option key={r.value} value={String(r.value)}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </details>
+              )}
+              {filterControls}
+            </div>
+
+            {/* Sticky Footer */}
+            <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="w-full rounded-xl bg-[var(--primary)] py-3 text-sm font-bold text-white"
+                className="min-h-[48px] w-full rounded-xl bg-[#2563EB] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8]"
               >
-                Vezi {result.total} rezultate
+                Vezi {displayResult.total} rezultate
               </button>
             </div>
           </div>
