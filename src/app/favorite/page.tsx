@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Bookmark, Heart, Sparkles, Trash2 } from 'lucide-react';
+import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { buildSavedSearchHref } from '@/lib/saved-search-utils';
 import { ListingCard } from '@/components/ListingCard';
 import { useMarketplace } from '@/components/MarketplaceProvider';
@@ -11,7 +12,9 @@ export default function FavoritesPage() {
   const { listings, favorites, savedSearches, removeSavedSearch } = useMarketplace();
   const [tab, setTab] = useState<'listings' | 'searches'>('listings');
 
-  const favListings = listings.filter((l) => favorites.includes(l.id));
+  const favListings = listings.filter(
+    (l) => favorites.includes(l.id) && l.status === 'active' && getEffectiveListingStatus(l) === 'active'
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">

@@ -61,6 +61,7 @@ import {
   fetchJobProfile,
   fetchMyJobApplications,
 } from '@/lib/jobs-service';
+import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { isListingPromoted } from '@/lib/search';
 import { computeUserRatingStats, formatScore10 } from '@/lib/ratings';
 import type { JobApplication, JobProfile } from '@/lib/types';
@@ -274,6 +275,8 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
       .filter(
         (l) =>
           l.id !== listing.id &&
+          l.status === 'active' &&
+          getEffectiveListingStatus(l) === 'active' &&
           l.category_id === listing.category_id &&
           l.is_accessory === listing.is_accessory
       )
