@@ -43,6 +43,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
     closeAuthModal,
     loginWithGoogle,
     loginWithFacebook,
+    loginWithYahoo,
     loginWithEmail,
     registerWithEmail,
     sendPasswordReset,
@@ -119,14 +120,16 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
     setChallengeAnswer('');
   };
 
-  const handleOAuth = async (provider: 'google' | 'facebook') => {
+  const handleOAuth = async (provider: 'google' | 'facebook' | 'yahoo') => {
     resetFormState();
     setLoading(true);
     try {
       if (provider === 'google') {
         await loginWithGoogle();
-      } else {
+      } else if (provider === 'facebook') {
         await loginWithFacebook();
+      } else {
+        await loginWithYahoo();
       }
       setMode('options');
     } catch (err) {
@@ -291,6 +294,24 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                 f
               </span>
               Continuă cu Facebook
+            </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleOAuth('yahoo')}
+              className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#6001D2] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#5000B0] disabled:opacity-60"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#6001D2]">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-3.5 w-3.5 fill-current"
+                  aria-hidden="true"
+                >
+                  <path d="M13.53 14.33V20h-3.06v-5.67L4.2 4h3.58l4.22 7.22L16.22 4h3.58l-6.27 10.33z" />
+                </svg>
+              </span>
+              Continuă cu Yahoo
             </button>
 
             <p className="px-1 text-center text-[11px] leading-relaxed text-[var(--text-subtle)]">

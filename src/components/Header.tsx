@@ -155,7 +155,7 @@ export function Header() {
         ref={headerRef}
         className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md"
       >
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-6">
+        <div className="mx-auto flex min-h-[60px] max-w-7xl items-center justify-between gap-1.5 px-3 py-1.5 sm:gap-2 sm:px-6 lg:min-h-[68px]">
           {/* Left: Logo */}
           <div className="flex shrink-0 items-center">
             <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
@@ -178,9 +178,9 @@ export function Header() {
             </Link>
           </div>
 
-          {/* Right: City selector, Currency, Zoom, Theme, Notifications */}
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
-            {/* City Selector (right, next to lei/€) */}
+          {/* Right: City selector (44px pill), [desktop: lei/€], A+, light/dark, notifications, [desktop: Publică gratuit] */}
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
+            {/* City Selector */}
             <div className="relative min-w-0">
               <button
                 type="button"
@@ -190,7 +190,7 @@ export function Header() {
                   setNotifOpen(false);
                   setCityOpen((v) => !v);
                 }}
-                className="flex min-h-[32px] w-full min-w-0 max-w-[116px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
+                className="flex min-h-[44px] w-full min-w-0 max-w-[140px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[190px] sm:px-3.5"
               >
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
                 <span className="min-w-0 truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
@@ -198,18 +198,18 @@ export function Header() {
               </button>
             </div>
 
-            {/* Quick Currency Switch */}
+            {/* Quick Currency Switch (desktop only — accessible in /cont on mobile) */}
             <button
               type="button"
               id="header-currency-toggle"
               onClick={() => setCurrency(currency === 'RON' ? 'EUR' : 'RON')}
               title="Schimbă moneda afișată"
-              className="flex h-8 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] sm:px-2.5"
+              className="hidden h-10 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] lg:flex"
             >
               <span className={currency === 'RON' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
                 lei
               </span>
-              <span className="mx-0.5 text-[var(--text-subtle)] sm:mx-1">/</span>
+              <span className="mx-1 text-[var(--text-subtle)]">/</span>
               <span className={currency === 'EUR' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
                 €
               </span>
@@ -223,7 +223,7 @@ export function Header() {
               aria-label={largeText ? 'Revino la dimensiunea normală a textului' : 'Mărește textul și elementele site-ului'}
               aria-pressed={largeText}
               title={largeText ? 'Dimensiune normală' : 'Mărește textul (mod ușor de citit)'}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${
                 largeText
                   ? 'bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]/40'
                   : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
@@ -238,7 +238,7 @@ export function Header() {
               id="header-theme-toggle"
               onClick={toggleTheme}
               aria-label="Comută modul luminos / întunecat"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -256,17 +256,26 @@ export function Header() {
                   }}
                   aria-label="Notificări"
                   aria-expanded={notifOpen}
-                  className="relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
                 >
                   <Bell className="h-4 w-4" />
                   {unreadNotifCount > 0 && (
-                    <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">
+                    <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-[var(--accent-fg)]">
                       {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
                     </span>
                   )}
                 </button>
               </div>
             )}
+
+            {/* Desktop Publish CTA */}
+            <Link
+              href="/publica"
+              prefetch={true}
+              className="hidden min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] shadow-xs transition hover:bg-[var(--accent-hover)] lg:inline-flex"
+            >
+              <span>+ Publică gratuit</span>
+            </Link>
           </div>
         </div>
         <ChristmasHeaderGarland />

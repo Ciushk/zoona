@@ -112,7 +112,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
             />
           )}
           {promoted && (
-            <span className="absolute left-2 top-2 rounded-md bg-[var(--accent)]/95 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+            <span className="absolute left-2 top-2 rounded-md bg-[var(--promo-bg)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--promo-fg)] shadow-sm">
               {promoBadgeLabel}
             </span>
           )}
@@ -216,7 +216,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
 
   return (
     <article
-      className={`group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-md ${
+      className={`group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[18px] border bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-md ${
         promoted ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       } ${liveAnimClass}`}
     >
@@ -259,7 +259,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           />
         )}
         {promoted && (
-          <span className="absolute left-2.5 top-2.5 rounded-md bg-[var(--accent)]/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+          <span className="absolute left-2.5 top-2.5 rounded-md bg-[var(--promo-bg)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--promo-fg)] shadow-sm">
             {promoBadgeLabel}
           </span>
         )}

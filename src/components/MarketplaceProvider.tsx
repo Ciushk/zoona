@@ -33,6 +33,7 @@ import {
   db,
   facebookProvider,
   googleProvider,
+  yahooProvider,
   isFirebaseConfigured,
   mapFirebaseAuthError,
   mapFirestoreError,
@@ -113,6 +114,7 @@ interface MarketplaceState {
   loginDemo: (method?: string, customName?: string, customPhone?: string) => UserProfile;
   loginWithGoogle: () => Promise<UserProfile>;
   loginWithFacebook: () => Promise<UserProfile>;
+  loginWithYahoo: () => Promise<UserProfile>;
   loginWithEmail: (email: string, password: string) => Promise<UserProfile>;
   registerWithEmail: (name: string, email: string, password: string) => Promise<UserProfile>;
   sendPasswordReset: (email: string) => Promise<string>;
@@ -1039,6 +1041,15 @@ export function MarketplaceProvider({
             ? { thumbnailUrl: undefined }
             : {}),
         }));
+        const sanitizedListingPatches: Record<string, Partial<Listing>> = {};
+        for (const [id, patch] of Object.entries(listingPatches)) {
+          if (!patch) continue;
+          const { views_count: _ignoredViews, ...rest } = patch;
+          void _ignoredViews;
+          if (Object.keys(rest).length > 0) {
+            sanitizedListingPatches[id] = rest;
+          }
+        }
         const payload: PersistedSlice = {
           currency,
           selectedCity,
@@ -1049,7 +1060,7 @@ export function MarketplaceProvider({
           favorites,
           savedSearches,
           customListings: compactCustomListings,
-          listingPatches,
+          listingPatches: sanitizedListingPatches,
           deletedListingIds,
           conversations,
           messages,
@@ -1189,7 +1200,7 @@ export function MarketplaceProvider({
     syncFirebaseUserRef.current = syncFirebaseUser;
   }, [syncFirebaseUser]);
 
-  const saveOAuthRedirectMeta = (provider: 'google' | 'facebook') => {
+  const saveOAuthRedirectMeta = (provider: 'google' | 'facebook' | 'yahoo') => {
     if (typeof window === 'undefined') return;
     try {
       const currentDest = `${window.location.pathname}${window.location.search}` || '/cont';
@@ -1247,6 +1258,27 @@ export function MarketplaceProvider({
         throw new Error('Se redirecționează către Facebook...');
       }
       throw new Error(mapFirebaseAuthError(err, 'facebook'));
+    }
+  }, [loginDemo, syncFirebaseUser]);
+
+  const loginWithYahoo = useCallback(async (): Promise<UserProfile> => {
+    if (!isFirebaseConfigured || !auth) {
+      return loginDemo('yahoo');
+    }
+    try {
+      const cred = await signInWithPopup(auth, yahooProvider);
+      return await syncFirebaseUser(cred.user);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        saveOAuthRedirectMeta('yahoo');
+        await signInWithRedirect(auth, yahooProvider);
+        throw new Error('Se redirecționează către Yahoo...');
+      }
+      throw new Error(mapFirebaseAuthError(err, 'yahoo'));
     }
   }, [loginDemo, syncFirebaseUser]);
 
@@ -1498,13 +1530,16 @@ export function MarketplaceProvider({
 
     return Array.from(listingsMap.values())
       .filter((l) => liveExitingIds.has(l.id) || !deletedListingIds.includes(l.id))
-      .map((l) =>
-        liveExitingIds.has(l.id)
-          ? l
-          : listingPatches[l.id]
-            ? { ...l, ...listingPatches[l.id] }
-            : l
-      );
+      .map((l) => {
+        if (liveExitingIds.has(l.id)) return l;
+        const patch = listingPatches[l.id];
+        if (!patch) return l;
+        const mergedViews =
+          patch.views_count !== undefined
+            ? Math.max(Number(l.views_count || 0), Number(patch.views_count || 0))
+            : l.views_count;
+        return { ...l, ...patch, views_count: mergedViews };
+      });
   }, [
     customListings,
     firestoreListings,
@@ -2793,6 +2828,7 @@ export function MarketplaceProvider({
       loginDemo,
       loginWithGoogle,
       loginWithFacebook,
+      loginWithYahoo,
       loginWithEmail,
       registerWithEmail,
       sendPasswordReset,
@@ -2871,6 +2907,7 @@ export function MarketplaceProvider({
       loginDemo,
       loginWithGoogle,
       loginWithFacebook,
+      loginWithYahoo,
       loginWithEmail,
       registerWithEmail,
       sendPasswordReset,

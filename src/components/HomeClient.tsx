@@ -3,7 +3,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Briefcase, ChevronUp, LayoutGrid, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Briefcase,
+  CheckCircle2,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
 import { distanceKm, findCityByNameOrSlug, RADIUS_OPTIONS } from '@/lib/locations';
 import { filterAndSortListings, isListingPromoted } from '@/lib/search';
@@ -48,8 +56,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
   const [countyChoice, setCountyChoice] = useState<string>('__gps__');
   const [cityChoice, setCityChoice] = useState<string>('');
   const [radius, setRadius] = useState('25');
-  const [isSearchExpanded, setIsSearchExpanded] = useState(false);
-  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [nearRadiusKm, setNearRadiusKm] = useState(25);
   const searchSectionRef = useRef<HTMLElement | null>(null);
   const hydratedDraftRef = useRef(false);
 
@@ -100,9 +107,15 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
 
   const [isAdvancedExpanded, setIsAdvancedExpanded] = useState(false);
 
-  // Collapse when clicking/tapping outside the search section without clearing user input
   useEffect(() => {
-    if (!isSearchExpanded && !isAdvancedExpanded) return;
+    window.dispatchEvent(
+      new CustomEvent('zoona:overlay-toggle', { detail: { open: isAdvancedExpanded } })
+    );
+  }, [isAdvancedExpanded]);
+
+  // Collapse advanced filters when clicking/tapping outside the search section
+  useEffect(() => {
+    if (!isAdvancedExpanded) return;
 
     const handlePointerDownOutside = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
@@ -111,14 +124,12 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
         searchSectionRef.current &&
         !searchSectionRef.current.contains(event.target as Node)
       ) {
-        setIsSearchExpanded(false);
         setIsAdvancedExpanded(false);
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsSearchExpanded(false);
         setIsAdvancedExpanded(false);
       }
     };
@@ -129,7 +140,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
       document.removeEventListener('pointerdown', handlePointerDownOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isSearchExpanded, isAdvancedExpanded]);
+  }, [isAdvancedExpanded]);
 
   const resolvedCity =
     countyChoice === '__gps__'
@@ -172,11 +183,11 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
     router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
   };
 
-  // Near you (strictly within 25 km around selectedCity, no silent fallback)
+  // Near you (strictly within nearRadiusKm around selectedCity, no silent fallback)
   const nearYou = useMemo(() => {
     const exact = filterAndSortListings(listings, {
       city: selectedCity,
-      radiusKm: 25,
+      radiusKm: nearRadiusKm,
       sort: 'aproape',
       currency,
     });
@@ -184,7 +195,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
       items: exact.items.slice(0, 8),
       distances: exact.distances,
     };
-  }, [listings, selectedCity, currency]);
+  }, [listings, selectedCity, nearRadiusKm, currency]);
 
   // Separate "Anunțuri de mai departe" when fewer than 4 local listings exist
   const fartherListings = useMemo(() => {
@@ -212,10 +223,18 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
       .slice(0, 8);
   }, [listings]);
 
-  // Recently added with AT MOST 2 promoted slots discretely marked (excluding jobs)
+  // Recently added (excluding jobs and items already shown in "Aproape de tine")
+  const nearYouShownIds = useMemo(
+    () => new Set(nearYou.items.slice(0, 4).map((l) => l.id)),
+    [nearYou.items]
+  );
+
   const recentFeed = useMemo(() => {
     const active = listings.filter(
-      (l) => l.category_id !== 'cat-munca' && getEffectiveListingStatus(l) === 'active'
+      (l) =>
+        l.category_id !== 'cat-munca' &&
+        getEffectiveListingStatus(l) === 'active' &&
+        !nearYouShownIds.has(l.id)
     );
     const promoted = active
       .filter((l) => isListingPromoted(l))
@@ -227,7 +246,36 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
       .sort((a, b) => new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime())
       .slice(0, 10);
     return [...promoted, ...organic];
-  }, [listings]);
+  }, [listings, nearYouShownIds]);
+
+  const categoryTintClass = (slug: string) => {
+    switch (slug) {
+      case 'auto-moto':
+        return 'bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-blue-300';
+      case 'imobiliare':
+        return 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300';
+      case 'electronice-telefoane':
+        return 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300';
+      case 'casa-gradina':
+        return 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300';
+      case 'moda-frumusete':
+        return 'bg-pink-50 text-pink-600 dark:bg-pink-500/20 dark:text-pink-300';
+      case 'mama-copil':
+        return 'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300';
+      case 'sport-timp-liber':
+        return 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300';
+      case 'animale':
+        return 'bg-orange-50 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300';
+      case 'agro-industrie':
+        return 'bg-lime-50 text-lime-700 dark:bg-lime-500/20 dark:text-lime-300';
+      case 'servicii':
+        return 'bg-violet-50 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300';
+      case 'locuri-de-munca':
+        return 'bg-sky-50 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300';
+      default:
+        return 'bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300';
+    }
+  };
 
   // Active jobs in user's zone (for "Joburi noi în zona ta" banner)
   const jobsBannerInfo = useMemo(() => {
@@ -250,75 +298,45 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
     return { count: localCount, zoneCity };
   }, [listings, selectedCity, gpsCity]);
 
+  const nextNearRadius = nearRadiusKm < 50 ? 50 : 100;
+
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
-      {/* Compact Hero with Search right at the top (NO ads above search) */}
+      {/* Hero Section */}
       <section
         ref={searchSectionRef}
-        className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm transition-all duration-300 sm:p-7"
+        className="rounded-[24px] border border-[var(--border)] bg-gradient-to-b from-[var(--surface)] via-[var(--surface)] to-[var(--primary-soft)]/55 p-4 shadow-sm sm:rounded-[28px] sm:p-8"
       >
-        <h1 className="font-heading text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
+          Anunțuri locale · predare personală
+        </p>
+
+        <h1 className="mt-3 font-heading text-[26px] font-extrabold leading-[1.15] tracking-tight text-[var(--text)] sm:text-[40px]">
           Găsește aproape de tine, pe Zoona
         </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+          Publici gratuit în câteva secunde și cumperi sigur, față în față, chiar din orașul tău.
+        </p>
 
-        <form onSubmit={handleSearch} className="mt-4">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
-              <input
-                type="text"
-                id="home-search-input"
-                value={query}
-                onFocus={() => setIsSearchExpanded(true)}
-                onClick={() => setIsSearchExpanded(true)}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ce cauți azi? (ex. iphone 14, masina, canapea)"
-                aria-expanded={isSearchExpanded}
-                className={`w-full min-w-0 rounded-xl border bg-[var(--surface-muted)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] transition-all duration-300 focus:bg-[var(--surface)] ${
-                  isSearchExpanded
-                    ? 'min-h-[56px] border-[var(--primary)] bg-[var(--surface)] py-2.5 ring-2 ring-[var(--primary)]/15'
-                    : 'min-h-[48px] border-[var(--border)] py-2'
-                }`}
-              />
-            </div>
-            <button
-              type="button"
-              id="home-advanced-search-btn"
-              aria-expanded={isAdvancedExpanded}
-              onClick={() => {
-                setIsAdvancedExpanded((prev) => {
-                  const next = !prev;
-                  if (next) setIsSearchExpanded(true);
-                  return next;
-                });
-              }}
-              title="Căutare avansată"
-              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                isSearchExpanded ? 'min-h-[56px] sm:px-4' : 'min-h-[48px] sm:px-4'
-              } ${
-                isAdvancedExpanded
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                  : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
-              <span className="hidden sm:inline">Căutare avansată</span>
-            </button>
-          </div>
+        <form onSubmit={handleSearch} className="mt-5">
+          {/* Visible search bar: 1 row on desktop, 3 clean rows on mobile, 16px inputs */}
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-sm">
+            <div className="grid grid-cols-1 gap-2 lg:grid-cols-[1.5fr_1fr_145px_auto] lg:items-center">
+              <div className="relative min-w-0">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
+                <input
+                  type="text"
+                  id="home-search-input"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ce cauți? (ex. iPhone 14, mașină, canapea)"
+                  className="min-h-[48px] w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 pl-10 pr-3.5 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:outline-none"
+                />
+              </div>
 
-          <div
-            className={`grid transition-all duration-300 ease-out ${
-              isSearchExpanded && !isAdvancedExpanded
-                ? 'mt-3 grid-rows-[1fr] opacity-100'
-                : 'mt-0 grid-rows-[0fr] opacity-0'
-            }`}
-            aria-hidden={!isSearchExpanded || isAdvancedExpanded}
-          >
-            <div className="overflow-hidden">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_160px_auto]">
+              <div className="grid grid-cols-[1fr_115px] gap-2 lg:contents">
                 <UnifiedLocationSearch
                   id="home-location-search"
-                  tabIndex={isSearchExpanded ? 0 : -1}
                   value={
                     countyChoice === '__gps__'
                       ? gpsCity || selectedCity
@@ -327,7 +345,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
                       : cityChoice
                   }
                   county={isManualCounty ? countyChoice : ''}
-                  placeholder="Caută oraș, comună sau sat..."
+                  placeholder="Localitate..."
                   ariaLabel="Caută oraș, comună sau sat"
                   showGpsButton
                   gpsLoading={gpsLoading}
@@ -348,17 +366,16 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
                     setCityChoice('');
                     setRadius('-1');
                   }}
-                  inputClassName="min-h-[48px]"
+                  inputClassName="min-h-[48px] text-base"
                 />
 
                 <select
                   id="home-radius-select"
-                  tabIndex={isSearchExpanded ? 0 : -1}
                   value={radius}
                   onChange={(e) => setRadius(e.target.value)}
                   disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
                   aria-label="Rază kilometri"
-                  className="min-h-[48px] w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm font-medium text-[var(--text)] disabled:opacity-50"
+                  className="min-h-[48px] w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-2.5 py-2 text-base font-medium text-[var(--text)] disabled:opacity-50"
                 >
                   {RADIUS_OPTIONS.map((r) => (
                     <option key={r.value} value={String(r.value)}>
@@ -366,41 +383,70 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
                     </option>
                   ))}
                 </select>
-
-                <button
-                  type="submit"
-                  id="home-search-submit"
-                  tabIndex={isSearchExpanded ? 0 : -1}
-                  className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
-                >
-                  <Search className="h-4 w-4 shrink-0" />
-                  <span>Caută</span>
-                </button>
               </div>
 
-              {/* Subtle quick search chips */}
-              <div className="no-scrollbar mt-3 flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-                <span className="shrink-0 font-medium text-[var(--text-subtle)]">Căutări rapide:</span>
-                {[
-                  { label: 'iphone 14', href: '/anunturi?q=iphone+14' },
-                  { label: 'masina constanta', href: '/anunturi?q=volkswagen&oras=Constanța&raza=100' },
-                  { label: 'apartament 2 camere', href: '/anunturi/imobiliare' },
-                  { label: 'bicicleta mtb', href: '/anunturi/sport-timp-liber' },
-                  { label: 'macbook', href: '/anunturi?q=macbook' },
-                ].map((chip) => (
-                  <Link
-                    key={chip.label}
-                    href={chip.href}
-                    tabIndex={isSearchExpanded ? 0 : -1}
-                    className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-medium text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                  >
-                    {chip.label}
-                  </Link>
-                ))}
-              </div>
+              <button
+                type="submit"
+                id="home-search-submit"
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 py-2.5 text-base font-bold text-white shadow-xs transition hover:bg-[var(--primary-hover)] lg:min-h-[48px] lg:w-auto"
+              >
+                <Search className="h-4 w-4 shrink-0" />
+                <span>Caută</span>
+              </button>
             </div>
           </div>
+
+          {/* Quick search chips + Advanced Filters trigger */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 text-xs">
+              <span className="shrink-0 font-semibold text-[var(--text-muted)]">
+                Căutări rapide:
+              </span>
+              {[
+                { label: 'iphone 14', href: '/anunturi?q=iphone+14' },
+                { label: 'masina constanta', href: '/anunturi?q=volkswagen&oras=Constanța&raza=100' },
+                { label: 'apartament 2 camere', href: '/anunturi/imobiliare' },
+                { label: 'bicicleta mtb', href: '/anunturi/sport-timp-liber' },
+                { label: 'macbook', href: '/anunturi?q=macbook' },
+              ].map((chip) => (
+                <Link
+                  key={chip.label}
+                  href={chip.href}
+                  className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                >
+                  {chip.label}
+                </Link>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              id="home-advanced-search-btn"
+              aria-expanded={isAdvancedExpanded}
+              onClick={() => setIsAdvancedExpanded((prev) => !prev)}
+              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                isAdvancedExpanded
+                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--primary)]" />
+              <span>Filtre avansate</span>
+            </button>
+          </div>
         </form>
+
+        {/* Trust line */}
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[var(--text-muted)]">
+          <span className="inline-flex items-center gap-1">
+            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+            100% gratuit
+          </span>
+          <span>·</span>
+          <span>Publici în sub 60 sec</span>
+          <span>·</span>
+          <span>Fără comisioane</span>
+        </p>
 
         <AdvancedSearchModal
           inline
@@ -412,103 +458,59 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
 
       <SavedSearchStories />
 
-      {/* 12 Categories Grid (NO ads mixed in) */}
+      {/* 12 Categories Grid (3 cols mobile / 6 cols desktop) */}
       <section className="mt-7">
         <div className="mb-3.5 flex items-center justify-between">
           <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
             Categorii principale
           </h2>
-          <div className="flex items-center gap-3">
-            {showAllCategories && (
-              <button
-                type="button"
-                onClick={() => setShowAllCategories(false)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--primary)] sm:hidden"
-              >
-                Restrânge <ChevronUp className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <Link
-              href="/anunturi"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
-            >
-              Toate anunțurile <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          <Link
+            href="/anunturi"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+          >
+            Toate anunțurile <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         <div
           id="home-categories-grid"
           className={`grid auto-rows-fr ${
             largeText
-              ? 'grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4'
-              : 'grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6'
+              ? 'grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
+              : 'grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6'
           }`}
         >
-          {CATEGORIES.map((cat, idx) => {
-            const hiddenOnMobile = !showAllCategories && idx >= 5;
-            return (
-              <Link
-                key={cat.id}
-                href={`/anunturi/${cat.slug}`}
-                className={`group h-full flex-col items-center justify-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-center transition hover:border-[var(--primary)]/40 hover:shadow-sm ${
-                  largeText
-                    ? 'min-h-[132px] gap-2.5 px-3 pb-4 pt-4'
-                    : 'min-h-[108px] gap-2 px-2 pb-3 pt-3.5'
-                } ${hiddenOnMobile ? 'hidden sm:flex' : 'flex'}`}
-              >
-                <span
-                  className={`flex shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] transition group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white ${
-                    largeText ? 'h-14 w-14' : 'h-11 w-11'
-                  }`}
-                >
-                  <CategoryIcon
-                    name={cat.icon}
-                    className={largeText ? 'h-7 w-7' : 'h-5 w-5'}
-                  />
-                </span>
-                <span
-                  className={`line-clamp-2 text-[var(--text)] ${
-                    largeText
-                      ? 'text-sm font-bold leading-snug'
-                      : 'text-[11px] font-semibold leading-tight sm:text-xs'
-                  }`}
-                >
-                  {cat.name}
-                </span>
-              </Link>
-            );
-          })}
-
-          {!showAllCategories && (
-            <button
-              type="button"
-              id="home-show-all-categories"
-              onClick={() => setShowAllCategories(true)}
-              className={`group flex h-full flex-col items-center justify-start rounded-2xl border border-dashed border-[var(--primary)]/40 bg-[var(--primary-soft)]/60 text-center transition hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] sm:hidden ${
+          {CATEGORIES.map((cat) => (
+            <Link
+              key={cat.id}
+              href={`/anunturi/${cat.slug}`}
+              className={`group flex h-full flex-col items-center justify-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-center transition hover:border-[var(--primary)]/40 hover:shadow-sm ${
                 largeText
                   ? 'min-h-[132px] gap-2.5 px-3 pb-4 pt-4'
-                  : 'min-h-[108px] gap-2 px-2 pb-3 pt-3.5'
+                  : 'min-h-[104px] gap-2 px-2 pb-3 pt-3.5'
               }`}
             >
               <span
-                className={`flex shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-white transition group-hover:scale-105 ${
-                  largeText ? 'h-14 w-14' : 'h-11 w-11'
-                }`}
+                className={`flex shrink-0 items-center justify-center rounded-xl transition group-hover:scale-105 ${categoryTintClass(
+                  cat.slug
+                )} ${largeText ? 'h-14 w-14' : 'h-11 w-11'}`}
               >
-                <LayoutGrid className={largeText ? 'h-7 w-7' : 'h-5 w-5'} />
+                <CategoryIcon
+                  name={cat.icon}
+                  className={largeText ? 'h-7 w-7' : 'h-5 w-5'}
+                />
               </span>
               <span
-                className={`line-clamp-2 text-[var(--primary)] ${
+                className={`line-clamp-2 text-[var(--text)] ${
                   largeText
                     ? 'text-sm font-bold leading-snug'
-                    : 'text-[11px] font-semibold leading-tight'
+                    : 'text-[11px] font-semibold leading-tight sm:text-xs'
                 }`}
               >
-                Vezi toate categoriile
+                {cat.name}
               </span>
-            </button>
-          )}
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -543,39 +545,58 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
         </section>
       )}
 
-      {/* Aproape de tine */}
+      {/* Aproape de tine · {Localitate} +{rază} km */}
       <section className="mt-8">
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <div>
             <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
-              Aproape de tine · <span className="text-[var(--primary)]">{selectedCity}</span>
+              Aproape de tine · <span className="text-[var(--primary)]">{selectedCity}</span>{' '}
+              {selectedCity !== 'Toată țara' && (
+                <span className="text-sm font-semibold text-[var(--text-muted)]">
+                  +{nearRadiusKm} km
+                </span>
+              )}
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
               Predare personală cu probă pe loc pe Zoona
             </p>
           </div>
           <Link
-            href={`/anunturi?oras=${encodeURIComponent(selectedCity)}&raza=25&sort=aproape`}
-            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+            href={`/anunturi?oras=${encodeURIComponent(selectedCity)}&raza=${nearRadiusKm}&sort=aproape`}
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
           >
             Vezi toate <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         {nearYou.items.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
-            <p className="font-heading text-base font-bold text-[var(--text)]">
-              Încă nu sunt anunțuri în {selectedCity}
+          <div className="rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+              <MapPin className="h-5 w-5" />
+            </span>
+            <p className="mt-3 font-heading text-base font-bold text-[var(--text)]">
+              Încă nu sunt anunțuri în {selectedCity} pe {nearRadiusKm} km
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Fii primul care publică un anunț gratuit în zona ta!
+              Extinde raza de căutare sau fii primul care publică gratuit în zona ta.
             </p>
-            <Link
-              href="/publica"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
-            >
-              Publică primul anunț gratuit
-            </Link>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              {selectedCity !== 'Toată țara' && nearRadiusKm < 100 && (
+                <button
+                  type="button"
+                  onClick={() => setNearRadiusKm(nextNearRadius)}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                >
+                  Caută pe {nextNearRadius} km
+                </button>
+              )}
+              <Link
+                href="/publica"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)]"
+              >
+                Publică primul anunț
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -604,7 +625,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
             </div>
             <Link
               href="/anunturi?sort=aproape"
-              className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
             >
               Vezi toate <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -621,7 +642,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
         </section>
       )}
 
-      {/* Clean free-publish callout (subtle, not an intrusive banner/ad) */}
+      {/* Seller Banner: 1 Poză · 2 Preț și descriere · 3 Publici gratuit */}
       <section className="mt-8 flex flex-col items-start justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--primary-soft)] p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--accent)] shadow-sm">
@@ -631,21 +652,23 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
             <h2 className="font-heading text-base font-bold text-[var(--text)] sm:text-lg">
               Ai ceva de vândut în {selectedCity}?
             </h2>
-            <p className="mt-0.5 text-sm text-[var(--text-muted)]">
-              Publicarea este 100% gratuită în toate categoriile. Postezi în sub 60 de secunde,
-              direct de pe telefon.
+            <p className="mt-1 text-xs font-semibold text-[var(--text)] sm:text-sm">
+              1 Poză · 2 Preț și descriere · 3 Publici gratuit
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              100% gratuit în toate categoriile, direct de pe telefon.
             </p>
           </div>
         </div>
         <Link
           href="/publica"
-          className="w-full shrink-0 rounded-xl bg-[var(--accent)] px-5 py-3 text-center text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] sm:w-auto"
+          className="min-h-[44px] w-full shrink-0 rounded-xl bg-[var(--accent)] px-5 py-3 text-center text-sm font-bold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)] sm:w-auto"
         >
-          + Publică gratuit
+          Publică gratuit
         </Link>
       </section>
 
-      {/* Anunțuri promovate pe Prima Pagină (Pachet Pro) */}
+      {/* Anunțuri promovate (horizontal scroll-snap strip on mobile, 4 cols on desktop) */}
       {homepagePromoted.length > 0 && (
         <section className="mt-8">
           <div className="mb-3.5 flex items-center justify-between gap-2">
@@ -659,20 +682,25 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
             </div>
             <Link
               href="/anunturi"
-              className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
             >
               Vezi toate <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
             {homepagePromoted.map((item) => (
-              <ListingCard key={item.id} listing={item} />
+              <div
+                key={item.id}
+                className="w-[64%] shrink-0 snap-start sm:w-[42%] lg:w-auto"
+              >
+                <ListingCard listing={item} />
+              </div>
             ))}
           </div>
         </section>
       )}
 
-      {/* Adăugate recent (max 2 promoted discretely marked) */}
+      {/* Adăugate recent (deduplicated against Aproape de tine) */}
       <section className="mt-8">
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
@@ -680,7 +708,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
           </h2>
           <Link
             href="/anunturi?sort=noi"
-            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline sm:text-sm"
           >
             Explorează <ArrowRight className="h-3.5 w-3.5" />
           </Link>
@@ -691,7 +719,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+                className="overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)]"
               >
                 <div className="aspect-[4/3] w-full animate-pulse bg-[var(--surface-muted)]" />
                 <div className="space-y-2 p-3">
@@ -712,7 +740,7 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
             </p>
             <Link
               href="/publica"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-bold text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)]"
             >
               Publică primul anunț gratuit
             </Link>

@@ -7,6 +7,7 @@ import {
   GoogleAuthProvider,
   indexedDBLocalPersistence,
   initializeAuth,
+  OAuthProvider,
   type Auth,
 } from 'firebase/auth';
 import {
@@ -77,6 +78,10 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const facebookProvider = new FacebookAuthProvider();
 facebookProvider.addScope('email');
 
+export const yahooProvider = new OAuthProvider('yahoo.com');
+yahooProvider.addScope('email');
+yahooProvider.addScope('profile');
+
 export { app as firebaseApp, auth, db };
 
 export function mapFirestoreError(error: unknown): string {
@@ -102,7 +107,7 @@ export function mapFirestoreError(error: unknown): string {
 
 export function mapFirebaseAuthError(
   error: unknown,
-  provider?: 'email' | 'google' | 'facebook'
+  provider?: 'email' | 'google' | 'facebook' | 'yahoo'
 ): string {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
@@ -116,6 +121,9 @@ export function mapFirebaseAuthError(
       }
       if (provider === 'google') {
         return 'Nu am putut finaliza autentificarea cu Google. Încearcă din nou sau folosește altă metodă.';
+      }
+      if (provider === 'yahoo') {
+        return 'Nu am putut finaliza autentificarea cu Yahoo. Încearcă din nou sau folosește altă metodă.';
       }
       return 'Emailul sau parola este incorectă.';
     case 'auth/wrong-password':

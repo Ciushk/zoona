@@ -6,9 +6,12 @@
   --primary: #2563EB;
   --primary-hover: #1D4ED8;
   --primary-soft: #EFF6FF;
-  --accent: #F97316;
-  --accent-hover: #EA580C;
+  --accent: #C2410C;
+  --accent-hover: #9A3412;
+  --accent-fg: #FFFFFF;
   --accent-soft: #FFF7ED;
+  --promo-bg: #FEF3C7;
+  --promo-fg: #B45309;
 
   /* Neutrals */
   --bg: #F7F8FA;
@@ -37,12 +40,15 @@
   --text: #F8FAFC;
   --text-muted: #CBD5E1;
   --text-subtle: #64748B;
-  --primary: #3B82F6;
-  --primary-hover: #2563EB;
-  --primary-soft: rgba(59, 130, 246, 0.14);
+  --primary: #60A5FA;
+  --primary-hover: #3B82F6;
+  --primary-soft: rgba(59, 130, 246, 0.2);
   --accent: #FB923C;
-  --accent-hover: #F97316;
-  --accent-soft: rgba(251, 146, 60, 0.14);
+  --accent-hover: #FDBA74;
+  --accent-fg: #0B1120;
+  --accent-soft: rgba(251, 146, 60, 0.16);
+  --promo-bg: rgba(245, 158, 11, 0.18);
+  --promo-fg: #FCD34D;
   --success: #34D399;
   --success-bg: rgba(16, 185, 129, 0.14);
   --warning: #FBBF24;
@@ -101,9 +107,40 @@ h1, h2, h3, h4, .font-heading {
   font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
-/* Mobile bottom nav safe area */
+/* Floating Glass Dock safe area */
 .pb-safe-nav {
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .pb-safe-nav {
+    padding-bottom: 96px;
+  }
+}
+
+.zoona-glass-dock {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.22);
+}
+
+.dark .zoona-glass-dock,
+[data-theme="dark"] .zoona-glass-dock {
+  background: rgba(17, 24, 39, 0.92);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.65);
+}
+
+.zoona-dock-mobile-pos {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoona-glass-dock {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .bottom-nav-safe {
