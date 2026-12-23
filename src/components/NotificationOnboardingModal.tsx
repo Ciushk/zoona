@@ -186,7 +186,7 @@ export function NotificationOnboardingModal() {
     // 1. iOS outside standalone PWA -> prepare handoff manifest + show 3-step Safari guide
     if (platform.isIos && !platform.isStandalone) {
       setBusy(true);
-      await prepareIosPwaHandoff();
+      await prepareIosPwaHandoff(true);
       setBusy(false);
       setStep('ios_guide');
       return;

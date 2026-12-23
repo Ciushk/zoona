@@ -390,7 +390,31 @@ export function MarketplaceProvider({
     }
 
     liveSyncBaselineRef.current = nextActiveMap;
-    setFirestoreListings(nextItems);
+    setFirestoreListings((prev) => {
+      if (prev.length === nextItems.length) {
+        let same = true;
+        for (let i = 0; i < prev.length; i++) {
+          const a = prev[i];
+          const b = nextItems[i];
+          if (
+            a.id !== b.id ||
+            a.updated_at !== b.updated_at ||
+            a.bumped_at !== b.bumped_at ||
+            a.status !== b.status ||
+            a.views_count !== b.views_count ||
+            a.favorites_count !== b.favorites_count ||
+            a.promotion_tier !== b.promotion_tier ||
+            a.promoted_until !== b.promoted_until ||
+            a.homepage_promoted_until !== b.homepage_promoted_until
+          ) {
+            same = false;
+            break;
+          }
+        }
+        if (same) return prev;
+      }
+      return nextItems;
+    });
     setListingsLoaded(true);
   }, []);
   const sessionRestoredAttemptedRef = useRef<boolean>(false);
@@ -1460,32 +1484,43 @@ export function MarketplaceProvider({
   }, [showToast]);
 
   // Combined listings: Firestore > customListings > SEED_LISTINGS (deduplicated by id)
-  const listingsMap = new Map<string, Listing>();
-  for (const item of SEED_LISTINGS) listingsMap.set(item.id, item);
-  for (const item of customListings) listingsMap.set(item.id, item);
-  for (const item of firestoreListings) listingsMap.set(item.id, item);
-  for (const [exitingId, exitingItem] of Object.entries(liveExitingListings)) {
-    const existing = listingsMap.get(exitingId);
-    if (!existing || existing.status !== 'active') {
-      listingsMap.set(exitingId, exitingItem);
+  const listings: Listing[] = useMemo(() => {
+    const listingsMap = new Map<string, Listing>();
+    for (const item of SEED_LISTINGS) listingsMap.set(item.id, item);
+    for (const item of customListings) listingsMap.set(item.id, item);
+    for (const item of firestoreListings) listingsMap.set(item.id, item);
+    for (const [exitingId, exitingItem] of Object.entries(liveExitingListings)) {
+      const existing = listingsMap.get(exitingId);
+      if (!existing || existing.status !== 'active') {
+        listingsMap.set(exitingId, exitingItem);
+      }
     }
-  }
 
-  const listings: Listing[] = Array.from(listingsMap.values())
-    .filter((l) => liveExitingIds.has(l.id) || !deletedListingIds.includes(l.id))
-    .map((l) =>
-      liveExitingIds.has(l.id)
-        ? l
-        : listingPatches[l.id]
-          ? { ...l, ...listingPatches[l.id] }
-          : l
-    );
+    return Array.from(listingsMap.values())
+      .filter((l) => liveExitingIds.has(l.id) || !deletedListingIds.includes(l.id))
+      .map((l) =>
+        liveExitingIds.has(l.id)
+          ? l
+          : listingPatches[l.id]
+            ? { ...l, ...listingPatches[l.id] }
+            : l
+      );
+  }, [
+    customListings,
+    firestoreListings,
+    liveExitingListings,
+    liveExitingIds,
+    deletedListingIds,
+    listingPatches,
+  ]);
 
-  const usersMap = new Map<string, UserProfile>();
-  for (const u of SEED_USERS) usersMap.set(u.id, u);
-  for (const u of firestoreUsers) usersMap.set(u.id, u);
-  if (currentUser) usersMap.set(currentUser.id, currentUser);
-  const users: UserProfile[] = Array.from(usersMap.values());
+  const users: UserProfile[] = useMemo(() => {
+    const usersMap = new Map<string, UserProfile>();
+    for (const u of SEED_USERS) usersMap.set(u.id, u);
+    for (const u of firestoreUsers) usersMap.set(u.id, u);
+    if (currentUser) usersMap.set(currentUser.id, currentUser);
+    return Array.from(usersMap.values());
+  }, [firestoreUsers, currentUser]);
 
   const getUserById = useCallback(
     (id: string) => {
@@ -2740,87 +2775,167 @@ export function MarketplaceProvider({
     [showToast]
   );
 
+  const contextValue = useMemo(
+    () => ({
+      ready,
+      currency,
+      setCurrency,
+      selectedCity,
+      setSelectedCity,
+      gpsCity,
+      gpsLoading,
+      requestGpsLocation,
+      theme,
+      toggleTheme,
+      largeText,
+      toggleLargeText,
+      currentUser,
+      loginDemo,
+      loginWithGoogle,
+      loginWithFacebook,
+      loginWithEmail,
+      registerWithEmail,
+      sendPasswordReset,
+      sendVerificationEmail,
+      refreshEmailVerificationStatus,
+      changePassword,
+      deleteAccount,
+      logout,
+      authModalOpen,
+      authModalMode,
+      openAuthModal,
+      closeAuthModal,
+      hydrateInitialListings,
+      liveNewListingIds,
+      liveExitingIds,
+      listings,
+      users,
+      transactions,
+      reviews,
+      notifications: mergedNotifications,
+      favorites,
+      savedSearches,
+      conversations,
+      messages,
+      promotionOrders,
+      getUserById,
+      getListingById,
+      updateUserProfile,
+      refreshListings,
+      toggleFavorite,
+      isFavorite,
+      saveSearch,
+      removeSavedSearch,
+      addListing,
+      updateListing,
+      patchListingViewsLocal,
+      republishListing,
+      deleteListing,
+      promoteListing,
+      markListingAsSold,
+      assignTransactionBuyer,
+      submitReview,
+      replyToReview,
+      deleteReview,
+      reportReview,
+      markNotificationRead,
+      markNotificationsRead,
+      sendMessage,
+      sendReplyInConversation,
+      blockChatUser,
+      reportChatUser,
+      revealConversationProfile,
+      markConversationRead,
+      unreadMessagesCount,
+      addReport,
+      toastMessage,
+      showToast,
+      appReady,
+      authResolved,
+      listingsLoaded,
+    }),
+    [
+      ready,
+      currency,
+      setCurrency,
+      selectedCity,
+      setSelectedCity,
+      gpsCity,
+      gpsLoading,
+      requestGpsLocation,
+      theme,
+      toggleTheme,
+      largeText,
+      toggleLargeText,
+      currentUser,
+      loginDemo,
+      loginWithGoogle,
+      loginWithFacebook,
+      loginWithEmail,
+      registerWithEmail,
+      sendPasswordReset,
+      sendVerificationEmail,
+      refreshEmailVerificationStatus,
+      changePassword,
+      deleteAccount,
+      logout,
+      authModalOpen,
+      authModalMode,
+      openAuthModal,
+      closeAuthModal,
+      hydrateInitialListings,
+      liveNewListingIds,
+      liveExitingIds,
+      listings,
+      users,
+      transactions,
+      reviews,
+      mergedNotifications,
+      favorites,
+      savedSearches,
+      conversations,
+      messages,
+      promotionOrders,
+      getUserById,
+      getListingById,
+      updateUserProfile,
+      refreshListings,
+      toggleFavorite,
+      isFavorite,
+      saveSearch,
+      removeSavedSearch,
+      addListing,
+      updateListing,
+      patchListingViewsLocal,
+      republishListing,
+      deleteListing,
+      promoteListing,
+      markListingAsSold,
+      assignTransactionBuyer,
+      submitReview,
+      replyToReview,
+      deleteReview,
+      reportReview,
+      markNotificationRead,
+      markNotificationsRead,
+      sendMessage,
+      sendReplyInConversation,
+      blockChatUser,
+      reportChatUser,
+      revealConversationProfile,
+      markConversationRead,
+      unreadMessagesCount,
+      addReport,
+      toastMessage,
+      showToast,
+      appReady,
+      authResolved,
+      listingsLoaded,
+    ]
+  );
+
   return (
-    <MarketplaceContext.Provider
-      value={{
-        ready,
-        currency,
-        setCurrency,
-        selectedCity,
-        setSelectedCity,
-        gpsCity,
-        gpsLoading,
-        requestGpsLocation,
-        theme,
-        toggleTheme,
-        largeText,
-        toggleLargeText,
-        currentUser,
-        loginDemo,
-        loginWithGoogle,
-        loginWithFacebook,
-        loginWithEmail,
-        registerWithEmail,
-        sendPasswordReset,
-        sendVerificationEmail,
-        refreshEmailVerificationStatus,
-        changePassword,
-        deleteAccount,
-        logout,
-        authModalOpen,
-        authModalMode,
-        openAuthModal,
-        closeAuthModal,
-        hydrateInitialListings,
-        liveNewListingIds,
-        liveExitingIds,
-        listings,
-        users,
-        transactions,
-        reviews,
-        notifications: mergedNotifications,
-        favorites,
-        savedSearches,
-        conversations,
-        messages,
-        promotionOrders,
-        getUserById,
-        getListingById,
-        updateUserProfile,
-        refreshListings,
-        toggleFavorite,
-        isFavorite,
-        saveSearch,
-        removeSavedSearch,
-        addListing,
-        updateListing,
-        patchListingViewsLocal,
-        republishListing,
-        deleteListing,
-        promoteListing,
-        markListingAsSold,
-        assignTransactionBuyer,
-        submitReview,
-        replyToReview,
-        deleteReview,
-        reportReview,
-        markNotificationRead,
-        markNotificationsRead,
-        sendMessage,
-        sendReplyInConversation,
-        blockChatUser,
-        reportChatUser,
-        revealConversationProfile,
-        markConversationRead,
-        unreadMessagesCount,
-        addReport,
-        toastMessage,
-        showToast,
-        appReady,
-        authResolved,
-        listingsLoaded,
-      }}
-    >
+    <MarketplaceContext.Provider value={contextValue}>
       {children}
       {toastMessage && (
         <div

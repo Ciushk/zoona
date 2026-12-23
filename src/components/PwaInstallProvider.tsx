@@ -5,15 +5,14 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
-import { usePathname } from 'next/navigation';
 import { onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import {
-  applyIosHandoffToUrlAndManifest,
   clearIosPwaHandoff,
   detectDevicePlatform,
   prepareIosPwaHandoff,
@@ -84,7 +83,6 @@ function subscribePlatform(onStoreChange: () => void): () => void {
 const PwaInstallContext = createContext<PwaInstallContextValue | null>(null);
 
 export function PwaInstallProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const platform = useSyncExternalStore(
     subscribePlatform,
@@ -211,27 +209,6 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     return () => unsubscribe();
   }, [platform.isIos, platform.isStandalone]);
 
-  // Păstrează token-ul deja generat în bara de adrese și manifest la navigarea client-side pe iOS
-  // fără a regenera un nou token pe server; dacă pregătirea anterioară a eșuat, reîncearcă.
-  useEffect(() => {
-    if (!platform.isIos || platform.isStandalone) return;
-    if (activeHandoffTokenRef.current) {
-      applyIosHandoffToUrlAndManifest(activeHandoffTokenRef.current);
-      return;
-    }
-    const uid = auth?.currentUser?.uid;
-    if (uid && handoffPreparedForUidRef.current !== uid) {
-      handoffPreparedForUidRef.current = uid;
-      void prepareIosPwaHandoff().then((token) => {
-        if (token) {
-          activeHandoffTokenRef.current = token;
-        } else {
-          handoffPreparedForUidRef.current = null;
-        }
-      });
-    }
-  }, [pathname, platform.isIos, platform.isStandalone]);
-
   const promptNativeInstall = useCallback(async (): Promise<boolean> => {
     if (!deferredPrompt) return false;
     try {
@@ -244,19 +221,35 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     }
   }, [deferredPrompt]);
 
+  const clearIosHandoffFlag = useCallback(() => setOpenedFromIosHandoff(false), []);
+  const openNotificationModal = useCallback(() => setNotificationModalOpen(true), []);
+  const closeNotificationModal = useCallback(() => setNotificationModalOpen(false), []);
+
+  const contextValue = useMemo<PwaInstallContextValue>(
+    () => ({
+      platform,
+      canInstallNatively: Boolean(deferredPrompt),
+      promptNativeInstall,
+      openedFromIosHandoff,
+      clearIosHandoffFlag,
+      notificationModalOpen,
+      openNotificationModal,
+      closeNotificationModal,
+    }),
+    [
+      platform,
+      deferredPrompt,
+      promptNativeInstall,
+      openedFromIosHandoff,
+      clearIosHandoffFlag,
+      notificationModalOpen,
+      openNotificationModal,
+      closeNotificationModal,
+    ]
+  );
+
   return (
-    <PwaInstallContext.Provider
-      value={{
-        platform,
-        canInstallNatively: Boolean(deferredPrompt),
-        promptNativeInstall,
-        openedFromIosHandoff,
-        clearIosHandoffFlag: () => setOpenedFromIosHandoff(false),
-        notificationModalOpen,
-        openNotificationModal: () => setNotificationModalOpen(true),
-        closeNotificationModal: () => setNotificationModalOpen(false),
-      }}
-    >
+    <PwaInstallContext.Provider value={contextValue}>
       {children}
     </PwaInstallContext.Provider>
   );

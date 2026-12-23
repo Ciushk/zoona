@@ -199,16 +199,19 @@ function replaceManifestLink(href: string): void {
   document.head.appendChild(link);
 }
 
-export function applyIosHandoffToUrlAndManifest(handoffToken: string): void {
+export function applyIosHandoffToUrlAndManifest(
+  handoffToken: string,
+  updateUrl = false
+): void {
   if (!handoffToken) return;
 
   // Replace the <link rel="manifest"> node (instead of mutating href in place)
   // so iOS Safari/WebKit re-reads the updated manifest start_url.
   replaceManifestLink(`/api/pwa-manifest?handoff=${encodeURIComponent(handoffToken)}`);
 
-  // iOS Safari salvează URL-ul curent din bara de adrese la „Add to Home Screen”
-  // în anumite versiuni de iOS și ignoră modificările dinamice ale manifest.start_url.
-  if (typeof window !== 'undefined') {
+  // Only update window.history.replaceState when explicitly triggered by the user
+  // (e.g., opening iOS Add to Home Screen instructions), never during Next.js navigation.
+  if (updateUrl && typeof window !== 'undefined') {
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get('pwa_handoff') !== handoffToken) {
@@ -241,7 +244,7 @@ export async function clearIosPwaHandoff(): Promise<void> {
   await fetch('/api/auth/pwa-handoff', { method: 'DELETE' }).catch(() => {});
 }
 
-export async function prepareIosPwaHandoff(): Promise<string | null> {
+export async function prepareIosPwaHandoff(updateUrl = false): Promise<string | null> {
   if (detectDevicePlatform().isStandalone) return null;
 
   const token = await auth?.currentUser?.getIdToken().catch(() => null);
@@ -256,7 +259,7 @@ export async function prepareIosPwaHandoff(): Promise<string | null> {
     const data = (await res.json()) as { token?: string };
     if (!data.token) return null;
 
-    applyIosHandoffToUrlAndManifest(data.token);
+    applyIosHandoffToUrlAndManifest(data.token, updateUrl);
     return data.token;
   } catch {
     return null;
