@@ -131,6 +131,7 @@ interface MarketplaceState {
   openAuthModal: (onSuccess?: (user: UserProfile) => void, initialMode?: AuthMode) => void;
   closeAuthModal: () => void;
   appReady: boolean;
+  authResolved: boolean;
   listingsLoaded: boolean;
   hydrateInitialListings: (items: Listing[]) => void;
   liveNewListingIds: Set<string>;
@@ -2816,6 +2817,7 @@ export function MarketplaceProvider({
         toastMessage,
         showToast,
         appReady,
+        authResolved,
         listingsLoaded,
       }}
     >

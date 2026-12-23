@@ -98,6 +98,7 @@ function MessagesContent() {
     getListingById,
     getUserById,
     currentUser,
+    authResolved,
     openAuthModal,
     sendReplyInConversation,
     blockChatUser,
@@ -446,6 +447,28 @@ function MessagesContent() {
       setBlockingBusy(false);
     }
   };
+
+  if (!authResolved) {
+    return (
+      <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
+        <div className="mb-4 h-7 w-40 animate-pulse rounded-lg bg-[var(--surface-muted)]" />
+        <div className="space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+            >
+              <div className="h-14 w-14 shrink-0 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-48 animate-pulse rounded bg-[var(--surface-muted)]" />
+                <div className="h-3.5 w-32 animate-pulse rounded bg-[var(--surface-muted)]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (

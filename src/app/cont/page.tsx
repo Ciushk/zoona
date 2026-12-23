@@ -68,6 +68,7 @@ export default function AccountPage() {
   const router = useRouter();
   const {
     currentUser,
+    authResolved,
     openAuthModal,
     logout,
     listings,
@@ -263,6 +264,36 @@ export default function AccountPage() {
       );
     }).length;
   }, [currentUser, reviews, transactions]);
+
+  if (!authResolved) {
+    return (
+      <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
+        <div className="mb-6 flex items-center gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div className="h-16 w-16 shrink-0 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+          <div className="flex-1 space-y-2.5">
+            <div className="h-5 w-44 animate-pulse rounded bg-[var(--surface-muted)]" />
+            <div className="h-3.5 w-64 animate-pulse rounded bg-[var(--surface-muted)]" />
+          </div>
+        </div>
+        <div className="mb-6 flex gap-2 overflow-hidden">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-10 w-28 shrink-0 animate-pulse rounded-xl bg-[var(--surface-muted)]"
+            />
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-32 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (

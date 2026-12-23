@@ -2,7 +2,6 @@ import { convertPrice, normalizeRo } from './diacritics';
 import { getCategoryBySlug, normalizeSubcategorySlug } from './categories';
 import {
   getEffectiveListingStatus,
-  isListingBumpActive,
   isListingPromoted,
 } from './listing-lifecycle';
 import { distanceKm, findCityByNameOrSlug } from './locations';
@@ -314,9 +313,7 @@ export function filterAndSortListings(
         if (item.promotion_tier === 'pro_30d' || item.promotion_tier === 'boost_14d') return 4;
         if (item.promotion_tier === 'standard_7d' || item.promotion_tier === 'promoted_7d') return 3;
         if (item.promotion_tier === 'start_3d') return 2;
-        if (item.promotion_tier === 'bump') return 1;
       }
-      if (isListingBumpActive(item)) return 1;
       return 0;
     };
     const scoreDiff = tierScore(b) - tierScore(a);

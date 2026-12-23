@@ -94,26 +94,59 @@ export async function POST(req: Request) {
         const currentExpiresMs = listingData.expires_at
           ? new Date(listingData.expires_at).getTime()
           : 0;
-        const promotedMs = new Date(promotedUntilIso).getTime();
-        const nextExpiresAt =
-          currentExpiresMs < promotedMs
-            ? computeExpiresAt(nowIso, Math.max(30, pkg.durationDays))
-            : listingData.expires_at;
 
-        tx.update(listingRef, {
-          status: listingData.status === 'expired' ? 'active' : listingData.status,
-          expires_at: nextExpiresAt,
-          ...(listingData.status === 'expired'
-            ? { expiryReminderSentAt: null, expiredNotificationSentAt: null }
-            : {}),
-          promotion_tier: pkg.id,
-          promoted_until: promotedUntilIso,
-          homepage_promoted_until: homepageUntilIso,
-          auto_bumps_remaining: pkg.id === 'bump' ? 0 : pkg.autoBumps,
-          next_bump_at: nextBumpIso,
-          bumped_at: nowIso,
-          updated_at: nowIso,
-        });
+        if (pkg.id === 'bump') {
+          const hasActivePaidPromo =
+            Boolean(listingData.promoted_until) &&
+            new Date(listingData.promoted_until as string).getTime() > nowMs &&
+            listingData.promotion_tier !== 'none' &&
+            listingData.promotion_tier !== 'bump';
+
+          const nextExpiresAt =
+            listingData.status === 'expired' || currentExpiresMs < nowMs
+              ? computeExpiresAt(nowIso, 30)
+              : listingData.expires_at;
+
+          tx.update(listingRef, {
+            status: listingData.status === 'expired' ? 'active' : listingData.status,
+            expires_at: nextExpiresAt,
+            ...(listingData.status === 'expired'
+              ? { expiryReminderSentAt: null, expiredNotificationSentAt: null }
+              : {}),
+            ...(!hasActivePaidPromo
+              ? {
+                  promotion_tier: 'bump',
+                  promoted_until: null,
+                  homepage_promoted_until: null,
+                  auto_bumps_remaining: 0,
+                  next_bump_at: null,
+                }
+              : {}),
+            bumped_at: nowIso,
+            updated_at: nowIso,
+          });
+        } else {
+          const promotedMs = new Date(promotedUntilIso).getTime();
+          const nextExpiresAt =
+            currentExpiresMs < promotedMs
+              ? computeExpiresAt(nowIso, Math.max(30, pkg.durationDays))
+              : listingData.expires_at;
+
+          tx.update(listingRef, {
+            status: listingData.status === 'expired' ? 'active' : listingData.status,
+            expires_at: nextExpiresAt,
+            ...(listingData.status === 'expired'
+              ? { expiryReminderSentAt: null, expiredNotificationSentAt: null }
+              : {}),
+            promotion_tier: pkg.id,
+            promoted_until: promotedUntilIso,
+            homepage_promoted_until: homepageUntilIso,
+            auto_bumps_remaining: pkg.autoBumps,
+            next_bump_at: nextBumpIso,
+            bumped_at: nowIso,
+            updated_at: nowIso,
+          });
+        }
       }
     });
 
