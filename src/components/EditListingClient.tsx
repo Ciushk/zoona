@@ -22,6 +22,12 @@ import {
   getSubcategoryBySlug,
 } from '@/lib/categories';
 import { slugifyRo } from '@/lib/diacritics';
+import {
+  containsPhoneNumber,
+  LISTING_PHONE_IN_TEXT_ERROR,
+  PROFANITY_WARNING_TEXT,
+  sanitizeProfanity,
+} from '@/lib/content-safety';
 import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
 import {
   getCitiesByCounty,
@@ -430,6 +436,14 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     if (cleanedTitle.length < 3) {
       errors.title = 'Titlul trebuie să aibă cel puțin 3 caractere.';
       errorIds.push('edit-listing-title');
+    } else if (containsPhoneNumber(cleanedTitle)) {
+      errors.title = LISTING_PHONE_IN_TEXT_ERROR;
+      errorIds.push('edit-listing-title');
+    }
+
+    if (containsPhoneNumber(description)) {
+      errors.description = LISTING_PHONE_IN_TEXT_ERROR;
+      errorIds.push('edit-listing-desc');
     }
 
     const isZeroPrice =
@@ -488,6 +502,14 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
       return;
     }
 
+    const titleCheck = sanitizeProfanity(cleanedTitle);
+    const descCheck = sanitizeProfanity(description.trim());
+    const finalTitle = titleCheck.sanitized;
+    const finalDescription = descCheck.sanitized;
+    const hadProfanity = titleCheck.hadProfanity || descCheck.hadProfanity;
+    if (titleCheck.hadProfanity) setTitle(finalTitle);
+    if (descCheck.hadProfanity) setDescription(finalDescription);
+
     const parsedPrice =
       priceMode === 'salary'
         ? Number(salaryFrom || salaryTo || 0)
@@ -498,7 +520,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     setSaving(true);
     try {
       const coords = resolveCityCoords(city, county);
-      const nextSlug = slugifyRo(cleanedTitle) || listing.slug;
+      const nextSlug = slugifyRo(finalTitle) || listing.slug;
       const mergedAttributes: Listing['attributes'] = { ...attributes };
       if (priceMode === 'salary') {
         if (salaryFrom.trim()) mergedAttributes.salary_from = Number(salaryFrom);
@@ -508,9 +530,9 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
       }
       const nextShipsByCourier = categoryUx.showCourierOption ? shipsByCourier : false;
       const patch: Partial<Listing> = {
-        title: cleanedTitle,
+        title: finalTitle,
         slug: nextSlug,
-        description: description.trim(),
+        description: finalDescription,
         category_id: activeCategory?.id || listing.category_id,
         subcategorySlug: activeSubcategory?.slug || subcategorySlug || listing.subcategorySlug,
         ...(categoryUx.showGenericCondition ? { condition } : { condition: undefined }),
@@ -542,7 +564,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
       };
 
       updateListing(listing.id, patch);
-      showToast('Anunțul a fost actualizat!');
+      showToast(hadProfanity ? PROFANITY_WARNING_TEXT : 'Anunțul a fost actualizat!');
       router.push(`/anunt/${nextSlug}-${listing.id}`);
     } finally {
       setSaving(false);
@@ -773,10 +795,20 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
               id="edit-listing-desc"
               rows={5}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                clearFieldError('description');
+              }}
               placeholder={categoryUx.descriptionPlaceholder}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-sm text-[var(--text)]"
+              className={`w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] p-3.5 text-sm text-[var(--text)] ${
+                fieldErrors.description
+                  ? 'border-red-500 ring-2 ring-red-500/20'
+                  : 'border-[var(--border)]'
+              }`}
             />
+            {fieldErrors.description && (
+              <p className="mt-1 text-xs font-semibold text-red-600">{fieldErrors.description}</p>
+            )}
           </div>
         </section>
 

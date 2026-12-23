@@ -35,6 +35,7 @@ import {
 } from '@/lib/firebase';
 import { deleteUploadedImages } from '@/lib/imageUpload';
 import { analyzeChatMessage } from '@/lib/anti-spam';
+import { sanitizeProfanity } from '@/lib/content-safety';
 import { trackContactSeller, trackSignUp } from '@/lib/analytics';
 import {
   createFirestoreListing,
@@ -178,6 +179,7 @@ interface MarketplaceState {
     error?: string;
     code?: string;
     safetyWarning?: boolean;
+    profanityWarning?: string;
   }>;
   sendReplyInConversation: (
     conversationId: string,
@@ -188,6 +190,7 @@ interface MarketplaceState {
     error?: string;
     code?: string;
     safetyWarning?: boolean;
+    profanityWarning?: string;
   }>;
   blockChatUser: (
     targetUserId: string,
@@ -1335,8 +1338,12 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             ? crypto.randomUUID()
             : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
         }`;
+      const sanitizedTitle = sanitizeProfanity(data.title).sanitized;
+      const sanitizedDescription = sanitizeProfanity(data.description).sanitized;
       const created: Listing = {
         ...data,
+        title: sanitizedTitle,
+        description: sanitizedDescription,
         id,
         expires_at: data.expires_at || computeExpiresAt(now),
         views_count: 1,
@@ -1387,7 +1394,16 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         return;
       }
       const existing = listings.find((l) => l.id === id);
-      const updatedPatch = { ...patch, updated_at: new Date().toISOString() };
+      const sanitizedPatch: Partial<Listing> = {
+        ...patch,
+        ...(typeof patch.title === 'string'
+          ? { title: sanitizeProfanity(patch.title).sanitized }
+          : {}),
+        ...(typeof patch.description === 'string'
+          ? { description: sanitizeProfanity(patch.description).sanitized }
+          : {}),
+      };
+      const updatedPatch = { ...sanitizedPatch, updated_at: new Date().toISOString() };
       setListingPatches((prev) => ({
         ...prev,
         [id]: {
@@ -1553,6 +1569,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       error?: string;
       code?: string;
       safetyWarning?: boolean;
+      profanityWarning?: string;
     }> => {
       const cleanedText = text.trim();
       if (!cleanedText) {
@@ -1576,9 +1593,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             code?: string;
             suspended?: boolean;
             safetyWarning?: boolean;
+            profanityWarning?: string;
             conversation?: Conversation;
             message?: Message;
             systemMessage?: Message | null;
+            phoneWarningSystemMessage?: Message | null;
           };
 
           if (!res.ok || !data.ok || !data.conversation || !data.message) {
@@ -1596,17 +1615,19 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               ? prev.map((c) => (c.id === data.conversation!.id ? data.conversation! : c))
               : [data.conversation!, ...prev];
           });
-          setMessages((prev) =>
-            data.systemMessage
-              ? [...prev, data.message!, data.systemMessage]
-              : [...prev, data.message!]
-          );
-          showToast('Mesaj trimis vânzătorului!');
+          const appended = [
+            data.message,
+            ...(data.systemMessage ? [data.systemMessage] : []),
+            ...(data.phoneWarningSystemMessage ? [data.phoneWarningSystemMessage] : []),
+          ];
+          setMessages((prev) => [...prev, ...appended]);
+          showToast(data.profanityWarning || 'Mesaj trimis vânzătorului!');
           trackContactSeller({ method: 'chat', listingId });
           return {
             ok: true,
             conversationId: data.conversation.id,
             safetyWarning: data.safetyWarning,
+            profanityWarning: data.profanityWarning,
           };
         } catch {
           const errMsg = 'Eroare de rețea la trimiterea mesajului.';
@@ -1683,6 +1704,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       error?: string;
       code?: string;
       safetyWarning?: boolean;
+      profanityWarning?: string;
     }> => {
       const cleanedText = text.trim();
       if (!cleanedText) {
@@ -1706,9 +1728,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             code?: string;
             suspended?: boolean;
             safetyWarning?: boolean;
+            profanityWarning?: string;
             conversation?: Conversation;
             message?: Message;
             systemMessage?: Message | null;
+            phoneWarningSystemMessage?: Message | null;
           };
 
           if (!res.ok || !data.ok || !data.conversation || !data.message) {
@@ -1723,16 +1747,21 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           setConversations((prev) =>
             prev.map((c) => (c.id === data.conversation!.id ? data.conversation! : c))
           );
-          setMessages((prev) =>
-            data.systemMessage
-              ? [...prev, data.message!, data.systemMessage]
-              : [...prev, data.message!]
-          );
+          const appended = [
+            data.message,
+            ...(data.systemMessage ? [data.systemMessage] : []),
+            ...(data.phoneWarningSystemMessage ? [data.phoneWarningSystemMessage] : []),
+          ];
+          setMessages((prev) => [...prev, ...appended]);
+          if (data.profanityWarning) {
+            showToast(data.profanityWarning);
+          }
           trackContactSeller({ method: 'chat', listingId: data.conversation.listing_id });
           return {
             ok: true,
             conversationId: data.conversation.id,
             safetyWarning: data.safetyWarning,
+            profanityWarning: data.profanityWarning,
           };
         } catch {
           const errMsg = 'Eroare de rețea la trimiterea mesajului.';

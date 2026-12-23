@@ -6,6 +6,12 @@ import {
   analyzeChatMessage,
   computeCopyPasteHash,
 } from '@/lib/anti-spam';
+import {
+  CHAT_PHONE_SHARED_WARNING_TEXT,
+  containsPhoneNumber,
+  PROFANITY_WARNING_TEXT,
+  sanitizeProfanity,
+} from '@/lib/content-safety';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { notifyUser } from '@/lib/notifications';
 import type { Conversation, Listing, Message, SpamIncident, UserProfile } from '@/lib/types';
@@ -360,14 +366,18 @@ export async function POST(req: Request) {
     }
   }
 
-  // 7. Persist conversation & message (preserving hideSellerProfile reveal-on-seller-reply)
+  // 7. Sanitize profanity & check for phone numbers, then persist conversation & message
+  const profanityRes = sanitizeProfanity(text);
+  const sanitizedText = profanityRes.sanitized;
+  const hasPhoneInText = containsPhoneNumber(sanitizedText);
+
   const convId = existingConv?.id || `conv-${nowMs}-${randomBytes(3).toString('hex')}`;
   const msgId = `msg-${nowMs}-${randomBytes(3).toString('hex')}`;
   const newMsg: Message = {
     id: msgId,
     conversation_id: convId,
     sender_id: uid,
-    text,
+    text: sanitizedText,
     created_at: nowIso,
     read: true,
     ...(analysis.safetyWarning ? { safetyWarning: true } : {}),
@@ -375,6 +385,8 @@ export async function POST(req: Request) {
 
   let savedConv: Conversation;
   let systemMsg: Message | null = null;
+  let phoneWarningSystemMessage: Message | null = null;
+  let alreadyHasRecentPhoneWarning = false;
   const convRef = adminDb.collection('conversations').doc(convId);
 
   if (isNewConversation) {
@@ -393,7 +405,7 @@ export async function POST(req: Request) {
         ? false
         : true,
       last_message_at: nowIso,
-      last_message_text: text.slice(0, 140),
+      last_message_text: sanitizedText.slice(0, 140),
       last_message_sender_id: uid,
       unread_count: 1,
       unread_by_seller: isSenderBuyer ? 1 : 0,
@@ -409,7 +421,7 @@ export async function POST(req: Request) {
     savedConv = {
       ...existingConv!,
       last_message_at: nowIso,
-      last_message_text: text.slice(0, 140),
+      last_message_text: sanitizedText.slice(0, 140),
       last_message_sender_id: uid,
       unread_count: 0,
       unread_by_seller: isSenderBuyer ? (existingConv!.unread_by_seller ?? 0) + 1 : 0,
@@ -425,6 +437,15 @@ export async function POST(req: Request) {
         .orderBy('created_at', 'desc')
         .limit(20)
         .get();
+
+      const recentTen = recentSnap.docs.slice(0, 10);
+      for (const mDoc of recentTen) {
+        const m = mDoc.data() as Message;
+        if (m.sender_id === 'system' && m.text === CHAT_PHONE_SHARED_WARNING_TEXT) {
+          alreadyHasRecentPhoneWarning = true;
+          break;
+        }
+      }
 
       let burstStartMs: number | null = null;
       for (const mDoc of recentSnap.docs) {
@@ -456,7 +477,7 @@ export async function POST(req: Request) {
     await convRef.collection('messages').doc(msgId).set(newMsg);
     await convRef.update({
       last_message_at: nowIso,
-      last_message_text: text.slice(0, 140),
+      last_message_text: sanitizedText.slice(0, 140),
       last_message_sender_id: uid,
       unread_count: 0,
       ...(isSenderBuyer
@@ -504,6 +525,21 @@ export async function POST(req: Request) {
     }
   }
 
+  if (hasPhoneInText && !alreadyHasRecentPhoneWarning) {
+    const phoneWarnIso = new Date(nowMs + 2).toISOString();
+    phoneWarningSystemMessage = {
+      id: `msg-sys-phone-${nowMs + 2}`,
+      conversation_id: convId,
+      sender_id: 'system',
+      text: CHAT_PHONE_SHARED_WARNING_TEXT,
+      created_at: phoneWarnIso,
+      read: true,
+    };
+    await convRef.collection('messages').doc(phoneWarningSystemMessage.id).set(phoneWarningSystemMessage);
+    await convRef.update({ last_message_at: phoneWarnIso });
+    savedConv.last_message_at = phoneWarnIso;
+  }
+
   // 8. Update chatActivity rolling counters
   const updatedHashes = copyHash
     ? [...recentHashes, { hash: copyHash, recipientId, ts: nowMs }].slice(-120)
@@ -531,7 +567,7 @@ export async function POST(req: Request) {
       const notifyPromise = notifyUser(recipientId, {
         category: 'chat',
         title: `Mesaj nou de la ${senderDisplay}`,
-        body: text.slice(0, 120),
+        body: sanitizedText.slice(0, 120),
         url: `/mesaje?c=${encodeURIComponent(convId)}`,
         tag: `chat-${convId}`,
         conversationId: convId,
@@ -566,6 +602,8 @@ export async function POST(req: Request) {
     conversation: savedConv,
     message: newMsg,
     systemMessage: systemMsg,
+    phoneWarningSystemMessage,
     safetyWarning: analysis.safetyWarning,
+    profanityWarning: profanityRes.hadProfanity ? PROFANITY_WARNING_TEXT : undefined,
   });
 }

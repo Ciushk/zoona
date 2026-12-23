@@ -127,6 +127,7 @@ function MessagesContent() {
 
   const [sendingMsg, setSendingMsg] = useState(false);
   const [sendError, setSendError] = useState<{ message: string; code?: string } | null>(null);
+  const [profanityWarning, setProfanityWarning] = useState<string | null>(null);
 
   const myId = currentUser?.id || DEMO_CURRENT_USER_ID;
 
@@ -390,11 +391,15 @@ function MessagesContent() {
     e.preventDefault();
     if (!activeConv || !draft.trim() || sendingMsg) return;
     setSendError(null);
+    setProfanityWarning(null);
     setSendingMsg(true);
     try {
       const res = await sendReplyInConversation(activeConv.id, draft);
       if (res.ok) {
         setDraft('');
+        if (res.profanityWarning) {
+          setProfanityWarning(res.profanityWarning);
+        }
       } else if (res.error) {
         setSendError({ message: res.error, code: res.code });
       }
@@ -960,11 +965,18 @@ function MessagesContent() {
                 )}
 
                 {isSystem ? (
-                  <div className="flex justify-center">
-                    <span className="rounded-full bg-[var(--surface-muted)] px-3 py-1 text-center text-[11px] font-medium text-[var(--text-muted)]">
-                      {msg.text}
-                    </span>
-                  </div>
+                  msg.text.startsWith('Atenție:') ? (
+                    <div className="mx-auto flex max-w-md items-start gap-2 rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs font-medium text-[#92400E] shadow-xs dark:text-amber-200">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
+                      <span className="leading-relaxed">{msg.text}</span>
+                    </div>
+                  ) : (
+                    <div className="flex justify-center">
+                      <span className="rounded-full bg-[var(--surface-muted)] px-3 py-1 text-center text-[11px] font-medium text-[var(--text-muted)]">
+                        {msg.text}
+                      </span>
+                    </div>
+                  )
                 ) : (
                   <div className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
                     <div
@@ -989,6 +1001,24 @@ function MessagesContent() {
             );
           })}
         </div>
+
+        {/* Profanity warning banner */}
+        {profanityWarning && (
+          <div className="mx-3 mb-2 flex shrink-0 items-start justify-between gap-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-3 py-2 text-xs text-[#92400E] dark:text-amber-200">
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
+              <span>{profanityWarning}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setProfanityWarning(null)}
+              aria-label="Închide avertismentul"
+              className="shrink-0 rounded p-0.5 hover:bg-black/5"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Anti-scam / block / error warning */}
         {sendError && (

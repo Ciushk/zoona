@@ -30,6 +30,12 @@ import {
   suggestCategoryFromTitle,
 } from '@/lib/categories';
 import { normalizeRo, slugifyRo } from '@/lib/diacritics';
+import {
+  containsPhoneNumber,
+  LISTING_PHONE_IN_TEXT_ERROR,
+  PROFANITY_WARNING_TEXT,
+  sanitizeProfanity,
+} from '@/lib/content-safety';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import { trackListingPublished } from '@/lib/analytics';
 import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
@@ -197,6 +203,7 @@ export function PublishWizardClient() {
   const [isDragging, setIsDragging] = useState(false);
   const [catSearch, setCatSearch] = useState('');
   const [stepError, setStepError] = useState<string | null>(null);
+  const [profanityWarning, setProfanityWarning] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -685,13 +692,27 @@ export function PublishWizardClient() {
     if (draft.title.trim().length < 5) {
       errors.title = 'Scrie un titlu clar de cel puțin 5 caractere.';
       errorIds.push('pub-title');
+    } else if (containsPhoneNumber(draft.title)) {
+      errors.title = LISTING_PHONE_IN_TEXT_ERROR;
+      errorIds.push('pub-title');
     }
 
     if (errorIds.length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...errors }));
-      setStepError(Object.values(errors)[0]);
+      const firstErr = Object.values(errors)[0];
+      setStepError(firstErr);
+      if (errors.title === LISTING_PHONE_IN_TEXT_ERROR) {
+        showToast(LISTING_PHONE_IN_TEXT_ERROR);
+      }
       focusFirstError(errorIds);
       return false;
+    }
+
+    const titleCheck = sanitizeProfanity(draft.title);
+    if (titleCheck.hadProfanity) {
+      updateDraft({ title: titleCheck.sanitized });
+      setProfanityWarning(PROFANITY_WARNING_TEXT);
+      showToast(PROFANITY_WARNING_TEXT);
     }
 
     setStepError(null);
@@ -738,11 +759,26 @@ export function PublishWizardClient() {
       }
     }
 
+    if (containsPhoneNumber(draft.description)) {
+      errors.description = LISTING_PHONE_IN_TEXT_ERROR;
+      errorIds.push('pub-desc');
+    }
+
     if (errorIds.length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...errors }));
       setStepError(Object.values(errors)[0]);
+      if (errors.description === LISTING_PHONE_IN_TEXT_ERROR) {
+        showToast(LISTING_PHONE_IN_TEXT_ERROR);
+      }
       focusFirstError(errorIds);
       return false;
+    }
+
+    const descCheck = sanitizeProfanity(draft.description);
+    if (descCheck.hadProfanity) {
+      updateDraft({ description: descCheck.sanitized });
+      setProfanityWarning(PROFANITY_WARNING_TEXT);
+      showToast(PROFANITY_WARNING_TEXT);
     }
 
     setStepError(null);
@@ -760,8 +796,12 @@ export function PublishWizardClient() {
       draft.city === '__custom__'
         ? draft.customCity.trim() || citiesInCounty[0]?.name || draft.county
         : draft.city;
+    const sanitizedTitle = sanitizeProfanity(draft.title.trim()).sanitized;
+    const sanitizedDescription = sanitizeProfanity(
+      draft.description.trim() || categoryUx.autoDescriptionFallback(sanitizedTitle, finalCity)
+    ).sanitized;
     const coords = resolveCityCoords(draft.county, finalCity);
-    const slug = slugifyRo(draft.title) || 'anunt-nou';
+    const slug = slugifyRo(sanitizedTitle) || 'anunt-nou';
 
     const numericPrice =
       priceMode === 'adoption' || draft.priceType === 'free' || draft.priceType === 'exchange'
@@ -796,11 +836,9 @@ export function PublishWizardClient() {
       category_id: activeCategory.id,
       subcategory: activeSubcategory.slug,
       subcategorySlug: activeSubcategory.slug,
-      title: draft.title.trim(),
+      title: sanitizedTitle,
       slug,
-      description:
-        draft.description.trim() ||
-        categoryUx.autoDescriptionFallback(draft.title, finalCity),
+      description: sanitizedDescription,
       price: numericPrice,
       currency: draft.currency,
       priceType: draft.priceType,
@@ -1532,6 +1570,18 @@ export function PublishWizardClient() {
             {stepError}
           </div>
         )}
+        {profanityWarning && (
+          <div className="mb-4 flex items-start justify-between gap-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs font-semibold text-[#92400E] dark:text-amber-200">
+            <span>{profanityWarning}</span>
+            <button
+              type="button"
+              onClick={() => setProfanityWarning(null)}
+              className="shrink-0 font-bold underline"
+            >
+              Am înțeles
+            </button>
+          </div>
+        )}
 
         {step === 1 && (
           <div className="space-y-5">
@@ -2073,10 +2123,21 @@ export function PublishWizardClient() {
                 id="pub-desc"
                 rows={4}
                 value={draft.description}
-                onChange={(e) => updateDraft({ description: e.target.value })}
+                onChange={(e) => {
+                  updateDraft({ description: e.target.value });
+                  clearFieldError('description');
+                  if (stepError) setStepError(null);
+                }}
                 placeholder={categoryUx.descriptionPlaceholder}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--text)]"
+                className={`w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] p-3 text-sm text-[var(--text)] ${
+                  fieldErrors.description
+                    ? 'border-red-500 ring-2 ring-red-500/20'
+                    : 'border-[var(--border)]'
+                }`}
               />
+              {fieldErrors.description && (
+                <p className="mt-1 text-xs font-semibold text-red-600">{fieldErrors.description}</p>
+              )}
             </div>
 
             <div className="flex gap-2.5">
