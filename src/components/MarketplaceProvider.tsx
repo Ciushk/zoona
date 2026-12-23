@@ -132,6 +132,7 @@ interface MarketplaceState {
   closeAuthModal: () => void;
   appReady: boolean;
   listingsLoaded: boolean;
+  hydrateInitialListings: (items: Listing[]) => void;
   liveNewListingIds: Set<string>;
   liveExitingIds: Set<string>;
 
@@ -313,6 +314,17 @@ export function MarketplaceProvider({
       : null
   );
   const liveTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  const hydrateInitialListings = useCallback((items: Listing[]) => {
+    if (!items || items.length === 0) return;
+    setFirestoreListings((prev) => (prev.length === 0 ? items : prev));
+    setListingsLoaded(true);
+    if (liveSyncBaselineRef.current === null) {
+      liveSyncBaselineRef.current = new Map(
+        items.filter((l) => l.status === 'active').map((l) => [l.id, l])
+      );
+    }
+  }, []);
 
   const applyLiveListingsDiff = useCallback((nextItems: Listing[]) => {
     const nextActiveMap = new Map<string, Listing>();
@@ -2743,6 +2755,7 @@ export function MarketplaceProvider({
         authModalMode,
         openAuthModal,
         closeAuthModal,
+        hydrateInitialListings,
         liveNewListingIds,
         liveExitingIds,
         listings,

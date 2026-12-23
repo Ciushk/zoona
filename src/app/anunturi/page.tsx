@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { SearchCatalogClient } from '@/components/SearchCatalogClient';
+import { getServerInitialListings } from '@/lib/server-listings';
 
 export const metadata: Metadata = {
   title: 'Toate anunțurile locale din România',
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AllListingsPage() {
+export default async function AllListingsPage() {
+  const initialListings = await getServerInitialListings();
   return (
     <Suspense
       fallback={
@@ -34,7 +36,7 @@ export default function AllListingsPage() {
         </div>
       }
     >
-      <SearchCatalogClient />
+      <SearchCatalogClient initialListings={initialListings} />
     </Suspense>
   );
 }

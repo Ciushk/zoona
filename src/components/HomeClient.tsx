@@ -18,14 +18,16 @@ import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
 import { SavedSearchStories } from './SavedSearchStories';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
+import type { Listing } from '@/lib/types';
 
 const HOME_SEARCH_SESSION_KEY = 'zoona_home_search_draft';
 
-export function HomeClient() {
+export function HomeClient({ initialListings }: { initialListings?: Listing[] } = {}) {
   const router = useRouter();
   const {
-    listings,
+    listings: contextListings,
     listingsLoaded,
+    hydrateInitialListings,
     selectedCity,
     setSelectedCity,
     gpsCity,
@@ -34,6 +36,14 @@ export function HomeClient() {
     currency,
     largeText,
   } = useMarketplace();
+
+  useEffect(() => {
+    if (initialListings && initialListings.length > 0) {
+      hydrateInitialListings(initialListings);
+    }
+  }, [initialListings, hydrateInitialListings]);
+
+  const listings = contextListings.length > 0 ? contextListings : initialListings ?? [];
   const [query, setQuery] = useState('');
   const [countyChoice, setCountyChoice] = useState<string>('__gps__');
   const [cityChoice, setCityChoice] = useState<string>('');

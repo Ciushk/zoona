@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Heart, Home, MessageCircle, Plus, User } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
 
-const SCROLL_GUARD_MS = 250;
+const SCROLL_GUARD_MS = 100;
 const MOVE_THRESHOLD_PX = 8;
 
 export function MobileBottomNav() {
@@ -97,9 +97,10 @@ export function MobileBottomNav() {
         <div className="mx-auto grid min-h-16 max-w-md grid-cols-5 items-center gap-0.5 px-1 py-1">
           <Link
             href="/"
+            prefetch={true}
             aria-label="Acasă"
             {...navLinkGestureProps}
-            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition-transform duration-75 active:scale-95 ${
               isHome ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
           >
@@ -111,9 +112,10 @@ export function MobileBottomNav() {
 
           <Link
             href="/favorite"
+            prefetch={true}
             aria-label="Favorite"
             {...navLinkGestureProps}
-            className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
+            className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition-transform duration-75 active:scale-95 ${
               isFav ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
           >
@@ -128,6 +130,7 @@ export function MobileBottomNav() {
 
           <Link
             href="/publica"
+            prefetch={true}
             aria-label="Vinde"
             onPointerDown={(e) => {
               handleTapStart(e.clientX, e.clientY);
@@ -151,7 +154,7 @@ export function MobileBottomNav() {
               }
               triggerTapBurst();
             }}
-            className="group flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-bold leading-tight text-[var(--accent)]"
+            className="group flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-bold leading-tight text-[var(--accent)] transition-transform duration-75 active:scale-95"
           >
             <span
               className={`relative -mt-4 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-md ring-4 ring-[var(--surface)] transition-transform duration-200 active:scale-90 ${
@@ -178,9 +181,10 @@ export function MobileBottomNav() {
 
           <Link
             href="/mesaje"
+            prefetch={true}
             aria-label="Mesaje"
             {...navLinkGestureProps}
-            className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
+            className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition-transform duration-75 active:scale-95 ${
               isMsg ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
           >
@@ -197,9 +201,10 @@ export function MobileBottomNav() {
 
           <Link
             href="/cont"
+            prefetch={true}
             aria-label="Cont"
             {...navLinkGestureProps}
-            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition-transform duration-75 active:scale-95 ${
               isAcc ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
           >
@@ -218,8 +223,9 @@ export function MobileBottomNav() {
       >
         <Link
           href="/"
+          prefetch={true}
           aria-label="Acasă"
-          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-transform duration-75 active:scale-95 ${
             isHome
               ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
@@ -231,8 +237,9 @@ export function MobileBottomNav() {
 
         <Link
           href="/favorite"
+          prefetch={true}
           aria-label="Favorite"
-          className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+          className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-transform duration-75 active:scale-95 ${
             isFav
               ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
@@ -249,9 +256,10 @@ export function MobileBottomNav() {
 
         <Link
           href="/publica"
+          prefetch={true}
           aria-label="Vinde"
           onClick={() => triggerTapBurst()}
-          className={`group mx-1 flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white shadow-md transition hover:bg-[var(--accent-hover)] active:scale-95 ${
+          className={`group mx-1 flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white shadow-md transition-transform duration-75 hover:bg-[var(--accent-hover)] active:scale-95 ${
             isPublish ? 'ring-2 ring-[var(--accent)]/40' : ''
           }`}
         >
@@ -265,8 +273,9 @@ export function MobileBottomNav() {
 
         <Link
           href="/mesaje"
+          prefetch={true}
           aria-label="Mesaje"
-          className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+          className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-transform duration-75 active:scale-95 ${
             isMsg
               ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
@@ -283,8 +292,9 @@ export function MobileBottomNav() {
 
         <Link
           href="/cont"
+          prefetch={true}
           aria-label="Cont"
-          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-transform duration-75 active:scale-95 ${
             isAcc
               ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'

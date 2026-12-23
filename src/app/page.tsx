@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HomeClient } from '@/components/HomeClient';
+import { getServerInitialListings } from '@/lib/server-listings';
 
 export const metadata: Metadata = {
   alternates: {
@@ -7,7 +8,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const initialListings = await getServerInitialListings();
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -38,7 +40,7 @@ export default function HomePage() {
           __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
         }}
       />
-      <HomeClient />
+      <HomeClient initialListings={initialListings} />
     </>
   );
 }

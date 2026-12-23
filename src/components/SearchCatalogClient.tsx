@@ -46,6 +46,7 @@ import { detectSearchCategoryIntent } from '@/lib/search-intent';
 interface SearchCatalogClientProps {
   initialCategorySlug?: string;
   initialCitySlug?: string;
+  initialListings?: Listing[];
 }
 
 const PAGE_SIZE = 12;
@@ -71,6 +72,7 @@ const CONDITION_LABELS: Record<ListingCondition, string> = {
 export function SearchCatalogClient({
   initialCategorySlug,
   initialCitySlug,
+  initialListings,
 }: SearchCatalogClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -78,7 +80,8 @@ export function SearchCatalogClient({
   const {
     ready,
     currentUser,
-    listings,
+    listings: contextListings,
+    hydrateInitialListings,
     currency,
     saveSearch,
     selectedCity,
@@ -87,6 +90,14 @@ export function SearchCatalogClient({
     gpsLoading,
     requestGpsLocation,
   } = useMarketplace();
+
+  useEffect(() => {
+    if (initialListings && initialListings.length > 0) {
+      hydrateInitialListings(initialListings);
+    }
+  }, [initialListings, hydrateInitialListings]);
+
+  const listings = contextListings.length > 0 ? contextListings : initialListings ?? [];
 
   const hasExplicitLocationInUrl = Boolean(
     initialCitySlug || searchParams.get('oras') || searchParams.get('judet')
@@ -1866,7 +1877,18 @@ export function SearchCatalogClient({
                   <button
                     key={p}
                     type="button"
-                    onClick={() => setPage(p)}
+                    onClick={() => {
+                      setPage(p);
+                      if (typeof window !== 'undefined') {
+                        const scrollTopNow = () => {
+                          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+                          document.documentElement.scrollTop = 0;
+                          document.body.scrollTop = 0;
+                        };
+                        scrollTopNow();
+                        requestAnimationFrame(scrollTopNow);
+                      }
+                    }}
                     className={`h-9 min-w-[36px] rounded-xl px-3 text-sm font-semibold transition ${
                       page === p
                         ? 'bg-[var(--primary)] text-white shadow-sm'

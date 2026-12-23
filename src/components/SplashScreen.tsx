@@ -13,10 +13,13 @@ const FADE_OUT_MS = 250;
 
 const BOT_UA_REGEX = /bot|crawler|spider|headless|lighthouse|googlebot|bingbot|slurp|duckduckbot/i;
 
+let splashAlreadyTriggered = false;
+
 const subscribeNoop = () => () => {};
 
 function getShouldRenderSplashClient(): boolean {
   if (typeof window === 'undefined') return false;
+  if (splashAlreadyTriggered) return false;
   if (navigator.webdriver || BOT_UA_REGEX.test(navigator.userAgent)) return false;
   try {
     return window.sessionStorage.getItem(SPLASH_STORAGE_KEY) !== '1';
@@ -66,6 +69,15 @@ export function SplashScreen() {
   const [maxElapsed, setMaxElapsed] = useState<boolean>(false);
   const [phase, setPhase] = useState<'visible' | 'fading' | 'hidden'>('visible');
 
+  // Mark splash as triggered immediately on first run so route switches never re-trigger it
+  useEffect(() => {
+    if (!canShowOnClient) return;
+    splashAlreadyTriggered = true;
+    try {
+      window.sessionStorage.setItem(SPLASH_STORAGE_KEY, '1');
+    } catch {}
+  }, [canShowOnClient]);
+
   // Animation sequence: Zoona -> Auto -> Case -> Telefoane -> Servicii -> Zoona
   useEffect(() => {
     if (!canShowOnClient || reducedMotion) return;
@@ -107,9 +119,6 @@ export function SplashScreen() {
       setPhase('fading');
     }, 0);
     const tDone = window.setTimeout(() => {
-      try {
-        window.sessionStorage.setItem(SPLASH_STORAGE_KEY, '1');
-      } catch {}
       setPhase('hidden');
     }, FADE_OUT_MS);
 

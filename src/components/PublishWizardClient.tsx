@@ -240,7 +240,13 @@ export function PublishWizardClient() {
     if (prevStepRef.current !== step) {
       prevStepRef.current = step;
       if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'instant' });
+        const scrollTopNow = () => {
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+        };
+        scrollTopNow();
+        requestAnimationFrame(scrollTopNow);
       }
     }
   }, [step]);

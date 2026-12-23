@@ -14,7 +14,6 @@ import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { SplashScreen } from '@/components/SplashScreen';
-import { getServerInitialListings } from '@/lib/server-listings';
 
 const inter = Inter({
   subsets: ['latin', 'latin-ext'],
@@ -87,13 +86,11 @@ export const viewport: Viewport = {
 
 const THEME_INIT_SCRIPT = `(function(){try{var r=localStorage.getItem('zoona_state_v2');var p=r?JSON.parse(r):null;var t=p&&p.theme?p.theme:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var d=document.documentElement;if(t==='dark'){d.classList.add('dark');d.setAttribute('data-theme','dark');d.style.backgroundColor='#0B1120';}else{d.classList.remove('dark');d.setAttribute('data-theme','light');d.style.backgroundColor='#F7F8FA';}if(p&&p.largeText){d.setAttribute('data-zoom','large');}else{d.removeAttribute('data-zoom');}}catch(e){}})();`;
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const initialListings = await getServerInitialListings();
-
   return (
     <html lang="ro" className={`${inter.variable} ${plusJakarta.variable}`} suppressHydrationWarning>
       <head>
@@ -103,7 +100,7 @@ export default async function RootLayout({
         <AnalyticsScripts />
         <PwaRegister />
         <PwaInstallProvider>
-          <MarketplaceProvider initialListings={initialListings}>
+          <MarketplaceProvider>
             <SplashScreen />
             <ScrollToTop />
             <div className="flex min-h-screen flex-col">
