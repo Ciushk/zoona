@@ -997,32 +997,47 @@ export function MarketplaceProvider({
     [conversations, currentUser]
   );
 
-  // Persist changes to localStorage
+  // Persist changes to localStorage (debounced 400ms, stripping large base64 blobs)
   useEffect(() => {
     if (!ready) return;
-    try {
-      const payload: PersistedSlice = {
-        currency,
-        selectedCity,
-        cityManuallySelected,
-        theme,
-        largeText,
-        isLoggedIn: Boolean(currentUser),
-        favorites,
-        savedSearches,
-        customListings,
-        listingPatches,
-        deletedListingIds,
-        conversations,
-        messages,
-        transactions,
-        reviews,
-        notifications,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // Ignore quota errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const compactCustomListings = customListings.map((l) => ({
+          ...l,
+          images: (l.images || []).filter(
+            (img) => typeof img?.url === 'string' && !img.url.startsWith('data:image/')
+          ),
+          imageThumbs: (l.imageThumbs || []).filter(
+            (t) => typeof t === 'string' && !t.startsWith('data:image/')
+          ),
+          ...(typeof l.thumbnailUrl === 'string' && l.thumbnailUrl.startsWith('data:image/')
+            ? { thumbnailUrl: undefined }
+            : {}),
+        }));
+        const payload: PersistedSlice = {
+          currency,
+          selectedCity,
+          cityManuallySelected,
+          theme,
+          largeText,
+          isLoggedIn: Boolean(currentUser),
+          favorites,
+          savedSearches,
+          customListings: compactCustomListings,
+          listingPatches,
+          deletedListingIds,
+          conversations,
+          messages,
+          transactions,
+          reviews,
+          notifications,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // Ignore quota errors
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
   }, [
     ready,
     currency,
