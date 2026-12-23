@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BadgeCheck,
-  Bookmark,
+  Bell,
+  BellRing,
   Briefcase,
   ArrowLeftRight,
   Building2,
@@ -120,12 +121,43 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const [coverNote, setCoverNote] = useState('');
   const [submittingApply, setSubmittingApply] = useState(false);
 
+  const [priceAlertActive, setPriceAlertActive] = useState(false);
+  const [priceAlertBusy, setPriceAlertBusy] = useState(false);
+
+  useEffect(() => {
+    if (!ready || !listing || !currentUser || currentUser.id === listing.user_id) return;
+    if (!isFirebaseConfigured || !auth?.currentUser) return;
+    let active = true;
+    auth.currentUser
+      .getIdToken()
+      .then((token) =>
+        fetch(`/api/listings/${encodeURIComponent(listing.id)}/price-alert`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+      )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; active?: boolean } | null) => {
+        if (active && data?.ok) {
+          setPriceAlertActive(Boolean(data.active));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ready, listing?.id, listing?.user_id, currentUser?.id]);
+
   useEffect(() => {
     let active = true;
     if (!isJob || !currentUser || !listing) {
-      setJobProfile(null);
-      setExistingApplication(null);
-      return;
+      queueMicrotask(() => {
+        if (!active) return;
+        setJobProfile(null);
+        setExistingApplication(null);
+      });
+      return () => {
+        active = false;
+      };
     }
     Promise.all([
       fetchJobProfile(currentUser.id),
@@ -778,20 +810,71 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 {listing.favorites_count >= 1 && (
                   <span className="font-bold tabular-nums">{listing.favorites_count}</span>
                 )}
-                <span>Favorite</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleFavorite(listing.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                  fav
-                    ? 'border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]'
-                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
-                }`}
-              >
-                <Bookmark className={`h-3.5 w-3.5 ${fav ? 'fill-[var(--primary)]' : ''}`} />
                 <span>{fav ? 'Salvat' : 'Salvează'}</span>
               </button>
+              {Number(listing.price) > 0 &&
+                listing.priceType !== 'free' &&
+                listing.priceType !== 'on_request' &&
+                !isOwner && (
+                  <button
+                    type="button"
+                    disabled={priceAlertBusy}
+                    onClick={async () => {
+                      if (priceAlertBusy) return;
+                      if (!currentUser || !auth?.currentUser) {
+                        showToast('Conectează-te pentru a activa alerta de preț.');
+                        openAuthModal();
+                        return;
+                      }
+                      const currentlyActive = Boolean(currentUser && !isOwner && priceAlertActive);
+                      setPriceAlertBusy(true);
+                      try {
+                        const token = await auth.currentUser.getIdToken();
+                        const res = await fetch(
+                          `/api/listings/${encodeURIComponent(listing.id)}/price-alert`,
+                          {
+                            method: currentlyActive ? 'DELETE' : 'POST',
+                            headers: { Authorization: `Bearer ${token}` },
+                          }
+                        );
+                        const data = (await res.json().catch(() => ({}))) as {
+                          ok?: boolean;
+                          active?: boolean;
+                          error?: string;
+                        };
+                        if (!res.ok || !data.ok) {
+                          showToast(data.error || 'Nu am putut actualiza alerta de preț.');
+                          return;
+                        }
+                        const nextActive = Boolean(data.active);
+                        setPriceAlertActive(nextActive);
+                        showToast(
+                          nextActive
+                            ? 'Alertă de preț activată! Te anunțăm imediat dacă scade prețul.'
+                            : 'Alerta de preț a fost dezactivată.'
+                        );
+                      } catch {
+                        showToast('Eroare de rețea la actualizarea alertei de preț.');
+                      } finally {
+                        setPriceAlertBusy(false);
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                      currentUser && !isOwner && priceAlertActive
+                        ? 'border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]'
+                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    {currentUser && !isOwner && priceAlertActive ? (
+                      <BellRing className="h-3.5 w-3.5" />
+                    ) : (
+                      <Bell className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {currentUser && !isOwner && priceAlertActive ? 'Alertă activă' : 'Alertă preț'}
+                    </span>
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={handleShare}

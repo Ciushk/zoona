@@ -29,6 +29,7 @@ import {
   sanitizeProfanity,
 } from '@/lib/content-safety';
 import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import {
   getCitiesByCounty,
   resolveCityCoords,
@@ -564,6 +565,37 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
       };
 
       updateListing(listing.id, patch);
+
+      const finalNewPrice = patch.price ?? 0;
+      if (
+        listing.price > 0 &&
+        finalNewPrice > 0 &&
+        finalNewPrice < listing.price &&
+        isFirebaseConfigured &&
+        auth?.currentUser
+      ) {
+        auth.currentUser
+          .getIdToken()
+          .then((token) =>
+            fetch(`/api/listings/${encodeURIComponent(listing.id)}/price-drop`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                oldPrice: listing.price,
+                newPrice: finalNewPrice,
+                currency,
+                title: finalTitle,
+                slug: nextSlug,
+              }),
+              keepalive: true,
+            })
+          )
+          .catch(() => {});
+      }
+
       showToast(hadProfanity ? PROFANITY_WARNING_TEXT : 'Anunțul a fost actualizat!');
       router.push(`/anunt/${nextSlug}-${listing.id}`);
     } finally {
