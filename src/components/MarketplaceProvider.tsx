@@ -8,6 +8,7 @@ import {
   getRedirectResult,
   onAuthStateChanged,
   reauthenticateWithCredential,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
@@ -126,6 +127,7 @@ interface MarketplaceState {
   authModalMode: AuthMode;
   openAuthModal: (onSuccess?: (user: UserProfile) => void, initialMode?: AuthMode) => void;
   closeAuthModal: () => void;
+  appReady: boolean;
 
   // Data
   listings: Listing[];
@@ -280,6 +282,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [authCallback, setAuthCallback] = useState<((user: UserProfile) => void) | null>(null);
 
   const [firestoreListings, setFirestoreListings] = useState<Listing[]>([]);
+  const [authResolved, setAuthResolved] = useState<boolean>(() => !isFirebaseConfigured || !auth);
+  const [listingsLoaded, setListingsLoaded] = useState<boolean>(() => !isFirebaseConfigured);
+  const sessionRestoredAttemptedRef = useRef<boolean>(false);
+  const sessionSyncedUidRef = useRef<string | null>(null);
+  const appReady = authResolved && listingsLoaded;
   const [firestoreUsers, setFirestoreUsers] = useState<UserProfile[]>([]);
   const [customListings, setCustomListings] = useState<Listing[]>([]);
   const [listingPatches, setListingPatches] = useState<Record<string, Partial<Listing>>>({});
@@ -412,6 +419,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       })
       .catch((err) => {
         console.warn('Firestore listings fetch:', mapFirestoreError(err));
+      })
+      .finally(() => {
+        setListingsLoaded(true);
       });
 
     fetchFirestoreUsers()
@@ -460,9 +470,50 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
+        if (!sessionRestoredAttemptedRef.current && auth) {
+          sessionRestoredAttemptedRef.current = true;
+          try {
+            const res = await fetch('/api/auth/session', {
+              method: 'GET',
+              cache: 'no-store',
+            });
+            if (res.ok) {
+              const data = (await res.json().catch(() => ({}))) as {
+                ok?: boolean;
+                customToken?: string;
+              };
+              if (data.ok && data.customToken) {
+                await signInWithCustomToken(auth, data.customToken);
+                return;
+              }
+            }
+          } catch {
+            // Fall through to signed-out state
+          }
+        }
         setCurrentUser(null);
+        setAuthResolved(true);
         return;
       }
+
+      sessionRestoredAttemptedRef.current = true;
+
+      // Silently renew persistent 14-day session cookie once per open for this user
+      if (sessionSyncedUidRef.current !== fbUser.uid) {
+        sessionSyncedUidRef.current = fbUser.uid;
+        fbUser
+          .getIdToken()
+          .then((token) =>
+            fetch('/api/auth/session', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            })
+          )
+          .catch(() => {});
+      }
+
       try {
         let profile = await fetchUserProfile(fbUser.uid);
         const built = buildProfileFromFirebaseUser(fbUser, selectedCity);
@@ -545,6 +596,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       } catch (err) {
         showToast(mapFirestoreError(err));
         setCurrentUser(buildProfileFromFirebaseUser(fbUser, selectedCity));
+      } finally {
+        setAuthResolved(true);
       }
     });
 
@@ -1086,11 +1139,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       if (!res.ok) {
         throw new Error(data.error || 'Nu am putut șterge contul. Încearcă din nou.');
       }
+      sessionSyncedUidRef.current = null;
+      await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
       await signOut(auth).catch(() => {});
     }
     setCurrentUser(null);
     setFirestoreListings((prev) => prev.filter((l) => l.user_id !== deletedUid));
     setCustomListings((prev) => prev.filter((l) => l.user_id !== deletedUid));
+    setConversations([]);
+    setMessages([]);
     setFavorites([]);
     setSavedSearches([]);
     setPromotionOrders([]);
@@ -1098,10 +1155,17 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   }, [currentUser, showToast]);
 
   const logout = useCallback(() => {
+    sessionSyncedUidRef.current = null;
+    fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
     if (isFirebaseConfigured && auth) {
       signOut(auth).catch(() => {});
     }
     setCurrentUser(null);
+    setConversations([]);
+    setMessages([]);
+    setFavorites([]);
+    setSavedSearches([]);
+    setPromotionOrders([]);
     showToast('Te-ai deconectat din contul Zoona.');
   }, [showToast]);
 
@@ -2396,6 +2460,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         addReport,
         toastMessage,
         showToast,
+        appReady,
       }}
     >
       {children}

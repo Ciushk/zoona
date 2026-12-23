@@ -13,6 +13,7 @@ import { PwaRegister } from '@/components/PwaRegister';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 import { ScrollToTop } from '@/components/ScrollToTop';
+import { SplashScreen } from '@/components/SplashScreen';
 
 const inter = Inter({
   subsets: ['latin', 'latin-ext'],
@@ -100,6 +101,7 @@ export default function RootLayout({
         <PwaRegister />
         <PwaInstallProvider>
           <MarketplaceProvider>
+            <SplashScreen />
             <ScrollToTop />
             <div className="flex min-h-screen flex-col">
               <Header />
