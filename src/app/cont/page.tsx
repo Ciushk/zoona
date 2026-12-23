@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Shield,
   Sparkles,
   Star,
   Trash2,
@@ -50,6 +51,7 @@ import {
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import type { BusinessProfile, Listing } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
+import { AdminAccountTab } from '@/components/AdminAccountTab';
 import { BusinessAccountTab } from '@/components/BusinessAccountTab';
 import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
 import { DeleteListingModal } from '@/components/DeleteListingModal';
@@ -99,8 +101,10 @@ export default function AccountPage() {
     | 'employer_jobs'
     | 'notifications'
     | 'jobs'
+    | 'admin'
     | 'settings'
   >('listings');
+  const [openAdminReportsCount, setOpenAdminReportsCount] = useState(0);
   const [highlightNew, setHighlightNew] = useState(false);
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [upgradeBusinessOpen, setUpgradeBusinessOpen] = useState(false);
@@ -212,6 +216,8 @@ export default function AccountPage() {
         setTab('reviews');
       } else if (tabParam === 'firma' || tabParam === 'business') {
         setTab('business');
+      } else if (tabParam === 'admin') {
+        setTab('admin');
       } else if (tabParam === 'setari' || tabParam === 'settings') {
         setTab('settings');
       }
@@ -657,6 +663,26 @@ export default function AccountPage() {
           >
             <Briefcase className="h-3.5 w-3.5" />
             <span>Joburi</span>
+          </button>
+        )}
+        {(currentUser.role === 'admin' ||
+          currentUser.email?.toLowerCase() === 'eu.andrei89@gmail.com') && (
+          <button
+            type="button"
+            onClick={() => setTab('admin')}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+              tab === 'admin'
+                ? 'bg-[var(--primary)] text-white'
+                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
+            }`}
+          >
+            <Shield className="h-3.5 w-3.5" />
+            <span>Admin</span>
+            {openAdminReportsCount > 0 && (
+              <span className="rounded-full bg-[var(--danger)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                {openAdminReportsCount}
+              </span>
+            )}
           </button>
         )}
         <button
@@ -1838,6 +1864,12 @@ export default function AccountPage() {
         {tab === 'business' && <BusinessAccountTab />}
 
         {tab === 'employer_jobs' && <EmployerJobsTab />}
+
+        {tab === 'admin' &&
+          (currentUser.role === 'admin' ||
+            currentUser.email?.toLowerCase() === 'eu.andrei89@gmail.com') && (
+            <AdminAccountTab onOpenReportsCountChange={setOpenAdminReportsCount} />
+          )}
       </div>
 
       {/* Delete Account GDPR Confirmation Modal */}

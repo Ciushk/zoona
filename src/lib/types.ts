@@ -108,6 +108,8 @@ export interface UserProfile {
   chatSuspended?: boolean;
   suspendedReason?: string;
   suspendedAt?: string | null;
+  suspendedUntil?: string | null;
+  suspendedDays?: number | null;
   spamStrikes?: number;
   blockedUsers?: string[];
   avg_response_minutes?: number | null;

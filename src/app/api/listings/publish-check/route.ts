@@ -50,7 +50,40 @@ export async function POST(req: Request) {
 
   const userRef = adminDb.collection('users').doc(uid);
   const userSnap = await userRef.get();
-  const userProfile = userSnap.exists ? (userSnap.data() as UserProfile) : null;
+  let userProfile = userSnap.exists ? (userSnap.data() as UserProfile) : null;
+
+  if (
+    userProfile?.suspendedUntil &&
+    new Date(userProfile.suspendedUntil).getTime() <= Date.now()
+  ) {
+    await userRef
+      .set(
+        {
+          banned: false,
+          chatSuspended: false,
+          suspendedUntil: null,
+          suspendedDays: null,
+          suspendedReason: '',
+        },
+        { merge: true }
+      )
+      .catch(() => {});
+    userProfile = {
+      ...userProfile,
+      banned: false,
+      chatSuspended: false,
+      suspendedUntil: null,
+      suspendedDays: null,
+      suspendedReason: '',
+    };
+  }
+
+  if (userProfile?.banned === true) {
+    return NextResponse.json(
+      { error: 'Contul tău este restricționat și nu poate publica anunțuri.' },
+      { status: 403 }
+    );
+  }
 
   const isBusinessAccount = userProfile?.accountType === 'business';
   const requestedIndividual =

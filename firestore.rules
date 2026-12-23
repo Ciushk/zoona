@@ -44,6 +44,8 @@ service cloud.firestore {
           'chatSuspended',
           'suspendedReason',
           'suspendedAt',
+          'suspendedUntil',
+          'suspendedDays',
           'spamStrikes'
         ]) == false
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['businessProfile']) || (
@@ -228,7 +230,7 @@ service cloud.firestore {
         && request.resource.data.details.size() <= 2000
         && request.resource.data.goodFaithConfirmed == true
         && request.resource.data.status == 'open';
-      allow read, update, delete: if false;
+      allow read, update, delete: if isAdmin();
     }
 
     // Reclame native directe (In-feed): citire publică doar pe documente active, scriere exclusiv din Admin SDK

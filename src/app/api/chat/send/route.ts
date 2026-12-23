@@ -101,7 +101,33 @@ export async function POST(req: Request) {
     senderRef.get(),
     adminAuth.getUser(uid).catch(() => null),
   ]);
-  const senderProfile = senderSnap.exists ? (senderSnap.data() as UserProfile) : null;
+  let senderProfile = senderSnap.exists ? (senderSnap.data() as UserProfile) : null;
+
+  if (
+    senderProfile?.suspendedUntil &&
+    new Date(senderProfile.suspendedUntil).getTime() <= nowMs
+  ) {
+    await senderRef
+      .set(
+        {
+          banned: false,
+          chatSuspended: false,
+          suspendedUntil: null,
+          suspendedDays: null,
+          suspendedReason: '',
+        },
+        { merge: true }
+      )
+      .catch(() => {});
+    senderProfile = {
+      ...senderProfile,
+      banned: false,
+      chatSuspended: false,
+      suspendedUntil: null,
+      suspendedDays: null,
+      suspendedReason: '',
+    };
+  }
 
   if (senderProfile?.banned === true || senderProfile?.chatSuspended === true || senderAuth?.disabled) {
     return NextResponse.json(

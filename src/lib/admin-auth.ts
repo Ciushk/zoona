@@ -8,12 +8,15 @@ export interface AdminVerificationResult {
   error?: string;
 }
 
+const DEFAULT_ADMIN_EMAILS = ['eu.andrei89@gmail.com'];
+
 export function getConfiguredAdminEmails(): string[] {
   const raw = process.env.ADMIN_EMAILS || '';
-  return raw
+  const envEmails = raw
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
+  return Array.from(new Set([...DEFAULT_ADMIN_EMAILS, ...envEmails]));
 }
 
 export async function verifyAdminRequest(req: Request): Promise<AdminVerificationResult> {
@@ -36,11 +39,16 @@ export async function verifyAdminRequest(req: Request): Promise<AdminVerificatio
     const email = (decoded.email || '').trim().toLowerCase();
 
     const adminEmails = getConfiguredAdminEmails();
+    const userRef = adminDb.collection('users').doc(uid);
+    const userSnap = await userRef.get();
+
     if (email && adminEmails.includes(email)) {
+      if (!userSnap.exists || userSnap.data()?.role !== 'admin') {
+        await userRef.set({ role: 'admin' }, { merge: true }).catch(() => {});
+      }
       return { isAdmin: true, uid, email, status: 200 };
     }
 
-    const userSnap = await adminDb.collection('users').doc(uid).get();
     if (userSnap.exists && userSnap.data()?.role === 'admin') {
       return { isAdmin: true, uid, email, status: 200 };
     }

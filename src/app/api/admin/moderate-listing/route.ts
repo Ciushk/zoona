@@ -18,7 +18,7 @@ export async function POST(req: Request) {
 
   let body: {
     listingId?: string;
-    action?: 'approve' | 'reject';
+    action?: 'approve' | 'reject' | 'delete';
     reason?: string;
   };
   try {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
   const listingId = typeof body.listingId === 'string' ? body.listingId.trim() : '';
   const action = body.action;
-  if (!listingId || (action !== 'approve' && action !== 'reject')) {
+  if (!listingId || (action !== 'approve' && action !== 'reject' && action !== 'delete')) {
     return NextResponse.json({ error: 'Parametri invalizi.' }, { status: 400 });
   }
 
@@ -40,6 +40,30 @@ export async function POST(req: Request) {
   }
 
   const nowIso = new Date().toISOString();
+
+  if (action === 'delete') {
+    await listingRef.delete();
+    const openReportsSnap = await adminDb
+      .collection('reports')
+      .where('listingId', '==', listingId)
+      .where('status', '==', 'open')
+      .get()
+      .catch(() => null);
+    if (openReportsSnap && !openReportsSnap.empty) {
+      const batch = adminDb.batch();
+      openReportsSnap.docs.forEach((d) => {
+        batch.update(d.ref, {
+          status: 'resolved',
+          resolution: 'listing_deleted',
+          resolvedAt: nowIso,
+          resolvedBy: authResult.email || 'admin',
+        });
+      });
+      await batch.commit().catch(() => {});
+    }
+    return NextResponse.json({ ok: true, action: 'delete', listingId });
+  }
+
   const listing = snap.data() as import('@/lib/types').Listing;
   const { notifyUser } = await import('@/lib/notifications');
 
