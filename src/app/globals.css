@@ -329,6 +329,45 @@ a:focus-visible {
   animation: zoona-xmas-blink-c 3.2s ease-in-out infinite;
 }
 
+@keyframes zoona-card-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+    box-shadow: 0 0 0 0 rgba(22, 104, 243, 0.35);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03);
+    box-shadow: 0 0 0 6px rgba(22, 104, 243, 0.14);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(22, 104, 243, 0);
+  }
+}
+
+@keyframes zoona-card-pop-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+.zoona-card-pop {
+  animation: zoona-card-pop-in 420ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.zoona-card-exit {
+  animation: zoona-card-pop-out 350ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .zoona-splash-portal,
   .zoona-splash-dot,
@@ -339,7 +378,9 @@ a:focus-visible {
   .zoona-vinde-ripple,
   .zoona-xmas-light-a,
   .zoona-xmas-light-b,
-  .zoona-xmas-light-c {
+  .zoona-xmas-light-c,
+  .zoona-card-pop,
+  .zoona-card-exit {
     animation: none;
   }
 }

@@ -132,6 +132,8 @@ interface MarketplaceState {
   closeAuthModal: () => void;
   appReady: boolean;
   listingsLoaded: boolean;
+  liveNewListingIds: Set<string>;
+  liveExitingIds: Set<string>;
 
   // Data
   listings: Listing[];
@@ -299,6 +301,85 @@ export function MarketplaceProvider({
   const [listingsLoaded, setListingsLoaded] = useState<boolean>(
     () => !isFirebaseConfigured || (Array.isArray(initialListings) && initialListings.length > 0)
   );
+  const [liveNewListingIds, setLiveNewListingIds] = useState<Set<string>>(() => new Set());
+  const [liveExitingListings, setLiveExitingListings] = useState<Record<string, Listing>>({});
+  const liveExitingIds = useMemo(
+    () => new Set(Object.keys(liveExitingListings)),
+    [liveExitingListings]
+  );
+  const liveSyncBaselineRef = useRef<Map<string, Listing> | null>(
+    initialListings && initialListings.length > 0
+      ? new Map(initialListings.filter((l) => l.status === 'active').map((l) => [l.id, l]))
+      : null
+  );
+  const liveTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  const applyLiveListingsDiff = useCallback((nextItems: Listing[]) => {
+    const nextActiveMap = new Map<string, Listing>();
+    for (const item of nextItems) {
+      if (item.status === 'active') {
+        nextActiveMap.set(item.id, item);
+      }
+    }
+
+    const prevActiveMap = liveSyncBaselineRef.current;
+    if (prevActiveMap !== null) {
+      const addedIds: string[] = [];
+      for (const id of nextActiveMap.keys()) {
+        if (!prevActiveMap.has(id) && !deletingListingIdsRef.current.has(id)) {
+          addedIds.push(id);
+        }
+      }
+
+      const removedItems: Listing[] = [];
+      for (const [id, prevItem] of prevActiveMap.entries()) {
+        if (!nextActiveMap.has(id)) {
+          removedItems.push(prevItem);
+        }
+      }
+
+      if (addedIds.length > 0) {
+        setLiveNewListingIds((prev) => {
+          const next = new Set(prev);
+          for (const id of addedIds) next.add(id);
+          return next;
+        });
+        const t = setTimeout(() => {
+          liveTimersRef.current.delete(t);
+          setLiveNewListingIds((prev) => {
+            const next = new Set(prev);
+            for (const id of addedIds) next.delete(id);
+            return next;
+          });
+        }, 900);
+        liveTimersRef.current.add(t);
+      }
+
+      if (removedItems.length > 0) {
+        setLiveExitingListings((prev) => {
+          const next = { ...prev };
+          for (const item of removedItems) {
+            next[item.id] = { ...item, status: 'active' };
+          }
+          return next;
+        });
+        const removedIds = removedItems.map((i) => i.id);
+        const t = setTimeout(() => {
+          liveTimersRef.current.delete(t);
+          setLiveExitingListings((prev) => {
+            const next = { ...prev };
+            for (const id of removedIds) delete next[id];
+            return next;
+          });
+        }, 380);
+        liveTimersRef.current.add(t);
+      }
+    }
+
+    liveSyncBaselineRef.current = nextActiveMap;
+    setFirestoreListings(nextItems);
+    setListingsLoaded(true);
+  }, []);
   const sessionRestoredAttemptedRef = useRef<boolean>(false);
   const sessionSyncedUidRef = useRef<string | null>(null);
   const appReady = authResolved && listingsLoaded;
@@ -425,45 +506,70 @@ export function MarketplaceProvider({
     };
   }, [requestGpsLocation]);
 
-  // Load Firestore listings & subscribe to Firebase Auth state
+  // Load Firestore listings (realtime onSnapshot + 15s /api/listings fallback) & subscribe to Firebase Auth state
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
-    const loadListingsWithFallback = async () => {
-      try {
-        const items = await Promise.race([
-          fetchFirestoreListings(),
-          new Promise<Listing[]>((_, reject) =>
-            setTimeout(() => reject(new Error('firestore_timeout')), 3000)
-          ),
-        ]);
-        if (items.length > 0) {
-          setFirestoreListings(items);
-          return;
-        }
-      } catch (err) {
-        console.warn('Firestore listings fetch fallback:', mapFirestoreError(err));
-      }
+    let cancelled = false;
+    let snapshotReceived = false;
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+    const timersRef = liveTimersRef;
 
+    const fetchApiListings = async () => {
       try {
         const res = await fetch('/api/listings');
-        if (res.ok) {
-          const data = (await res.json().catch(() => ({}))) as {
-            ok?: boolean;
-            items?: Listing[];
-          };
-          if (data.ok && Array.isArray(data.items) && data.items.length > 0) {
-            setFirestoreListings(data.items);
-          }
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          items?: Listing[];
+        };
+        if (!cancelled && data.ok && Array.isArray(data.items) && data.items.length > 0) {
+          applyLiveListingsDiff(data.items);
         }
       } catch {
         // Ignore transient network errors
       }
     };
 
-    void loadListingsWithFallback().finally(() => {
-      setListingsLoaded(true);
-    });
+    const startFallbackPolling = () => {
+      if (pollInterval || cancelled) return;
+      void fetchApiListings();
+      pollInterval = setInterval(() => {
+        if (!cancelled && document.visibilityState === 'visible') {
+          void fetchApiListings();
+        }
+      }, 15000);
+    };
+
+    let unsubListings: (() => void) | null = null;
+    if (db) {
+      const publicQuery = query(
+        collection(db, 'listings'),
+        where('status', 'in', ['active', 'sold', 'expired', 'paused']),
+        orderBy('created_at', 'desc')
+      );
+      unsubListings = onSnapshot(
+        publicQuery,
+        (snap) => {
+          if (cancelled) return;
+          snapshotReceived = true;
+          const items = snap.docs.map((d) => d.data() as Listing);
+          applyLiveListingsDiff(items);
+        },
+        (err) => {
+          console.warn('Firestore listings onSnapshot fallback:', mapFirestoreError(err));
+          startFallbackPolling();
+        }
+      );
+    } else {
+      startFallbackPolling();
+    }
+
+    const fallbackTimeout = setTimeout(() => {
+      if (!snapshotReceived && !cancelled) {
+        startFallbackPolling();
+      }
+    }, 3500);
 
     fetchFirestoreUsers()
       .then((fsUsers) => {
@@ -642,7 +748,15 @@ export function MarketplaceProvider({
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      clearTimeout(fallbackTimeout);
+      if (pollInterval) clearInterval(pollInterval);
+      if (unsubListings) unsubListings();
+      timersRef.current.forEach((t) => clearTimeout(t));
+      timersRef.current.clear();
+      unsubscribe();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1252,10 +1366,22 @@ export function MarketplaceProvider({
   for (const item of SEED_LISTINGS) listingsMap.set(item.id, item);
   for (const item of customListings) listingsMap.set(item.id, item);
   for (const item of firestoreListings) listingsMap.set(item.id, item);
+  for (const [exitingId, exitingItem] of Object.entries(liveExitingListings)) {
+    const existing = listingsMap.get(exitingId);
+    if (!existing || existing.status !== 'active') {
+      listingsMap.set(exitingId, exitingItem);
+    }
+  }
 
   const listings: Listing[] = Array.from(listingsMap.values())
-    .filter((l) => !deletedListingIds.includes(l.id))
-    .map((l) => (listingPatches[l.id] ? { ...l, ...listingPatches[l.id] } : l));
+    .filter((l) => liveExitingIds.has(l.id) || !deletedListingIds.includes(l.id))
+    .map((l) =>
+      liveExitingIds.has(l.id)
+        ? l
+        : listingPatches[l.id]
+          ? { ...l, ...listingPatches[l.id] }
+          : l
+    );
 
   const usersMap = new Map<string, UserProfile>();
   for (const u of SEED_USERS) usersMap.set(u.id, u);
@@ -2547,6 +2673,8 @@ export function MarketplaceProvider({
         authModalMode,
         openAuthModal,
         closeAuthModal,
+        liveNewListingIds,
+        liveExitingIds,
         listings,
         users,
         transactions,

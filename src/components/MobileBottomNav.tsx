@@ -210,6 +210,90 @@ export function MobileBottomNav() {
           </Link>
         </div>
       </nav>
+
+      {/* Desktop / iPad centered floating bottom dock */}
+      <nav
+        aria-label="Navigare rapidă desktop"
+        className="fixed bottom-4 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/90 px-3 py-1.5 shadow-xl backdrop-blur-lg md:flex"
+      >
+        <Link
+          href="/"
+          aria-label="Acasă"
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+            isHome
+              ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+          }`}
+        >
+          <Home className="h-4 w-4 shrink-0" />
+          <span>Acasă</span>
+        </Link>
+
+        <Link
+          href="/favorite"
+          aria-label="Favorite"
+          className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+            isFav
+              ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+          }`}
+        >
+          <Heart className="h-4 w-4 shrink-0" />
+          <span>Favorite</span>
+          {favorites.length > 0 && (
+            <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--primary)] px-1 text-[10px] font-bold text-white">
+              {favorites.length}
+            </span>
+          )}
+        </Link>
+
+        <Link
+          href="/publica"
+          aria-label="Vinde"
+          onClick={() => triggerTapBurst()}
+          className={`group mx-1 flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white shadow-md transition hover:bg-[var(--accent-hover)] active:scale-95 ${
+            isPublish ? 'ring-2 ring-[var(--accent)]/40' : ''
+          }`}
+        >
+          <Plus
+            className={`h-4 w-4 stroke-[2.5] transition-transform duration-300 ${
+              isBursting ? 'rotate-90 scale-110' : 'group-hover:rotate-90'
+            }`}
+          />
+          <span>Vinde</span>
+        </Link>
+
+        <Link
+          href="/mesaje"
+          aria-label="Mesaje"
+          className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+            isMsg
+              ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+          }`}
+        >
+          <MessageCircle className="h-4 w-4 shrink-0" />
+          <span>Mesaje</span>
+          {unreadCount > 0 && (
+            <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
+              {unreadCount}
+            </span>
+          )}
+        </Link>
+
+        <Link
+          href="/cont"
+          aria-label="Cont"
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+            isAcc
+              ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+              : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+          }`}
+        >
+          <User className="h-4 w-4 shrink-0" />
+          <span>Cont</span>
+        </Link>
+      </nav>
     </>
   );
 }

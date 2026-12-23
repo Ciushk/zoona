@@ -17,7 +17,7 @@ export function Footer() {
   }
 
   return (
-    <footer className="mt-12 border-t border-[var(--border)] bg-[var(--surface)] pb-24 pt-10 md:pb-10">
+    <footer className="mt-12 border-t border-[var(--border)] bg-[var(--surface)] pb-24 pt-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">

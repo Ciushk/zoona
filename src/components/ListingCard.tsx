@@ -21,7 +21,15 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing, layout = 'grid', distance }: ListingCardProps) {
-  const { currency, isFavorite, toggleFavorite, getUserById } = useMarketplace();
+  const { currency, isFavorite, toggleFavorite, getUserById, liveNewListingIds, liveExitingIds } =
+    useMarketplace();
+  const isLiveNew = liveNewListingIds.has(listing.id);
+  const isLiveExiting = liveExitingIds.has(listing.id);
+  const liveAnimClass = isLiveExiting
+    ? 'zoona-card-exit pointer-events-none'
+    : isLiveNew
+      ? 'zoona-card-pop ring-2 ring-[var(--primary)]/25'
+      : '';
   const promoted = isListingPromoted(listing);
   const boosted = isListingTopBadge(listing);
   const promoBadgeLabel = boosted ? 'Top' : 'Promovat';
@@ -64,7 +72,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
       <article
         className={`group relative flex gap-3 overflow-hidden rounded-2xl border bg-[var(--surface)] p-2.5 transition hover:shadow-md sm:gap-4 sm:p-3 ${
           boosted ? 'boost-card-ring border-[var(--accent)]/50' : 'border-[var(--border)]'
-        }`}
+        } ${liveAnimClass}`}
       >
         <Link
           href={href}
@@ -208,7 +216,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
     <article
       className={`group flex h-full flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-md ${
         boosted ? 'boost-card-ring border-[var(--accent)]/50' : 'border-[var(--border)]'
-      }`}
+      } ${liveAnimClass}`}
     >
       <Link
         href={href}

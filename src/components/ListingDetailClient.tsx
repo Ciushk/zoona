@@ -49,9 +49,12 @@ import {
   getInitials,
   getListingPriceDisplay,
   maskPhone,
+  normalizeRo,
   sellerTypeLabel,
   slugifyRo,
 } from '@/lib/diacritics';
+import localitatiIndex from '@/data/localitati-index.json';
+import { findCityByNameOrSlug } from '@/lib/locations';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import {
   createJobApplication,
@@ -100,6 +103,33 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     message: string;
     code?: string;
   } | null>(null);
+
+  const resolvedCoords = useMemo(() => {
+    let lat = Number(listing?.lat);
+    let lng = Number(listing?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+      const cityNorm = normalizeRo(listing?.city || '');
+      const countyNorm = normalizeRo(listing?.county || '');
+      const rows = localitatiIndex as Array<[string, string, string, number, number, number]>;
+      const exact =
+        rows.find(
+          ([name, , cty]) =>
+            normalizeRo(name) === cityNorm && (!countyNorm || normalizeRo(cty) === countyNorm)
+        ) ||
+        rows.find(([name]) => normalizeRo(name) === cityNorm) ||
+        rows.find(([, , cty]) => countyNorm && normalizeRo(cty) === countyNorm);
+      if (exact) {
+        lat = Number(exact[3]);
+        lng = Number(exact[4]);
+      } else {
+        const fallbackCity =
+          findCityByNameOrSlug(listing?.city) || findCityByNameOrSlug(listing?.county);
+        lat = fallbackCity?.lat ?? 44.4268;
+        lng = fallbackCity?.lng ?? 26.1025;
+      }
+    }
+    return { lat, lng };
+  }, [listing?.lat, listing?.lng, listing?.city, listing?.county]);
 
   useEffect(() => {
     if (!listing?.id || !currentUser?.id || typeof window === 'undefined') return;
@@ -1060,13 +1090,24 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 {listing.city}, {listing.county}
               </span>
             </div>
-            <div className="relative h-56 w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
+            <div className="h-52 w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
               <iframe
                 title={`Hartă aproximativă pentru ${listing.city}`}
-                className="-mt-2 h-[calc(100%+58px)] w-full border-0"
+                className="h-full w-full border-0"
                 loading="lazy"
-                src={`https://www.openstreetmap.org/export/embed.html?bbox=${listing.lng - 0.06}%2C${listing.lat - 0.04}%2C${listing.lng + 0.06}%2C${listing.lat + 0.04}&layer=mapnik&marker=${listing.lat}%2C${listing.lng}`}
+                referrerPolicy="no-referrer-when-downgrade"
+                src={`https://maps.google.com/maps?q=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}&z=13&hl=ro&output=embed`}
               />
+            </div>
+            <div className="mt-2 flex justify-end">
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline"
+              >
+                Deschide în Google Maps ↗
+              </a>
             </div>
           </div>
         </div>
