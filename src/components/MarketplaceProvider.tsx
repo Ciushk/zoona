@@ -134,6 +134,7 @@ interface MarketplaceState {
   closeAuthModal: () => void;
   appReady: boolean;
   authResolved: boolean;
+  profileLoaded: boolean;
   listingsLoaded: boolean;
   hydrateInitialListings: (items: Listing[]) => void;
   liveNewListingIds: Set<string>;
@@ -302,6 +303,7 @@ export function MarketplaceProvider({
     () => initialListings ?? []
   );
   const [authResolved, setAuthResolved] = useState<boolean>(() => !isFirebaseConfigured || !auth);
+  const [profileLoaded, setProfileLoaded] = useState<boolean>(false);
   const [listingsLoaded, setListingsLoaded] = useState<boolean>(
     () => !isFirebaseConfigured || (Array.isArray(initialListings) && initialListings.length > 0)
   );
@@ -737,11 +739,13 @@ export function MarketplaceProvider({
           }
         }
         setCurrentUser(null);
+        setProfileLoaded(false);
         setAuthResolved(true);
         return;
       }
 
       sessionRestoredAttemptedRef.current = true;
+      setProfileLoaded(false);
 
       // Resolve auth immediately with an optimistic profile built from fbUser
       // so /cont and /mesaje never hang on skeleton while Firestore syncs in background.
@@ -768,7 +772,7 @@ export function MarketplaceProvider({
       // Sync full Firestore user profile in background without blocking authResolved
       void (async () => {
         try {
-          let profile = await fetchUserProfile(fbUser.uid).catch(() => null);
+          let profile = await fetchUserProfile(fbUser.uid);
           if (cancelled) return;
           if (!profile) {
             profile = built;
@@ -793,6 +797,7 @@ export function MarketplaceProvider({
             map.set(profile!.id, profile!);
             return Array.from(map.values());
           });
+          setProfileLoaded(true);
         } catch (err) {
           console.warn('Firestore user profile sync:', mapFirestoreError(err));
         }
@@ -1521,6 +1526,7 @@ export function MarketplaceProvider({
       signOut(auth).catch(() => {});
     }
     setCurrentUser(null);
+    setProfileLoaded(false);
     setConversations([]);
     setMessages([]);
     setFirestoreNotifications([]);
@@ -2913,6 +2919,7 @@ export function MarketplaceProvider({
       showToast,
       appReady,
       authResolved,
+      profileLoaded,
       listingsLoaded,
     }),
     [
@@ -2992,6 +2999,7 @@ export function MarketplaceProvider({
       showToast,
       appReady,
       authResolved,
+      profileLoaded,
       listingsLoaded,
     ]
   );

@@ -17,21 +17,6 @@ let splashAlreadyTriggered = false;
 
 const subscribeNoop = () => () => {};
 
-function getShouldRenderSplashClient(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (splashAlreadyTriggered) return false;
-  if (navigator.webdriver || BOT_UA_REGEX.test(navigator.userAgent)) return false;
-  try {
-    return window.sessionStorage.getItem(SPLASH_STORAGE_KEY) !== '1';
-  } catch {
-    return false;
-  }
-}
-
-function getShouldRenderSplashServer(): boolean {
-  return false;
-}
-
 function getReducedMotionClient(): boolean {
   if (typeof window === 'undefined') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,11 +37,7 @@ const CATEGORY_FRAMES = [
 
 export function SplashScreen() {
   const { appReady } = useMarketplace();
-  const canShowOnClient = useSyncExternalStore(
-    subscribeNoop,
-    getShouldRenderSplashClient,
-    getShouldRenderSplashServer
-  );
+  const [isActive, setIsActive] = useState(false);
   const reducedMotion = useSyncExternalStore(
     subscribeNoop,
     getReducedMotionClient,
@@ -69,18 +50,36 @@ export function SplashScreen() {
   const [maxElapsed, setMaxElapsed] = useState<boolean>(false);
   const [phase, setPhase] = useState<'visible' | 'fading' | 'hidden'>('visible');
 
-  // Mark splash as triggered immediately on first run so route switches never re-trigger it
+  // Decide once on mount whether to show the splash screen, and keep isActive true until animation finishes
   useEffect(() => {
-    if (!canShowOnClient) return;
+    if (typeof window === 'undefined') return;
+    if (splashAlreadyTriggered) return;
+    if (navigator.webdriver || BOT_UA_REGEX.test(navigator.userAgent)) return;
+    let alreadyShown = false;
+    try {
+      alreadyShown = window.sessionStorage.getItem(SPLASH_STORAGE_KEY) === '1';
+    } catch {
+      alreadyShown = true;
+    }
+    if (alreadyShown) return;
+
     splashAlreadyTriggered = true;
     try {
       window.sessionStorage.setItem(SPLASH_STORAGE_KEY, '1');
     } catch {}
-  }, [canShowOnClient]);
+
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setIsActive(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Animation sequence: Zoona -> Auto -> Case -> Telefoane -> Servicii -> Zoona
   useEffect(() => {
-    if (!canShowOnClient || reducedMotion) return;
+    if (!isActive || reducedMotion) return;
 
     const t1 = window.setTimeout(() => setStage(1), 260);
     const t2 = window.setTimeout(() => setStage(2), 490);
@@ -99,17 +98,17 @@ export function SplashScreen() {
       window.clearTimeout(tMin);
       window.clearTimeout(tMax);
     };
-  }, [canShowOnClient, reducedMotion]);
+  }, [isActive, reducedMotion]);
 
   // Reduced-motion cap timer
   useEffect(() => {
-    if (!canShowOnClient || !reducedMotion) return;
+    if (!isActive || !reducedMotion) return;
     const tCap = window.setTimeout(() => setMaxElapsed(true), REDUCED_MOTION_MAX_MS);
     return () => window.clearTimeout(tCap);
-  }, [canShowOnClient, reducedMotion]);
+  }, [isActive, reducedMotion]);
 
   const shouldClose =
-    canShowOnClient &&
+    isActive &&
     (reducedMotion ? appReady || maxElapsed : (minElapsed && appReady) || maxElapsed);
 
   useEffect(() => {
@@ -128,7 +127,7 @@ export function SplashScreen() {
     };
   }, [shouldClose, phase]);
 
-  if (!canShowOnClient || phase === 'hidden') {
+  if (!isActive || phase === 'hidden') {
     return null;
   }
 

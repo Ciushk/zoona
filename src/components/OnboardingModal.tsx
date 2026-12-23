@@ -6,11 +6,11 @@ import { BusinessRegistrationForm } from './BusinessRegistrationForm';
 import { useMarketplace } from './MarketplaceProvider';
 
 export function OnboardingModal() {
-  const { currentUser, updateUserProfile, showToast } = useMarketplace();
+  const { currentUser, profileLoaded, updateUserProfile, showToast } = useMarketplace();
   const [selectedMode, setSelectedMode] = useState<'choice' | 'business'>('choice');
   const [savingIndividual, setSavingIndividual] = useState(false);
 
-  if (!currentUser || currentUser.onboardingCompleted === true) {
+  if (!currentUser || !profileLoaded || currentUser.onboardingCompleted === true) {
     return null;
   }
 
