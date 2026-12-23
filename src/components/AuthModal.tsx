@@ -37,6 +37,7 @@ export function AuthModal({ initialMode }: { initialMode?: AuthMode }) {
 
 function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
   const {
+    currentUser,
     authModalOpen,
     authModalMode,
     closeAuthModal,
@@ -46,6 +47,12 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
     registerWithEmail,
     sendPasswordReset,
   } = useMarketplace();
+
+  useEffect(() => {
+    if (authModalOpen && currentUser) {
+      closeAuthModal();
+    }
+  }, [authModalOpen, currentUser, closeAuthModal]);
 
   const [mode, setMode] = useState<AuthMode>(initialMode ?? authModalMode ?? 'options');
   const [name, setName] = useState('');

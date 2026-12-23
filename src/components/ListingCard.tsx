@@ -71,7 +71,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
     return (
       <article
         className={`group relative flex gap-3 overflow-hidden rounded-2xl border bg-[var(--surface)] p-2.5 transition hover:shadow-md sm:gap-4 sm:p-3 ${
-          boosted ? 'boost-card-ring border-[var(--accent)]/50' : 'border-[var(--border)]'
+          promoted ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
         } ${liveAnimClass}`}
       >
         <Link
@@ -215,7 +215,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
   return (
     <article
       className={`group flex h-full flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-md ${
-        boosted ? 'boost-card-ring border-[var(--accent)]/50' : 'border-[var(--border)]'
+        promoted ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       } ${liveAnimClass}`}
     >
       <Link

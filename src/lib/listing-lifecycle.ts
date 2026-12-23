@@ -45,8 +45,8 @@ export function getDaysRemaining(
 
 export function isListingPromoted(listing: Listing, nowMs = Date.now()): boolean {
   if (getEffectiveListingStatus(listing, nowMs) !== 'active') return false;
+  if (listing.promotion_tier === 'bump') return isListingBumpActive(listing, nowMs);
   if (!listing.promoted_until || listing.promotion_tier === 'none') return false;
-  if (listing.promotion_tier === 'bump') return false;
   return new Date(listing.promoted_until).getTime() > nowMs;
 }
 

@@ -382,6 +382,7 @@ export function MarketplaceProvider({
   }, []);
   const sessionRestoredAttemptedRef = useRef<boolean>(false);
   const sessionSyncedUidRef = useRef<string | null>(null);
+  const syncFirebaseUserRef = useRef<((fbUser: FirebaseUser) => Promise<UserProfile>) | null>(null);
   const appReady = authResolved && listingsLoaded;
   const [firestoreUsers, setFirestoreUsers] = useState<UserProfile[]>([]);
   const [customListings, setCustomListings] = useState<Listing[]>([]);
@@ -594,18 +595,71 @@ export function MarketplaceProvider({
       });
 
     if (!auth) return;
-    if (typeof window !== 'undefined' && window.sessionStorage.getItem('zoona_auth_redirect') === '1') {
-      const savedRedirectProvider = window.sessionStorage.getItem('zoona_auth_redirect_provider');
-      window.sessionStorage.removeItem('zoona_auth_redirect');
-      window.sessionStorage.removeItem('zoona_auth_redirect_provider');
-      getRedirectResult(auth).catch((err) => {
+    getRedirectResult(auth)
+      .then(async (cred) => {
+        let savedProvider = '';
+        let savedNext = '';
+        try {
+          const rawMeta = window.localStorage.getItem('zoona_auth_redirect_v2');
+          if (rawMeta) {
+            window.localStorage.removeItem('zoona_auth_redirect_v2');
+            const parsed = JSON.parse(rawMeta) as {
+              provider?: string;
+              next?: string;
+              expiresAt?: number;
+            };
+            if (!parsed.expiresAt || parsed.expiresAt > Date.now()) {
+              savedProvider = parsed.provider || '';
+              savedNext = parsed.next || '';
+            }
+          }
+          window.sessionStorage.removeItem('zoona_auth_redirect');
+          window.sessionStorage.removeItem('zoona_auth_redirect_provider');
+        } catch {
+          // Ignore storage errors
+        }
+
+        if (cred?.user) {
+          if (syncFirebaseUserRef.current) {
+            await syncFirebaseUserRef.current(cred.user);
+          }
+          setAuthModalOpen(false);
+          if (
+            savedNext &&
+            savedNext.startsWith('/') &&
+            !savedNext.startsWith('//') &&
+            typeof window !== 'undefined' &&
+            `${window.location.pathname}${window.location.search}` !== savedNext
+          ) {
+            window.location.assign(savedNext);
+          }
+        } else if (savedProvider) {
+          // Clear stale redirect metadata if no credential returned
+        }
+      })
+      .catch((err) => {
         if (!err) return;
+        let savedProvider = '';
+        try {
+          const rawMeta = window.localStorage.getItem('zoona_auth_redirect_v2');
+          if (rawMeta) {
+            window.localStorage.removeItem('zoona_auth_redirect_v2');
+            const parsed = JSON.parse(rawMeta) as { provider?: string };
+            savedProvider = parsed.provider || '';
+          }
+          savedProvider =
+            savedProvider || window.sessionStorage.getItem('zoona_auth_redirect_provider') || '';
+          window.sessionStorage.removeItem('zoona_auth_redirect');
+          window.sessionStorage.removeItem('zoona_auth_redirect_provider');
+        } catch {
+          // Ignore storage errors
+        }
         const errObj =
           typeof err === 'object' && err !== null
             ? (err as { providerId?: unknown; customData?: { providerId?: unknown } })
             : {};
         const rawProviderId = String(
-          errObj.customData?.providerId ?? errObj.providerId ?? savedRedirectProvider ?? ''
+          errObj.customData?.providerId ?? errObj.providerId ?? savedProvider ?? ''
         ).toLowerCase();
         const detectedProvider: 'google' | 'facebook' | undefined = rawProviderId.includes('facebook')
           ? 'facebook'
@@ -614,7 +668,6 @@ export function MarketplaceProvider({
             : undefined;
         showToast(mapFirebaseAuthError(err, detectedProvider));
       });
-    }
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         if (!sessionRestoredAttemptedRef.current && auth) {
@@ -1080,6 +1133,29 @@ export function MarketplaceProvider({
     [finishAuthSuccess, selectedCity]
   );
 
+  useEffect(() => {
+    syncFirebaseUserRef.current = syncFirebaseUser;
+  }, [syncFirebaseUser]);
+
+  const saveOAuthRedirectMeta = (provider: 'google' | 'facebook') => {
+    if (typeof window === 'undefined') return;
+    try {
+      const currentDest = `${window.location.pathname}${window.location.search}` || '/cont';
+      window.localStorage.setItem(
+        'zoona_auth_redirect_v2',
+        JSON.stringify({
+          provider,
+          next: currentDest,
+          expiresAt: Date.now() + 5 * 60 * 1000,
+        })
+      );
+      window.sessionStorage.setItem('zoona_auth_redirect', '1');
+      window.sessionStorage.setItem('zoona_auth_redirect_provider', provider);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const loginWithGoogle = useCallback(async (): Promise<UserProfile> => {
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('google');
@@ -1093,10 +1169,7 @@ export function MarketplaceProvider({
           ? String((err as { code: unknown }).code)
           : '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        if (typeof window !== 'undefined') {
-          window.sessionStorage.setItem('zoona_auth_redirect', '1');
-          window.sessionStorage.setItem('zoona_auth_redirect_provider', 'google');
-        }
+        saveOAuthRedirectMeta('google');
         await signInWithRedirect(auth, googleProvider);
         throw new Error('Se redirecționează către Google...');
       }
@@ -1117,10 +1190,7 @@ export function MarketplaceProvider({
           ? String((err as { code: unknown }).code)
           : '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        if (typeof window !== 'undefined') {
-          window.sessionStorage.setItem('zoona_auth_redirect', '1');
-          window.sessionStorage.setItem('zoona_auth_redirect_provider', 'facebook');
-        }
+        saveOAuthRedirectMeta('facebook');
         await signInWithRedirect(auth, facebookProvider);
         throw new Error('Se redirecționează către Facebook...');
       }

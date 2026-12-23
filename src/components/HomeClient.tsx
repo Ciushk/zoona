@@ -194,11 +194,26 @@ export function HomeClient() {
     };
   }, [listings, selectedCity, currency, nearYou.items]);
 
-  // Homepage promoted listings (Pro 30d -> 7 days on homepage, excluding jobs)
+  // Homepage promoted listings (all active promoted tiers including bump, excluding jobs)
   const homepagePromoted = useMemo(() => {
+    const tierRank = (tier?: string) => {
+      if (tier === 'pro_30d' || tier === 'boost_14d') return 4;
+      if (tier === 'standard_7d' || tier === 'promoted_7d') return 3;
+      if (tier === 'start_3d') return 2;
+      if (tier === 'bump') return 1;
+      return 0;
+    };
     return listings
-      .filter((l) => l.category_id !== 'cat-munca' && isListingHomepagePromoted(l))
-      .sort((a, b) => new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime())
+      .filter(
+        (l) =>
+          l.category_id !== 'cat-munca' &&
+          (isListingHomepagePromoted(l) || isListingPromoted(l))
+      )
+      .sort((a, b) => {
+        const diff = tierRank(b.promotion_tier) - tierRank(a.promotion_tier);
+        if (diff !== 0) return diff;
+        return new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime();
+      })
       .slice(0, 8);
   }, [listings]);
 
