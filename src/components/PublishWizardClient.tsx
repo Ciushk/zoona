@@ -54,6 +54,7 @@ import type {
   UserProfile,
 } from '@/lib/types';
 import { CategoryIcon } from './CategoryIcon';
+import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 
 const DRAFT_KEY = 'zoona_publish_draft_v2';
@@ -538,10 +539,7 @@ export function PublishWizardClient() {
     return results.slice(0, 6);
   }, [catSearch]);
 
-  const citiesInCounty = useMemo(
-    () => getCitiesByCounty(draft.county),
-    [draft.county]
-  );
+  const { cities: citiesInCounty, loading: citiesLoading } = useCountyCities(draft.county);
 
   const updateDraft = (patch: Partial<DraftData>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -2173,11 +2171,14 @@ export function PublishWizardClient() {
                 <label htmlFor="pub-county" className="mb-1 block text-xs font-bold text-[var(--text)]">
                   1. Județ *
                 </label>
-                <select
+                <LocationCombobox
                   id="pub-county"
+                  title="Alege județul"
                   value={draft.county}
-                  onChange={(e) => {
-                    const nextCounty = e.target.value;
+                  placeholder="Alege județul..."
+                  searchPlaceholder="Caută județul..."
+                  options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
+                  onChange={(nextCounty) => {
                     const nextCities = getCitiesByCounty(nextCounty);
                     updateDraft({
                       county: nextCounty,
@@ -2185,36 +2186,29 @@ export function PublishWizardClient() {
                       customCity: '',
                     });
                   }}
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--text)]"
-                >
-                  {ROMANIAN_COUNTIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
-              {/* 2. Oraș / Sector */}
+              {/* 2. Oraș / Sat / Sector */}
               <div>
                 <label htmlFor="pub-city" className="mb-1 block text-xs font-bold text-[var(--text)]">
-                  2. {draft.county === 'București' ? 'Sector *' : 'Oraș / Localitate *'}
+                  2. {draft.county === 'București' ? 'Sector *' : 'Oraș / Sat / Localitate *'}
                 </label>
-                <select
+                <LocationCombobox
                   id="pub-city"
+                  title={draft.county === 'București' ? 'Alege sectorul (București)' : `Alege orașul / satul (${draft.county})`}
                   value={draft.city}
-                  onChange={(e) => updateDraft({ city: e.target.value })}
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--text)]"
-                >
-                  {citiesInCounty.map((c) => (
-                    <option key={c.slug} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                  {draft.county !== 'București' && (
-                    <option value="__custom__">Altă localitate / comună...</option>
-                  )}
-                </select>
+                  placeholder="Alege orașul / satul..."
+                  searchPlaceholder="Caută oraș, comună sau sat..."
+                  loading={citiesLoading}
+                  options={[
+                    ...citiesInCounty.map((c) => ({ value: c.name, label: c.name })),
+                    ...(draft.county !== 'București'
+                      ? [{ value: '__custom__', label: 'Altă localitate / comună...' }]
+                      : []),
+                  ]}
+                  onChange={(val) => updateDraft({ city: val })}
+                />
                 {draft.city === '__custom__' && (
                   <div>
                     <input

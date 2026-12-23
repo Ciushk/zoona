@@ -479,13 +479,87 @@ export const RADIUS_OPTIONS = [
   { value: -1, label: 'Toată țara' },
 ];
 
+interface CountyLocalityJsonItem {
+  name: string;
+  slug: string;
+  lat: number;
+  lng: number;
+  population?: number;
+}
+
+const countyCitiesCache = new Map<string, RomanianCity[]>();
+const countyFetchInFlight = new Map<string, Promise<RomanianCity[]>>();
+const dynamicCityCoordIndex = new Map<string, { lat: number; lng: number }>();
+
+export function getCountySlug(countyQuery?: string | null): string | undefined {
+  if (!countyQuery) return undefined;
+  const q = normalizeRo(countyQuery);
+  return COUNTIES_AND_CITIES.find(
+    (e) => e.slug === q || normalizeRo(e.county) === q
+  )?.slug;
+}
+
 export function getCitiesByCounty(countyQuery?: string | null): RomanianCity[] {
   if (!countyQuery) return [];
   const q = normalizeRo(countyQuery);
   const entry = COUNTIES_AND_CITIES.find(
     (e) => e.slug === q || normalizeRo(e.county) === q
   );
-  return entry ? entry.cities : [];
+  if (!entry) return [];
+  return countyCitiesCache.get(entry.slug) || entry.cities;
+}
+
+export async function loadCitiesForCounty(countyQuery?: string | null): Promise<RomanianCity[]> {
+  if (!countyQuery) return [];
+  const q = normalizeRo(countyQuery);
+  const entry = COUNTIES_AND_CITIES.find(
+    (e) => e.slug === q || normalizeRo(e.county) === q
+  );
+  if (!entry) return [];
+
+  const cached = countyCitiesCache.get(entry.slug);
+  if (cached) return cached;
+
+  if (typeof window === 'undefined') {
+    return entry.cities;
+  }
+
+  const inFlight = countyFetchInFlight.get(entry.slug);
+  if (inFlight) return inFlight;
+
+  const promise = fetch(`/data/localitati/${entry.slug}.json`)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw = (await res.json()) as CountyLocalityJsonItem[];
+      if (!Array.isArray(raw) || raw.length === 0) return entry.cities;
+      const mapped: RomanianCity[] = raw.map((item) => {
+        const cityObj: RomanianCity = {
+          name: item.name,
+          slug: item.slug,
+          county: entry.county,
+          lat: item.lat,
+          lng: item.lng,
+          popular: (item.population ?? 0) >= 15000,
+        };
+        dynamicCityCoordIndex.set(`${entry.slug}::${item.slug}`, {
+          lat: item.lat,
+          lng: item.lng,
+        });
+        if (!dynamicCityCoordIndex.has(item.slug)) {
+          dynamicCityCoordIndex.set(item.slug, { lat: item.lat, lng: item.lng });
+        }
+        return cityObj;
+      });
+      countyCitiesCache.set(entry.slug, mapped);
+      return mapped;
+    })
+    .catch(() => entry.cities)
+    .finally(() => {
+      countyFetchInFlight.delete(entry.slug);
+    });
+
+  countyFetchInFlight.set(entry.slug, promise);
+  return promise;
 }
 
 export function findCountyByNameOrSlug(query?: string | null): string | undefined {
@@ -504,6 +578,11 @@ export function findCityByNameOrSlug(query?: string | null): RomanianCity | unde
   );
   if (exact) return exact;
 
+  for (const list of countyCitiesCache.values()) {
+    const cachedMatch = list.find((c) => c.slug === q || normalizeRo(c.name) === q);
+    if (cachedMatch) return cachedMatch;
+  }
+
   // Fallback: if someone passes "București", match Bucharest center
   if (q === 'bucuresti') {
     return ROMANIAN_CITIES.find((c) => c.name === 'Toate sectoarele (București)');
@@ -517,9 +596,18 @@ export function resolveCityCoords(
 ): { lat: number; lng: number } {
   const citiesInCounty = getCitiesByCounty(countyName);
   const q = normalizeRo(cityName);
+  const citySlug = slugifyRo(cityName);
+  const countySlug = getCountySlug(countyName);
+
+  if (countySlug && citySlug) {
+    const exactDynamic = dynamicCityCoordIndex.get(`${countySlug}::${citySlug}`);
+    if (exactDynamic) return exactDynamic;
+  }
+
   const matched =
     citiesInCounty.find((c) => normalizeRo(c.name) === q || c.slug === q) ||
     findCityByNameOrSlug(cityName) ||
+    (citySlug ? dynamicCityCoordIndex.get(citySlug) : undefined) ||
     citiesInCounty[0] ||
     ROMANIAN_CITIES[0];
   return { lat: matched.lat, lng: matched.lng };

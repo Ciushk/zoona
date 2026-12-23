@@ -15,11 +15,11 @@ import {
 } from 'lucide-react';
 import {
   findCityByNameOrSlug,
-  getCitiesByCounty,
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import { AdvancedSearchModal } from './AdvancedSearchModal';
 import { ChristmasHeaderGarland } from './ChristmasHeaderGarland';
+import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 
 export function Header() {
@@ -47,7 +47,16 @@ export function Header() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advancedQuery, setAdvancedQuery] = useState('');
   const [advancedCategory, setAdvancedCategory] = useState('');
-  const countyCities = headerCounty ? getCitiesByCounty(headerCounty) : [];
+  const { cities: countyCities, loading: countyCitiesLoading } = useCountyCities(headerCounty);
+
+  useEffect(() => {
+    if (!cityOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [cityOpen]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -149,19 +158,16 @@ export function Header() {
                       >
                         1. Alege județul
                       </label>
-                      <select
+                      <LocationCombobox
                         id="header-county-select"
+                        title="Alege județul"
                         value={headerCounty}
-                        onChange={(e) => setHeaderCounty(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 text-sm font-medium text-[var(--text)]"
-                      >
-                        <option value="">Selectează județul...</option>
-                        {ROMANIAN_COUNTIES.map((county) => (
-                          <option key={county} value={county}>
-                            {county}
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="Selectează județul..."
+                        searchPlaceholder="Caută județul..."
+                        options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
+                        onChange={(val) => setHeaderCounty(val)}
+                        triggerClassName="min-h-[40px] bg-[var(--surface-muted)]"
+                      />
                     </div>
 
                     {headerCounty && (
@@ -170,29 +176,30 @@ export function Header() {
                           htmlFor="header-city-select"
                           className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]"
                         >
-                          2. Oraș / Sector ({headerCounty})
+                          2. Oraș / Sat ({headerCounty})
                         </label>
-                        <select
+                        <LocationCombobox
                           id="header-city-select"
+                          title={`Alege orașul / satul (${headerCounty})`}
                           value={
                             countyCities.some((c) => c.name === selectedCity)
                               ? selectedCity
                               : ''
                           }
-                          onChange={(e) => {
-                            if (!e.target.value) return;
-                            setSelectedCity(e.target.value);
+                          placeholder="Alege orașul / satul..."
+                          searchPlaceholder="Caută oraș, comună sau sat..."
+                          loading={countyCitiesLoading}
+                          options={countyCities.map((city) => ({
+                            value: city.name,
+                            label: city.name,
+                          }))}
+                          onChange={(val) => {
+                            if (!val) return;
+                            setSelectedCity(val);
                             setCityOpen(false);
                           }}
-                          className="h-10 w-full rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-2.5 text-sm font-medium text-[var(--text)]"
-                        >
-                          <option value="">Alege orașul...</option>
-                          {countyCities.map((city) => (
-                            <option key={city.slug} value={city.name}>
-                              {city.name}
-                            </option>
-                          ))}
-                        </select>
+                          triggerClassName="min-h-[40px] border-[var(--primary)] bg-[var(--surface)]"
+                        />
                       </div>
                     )}
 

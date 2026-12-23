@@ -37,6 +37,7 @@ import type {
   PriceType,
 } from '@/lib/types';
 import { DeleteListingModal } from './DeleteListingModal';
+import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 
 const subscribeNoop = () => () => {};
@@ -192,7 +193,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
         ? 'rent'
         : 'sale'
       : rawPriceMode;
-  const citiesInCounty = useMemo(() => getCitiesByCounty(county), [county]);
+  const { cities: citiesInCounty, loading: citiesLoading } = useCountyCities(county);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -1021,41 +1022,37 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
               <label htmlFor="edit-listing-county" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
                 Județ
               </label>
-              <select
+              <LocationCombobox
                 id="edit-listing-county"
+                title="Alege județul"
                 value={county}
-                onChange={(e) => {
-                  const nextCounty = e.target.value;
+                placeholder="Alege județul..."
+                searchPlaceholder="Caută județul..."
+                options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
+                onChange={(nextCounty) => {
                   setCounty(nextCounty);
                   const first = getCitiesByCounty(nextCounty)[0];
                   setCity(first?.name || nextCounty);
                 }}
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
-              >
-                {ROMANIAN_COUNTIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                triggerClassName="bg-[var(--surface-muted)]"
+              />
             </div>
 
             <div>
               <label htmlFor="edit-listing-city" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
-                Oraș / Sector
+                Oraș / Sat / Sector
               </label>
-              <select
+              <LocationCombobox
                 id="edit-listing-city"
+                title={`Alege orașul / satul (${county})`}
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
-              >
-                {citiesInCounty.map((c) => (
-                  <option key={c.slug} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Alege orașul / satul..."
+                searchPlaceholder="Caută oraș, comună sau sat..."
+                loading={citiesLoading}
+                options={citiesInCounty.map((c) => ({ value: c.name, label: c.name }))}
+                onChange={(val) => setCity(val)}
+                triggerClassName="bg-[var(--surface-muted)]"
+              />
             </div>
           </div>
 

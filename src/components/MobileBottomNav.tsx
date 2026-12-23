@@ -1,16 +1,23 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Heart, Home, MessageCircle, Plus, User } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
+
+const SCROLL_GUARD_MS = 250;
+const MOVE_THRESHOLD_PX = 8;
 
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { favorites, conversations, currentUser } = useMarketplace();
   const [tapBurstKey, setTapBurstKey] = useState(0);
   const [isBursting, setIsBursting] = useState(false);
+
+  const lastScrollAtRef = useRef(0);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const movedDuringTapRef = useRef(false);
 
   const unreadCount = currentUser
     ? conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0)
@@ -23,6 +30,14 @@ export function MobileBottomNav() {
   const isAcc = pathname.startsWith('/cont');
 
   useEffect(() => {
+    const onScroll = () => {
+      lastScrollAtRef.current = Date.now();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
     if (!isBursting) return;
     const t = setTimeout(() => setIsBursting(false), 500);
     return () => clearTimeout(t);
@@ -31,6 +46,47 @@ export function MobileBottomNav() {
   const triggerTapBurst = () => {
     setTapBurstKey((k) => k + 1);
     setIsBursting(true);
+  };
+
+  const handleTapStart = (x: number, y: number) => {
+    pointerStartRef.current = { x, y };
+    movedDuringTapRef.current = false;
+  };
+
+  const handleTapMove = (x: number, y: number) => {
+    const start = pointerStartRef.current;
+    if (!start) return;
+    const dx = Math.abs(x - start.x);
+    const dy = Math.abs(y - start.y);
+    if (dx > MOVE_THRESHOLD_PX || dy > MOVE_THRESHOLD_PX) {
+      movedDuringTapRef.current = true;
+    }
+  };
+
+  const shouldCancelNav = () => {
+    const recentlyScrolled = Date.now() - lastScrollAtRef.current < SCROLL_GUARD_MS;
+    const moved = movedDuringTapRef.current;
+    pointerStartRef.current = null;
+    movedDuringTapRef.current = false;
+    return recentlyScrolled || moved;
+  };
+
+  const navLinkGestureProps = {
+    onPointerDown: (e: React.PointerEvent) => handleTapStart(e.clientX, e.clientY),
+    onPointerMove: (e: React.PointerEvent) => handleTapMove(e.clientX, e.clientY),
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      if (t) handleTapStart(t.clientX, t.clientY);
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      if (t) handleTapMove(t.clientX, t.clientY);
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (shouldCancelNav()) {
+        e.preventDefault();
+      }
+    },
   };
 
   return (
@@ -44,6 +100,7 @@ export function MobileBottomNav() {
           <Link
             href="/"
             aria-label="Acasă"
+            {...navLinkGestureProps}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
               isHome ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
@@ -57,6 +114,7 @@ export function MobileBottomNav() {
           <Link
             href="/favorite"
             aria-label="Favorite"
+            {...navLinkGestureProps}
             className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
               isFav ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
@@ -73,8 +131,28 @@ export function MobileBottomNav() {
           <Link
             href="/publica"
             aria-label="Vinde"
-            onPointerDown={triggerTapBurst}
-            onClick={triggerTapBurst}
+            onPointerDown={(e) => {
+              handleTapStart(e.clientX, e.clientY);
+              if (Date.now() - lastScrollAtRef.current >= SCROLL_GUARD_MS) {
+                triggerTapBurst();
+              }
+            }}
+            onPointerMove={(e) => handleTapMove(e.clientX, e.clientY)}
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              if (t) handleTapStart(t.clientX, t.clientY);
+            }}
+            onTouchMove={(e) => {
+              const t = e.touches[0];
+              if (t) handleTapMove(t.clientX, t.clientY);
+            }}
+            onClick={(e) => {
+              if (shouldCancelNav()) {
+                e.preventDefault();
+                return;
+              }
+              triggerTapBurst();
+            }}
             className="group flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-bold leading-tight text-[var(--accent)]"
           >
             <span
@@ -103,6 +181,7 @@ export function MobileBottomNav() {
           <Link
             href="/mesaje"
             aria-label="Mesaje"
+            {...navLinkGestureProps}
             className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
               isMsg ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
@@ -121,6 +200,7 @@ export function MobileBottomNav() {
           <Link
             href="/cont"
             aria-label="Cont"
+            {...navLinkGestureProps}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium leading-tight transition ${
               isAcc ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}

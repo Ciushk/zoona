@@ -14,8 +14,10 @@ import {
 import { AdvancedSearchModal } from './AdvancedSearchModal';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
+import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 import { SavedSearchStories } from './SavedSearchStories';
+import { detectSearchCategoryIntent } from '@/lib/search-intent';
 
 const HOME_SEARCH_SESSION_KEY = 'zoona_home_search_draft';
 
@@ -42,9 +44,8 @@ export function HomeClient() {
 
   const isManualCounty =
     countyChoice !== '__gps__' && countyChoice !== 'Toată țara' && countyChoice !== '';
-  const countyCities = useMemo(
-    () => (isManualCounty ? getCitiesByCounty(countyChoice) : []),
-    [isManualCounty, countyChoice]
+  const { cities: countyCities, loading: countyCitiesLoading } = useCountyCities(
+    isManualCounty ? countyChoice : null
   );
 
   // Restore typed search draft for the lifetime of the browser tab/page
@@ -130,7 +131,6 @@ export function HomeClient() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
-    if (query.trim()) params.set('q', query.trim());
     if (isManualCounty) {
       params.set('judet', countyChoice);
       if (cityChoice) {
@@ -142,6 +142,23 @@ export function HomeClient() {
       params.set('oras', resolvedCity);
       if (radius && radius !== '-1') params.set('raza', radius);
     }
+
+    const trimmed = query.trim();
+    const intent = trimmed ? detectSearchCategoryIntent(trimmed) : null;
+    if (intent?.mode === 'exact_category') {
+      router.push(
+        `/anunturi/${intent.categorySlug}${params.toString() ? `?${params.toString()}` : ''}`
+      );
+      return;
+    }
+    if (intent?.mode === 'auto_category') {
+      params.set('q', trimmed);
+      params.set('auto_cat', '1');
+      router.push(`/anunturi/${intent.categorySlug}?${params.toString()}`);
+      return;
+    }
+
+    if (trimmed) params.set('q', trimmed);
     router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
   };
 
@@ -272,64 +289,72 @@ export function HomeClient() {
                     : 'sm:grid-cols-[1fr_160px_auto]'
                 }`}
               >
-                <div className="relative min-w-0">
-                  <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--primary)]" />
-                  <select
-                    id="home-county-select"
-                    tabIndex={isSearchExpanded ? 0 : -1}
-                    value={countyChoice}
-                    onChange={async (e) => {
-                      const next = e.target.value;
-                      setCountyChoice(next);
-                      setCityChoice('');
-                      if (next === '__gps__') {
-                        if (radius === '-1') setRadius('25');
-                        await requestGpsLocation(false);
-                      } else if (next === 'Toată țara') {
-                        setRadius('-1');
-                      } else if (radius === '-1') {
-                        setRadius('25');
-                      }
-                    }}
-                    aria-label="Locație sau județ"
-                    className="min-h-[48px] w-full min-w-0 appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] py-2 pl-9 pr-3 text-sm font-medium text-[var(--text)]"
-                  >
-                    <option value="__gps__">
-                      {gpsLoading
+                <LocationCombobox
+                  id="home-county-select"
+                  title="Alege județul sau locația"
+                  tabIndex={isSearchExpanded ? 0 : -1}
+                  value={countyChoice}
+                  placeholder="Alege județul..."
+                  searchPlaceholder="Caută județul..."
+                  ariaLabel="Locație sau județ"
+                  options={[
+                    {
+                      value: '__gps__',
+                      label: gpsLoading
                         ? 'Se detectează locația...'
-                        : `Folosește locația mea (${gpsCity || selectedCity})`}
-                    </option>
-                    <option value="Toată țara">Toată țara</option>
-                    {ROMANIAN_COUNTIES.map((county) => (
-                      <option key={county} value={county}>
-                        {county}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                        : `Folosește locația mea (${gpsCity || selectedCity})`,
+                    },
+                    { value: 'Toată țara', label: 'Toată țara' },
+                    ...ROMANIAN_COUNTIES.map((county) => ({ value: county, label: county })),
+                  ]}
+                  onChange={async (next) => {
+                    setCountyChoice(next);
+                    setCityChoice('');
+                    if (next === '__gps__') {
+                      if (radius === '-1') setRadius('25');
+                      await requestGpsLocation(false);
+                    } else if (next === 'Toată țara') {
+                      setRadius('-1');
+                    } else if (radius === '-1') {
+                      setRadius('25');
+                    }
+                  }}
+                  triggerClassName="min-h-[48px] bg-[var(--surface-muted)]"
+                />
 
                 {isManualCounty && (
-                  <select
+                  <LocationCombobox
                     id="home-city-select"
+                    title={
+                      countyChoice === 'București'
+                        ? 'Alege sectorul (București)'
+                        : `Alege orașul / satul (${countyChoice})`
+                    }
                     tabIndex={isSearchExpanded ? 0 : -1}
                     value={cityChoice}
-                    onChange={(e) => setCityChoice(e.target.value)}
-                    aria-label={`Oraș din ${countyChoice}`}
-                    className="min-h-[48px] w-full min-w-0 rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3 py-2 text-sm font-medium text-[var(--text)]"
-                  >
-                    <option value="">
-                      {countyChoice === 'București'
+                    placeholder={
+                      countyChoice === 'București'
                         ? 'Toate sectoarele (București)'
-                        : `Tot județul ${countyChoice}`}
-                    </option>
-                    {countyCities
-                      .filter((c) => c.name !== 'Toate sectoarele (București)')
-                      .map((c) => (
-                        <option key={c.slug} value={c.name}>
-                          {c.name}
-                        </option>
-                      ))}
-                  </select>
+                        : `Tot județul ${countyChoice}`
+                    }
+                    searchPlaceholder="Caută oraș, comună sau sat..."
+                    loading={countyCitiesLoading}
+                    ariaLabel={`Oraș din ${countyChoice}`}
+                    options={[
+                      {
+                        value: '',
+                        label:
+                          countyChoice === 'București'
+                            ? 'Toate sectoarele (București)'
+                            : `Tot județul ${countyChoice}`,
+                      },
+                      ...countyCities
+                        .filter((c) => c.name !== 'Toate sectoarele (București)')
+                        .map((c) => ({ value: c.name, label: c.name })),
+                    ]}
+                    onChange={(val) => setCityChoice(val)}
+                    triggerClassName="min-h-[48px] border-[var(--primary)] bg-[var(--surface)]"
+                  />
                 )}
 
                 <select

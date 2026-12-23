@@ -54,6 +54,7 @@ import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm'
 import { DeleteListingModal } from '@/components/DeleteListingModal';
 import { EmployerJobsTab } from '@/components/EmployerJobsTab';
 import { ListingCard } from '@/components/ListingCard';
+import { LocationCombobox, useCountyCities } from '@/components/LocationCombobox';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { MyReviewsPanel } from '@/components/MyReviewsPanel';
 import { NotificationsSettingsTab } from '@/components/NotificationsSettingsTab';
@@ -175,71 +176,78 @@ export default function AccountPage() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const tabParam = params.get('tab')?.toLowerCase();
-    const highlightParam = params.get('highlight')?.toLowerCase();
-    const ret = params.get('returnTo');
-    if (ret && ret.startsWith('/')) {
-      setReturnTo(ret);
-    }
-    if (highlightParam === 'new') {
-      setHighlightNew(true);
-    }
-    if (
-      tabParam === 'salvari' ||
-      tabParam === 'saved_searches' ||
-      tabParam === 'cautari' ||
-      tabParam === 'favorite' ||
-      tabParam === 'anunturi_salvate'
-    ) {
-      setTab('salvari');
-    } else if (!tabParam && highlightParam === 'new') {
-      setTab('salvari');
-    } else if (tabParam === 'joburi' || tabParam === 'jobs') {
-      setTab('jobs');
-    } else if (tabParam === 'angajator' || tabParam === 'employer_jobs') {
-      setTab('employer_jobs');
-    } else if (tabParam === 'notificari' || tabParam === 'notifications') {
-      setTab('notifications');
-    } else if (tabParam === 'evaluari' || tabParam === 'reviews') {
-      setTab('reviews');
-    } else if (tabParam === 'firma' || tabParam === 'business') {
-      setTab('business');
-    } else if (tabParam === 'setari' || tabParam === 'settings') {
-      setTab('settings');
-    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab')?.toLowerCase();
+      const highlightParam = params.get('highlight')?.toLowerCase();
+      const ret = params.get('returnTo');
+      if (ret && ret.startsWith('/')) {
+        setReturnTo(ret);
+      }
+      if (highlightParam === 'new') {
+        setHighlightNew(true);
+      }
+      if (
+        tabParam === 'salvari' ||
+        tabParam === 'saved_searches' ||
+        tabParam === 'cautari' ||
+        tabParam === 'favorite' ||
+        tabParam === 'anunturi_salvate'
+      ) {
+        setTab('salvari');
+      } else if (!tabParam && highlightParam === 'new') {
+        setTab('salvari');
+      } else if (tabParam === 'joburi' || tabParam === 'jobs') {
+        setTab('jobs');
+      } else if (tabParam === 'angajator' || tabParam === 'employer_jobs') {
+        setTab('employer_jobs');
+      } else if (tabParam === 'notificari' || tabParam === 'notifications') {
+        setTab('notifications');
+      } else if (tabParam === 'evaluari' || tabParam === 'reviews') {
+        setTab('reviews');
+      } else if (tabParam === 'firma' || tabParam === 'business') {
+        setTab('business');
+      } else if (tabParam === 'setari' || tabParam === 'settings') {
+        setTab('settings');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   React.useEffect(() => {
-    setAvatarError(false);
-    setEditName(currentUser?.name || '');
-    setEditPhone(currentUser?.phone || '');
-    setEditContactEmail(currentUser?.contactEmail || currentUser?.email || '');
-    setEditCounty(currentUser?.savedAddress?.county || currentUser?.county || 'Constanța');
-    setEditCity(currentUser?.savedAddress?.city || currentUser?.city || 'Constanța');
-    setEditStreetAddress(currentUser?.savedAddress?.streetAddress || '');
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setAvatarError(false);
+      setEditName(currentUser?.name || '');
+      setEditPhone(currentUser?.phone || '');
+      setEditContactEmail(currentUser?.contactEmail || currentUser?.email || '');
+      setEditCounty(currentUser?.savedAddress?.county || currentUser?.county || 'Constanța');
+      setEditCity(currentUser?.savedAddress?.city || currentUser?.city || 'Constanța');
+      setEditStreetAddress(currentUser?.savedAddress?.streetAddress || '');
 
-    const bp = currentUser?.businessProfile;
-    setBizCompanyName(bp?.companyName || '');
-    setBizCui(bp?.cui || '');
-    setBizRegCom(bp?.regCom || '');
-    setBizPhone(bp?.phone || '');
-    setBizEmail(bp?.email || currentUser?.email || '');
-    setBizWebsite(bp?.website || '');
-    setBizCounty(bp?.county || currentUser?.county || 'Constanța');
-    setBizCity(bp?.city || currentUser?.city || 'Constanța');
-    setBizAddress(bp?.address || '');
+      const bp = currentUser?.businessProfile;
+      setBizCompanyName(bp?.companyName || '');
+      setBizCui(bp?.cui || '');
+      setBizRegCom(bp?.regCom || '');
+      setBizPhone(bp?.phone || '');
+      setBizEmail(bp?.email || currentUser?.email || '');
+      setBizWebsite(bp?.website || '');
+      setBizCounty(bp?.county || currentUser?.county || 'Constanța');
+      setBizCity(bp?.city || currentUser?.city || 'Constanța');
+      setBizAddress(bp?.address || '');
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [currentUser]);
 
-  const citiesInEditCounty = useMemo(
-    () => getCitiesByCounty(editCounty),
-    [editCounty]
-  );
-
-  const citiesInBizCounty = useMemo(
-    () => getCitiesByCounty(bizCounty),
-    [bizCounty]
-  );
+  const { cities: citiesInEditCounty, loading: editCitiesLoading } = useCountyCities(editCounty);
+  const { cities: citiesInBizCounty, loading: bizCitiesLoading } = useCountyCities(bizCounty);
 
   const pendingToRateCount = useMemo(() => {
     if (!currentUser) return 0;
@@ -1126,23 +1134,20 @@ export default function AccountPage() {
                   >
                     Județ
                   </label>
-                  <select
+                  <LocationCombobox
                     id="profile-county-select"
+                    title="Alege județul"
                     value={editCounty}
-                    onChange={(e) => {
-                      const nextCounty = e.target.value;
+                    placeholder="Alege județul..."
+                    searchPlaceholder="Caută județul..."
+                    options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
+                    onChange={(nextCounty) => {
                       setEditCounty(nextCounty);
                       const first = getCitiesByCounty(nextCounty)[0];
                       setEditCity(first?.name || nextCounty);
                     }}
-                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
-                  >
-                    {ROMANIAN_COUNTIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                    triggerClassName="bg-[var(--surface-muted)]"
+                  />
                 </div>
 
                 <div>
@@ -1150,20 +1155,19 @@ export default function AccountPage() {
                     htmlFor="profile-city-select"
                     className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
                   >
-                    Oraș / Sector
+                    Oraș / Sat / Sector
                   </label>
-                  <select
+                  <LocationCombobox
                     id="profile-city-select"
+                    title={`Alege orașul / satul (${editCounty})`}
                     value={editCity}
-                    onChange={(e) => setEditCity(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
-                  >
-                    {citiesInEditCounty.map((c) => (
-                      <option key={c.slug} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Alege orașul / satul..."
+                    searchPlaceholder="Caută oraș, comună sau sat..."
+                    loading={editCitiesLoading}
+                    options={citiesInEditCounty.map((c) => ({ value: c.name, label: c.name }))}
+                    onChange={(val) => setEditCity(val)}
+                    triggerClassName="bg-[var(--surface-muted)]"
+                  />
                 </div>
               </div>
 
@@ -1466,23 +1470,20 @@ export default function AccountPage() {
                     >
                       Județ sediu
                     </label>
-                    <select
+                    <LocationCombobox
                       id="biz-county-select"
+                      title="Alege județul sediului"
                       value={bizCounty}
-                      onChange={(e) => {
-                        const nextCounty = e.target.value;
+                      placeholder="Alege județul..."
+                      searchPlaceholder="Caută județul..."
+                      options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
+                      onChange={(nextCounty) => {
                         setBizCounty(nextCounty);
                         const first = getCitiesByCounty(nextCounty)[0];
                         setBizCity(first?.name || nextCounty);
                       }}
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
-                    >
-                      {ROMANIAN_COUNTIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                      triggerClassName="bg-[var(--surface-muted)]"
+                    />
                   </div>
 
                   <div>
@@ -1490,20 +1491,19 @@ export default function AccountPage() {
                       htmlFor="biz-city-select"
                       className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
                     >
-                      Oraș sediu
+                      Oraș / Sat sediu
                     </label>
-                    <select
+                    <LocationCombobox
                       id="biz-city-select"
+                      title={`Alege orașul / satul sediului (${bizCounty})`}
                       value={bizCity}
-                      onChange={(e) => setBizCity(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
-                    >
-                      {citiesInBizCounty.map((c) => (
-                        <option key={c.slug} value={c.name}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Alege orașul / satul..."
+                      searchPlaceholder="Caută oraș, comună sau sat..."
+                      loading={bizCitiesLoading}
+                      options={citiesInBizCounty.map((c) => ({ value: c.name, label: c.name }))}
+                      onChange={(val) => setBizCity(val)}
+                      triggerClassName="bg-[var(--surface-muted)]"
+                    />
                   </div>
                 </div>
 

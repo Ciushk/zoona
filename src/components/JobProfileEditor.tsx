@@ -17,13 +17,14 @@ import {
 import { exportJobProfileToPdf } from '@/lib/cv-pdf-export';
 import { auth } from '@/lib/firebase';
 import { deleteJobProfile, saveJobProfile } from '@/lib/jobs-service';
-import { getCitiesByCounty, ROMANIAN_COUNTIES } from '@/lib/locations';
+import { ROMANIAN_COUNTIES } from '@/lib/locations';
 import type {
   JobEducationItem,
   JobExperienceItem,
   JobLanguageItem,
   JobProfile,
 } from '@/lib/types';
+import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 
 type OptionalSectionKey =
@@ -111,7 +112,7 @@ export function JobProfileEditor({
         : 'border-[var(--border)] bg-[var(--surface-muted)] focus:border-[var(--primary)] focus:bg-[var(--surface)]'
     }`;
 
-  const citiesInCounty = form.county ? getCitiesByCounty(form.county) : [];
+  const { cities: citiesInCounty, loading: citiesLoading } = useCountyCities(form.county);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -349,39 +350,35 @@ export function JobProfileEditor({
             <label className="mb-1 block text-xs font-semibold text-[var(--text)]">
               Județ
             </label>
-            <select
+            <LocationCombobox
+              title="Alege județul"
               value={form.county}
-              onChange={(e) => setForm({ ...form, county: e.target.value, city: '' })}
-              className={fieldCls('county')}
-            >
-              <option value="">Alege județul...</option>
-              {ROMANIAN_COUNTIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              placeholder="Alege județul..."
+              searchPlaceholder="Caută județul..."
+              options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
+              onChange={(val) => setForm({ ...form, county: val, city: '' })}
+              triggerClassName={fieldCls('county')}
+            />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-[var(--text)]">
               Oraș / Localitate
               <MissingBadge show={isMissing('city')} />
             </label>
-            <select
+            <LocationCombobox
+              title={form.county ? `Alege orașul / satul (${form.county})` : 'Alege orașul / satul'}
               value={form.city}
-              onChange={(e) => {
+              placeholder="Alege orașul / satul..."
+              searchPlaceholder="Caută oraș, comună sau sat..."
+              disabled={!form.county}
+              loading={citiesLoading}
+              options={citiesInCounty.map((c) => ({ value: c.name, label: c.name }))}
+              onChange={(val) => {
                 clearMissing('city');
-                setForm({ ...form, city: e.target.value });
+                setForm({ ...form, city: val });
               }}
-              className={fieldCls('city')}
-            >
-              <option value="">Alege orașul...</option>
-              {citiesInCounty.map((c) => (
-                <option key={c.slug} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              triggerClassName={fieldCls('city')}
+            />
           </div>
         </div>
       </section>
