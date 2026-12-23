@@ -49,25 +49,32 @@ export function HomeClient() {
 
   // Restore typed search draft for the lifetime of the browser tab/page
   useEffect(() => {
-    try {
-      const raw = window.sessionStorage.getItem(HOME_SEARCH_SESSION_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          query?: string;
-          countyChoice?: string;
-          cityChoice?: string;
-          radius?: string;
-        };
-        if (typeof parsed.query === 'string') setQuery(parsed.query);
-        if (typeof parsed.countyChoice === 'string') setCountyChoice(parsed.countyChoice);
-        if (typeof parsed.cityChoice === 'string') setCityChoice(parsed.cityChoice);
-        if (typeof parsed.radius === 'string') setRadius(parsed.radius);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const raw = window.sessionStorage.getItem(HOME_SEARCH_SESSION_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            query?: string;
+            countyChoice?: string;
+            cityChoice?: string;
+            radius?: string;
+          };
+          if (typeof parsed.query === 'string') setQuery(parsed.query);
+          if (typeof parsed.countyChoice === 'string') setCountyChoice(parsed.countyChoice);
+          if (typeof parsed.cityChoice === 'string') setCityChoice(parsed.cityChoice);
+          if (typeof parsed.radius === 'string') setRadius(parsed.radius);
+        }
+      } catch {
+        // Ignore storage errors
+      } finally {
+        hydratedDraftRef.current = true;
       }
-    } catch {
-      // Ignore storage errors
-    } finally {
-      hydratedDraftRef.current = true;
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -217,10 +224,10 @@ export function HomeClient() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Ce cauți azi? (ex. iphone 14, masina, canapea)"
                 aria-expanded={isSearchExpanded}
-                className={`w-full rounded-xl border bg-[var(--surface-muted)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] transition-all duration-300 focus:bg-[var(--surface)] ${
+                className={`w-full min-w-0 rounded-xl border bg-[var(--surface-muted)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] transition-all duration-300 focus:bg-[var(--surface)] ${
                   isSearchExpanded
-                    ? 'h-14 border-[var(--primary)] bg-[var(--surface)] ring-2 ring-[var(--primary)]/15'
-                    : 'h-12 border-[var(--border)]'
+                    ? 'min-h-[56px] border-[var(--primary)] bg-[var(--surface)] py-2.5 ring-2 ring-[var(--primary)]/15'
+                    : 'min-h-[48px] border-[var(--border)] py-2'
                 }`}
               />
             </div>
@@ -236,8 +243,8 @@ export function HomeClient() {
                 });
               }}
               title="Căutare avansată"
-              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
-                isSearchExpanded ? 'h-14 sm:px-4' : 'h-12 sm:px-4'
+              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                isSearchExpanded ? 'min-h-[56px] sm:px-4' : 'min-h-[48px] sm:px-4'
               } ${
                 isAdvancedExpanded
                   ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
@@ -265,7 +272,7 @@ export function HomeClient() {
                     : 'sm:grid-cols-[1fr_160px_auto]'
                 }`}
               >
-                <div className="relative">
+                <div className="relative min-w-0">
                   <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--primary)]" />
                   <select
                     id="home-county-select"
@@ -285,7 +292,7 @@ export function HomeClient() {
                       }
                     }}
                     aria-label="Locație sau județ"
-                    className="h-12 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-3 text-sm font-medium text-[var(--text)]"
+                    className="min-h-[48px] w-full min-w-0 appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] py-2 pl-9 pr-3 text-sm font-medium text-[var(--text)]"
                   >
                     <option value="__gps__">
                       {gpsLoading
@@ -308,7 +315,7 @@ export function HomeClient() {
                     value={cityChoice}
                     onChange={(e) => setCityChoice(e.target.value)}
                     aria-label={`Oraș din ${countyChoice}`}
-                    className="h-12 w-full rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--text)]"
+                    className="min-h-[48px] w-full min-w-0 rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3 py-2 text-sm font-medium text-[var(--text)]"
                   >
                     <option value="">
                       {countyChoice === 'București'
@@ -332,7 +339,7 @@ export function HomeClient() {
                   onChange={(e) => setRadius(e.target.value)}
                   disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
                   aria-label="Rază kilometri"
-                  className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)] disabled:opacity-50"
+                  className="min-h-[48px] w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm font-medium text-[var(--text)] disabled:opacity-50"
                 >
                   {RADIUS_OPTIONS.map((r) => (
                     <option key={r.value} value={String(r.value)}>
@@ -345,9 +352,9 @@ export function HomeClient() {
                   type="submit"
                   id="home-search-submit"
                   tabIndex={isSearchExpanded ? 0 : -1}
-                  className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+                  className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
                 >
-                  <Search className="h-4 w-4" />
+                  <Search className="h-4 w-4 shrink-0" />
                   <span>Caută</span>
                 </button>
               </div>

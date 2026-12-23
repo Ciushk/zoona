@@ -278,9 +278,9 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
         </button>
       </Link>
 
-      <div className="flex flex-1 flex-col p-3">
-        <Link href={href} className="block">
-          <h3 className="line-clamp-2 font-heading text-sm font-semibold leading-snug text-[var(--text)] transition group-hover:text-[var(--primary)]">
+      <div className="flex min-w-0 flex-1 flex-col p-3">
+        <Link href={href} className="block min-w-0">
+          <h3 className="line-clamp-2 break-words font-heading text-sm font-semibold leading-snug text-[var(--text)] transition group-hover:text-[var(--primary)]">
             {listing.title}
           </h3>
         </Link>

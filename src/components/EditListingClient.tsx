@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -39,6 +39,8 @@ import type {
 import { DeleteListingModal } from './DeleteListingModal';
 import { useMarketplace } from './MarketplaceProvider';
 
+const subscribeNoop = () => () => {};
+
 interface EditListingClientProps {
   listingId: string;
 }
@@ -52,6 +54,11 @@ const CONDITION_OPTIONS: { value: ListingCondition; label: string }[] = [
 
 export function EditListingClient({ listingId }: EditListingClientProps) {
   const router = useRouter();
+  const isAndroid = useSyncExternalStore(
+    subscribeNoop,
+    () => /Android/i.test(navigator.userAgent),
+    () => false
+  );
   const {
     ready,
     currentUser,
@@ -574,7 +581,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
       <form onSubmit={handleSave} className="mx-auto max-w-4xl space-y-5 px-4 pt-5">
         {/* 1. Fotografii */}
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-sm font-bold text-[var(--text)] sm:text-base">
                 Fotografii ({images.length}/10)
@@ -583,22 +590,38 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
                 Prima imagine este fotografia principală a anunțului.
               </p>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--primary-soft)] px-3.5 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white">
-              {uploadingPhotos ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Camera className="h-4 w-4" />
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--primary-soft)] px-3.5 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white">
+                {uploadingPhotos ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Camera className="h-4 w-4" />
+                )}
+                <span>{uploadingPhotos ? 'Se încarcă...' : 'Adaugă poze'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingPhotos || images.length >= 10}
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              {isAndroid && (
+                <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--primary)]/40 bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white">
+                  <Camera className="h-4 w-4 shrink-0" />
+                  <span>Fă o poză</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={uploadingPhotos || images.length >= 10}
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
               )}
-              <span>{uploadingPhotos ? 'Se încarcă...' : 'Adaugă poze'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                disabled={uploadingPhotos || images.length >= 10}
-                onChange={handlePhotoUpload}
-                className="hidden"
-              />
-            </label>
+            </div>
           </div>
 
           {images.length === 0 ? (

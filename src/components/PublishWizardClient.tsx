@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -199,6 +199,22 @@ export function PublishWizardClient() {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const isAndroid = useSyncExternalStore(
+    () => () => {},
+    () => /Android/i.test(navigator.userAgent),
+    () => false
+  );
+
+  const prevStepRef = useRef(step);
+  useEffect(() => {
+    if (prevStepRef.current !== step) {
+      prevStepRef.current = step;
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    }
+  }, [step]);
+
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
       if (!prev[key]) return prev;
@@ -279,63 +295,70 @@ export function PublishWizardClient() {
   const [prefilledForUserKey, setPrefilledForUserKey] = useState<string | null>(null);
 
   useEffect(() => {
-    let restored = false;
-    let hasSavedLocation = false;
-    let hasSavedPhone = false;
-    let hasSavedEmail = false;
-    let hasSavedName = false;
-    let hasSavedStreet = false;
-    try {
-      const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<DraftData>;
-        if (hasMeaningfulDraft(parsed)) {
-          restored = true;
-          hasSavedLocation = Boolean(parsed.county && parsed.city);
-          hasSavedPhone = Boolean(parsed.phone);
-          hasSavedEmail = Boolean(parsed.contactEmail);
-          hasSavedName = Boolean(parsed.contactName);
-          hasSavedStreet = Boolean(parsed.streetAddress);
-          setDraft((prev) => ({ ...prev, ...parsed }));
-        } else {
-          localStorage.removeItem(DRAFT_KEY);
-        }
-      }
-    } catch {
-      // ignore
-    } finally {
-      setDraftRestored(restored);
-      if (!restored) {
-        const mode: AccountType =
-          currentUser?.accountType === 'business' ? 'business' : 'individual';
-        const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
-        setDraft((prev) => ({
-          ...prev,
-          postAs: mode,
-          sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
-          county: hasSavedLocation ? prev.county : defs.county,
-          city: hasSavedLocation ? prev.city : defs.city,
-          streetAddress: hasSavedStreet ? prev.streetAddress : defs.streetAddress,
-          phone: hasSavedPhone ? prev.phone : defs.phone,
-          contactEmail: hasSavedEmail ? prev.contactEmail : defs.contactEmail,
-          contactName: hasSavedName ? prev.contactName : defs.contactName,
-        }));
-      }
-      if (typeof window !== 'undefined') {
-        const catParam = new URLSearchParams(window.location.search).get('categorie');
-        if (catParam) {
-          const matchedCat = getCategoryBySlug(catParam);
-          if (matchedCat) {
-            setDraft((prev) => ({
-              ...prev,
-              categorySlug: matchedCat.slug,
-              subcategorySlug: matchedCat.subcategories[0]?.slug || '',
-            }));
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      let restored = false;
+      let hasSavedLocation = false;
+      let hasSavedPhone = false;
+      let hasSavedEmail = false;
+      let hasSavedName = false;
+      let hasSavedStreet = false;
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<DraftData>;
+          if (hasMeaningfulDraft(parsed)) {
+            restored = true;
+            hasSavedLocation = Boolean(parsed.county && parsed.city);
+            hasSavedPhone = Boolean(parsed.phone);
+            hasSavedEmail = Boolean(parsed.contactEmail);
+            hasSavedName = Boolean(parsed.contactName);
+            hasSavedStreet = Boolean(parsed.streetAddress);
+            setDraft((prev) => ({ ...prev, ...parsed }));
+          } else {
+            localStorage.removeItem(DRAFT_KEY);
           }
         }
+      } catch {
+        // ignore
+      } finally {
+        setDraftRestored(restored);
+        if (!restored) {
+          const mode: AccountType =
+            currentUser?.accountType === 'business' ? 'business' : 'individual';
+          const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+          setDraft((prev) => ({
+            ...prev,
+            postAs: mode,
+            sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
+            county: hasSavedLocation ? prev.county : defs.county,
+            city: hasSavedLocation ? prev.city : defs.city,
+            streetAddress: hasSavedStreet ? prev.streetAddress : defs.streetAddress,
+            phone: hasSavedPhone ? prev.phone : defs.phone,
+            contactEmail: hasSavedEmail ? prev.contactEmail : defs.contactEmail,
+            contactName: hasSavedName ? prev.contactName : defs.contactName,
+          }));
+        }
+        if (typeof window !== 'undefined') {
+          const catParam = new URLSearchParams(window.location.search).get('categorie');
+          if (catParam) {
+            const matchedCat = getCategoryBySlug(catParam);
+            if (matchedCat) {
+              setDraft((prev) => ({
+                ...prev,
+                categorySlug: matchedCat.slug,
+                subcategorySlug: matchedCat.subcategories[0]?.slug || '',
+              }));
+            }
+          }
+        }
+        setHydrated(true);
       }
-      setHydrated(true);
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -345,28 +368,42 @@ export function PublishWizardClient() {
     const key = `${currentUser.id}:${currentUser.accountType || 'individual'}`;
     if (prefilledForUserKey === key) return;
 
-    const mode: AccountType =
-      currentUser.accountType === 'business' ? 'business' : 'individual';
-    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
-    setDraft((prev) => ({
-      ...prev,
-      postAs: mode,
-      sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
-      contactName: defs.contactName,
-      contactEmail: defs.contactEmail,
-      phone: defs.phone,
-      county: defs.county,
-      city: defs.city,
-      streetAddress: defs.streetAddress,
-      hideSellerProfile: mode === 'business' ? false : prev.hideSellerProfile,
-    }));
-    setPrefilledForUserKey(key);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const mode: AccountType =
+        currentUser.accountType === 'business' ? 'business' : 'individual';
+      const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+      setDraft((prev) => ({
+        ...prev,
+        postAs: mode,
+        sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
+        contactName: defs.contactName,
+        contactEmail: defs.contactEmail,
+        phone: defs.phone,
+        county: defs.county,
+        city: defs.city,
+        streetAddress: defs.streetAddress,
+        hideSellerProfile: mode === 'business' ? false : prev.hideSellerProfile,
+      }));
+      setPrefilledForUserKey(key);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [hydrated, currentUser, draftRestored, prefilledForUserKey, selectedCity]);
 
   useEffect(() => {
     if (!hydrated || !currentUser || draftRestored) return;
     if (!draft.phone && currentUser.phone) {
-      setDraft((prev) => (prev.phone ? prev : { ...prev, phone: currentUser.phone }));
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setDraft((prev) => (prev.phone ? prev : { ...prev, phone: currentUser.phone }));
+      });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [hydrated, currentUser, draftRestored, draft.phone]);
 
@@ -463,17 +500,18 @@ export function PublishWizardClient() {
         : 'sale'
       : rawPriceMode;
 
-  const titleSuggestion = useMemo(() => {
+  const activeSubcategorySlug = activeSubcategory.slug;
+  const titleSuggestion = (() => {
     if (draft.title.trim().length < 10) return null;
     const s = suggestCategoryFromTitle(draft.title);
     if (
       s &&
-      (s.categorySlug !== draft.categorySlug || s.subcategorySlug !== activeSubcategory.slug)
+      (s.categorySlug !== draft.categorySlug || s.subcategorySlug !== activeSubcategorySlug)
     ) {
       return s;
     }
     return null;
-  }, [draft.title, draft.categorySlug, activeSubcategory.slug]);
+  })();
 
   const catSearchResults = useMemo(() => {
     const q = normalizeRo(catSearch);
@@ -957,6 +995,12 @@ export function PublishWizardClient() {
   };
 
   const handleContinueToStep4 = () => {
+    if (uploadingFiles.length > 0) {
+      const msg = 'Se încarcă fotografiile… așteaptă câteva secunde.';
+      setStepError(msg);
+      showToast(msg);
+      return;
+    }
     if (!validateStep1()) {
       setStep(1);
       return;
@@ -1025,9 +1069,6 @@ export function PublishWizardClient() {
     }
 
     setStep(4);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
   };
 
   const executePublishFree = async (ownerId: string) => {
@@ -1371,7 +1412,7 @@ export function PublishWizardClient() {
       {/* Free Publishing Banner */}
       <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[11.5px] text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/70 dark:text-emerald-200 sm:gap-2.5 sm:px-4 sm:py-3 sm:text-sm">
         <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300 sm:h-5 sm:w-5" />
-        <p className="truncate whitespace-nowrap font-semibold">
+        <p className="min-w-0 font-semibold leading-snug">
           Publicarea este 100% gratuită în toate categoriile.
         </p>
       </div>
@@ -1432,7 +1473,7 @@ export function PublishWizardClient() {
             )}
           </div>
         )}
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-4">
           {(draft.categorySlug === 'locuri-de-munca'
             ? [
                 { num: 1, label: 'Categorie & Rol' },
@@ -1452,6 +1493,12 @@ export function PublishWizardClient() {
               type="button"
               onClick={() => {
                 setStepError(null);
+                if (s.num > 1 && uploadingFiles.length > 0) {
+                  const msg = 'Se încarcă fotografiile… așteaptă câteva secunde.';
+                  setStepError(msg);
+                  showToast(msg);
+                  return;
+                }
                 if (s.num === 4) {
                   handleContinueToStep4();
                   return;
@@ -1466,7 +1513,7 @@ export function PublishWizardClient() {
                 }
                 setStep(s.num as 1 | 2 | 3 | 4);
               }}
-              className={`rounded-xl px-2 py-2.5 text-center text-xs font-bold transition ${
+              className={`min-h-[40px] rounded-xl px-2 py-2 text-center text-xs font-bold leading-snug transition ${
                 step === s.num
                   ? 'bg-[var(--primary)] text-white shadow-sm'
                   : step > s.num
@@ -1523,6 +1570,21 @@ export function PublishWizardClient() {
                   className="hidden"
                 />
               </label>
+
+              {isAndroid && (
+                <label className="mt-2.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--primary)]/40 bg-[var(--primary-soft)] px-4 py-2.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white">
+                  <Camera className="h-4 w-4 shrink-0" />
+                  <span>Fă o poză</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={draft.images.length + uploadingFiles.length >= 8}
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              )}
 
               {uploadError && (
                 <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
@@ -2030,13 +2092,23 @@ export function PublishWizardClient() {
               </button>
               <button
                 type="button"
+                disabled={uploadingFiles.length > 0}
                 onClick={() => {
                   if (validateStep2()) setStep(3);
                 }}
-                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-3 text-sm font-bold text-white"
+                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Continuă la locație și contact
-                <ArrowRight className="h-4 w-4" />
+                {uploadingFiles.length > 0 ? (
+                  <>
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    <span>Se încarcă pozele...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Continuă la locație și contact</span>
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -2422,11 +2494,21 @@ export function PublishWizardClient() {
               <button
                 type="button"
                 id="step3-next-btn"
+                disabled={uploadingFiles.length > 0}
                 onClick={handleContinueToStep4}
-                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Continuă
-                <ArrowRight className="h-4 w-4" />
+                {uploadingFiles.length > 0 ? (
+                  <>
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    <span>Se încarcă pozele...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Continuă</span>
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </>
+                )}
               </button>
             </div>
           </div>

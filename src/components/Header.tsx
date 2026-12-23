@@ -68,7 +68,7 @@ export function Header() {
   return (
     <>
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+      <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-6">
         {/* Left: Logo */}
         <div className="flex shrink-0 items-center">
           <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
@@ -105,7 +105,7 @@ export function Header() {
                 }
                 setCityOpen((v) => !v);
               }}
-              className="flex h-8 w-full min-w-0 max-w-[116px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
+              className="flex min-h-[32px] w-full min-w-0 max-w-[116px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
               <span className="min-w-0 truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
