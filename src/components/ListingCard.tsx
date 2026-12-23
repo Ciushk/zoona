@@ -70,12 +70,11 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
   if (layout === 'list') {
     return (
       <article
-        className={`group relative flex gap-3 overflow-hidden rounded-2xl border bg-[var(--surface)] p-2.5 transition hover:shadow-md sm:gap-4 sm:p-3 ${
+        className={`group relative flex cursor-pointer gap-3 overflow-hidden rounded-2xl border bg-[var(--surface)] p-2.5 transition hover:shadow-md sm:gap-4 sm:p-3 ${
           promoted ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
         } ${liveAnimClass}`}
       >
-        <Link
-          href={href}
+        <div
           className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-muted)] sm:h-36 sm:w-44"
         >
           {isJob && !hasRealImage ? (
@@ -117,12 +116,15 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
               {promoBadgeLabel}
             </span>
           )}
-        </Link>
+        </div>
 
         <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <Link href={href} className="min-w-0">
+              <Link
+                href={href}
+                className="min-w-0 after:absolute after:inset-0 after:z-10 after:content-['']"
+              >
                 <h3 className="line-clamp-2 font-heading text-sm font-semibold leading-snug text-[var(--text)] transition group-hover:text-[var(--primary)] sm:text-base">
                   {listing.title}
                 </h3>
@@ -131,7 +133,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                 type="button"
                 onClick={handleFav}
                 aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--danger)]"
+                className="relative z-20 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--danger)]"
               >
                 <Heart
                   className={`h-4 w-4 ${fav ? 'fill-[var(--danger)] text-[var(--danger)]' : ''}`}
@@ -214,12 +216,11 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
 
   return (
     <article
-      className={`group flex h-full flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-md ${
+      className={`group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-md ${
         promoted ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       } ${liveAnimClass}`}
     >
-      <Link
-        href={href}
+      <div
         className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--surface-muted)]"
       >
         {isJob && !hasRealImage ? (
@@ -271,7 +272,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           type="button"
           onClick={handleFav}
           aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
-          className={`absolute right-2.5 top-2.5 flex h-8 items-center justify-center rounded-full bg-white/90 text-[var(--text-muted)] shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-[var(--danger)] ${
+          className={`absolute right-2.5 top-2.5 z-20 flex h-8 items-center justify-center rounded-full bg-white/90 text-[var(--text-muted)] shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-[var(--danger)] ${
             listing.favorites_count >= 1 ? 'gap-1 px-2.5' : 'w-8'
           }`}
         >
@@ -284,10 +285,13 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
             </span>
           )}
         </button>
-      </Link>
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col p-3">
-        <Link href={href} className="block min-w-0">
+        <Link
+          href={href}
+          className="block min-w-0 after:absolute after:inset-0 after:z-10 after:content-['']"
+        >
           <h3 className="line-clamp-2 break-words font-heading text-sm font-semibold leading-snug text-[var(--text)] transition group-hover:text-[var(--primary)]">
             {listing.title}
           </h3>
