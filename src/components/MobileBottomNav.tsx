@@ -73,6 +73,7 @@ export function MobileBottomNav() {
 
   // Hide dock on /mesaje when inside chat to keep input unobstructed, or when modal/filters open
   const isDockHidden = authModalOpen || overlayHidden || scrollHidden;
+  const hideMobileDockOnListing = pathname.startsWith('/anunt/');
 
   const dockVisibilityClass = isDockHidden
     ? 'translate-y-24 opacity-0 pointer-events-none'
@@ -80,10 +81,12 @@ export function MobileBottomNav() {
 
   return (
     <>
-      {/* Mobile (< 1024px) Floating Glass Dock */}
+      {/* Mobile (< 1024px) Floating Glass Dock (hidden on /anunt/ where listing action glass bar is shown) */}
       <nav
         aria-label="Navigare rapidă mobilă"
-        className={`zoona-glass-dock zoona-dock-mobile-pos fixed left-3 right-3 z-40 mx-auto max-w-[440px] rounded-full p-1.5 transition-all duration-200 ease-out lg:hidden ${dockVisibilityClass}`}
+        className={`${
+          hideMobileDockOnListing ? 'hidden ' : ''
+        }zoona-glass-dock zoona-dock-mobile-pos fixed left-3 right-3 z-40 mx-auto max-w-[440px] rounded-full p-1.5 transition-all duration-200 ease-out lg:hidden ${dockVisibilityClass}`}
       >
         <div className="grid grid-cols-5 items-center gap-1">
           <Link

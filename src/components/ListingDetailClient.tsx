@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
   BadgeCheck,
   Bell,
   BellRing,
@@ -19,6 +20,7 @@ import {
   FileText,
   Flag,
   Heart,
+  Home,
   Loader2,
   MapPin,
   Maximize2,
@@ -645,48 +647,130 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     }
   };
 
-  return (
-    <div className="mx-auto max-w-7xl px-3 py-4 pb-28 sm:px-6 sm:py-6 md:pb-10">
-      {/* Local SEO Breadcrumbs */}
-      <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-xs text-[var(--text-muted)]">
-        <Link href="/" className="hover:text-[var(--primary)]">Acasă</Link>
-        {category && (
-          <>
-            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-            <Link href={`/anunturi/${category.slug}`} className="hover:text-[var(--primary)]">
-              {category.name}
-            </Link>
-          </>
-        )}
-        {subcategory && (
-          <>
-            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-            <Link
-              href={`/anunturi/${category?.slug || 'toate'}?subcategorie=${subcategory.slug}`}
-              className="hover:text-[var(--primary)]"
-            >
-              {subcategory.name}
-            </Link>
-          </>
-        )}
-        <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-        <Link
-          href={`/anunturi/${category?.slug || 'toate'}/${slugifyRo(listing.county)}`}
-          className="hover:text-[var(--primary)]"
-        >
-          {listing.county}
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-        <span className="font-medium text-[var(--text)]">{listing.city}</span>
-      </nav>
+  const isUnavailable =
+    listing.status !== 'active' || getEffectiveListingStatus(listing) !== 'active';
+  const keyHighlights = specRows.slice(0, 6);
+  const remainingSpecs = specRows.length > 6 ? specRows.slice(6) : specRows;
 
-      {/* Owner-Only Action Bar (NEVER visible to logged-out visitors or other users) */}
+  const mapEmbedSrc = `https://maps.google.com/maps?q=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}&z=13&hl=ro&output=embed`;
+  const mapExternalHref = `https://www.google.com/maps/search/?api=1&query=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}`;
+
+  const priceAlertTriggerButton =
+    Number(listing.price) > 0 &&
+    listing.priceType !== 'free' &&
+    listing.priceType !== 'on_request' &&
+    !isOwner ? (
+      <button
+        type="button"
+        disabled={priceAlertBusy || isUnavailable}
+        onClick={() => {
+          if (!currentUser || !auth?.currentUser) {
+            showToast('Conectează-te pentru a activa alerta de preț.');
+            openAuthModal();
+            return;
+          }
+          setPriceAlertModalOpen(true);
+        }}
+        className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+          currentUser && !isOwner && priceAlertActive
+            ? 'border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]'
+            : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
+        }`}
+      >
+        {currentUser && !isOwner && priceAlertActive ? (
+          <BellRing className="h-3.5 w-3.5 shrink-0" />
+        ) : (
+          <Bell className="h-3.5 w-3.5 shrink-0" />
+        )}
+        <span>{currentUser && !isOwner && priceAlertActive ? 'Alertă activă' : 'Alertă preț'}</span>
+      </button>
+    ) : null;
+
+  return (
+    <div className="mx-auto max-w-[1240px] px-3 pt-4 pb-[calc(92px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-6 lg:pb-[96px]">
+      {/* Top Bar: Back button + Breadcrumbs (single scrollable row on mobile) */}
+      <div className="no-scrollbar mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== 'undefined' && window.history.length > 1) {
+              router.back();
+            } else {
+              router.push('/anunturi');
+            }
+          }}
+          className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:min-h-[44px]"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" />
+          <span>Înapoi</span>
+        </button>
+
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1 text-xs text-[var(--text-muted)]"
+        >
+          <Link href="/" className="px-1 py-1 hover:text-[var(--primary)]">
+            Acasă
+          </Link>
+          {category && (
+            <>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+              <Link
+                href={`/anunturi/${category.slug}`}
+                className="px-1 py-1 hover:text-[var(--primary)]"
+              >
+                {category.name}
+              </Link>
+            </>
+          )}
+          {subcategory && (
+            <>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+              <Link
+                href={`/anunturi/${category?.slug || 'toate'}?subcategorie=${subcategory.slug}`}
+                className="px-1 py-1 hover:text-[var(--primary)]"
+              >
+                {subcategory.name}
+              </Link>
+            </>
+          )}
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+          <Link
+            href={`/anunturi/${category?.slug || 'toate'}/${slugifyRo(listing.county)}`}
+            className="px-1 py-1 hover:text-[var(--primary)]"
+          >
+            {listing.county}
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+          <span className="px-1 py-1 font-medium text-[var(--text)]">{listing.city}</span>
+        </nav>
+      </div>
+
+      {/* Unavailable Listing Banner */}
+      {isUnavailable && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-4 py-3 text-sm">
+          <div className="flex items-center gap-2 font-semibold text-[#92400E] dark:text-[#FCD34D]">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>Acest anunț nu mai este disponibil</span>
+          </div>
+          {similar.length > 0 && (
+            <a
+              href="#anunturi-similare"
+              className="inline-flex min-h-[36px] items-center gap-1 text-xs font-bold text-[var(--primary)] hover:underline"
+            >
+              Vezi anunțuri similare →
+            </a>
+          )}
+        </div>
+      )}
+
+      {/* Owner-Only Action Bar */}
       {isOwner && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] p-3.5">
           <div className="text-sm">
             <span className="font-bold text-[var(--primary)]">Acesta este anunțul tău</span>
             {promoted && (
-              <span className="ml-2 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold text-white">
+              <span className="ml-2 rounded-full bg-[var(--promo-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--promo-fg)]">
                 Promovat activ
               </span>
             )}
@@ -694,14 +778,14 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
           <div className="flex items-center gap-2">
             <Link
               href={`/promoveaza/${listing.id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)]"
             >
               <TrendingUp className="h-3.5 w-3.5" />
               Promovează
             </Link>
             <Link
               href={`/editeaza/${listing.id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
             >
               <Edit3 className="h-3.5 w-3.5" />
               Editează
@@ -710,13 +794,14 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
-        {/* Left column: Gallery + Main info + Specs + Handover & Safety + Map */}
-        <div className="space-y-5">
-          {/* Gallery */}
-          <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-1.5 sm:p-3">
+      {/* Asymmetric 2-Column Layout (>= 1024px) */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.58fr)_minmax(350px,1fr)] lg:gap-[28px]">
+        {/* Left Column: Photo-first Gallery + Mobile Title/Price + Specs + Description + Safety + Map */}
+        <div className="min-w-0 space-y-5">
+          {/* 1) Photo-first Gallery (no heavy white card border) */}
+          <div>
             <div
-              className="relative h-[340px] w-full touch-pan-y overflow-hidden rounded-2xl bg-[var(--surface-muted)] select-none sm:h-[440px] lg:h-[500px]"
+              className="relative aspect-[16/10] w-full touch-pan-y overflow-hidden rounded-[22px] bg-[var(--surface-muted)] select-none"
               onTouchStart={(e) => {
                 didSwipeRef.current = false;
                 if (images.length <= 1 || e.touches.length !== 1) return;
@@ -758,7 +843,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                   className="h-full w-full cursor-zoom-in object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--primary-soft)]/50 p-6 text-center">
+                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--surface-muted)] p-6 text-center">
                   <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--primary)] shadow-sm">
                     <CategoryIcon name={category?.icon || 'package'} className="h-8 w-8" />
                   </span>
@@ -766,25 +851,46 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                     <p className="font-heading text-sm font-bold text-[var(--text)]">
                       {category?.name || 'Anunț'}
                     </p>
-                    <p className="text-xs text-[var(--text-muted)]">Fără fotografii atașate</p>
+                    <p className="text-xs text-[var(--text-muted)]">Fără fotografii adăugate</p>
                   </div>
                 </div>
               )}
+
               {promoted && (
-                <span className="absolute left-3 top-3 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white shadow">
+                <span className="absolute left-3 top-3 rounded-lg bg-[var(--promo-bg)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--promo-fg)] shadow-sm">
                   Promovat
                 </span>
               )}
-              {currentImg && (
+
+              {/* Top-right Glass Actions: Heart + Save Count + Fullscreen (44x44px) */}
+              <div className="absolute right-3 top-3 flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setFullscreen(true)}
-                  aria-label="Deschide galeria pe tot ecranul"
-                  className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/60 text-white shadow-md backdrop-blur-sm transition hover:bg-black/80"
+                  onClick={() => toggleFavorite(listing.id)}
+                  aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
+                  className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-3 text-xs font-bold text-white shadow-md backdrop-blur-md transition duration-150 hover:bg-black/75 active:scale-95 ${
+                    fav ? 'text-[#FCA5A5]' : ''
+                  }`}
                 >
-                  <Maximize2 className="h-4 w-4" />
+                  <Heart
+                    className={`h-4 w-4 ${fav ? 'fill-[#EF4444] text-[#EF4444]' : 'text-white'}`}
+                  />
+                  {listing.favorites_count >= 1 && (
+                    <span className="tabular-nums">{listing.favorites_count}</span>
+                  )}
                 </button>
-              )}
+
+                {currentImg && (
+                  <button
+                    type="button"
+                    onClick={() => setFullscreen(true)}
+                    aria-label="Deschide galeria pe tot ecranul"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-md backdrop-blur-md transition duration-150 hover:bg-black/75 active:scale-95"
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
 
               {images.length > 1 && (
                 <>
@@ -792,7 +898,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                     type="button"
                     onClick={() => setActiveImageIdx((i) => (i - 1 + images.length) % images.length)}
                     aria-label="Imaginea anterioară"
-                    className="absolute left-2.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
+                    className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow-lg backdrop-blur-md transition duration-150 hover:bg-black/75 active:scale-95"
                   >
                     <ChevronLeft className="h-5 w-5 stroke-[2.5]" />
                   </button>
@@ -800,11 +906,11 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                     type="button"
                     onClick={() => setActiveImageIdx((i) => (i + 1) % images.length)}
                     aria-label="Imaginea următoare"
-                    className="absolute right-2.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
+                    className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow-lg backdrop-blur-md transition duration-150 hover:bg-black/75 active:scale-95"
                   >
                     <ChevronRight className="h-5 w-5 stroke-[2.5]" />
                   </button>
-                  <span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
+                  <span className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
                     {activeImageIdx + 1} / {images.length}
                   </span>
                 </>
@@ -812,14 +918,17 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             </div>
 
             {images.length > 1 && (
-              <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
+              <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto pb-1">
                 {images.map((img, idx) => (
                   <button
                     key={img.id}
                     type="button"
                     onClick={() => setActiveImageIdx(idx)}
-                    className={`h-16 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${
-                      idx === activeImageIdx ? 'border-[var(--primary)]' : 'border-transparent opacity-70 hover:opacity-100'
+                    aria-label={`Selectează imaginea ${idx + 1}`}
+                    className={`h-[54px] w-[72px] shrink-0 overflow-hidden rounded-[12px] border-2 transition ${
+                      idx === activeImageIdx
+                        ? 'border-[var(--primary)] opacity-100'
+                        : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                   >
                     <img
@@ -833,55 +942,60 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             )}
           </div>
 
-          {/* Mobile Title + Price Block */}
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+          {/* Mobile Title + Price Card (< 1024px) — no inline Message/Phone buttons (permanently in bottom glass bar) */}
+          <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 lg:hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                Publicat {formatRelativeTimeRo(listing.bumped_at)}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Eye className="h-3.5 w-3.5" />
-                {listing.views_count} vizualizări
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" />
+                  {formatRelativeTimeRo(listing.bumped_at)}
+                </span>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Eye className="h-3.5 w-3.5" />
+                  {listing.views_count} vizualizări
+                </span>
+              </div>
+              <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
+                {isBusinessSeller ? 'Firmă' : 'Proprietar · Predare personală'}
               </span>
             </div>
 
-            <h1 className="mt-2 font-heading text-xl font-extrabold leading-snug text-[var(--text)] sm:text-2xl">
+            <p
+              role="heading"
+              aria-level={1}
+              className="mt-2 font-heading text-[19px] font-extrabold leading-snug text-[var(--text)]"
+            >
               {listing.title}
-            </h1>
+            </p>
 
             {isExchange ? (
-              <div className="mt-3 space-y-2">
-                <span className="inline-flex items-center gap-2 font-heading text-2xl font-extrabold text-[var(--text)] sm:text-3xl">
+              <div className="mt-2.5 space-y-2">
+                <span className="inline-flex items-center gap-2 font-heading text-[24px] font-extrabold text-[var(--text)]">
                   <ArrowLeftRight className="h-5 w-5 text-[var(--primary)]" />
                   Schimb
                 </span>
                 {priceDisplay.subtext && (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]">
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-sm text-[var(--text)]">
                     <span className="text-[var(--text-muted)]">Acceptă schimb cu: </span>
                     <span className="font-semibold">{priceDisplay.subtext}</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="mt-3 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-heading text-3xl font-extrabold text-[var(--text)]">
+              <div className="mt-2.5 space-y-1.5">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="font-heading text-[24px] font-extrabold leading-tight text-[var(--text)]">
                     {priceDisplay.primary}
                   </span>
                   {!isJob && priceDisplay.secondary && (
-                    <span className="text-sm font-medium text-[var(--text-subtle)]">
+                    <span className="text-[15px] font-semibold text-[var(--text-subtle)]">
                       {priceDisplay.secondary}
-                    </span>
-                  )}
-                  {priceDisplay.acceptsExchange && (
-                    <span className="inline-flex items-center rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
-                      Acceptă schimb
                     </span>
                   )}
                 </div>
                 {priceDisplay.acceptsExchange && priceDisplay.subtext && (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]">
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-sm text-[var(--text)]">
                     <span className="text-[var(--text-muted)]">Acceptă schimb cu: </span>
                     <span className="font-semibold">{priceDisplay.subtext}</span>
                   </div>
@@ -889,8 +1003,31 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               </div>
             )}
 
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {listing.negotiable && (
+                <span className="rounded-full bg-[var(--warning-bg)] px-3 py-1 text-xs font-bold text-[#B45309] dark:text-[#FCD34D]">
+                  Negociabil
+                </span>
+              )}
+              {priceDisplay.acceptsExchange && (
+                <span className="inline-flex items-center rounded-full bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)]">
+                  Acceptă schimb
+                </span>
+              )}
+              {listing.market_price_hint === 'pret_bun' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-3 py-1 text-xs font-bold text-[#047857] dark:text-[#34D399]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Preț bun față de piață
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)]">
+                <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
+                {listing.city}, {listing.county}
+              </span>
+            </div>
+
             {isJob && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {Boolean(listing.attributes?.job_type) && (
                   <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
                     Program: {String(listing.attributes.job_type)}
@@ -927,104 +1064,83 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               </div>
             )}
 
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {listing.negotiable && (
-                <span className="rounded-full bg-[var(--warning-bg)] px-3 py-1 text-xs font-bold text-[#B45309]">
-                  Negociabil
-                </span>
-              )}
-              {listing.market_price_hint === 'pret_bun' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-3 py-1 text-xs font-bold text-[#047857]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" />
-                  Preț bun față de piață
-                </span>
-              )}
+            {/* Utility row: Salvează · Alertă preț · Distribuie (44px, single-line) */}
+            <div className="mt-3.5 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => toggleFavorite(listing.id)}
-                className={`ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   fav
                     ? 'border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger)]'
                     : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
                 }`}
               >
-                <Heart className={`h-3.5 w-3.5 ${fav ? 'fill-[var(--danger)]' : ''}`} />
+                <Heart className={`h-3.5 w-3.5 shrink-0 ${fav ? 'fill-[var(--danger)]' : ''}`} />
                 {listing.favorites_count >= 1 && (
                   <span className="font-bold tabular-nums">{listing.favorites_count}</span>
                 )}
                 <span>{fav ? 'Salvat' : 'Salvează'}</span>
               </button>
-              {Number(listing.price) > 0 &&
-                listing.priceType !== 'free' &&
-                listing.priceType !== 'on_request' &&
-                !isOwner && (
-                  <button
-                    type="button"
-                    disabled={priceAlertBusy}
-                    onClick={() => {
-                      if (!currentUser || !auth?.currentUser) {
-                        showToast('Conectează-te pentru a activa alerta de preț.');
-                        openAuthModal();
-                        return;
-                      }
-                      setPriceAlertModalOpen(true);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
-                      currentUser && !isOwner && priceAlertActive
-                        ? 'border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]'
-                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
-                    }`}
-                  >
-                    {currentUser && !isOwner && priceAlertActive ? (
-                      <BellRing className="h-3.5 w-3.5" />
-                    ) : (
-                      <Bell className="h-3.5 w-3.5" />
-                    )}
-                    <span>
-                      {currentUser && !isOwner && priceAlertActive ? 'Alertă activă' : 'Alertă preț'}
-                    </span>
-                  </button>
-                )}
+
+              {priceAlertTriggerButton}
+
               <button
                 type="button"
                 onClick={handleShare}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
               >
-                <Share2 className="h-3.5 w-3.5" />
+                <Share2 className="h-3.5 w-3.5 shrink-0" />
                 <span>Distribuie</span>
               </button>
             </div>
           </div>
 
-          {/* Specs Table */}
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+          {/* 2) Repere și specificații */}
+          <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
             <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
-              Specificații
+              Repere și specificații
             </h2>
-            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {specRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
-                >
-                  <dt className="shrink-0 text-[var(--text-muted)]">{row.label}</dt>
-                  <dd className="text-right font-semibold text-[var(--text)]">{row.value}</dd>
-                </div>
-              ))}
-            </dl>
+
+            {keyHighlights.length > 0 && (
+              <div className="mb-3.5 flex flex-wrap gap-2">
+                {keyHighlights.map((pill) => (
+                  <span
+                    key={`pill-${pill.label}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)]/75 px-3 py-1.5 text-xs"
+                  >
+                    <span className="text-[var(--text-muted)]">{pill.label}:</span>
+                    <span className="font-bold text-[var(--text)]">{pill.value}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {remainingSpecs.length > 0 && (
+              <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {remainingSpecs.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
+                  >
+                    <dt className="shrink-0 text-[var(--text-muted)]">{row.label}</dt>
+                    <dd className="text-right font-semibold text-[var(--text)]">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
 
-          {/* Description */}
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+          {/* 3) Descriere */}
+          <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
             <h2 className="mb-2.5 font-heading text-lg font-bold text-[var(--text)]">
               Descriere
             </h2>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-muted)] sm:text-[15px]">
+            <p className="whitespace-pre-line text-[15.5px] leading-[1.65] text-[var(--text-muted)]">
               {listing.description}
             </p>
           </div>
 
-          {/* Handover / Viewing / Safety Block (category-specific + dark-mode readable) */}
+          {/* 4) Predare personală / Vizionare și siguranță */}
           {(() => {
             const safety = categoryUx.getSafetySection({
               city: listing.city,
@@ -1035,7 +1151,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               shipsByCourier: listing.ships_by_courier,
             });
             return (
-              <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+              <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
                 <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
                   {safety.title}
                 </h2>
@@ -1080,34 +1196,49 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             );
           })()}
 
-          {/* Approximate Location Map */}
-          <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+          {/* 5) Zonă aproximativă (~700 m) */}
+          <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-heading text-lg font-bold text-[var(--text)]">
                 {listing.showExactAddress ? 'Locație' : 'Zonă aproximativă (~700 m)'}
               </h2>
-              <span className="text-xs font-medium text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
                 {listing.showExactAddress && listing.streetAddress
                   ? `${listing.streetAddress}, `
                   : ''}
                 {listing.city}, {listing.county}
               </span>
             </div>
-            <div className="h-52 w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)]">
+
+            <div className="relative h-[210px] w-full overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)]">
+              {/* Clean light/dark fallback beneath iframe */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[var(--surface-muted)] to-[var(--primary-soft)]/50 text-center"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--primary)] shadow-sm">
+                  <MapPin className="h-5 w-5" />
+                </span>
+                <span className="text-xs font-semibold text-[var(--text-muted)]">
+                  {listing.city}, {listing.county}
+                </span>
+              </div>
               <iframe
                 title={`Hartă aproximativă pentru ${listing.city}`}
-                className="h-full w-full border-0"
+                className="relative z-10 h-full w-full border-0"
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
-                src={`https://maps.google.com/maps?q=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}&z=13&hl=ro&output=embed`}
+                src={mapEmbedSrc}
               />
             </div>
-            <div className="mt-2 flex justify-end">
+
+            <div className="mt-2.5 flex justify-end">
               <a
-                href={`https://www.google.com/maps/search/?api=1&query=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}`}
+                href={mapExternalHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-xs font-bold text-[var(--primary)] hover:underline"
               >
                 Deschide în Google Maps ↗
               </a>
@@ -1115,136 +1246,280 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
           </div>
         </div>
 
-        {/* Right column: Sticky CTA + Trusted Seller Card */}
-        <aside className="space-y-4">
-          <div className="lg:sticky lg:top-20 lg:space-y-4">
-            {/* Desktop Action Card */}
-            <div className="hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:block">
-              {isJob && !isOwner && (
-                existingApplication ? (
-                  <Link
-                    href="/cont?tab=joburi"
-                    className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 transition hover:opacity-90 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Ai aplicat deja pe{' '}
-                    {new Date(existingApplication.createdAt).toLocaleDateString('ro-RO')}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleApplyClick}
-                    className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
-                  >
-                    <Briefcase className="h-4 w-4" />
-                    Aplică cu CV-ul tău
-                  </button>
-                )
-              )}
-              <button
-                type="button"
-                onClick={() => setMsgModalOpen(true)}
-                className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold transition ${
-                  isJob && !isOwner
-                    ? 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
-                    : 'bg-[var(--primary)] text-white shadow-sm hover:bg-[var(--primary-hover)]'
-                }`}
-              >
-                <MessageCircle className="h-4 w-4" />
-                {isExchange ? 'Propune un schimb' : 'Trimite mesaj'}
-              </button>
+        {/* Right Column: Sticky Decision & Contact Card + Seller Card + ID/Report Row */}
+        <aside className="min-w-0 space-y-4">
+          <div className="space-y-4 lg:sticky lg:top-[82px]">
+            {/* 1) Desktop Decision & Contact Card (>= 1024px) */}
+            <div className="hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:block">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    {formatRelativeTimeRo(listing.bumped_at)}
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Eye className="h-3.5 w-3.5" />
+                    {listing.views_count} vizualizări
+                  </span>
+                </div>
+                <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
+                  {isBusinessSeller ? 'Firmă' : 'Proprietar · Predare personală'}
+                </span>
+              </div>
 
-              {(callPhone || whatsappPhone) && (
-                phoneRevealed ? (
-                  <>
-                    {(revealedPhone || callPhone) && (
-                      <a
-                        href={`tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`}
-                        className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
-                      >
-                        <Phone className="h-4 w-4 shrink-0" />
-                        <span className="whitespace-nowrap">{revealedPhone || callPhone}</span>
-                      </a>
-                    )}
-                    {(revealedWhatsapp || whatsappPhone) && (
-                      <a
-                        href={formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#15803D]"
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                        <span>Scrie pe WhatsApp</span>
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <div className="mt-2.5 space-y-2">
-                    <button
-                      type="button"
-                      disabled={revealingPhone}
-                      onClick={() => void handleRevealPhone()}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)] disabled:opacity-60"
-                    >
-                      {revealingPhone ? (
-                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
-                      ) : (
-                        <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-                      )}
-                      <span className="whitespace-nowrap">
-                        {revealingPhone ? 'Se verifică...' : 'Arată numărul de telefon'}
+              <h1 className="mt-2.5 font-heading text-[23px] font-extrabold leading-snug text-[var(--text)]">
+                {listing.title}
+              </h1>
+
+              {isExchange ? (
+                <div className="mt-3 space-y-2">
+                  <span className="inline-flex items-center gap-2 font-heading text-[32px] font-extrabold leading-tight text-[var(--text)]">
+                    <ArrowLeftRight className="h-6 w-6 text-[var(--primary)]" />
+                    Schimb
+                  </span>
+                  {priceDisplay.subtext && (
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]">
+                      <span className="text-[var(--text-muted)]">Acceptă schimb cu: </span>
+                      <span className="font-semibold">{priceDisplay.subtext}</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="font-heading text-[32px] font-extrabold leading-tight text-[var(--text)]">
+                      {priceDisplay.primary}
+                    </span>
+                    {!isJob && priceDisplay.secondary && (
+                      <span className="text-[15px] font-semibold text-[var(--text-subtle)]">
+                        {priceDisplay.secondary}
                       </span>
-                    </button>
-
-                    {phoneAuthPrompt && !currentUser && (
-                      <div className="rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2.5 text-xs text-[var(--text)]">
-                        <p className="font-semibold">
-                          Autentifică-te pentru a vedea numărul de telefon
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => openAuthModal()}
-                          className="mt-1.5 inline-flex rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--primary-hover)]"
-                        >
-                          Intră în cont
-                        </button>
-                      </div>
-                    )}
-
-                    {phoneRevealError && (
-                      <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
-                        <p>{phoneRevealError.message}</p>
-                        {phoneRevealError.code === 'email_unverified' && (
-                          <Link
-                            href="/cont"
-                            className="mt-1 inline-block font-bold text-[var(--primary)] underline"
-                          >
-                            Confirmă emailul în Contul meu →
-                          </Link>
-                        )}
-                      </div>
                     )}
                   </div>
-                )
+                  {priceDisplay.acceptsExchange && priceDisplay.subtext && (
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]">
+                      <span className="text-[var(--text-muted)]">Acceptă schimb cu: </span>
+                      <span className="font-semibold">{priceDisplay.subtext}</span>
+                    </div>
+                  )}
+                </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setReportModalOpen(true)}
-                className="mt-3 flex w-full items-center justify-center gap-1.5 text-xs font-medium text-[var(--danger)] transition hover:underline"
-              >
-                <Flag className="h-3.5 w-3.5" />
-                Raportează acest anunț
-              </button>
+              {(listing.negotiable ||
+                priceDisplay.acceptsExchange ||
+                listing.market_price_hint === 'pret_bun') && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {listing.negotiable && (
+                    <span className="rounded-full bg-[var(--warning-bg)] px-2.5 py-0.5 text-xs font-bold text-[#B45309] dark:text-[#FCD34D]">
+                      Negociabil
+                    </span>
+                  )}
+                  {priceDisplay.acceptsExchange && (
+                    <span className="inline-flex items-center rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
+                      Acceptă schimb
+                    </span>
+                  )}
+                  {listing.market_price_hint === 'pret_bun' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-0.5 text-xs font-bold text-[#047857] dark:text-[#34D399]">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Preț bun
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {isJob && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {Boolean(listing.attributes?.job_type) && (
+                    <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
+                      {String(listing.attributes.job_type)}
+                    </span>
+                  )}
+                  {Boolean(listing.attributes?.work_mode) && (
+                    <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
+                      {String(listing.attributes.work_mode)}
+                    </span>
+                  )}
+                  {Boolean(listing.attributes?.contract_type) && (
+                    <span className="rounded-xl bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]">
+                      {String(listing.attributes.contract_type)}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+                <span>
+                  {listing.city}, {listing.county}
+                </span>
+              </p>
+
+              <div className="mt-4 space-y-2.5">
+                {isJob && !isOwner && (
+                  existingApplication ? (
+                    <Link
+                      href="/cont?tab=joburi"
+                      className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 transition hover:opacity-90 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Ai aplicat deja pe{' '}
+                      {new Date(existingApplication.createdAt).toLocaleDateString('ro-RO')}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isUnavailable}
+                      onClick={handleApplyClick}
+                      className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                    >
+                      <Briefcase className="h-4 w-4" />
+                      Aplică cu CV-ul tău
+                    </button>
+                  )
+                )}
+
+                <button
+                  type="button"
+                  disabled={isUnavailable}
+                  onClick={() => {
+                    setMsgError(null);
+                    setMsgModalOpen(true);
+                  }}
+                  className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    isJob && !isOwner
+                      ? 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
+                      : 'bg-[#2563EB] text-white shadow-sm hover:bg-[#1D4ED8]'
+                  }`}
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <span>{isExchange ? 'Propune un schimb' : 'Trimite mesaj'}</span>
+                </button>
+
+                {(callPhone || whatsappPhone) && (
+                  phoneRevealed ? (
+                    <>
+                      {(revealedPhone || callPhone) && (
+                        <a
+                          href={
+                            isUnavailable
+                              ? undefined
+                              : `tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`
+                          }
+                          aria-disabled={isUnavailable}
+                          className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[#2563EB] hover:text-white ${
+                            isUnavailable ? 'pointer-events-none opacity-50' : ''
+                          }`}
+                        >
+                          <Phone className="h-4 w-4 shrink-0" />
+                          <span className="whitespace-nowrap">{revealedPhone || callPhone}</span>
+                        </a>
+                      )}
+                      {(revealedWhatsapp || whatsappPhone) && !isUnavailable && (
+                        <a
+                          href={formatWhatsAppUrl(
+                            revealedWhatsapp || whatsappPhone || '',
+                            listing.title
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#15803D]"
+                        >
+                          <MessageCircle className="h-4 w-4 shrink-0" />
+                          <span>Scrie pe WhatsApp</span>
+                        </a>
+                      )}
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        disabled={revealingPhone || isUnavailable}
+                        onClick={() => void handleRevealPhone()}
+                        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {revealingPhone ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
+                        ) : (
+                          <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                        )}
+                        <span className="whitespace-nowrap">
+                          {revealingPhone ? 'Se verifică...' : 'Arată numărul de telefon'}
+                        </span>
+                      </button>
+
+                      {phoneAuthPrompt && !currentUser && (
+                        <div className="rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2.5 text-xs text-[var(--text)]">
+                          <p className="font-semibold">
+                            Autentifică-te pentru a vedea numărul de telefon
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => openAuthModal()}
+                            className="mt-1.5 inline-flex min-h-[36px] items-center rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1D4ED8]"
+                          >
+                            Intră în cont
+                          </button>
+                        </div>
+                      )}
+
+                      {phoneRevealError && (
+                        <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+                          <p>{phoneRevealError.message}</p>
+                          {phoneRevealError.code === 'email_unverified' && (
+                            <Link
+                              href="/cont"
+                              className="mt-1 inline-block font-bold text-[var(--primary)] underline"
+                            >
+                              Confirmă emailul în Contul meu →
+                            </Link>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                )}
+              </div>
+
+              {/* 3 Utility Buttons: Salvează · Alertă preț · Distribuie (44px, single-line) */}
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(listing.id)}
+                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    fav
+                      ? 'border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger)]'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]'
+                  }`}
+                >
+                  <Heart className={`h-3.5 w-3.5 shrink-0 ${fav ? 'fill-[var(--danger)]' : ''}`} />
+                  {listing.favorites_count >= 1 && (
+                    <span className="font-bold tabular-nums">{listing.favorites_count}</span>
+                  )}
+                  <span>{fav ? 'Salvat' : 'Salvează'}</span>
+                </button>
+
+                {priceAlertTriggerButton}
+
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
+                >
+                  <Share2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>Distribuie</span>
+                </button>
+              </div>
             </div>
 
-            {/* Trusted Seller Card */}
+            {/* 2) Card Vânzător */}
             {(seller || displaySellerName) && (
-              <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+              <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--primary-soft)] font-heading text-lg font-extrabold text-[var(--primary)]">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-[var(--primary-soft)] font-heading text-base font-extrabold text-[var(--primary)]">
                     {isHiddenSeller ? (
-                      <User className="h-6 w-6" />
+                      <User className="h-5 w-5" />
                     ) : isBusinessSeller && seller?.businessProfile?.logoUrl ? (
                       <img
                         src={seller.businessProfile.logoUrl}
@@ -1252,7 +1527,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                         className="h-full w-full object-cover"
                       />
                     ) : isBusinessSeller ? (
-                      <Building2 className="h-6 w-6" />
+                      <Building2 className="h-5 w-5" />
                     ) : (
                       getInitials(displaySellerName)
                     )}
@@ -1312,7 +1587,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-3.5 flex flex-wrap gap-2">
                   {!isHiddenSeller && isBusinessSeller && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--primary)]">
                       <Building2 className="h-3.5 w-3.5" />
@@ -1326,7 +1601,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                     </span>
                   )}
                   {!isHiddenSeller && seller?.phone_verified && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-semibold text-[#047857] dark:text-[#34D399]">
                       <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
                       Telefon verificat
                     </span>
@@ -1346,7 +1621,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 {!isHiddenSeller && seller && (
                   <Link
                     href={isBusinessSeller ? `/vanzator/${seller.id}` : `/profil/${seller.id}`}
-                    className="mt-4 block w-full rounded-xl border border-[var(--border)] py-2.5 text-center text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                    className="mt-4 flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-center text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
                   >
                     {isBusinessSeller
                       ? 'Vezi pagina firmei și toate anunțurile →'
@@ -1355,17 +1630,30 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                 )}
               </div>
             )}
+
+            {/* 3) Discreet Row: Listing ID + DSA Report (44px target) */}
+            <div className="flex items-center justify-between gap-2 px-1 text-xs text-[var(--text-subtle)]">
+              <span className="truncate font-mono text-[11px]">ID anunț: #{listing.id}</span>
+              <button
+                type="button"
+                onClick={() => setReportModalOpen(true)}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-2 text-xs font-medium text-[var(--danger)] transition hover:underline"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                <span>Raportează acest anunț</span>
+              </button>
+            </div>
           </div>
         </aside>
       </div>
 
-      {/* Similar listings */}
+      {/* Full-width Similar Listings (Photo-first v2 cards) */}
       {similar.length > 0 && (
-        <section className="mt-10">
+        <section id="anunturi-similare" className="mt-10">
           <h2 className="mb-3.5 font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
             Anunțuri similare
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
             {similar.map((item) => (
               <ListingCard key={item.id} listing={item} />
             ))}
@@ -1373,22 +1661,22 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
         </section>
       )}
 
-      {/* Mobile Sticky Bottom CTAs */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2.5 backdrop-blur-md md:hidden">
+      {/* Single Mobile Floating GLASS Bottom Bar (< 1024px) */}
+      <div className="fixed left-3 right-3 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 lg:hidden">
         {phoneAuthPrompt && !currentUser && (
-          <div className="mx-auto mb-2 flex max-w-md items-center justify-between gap-2 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs text-[var(--text)]">
+          <div className="mx-auto mb-2 flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)]/95 px-3.5 py-2.5 text-xs text-[var(--text)] shadow-lg backdrop-blur-md">
             <span className="font-semibold">Autentifică-te pentru a vedea numărul de telefon</span>
             <button
               type="button"
               onClick={() => openAuthModal()}
-              className="shrink-0 rounded-lg bg-[var(--primary)] px-2.5 py-1 text-[11px] font-bold text-white"
+              className="min-h-[36px] shrink-0 rounded-lg bg-[#2563EB] px-3 py-1 text-[11px] font-bold text-white"
             >
               Intră în cont
             </button>
           </div>
         )}
         {phoneRevealError && (
-          <div className="mx-auto mb-2 flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+          <div className="mx-auto mb-2 flex max-w-md flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--danger)]/30 bg-[var(--surface)]/95 px-3.5 py-2.5 text-xs font-medium text-[var(--danger)] shadow-lg backdrop-blur-md">
             <span>{phoneRevealError.message}</span>
             {phoneRevealError.code === 'email_unverified' && (
               <Link href="/cont" className="font-bold text-[var(--primary)] underline">
@@ -1397,110 +1685,105 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
             )}
           </div>
         )}
-        <div className="mx-auto flex max-w-md items-center gap-2">
-          {isJob && !isOwner ? (
-            existingApplication ? (
-              <Link
-                href="/cont?tab=joburi"
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-3 text-xs font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-              >
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                Aplicat
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={handleApplyClick}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-3 text-xs font-bold text-white"
-              >
-                <Briefcase className="h-4 w-4 shrink-0" />
-                Aplică cu CV
-              </button>
-            )
-          ) : null}
+
+        <div className="zoona-glass-dock mx-auto flex max-w-[460px] items-center gap-1.5 rounded-full p-[6px]">
+          <Link
+            href="/"
+            aria-label="Acasă"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)] active:scale-95"
+          >
+            <Home className="h-5 w-5" />
+          </Link>
+
           <button
             type="button"
-            onClick={() => {
-              setMsgError(null);
-              setMsgModalOpen(true);
-            }}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-3 text-xs font-bold ${
-              isJob && !isOwner
-                ? 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
-                : 'bg-[var(--primary)] text-white'
+            onClick={() => toggleFavorite(listing.id)}
+            aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-[var(--surface-muted)] active:scale-95 ${
+              fav ? 'text-[#EF4444]' : 'text-[var(--text-muted)] hover:text-[#EF4444]'
             }`}
           >
-            <MessageCircle className="h-4 w-4 shrink-0" />
-            <span>Mesaj</span>
+            <Heart className={`h-5 w-5 ${fav ? 'fill-[#EF4444] text-[#EF4444]' : ''}`} />
           </button>
+
           {(callPhone || whatsappPhone) && (
             phoneRevealed ? (
-              <>
-                {(revealedPhone || callPhone) && (
-                  <a
-                    href={`tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-2.5 py-3 text-xs font-bold text-[var(--primary)]"
-                  >
-                    <Phone className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{revealedPhone || callPhone}</span>
-                  </a>
-                )}
-                {(revealedWhatsapp || whatsappPhone) && (
-                  <a
-                    href={formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-2.5 py-3 text-xs font-bold text-white"
-                  >
-                    <MessageCircle className="h-4 w-4 shrink-0" />
-                    <span>WhatsApp</span>
-                  </a>
-                )}
-              </>
+              <a
+                href={
+                  isUnavailable
+                    ? undefined
+                    : revealedPhone || callPhone
+                    ? `tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`
+                    : formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)
+                }
+                target={!(revealedPhone || callPhone) ? '_blank' : undefined}
+                rel={!(revealedPhone || callPhone) ? 'noopener noreferrer' : undefined}
+                aria-disabled={isUnavailable}
+                className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 text-xs font-bold text-[var(--primary)] transition active:scale-95 ${
+                  isUnavailable ? 'pointer-events-none opacity-50' : ''
+                }`}
+              >
+                <Phone className="h-4 w-4 shrink-0" />
+                <span className="truncate">{revealedPhone || callPhone || 'WhatsApp'}</span>
+              </a>
             ) : (
               <button
                 type="button"
-                disabled={revealingPhone}
+                disabled={revealingPhone || isUnavailable}
                 onClick={() => void handleRevealPhone()}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-3 text-xs font-bold text-[var(--text)] disabled:opacity-60"
+                className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {revealingPhone ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
                 ) : (
                   <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
                 )}
-                <span>Telefon</span>
+                <span className="truncate">Telefon</span>
               </button>
             )
           )}
+
           <button
             type="button"
-            onClick={() => setReportModalOpen(true)}
-            aria-label="Raportează anunțul"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--danger-bg)] text-[var(--danger)]"
+            disabled={isUnavailable}
+            onClick={() => {
+              if (isJob && !isOwner && !existingApplication) {
+                handleApplyClick();
+                return;
+              }
+              setMsgError(null);
+              setMsgModalOpen(true);
+            }}
+            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#2563EB] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Flag className="h-4 w-4" />
+            {isJob && !isOwner && !existingApplication ? (
+              <>
+                <Briefcase className="h-4 w-4 shrink-0" />
+                <span>Aplică</span>
+              </>
+            ) : (
+              <>
+                <MessageCircle className="h-4 w-4 shrink-0" />
+                <span>Mesaj</span>
+              </>
+            )}
           </button>
         </div>
       </div>
 
       {/* Fullscreen Lightbox */}
       {fullscreen && currentImg && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/95 select-none">
+        <div className="fixed inset-0 z-50 flex flex-col bg-[rgba(2,6,23,0.92)] select-none">
           {/* Top bar */}
           <div className="flex shrink-0 items-center justify-between px-4 py-3">
-            {images.length > 1 ? (
-              <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
-                {activeImageIdx + 1} / {images.length}
-              </span>
-            ) : (
-              <span />
-            )}
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
+              {activeImageIdx + 1} / {images.length}
+            </span>
             <button
               type="button"
               onClick={() => setFullscreen(false)}
               aria-label="Închide galeria"
-              className="rounded-full border border-white/25 bg-black/60 p-2 text-white transition hover:bg-black/80"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/60 text-white transition hover:bg-black/80"
             >
               <X className="h-6 w-6" />
             </button>
@@ -1571,7 +1854,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                     type="button"
                     onClick={() => setActiveImageIdx(idx)}
                     aria-label={`Imaginea ${idx + 1}`}
-                    className={`h-14 w-18 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-16 sm:w-20 ${
+                    className={`h-[54px] w-[72px] shrink-0 overflow-hidden rounded-[12px] border-2 transition ${
                       idx === activeImageIdx
                         ? 'border-[var(--primary)] opacity-100 ring-2 ring-[var(--primary)]/50'
                         : 'border-transparent opacity-55 hover:opacity-90'
