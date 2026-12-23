@@ -10,14 +10,13 @@ import {
 } from '@/lib/categories';
 import {
   findCityByNameOrSlug,
-  getCitiesByCounty,
   RADIUS_OPTIONS,
-  ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import { filterAndSortListings } from '@/lib/search';
 import type { Currency, ListingCondition, SearchFilters } from '@/lib/types';
 import { useMarketplace } from './MarketplaceProvider';
 import { MobileSelectField } from './MobileSelectField';
+import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 
 interface AdvancedSearchModalProps {
   open: boolean;
@@ -68,24 +67,36 @@ export function AdvancedSearchModal({
   const [optionSearch, setOptionSearch] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (externalQuery !== undefined) {
-      setQ(externalQuery);
-    }
+    if (externalQuery === undefined) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setQ(externalQuery);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [externalQuery]);
 
   useEffect(() => {
     if (!open) return;
-    if (externalQuery === undefined && initialQuery) setQ(initialQuery);
-    if (initialCategorySlug) setCategorySlug(initialCategorySlug);
-    setCurrency(appCurrency);
-    if (selectedCity && selectedCity !== 'Toată țara' && !county && !city) {
-      const matched = findCityByNameOrSlug(selectedCity);
-      if (matched) {
-        setCounty(matched.county);
-        setCity(matched.name);
-        setRadiusKm(25);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (externalQuery === undefined && initialQuery) setQ(initialQuery);
+      if (initialCategorySlug) setCategorySlug(initialCategorySlug);
+      setCurrency(appCurrency);
+      if (selectedCity && selectedCity !== 'Toată țara' && !county && !city) {
+        const matched = findCityByNameOrSlug(selectedCity);
+        if (matched) {
+          setCounty(matched.county);
+          setCity(matched.name);
+          setRadiusKm(25);
+        }
       }
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, initialQuery, externalQuery, initialCategorySlug, appCurrency, selectedCity, county, city]);
 
   useEffect(() => {
@@ -98,7 +109,6 @@ export function AdvancedSearchModal({
   }, [open, inline, onClose]);
 
   const activeCategory = useMemo(() => getCategoryBySlug(categorySlug), [categorySlug]);
-  const countyCities = useMemo(() => (county ? getCitiesByCounty(county) : []), [county]);
   const dynamicFields = useMemo(
     () => getFilterFieldsForSelection(categorySlug, subcategorySlug),
     [categorySlug, subcategorySlug]
@@ -380,44 +390,29 @@ export function AdvancedSearchModal({
             </div>
           </div>
 
-          {/* Location: County -> City -> Radius */}
+          {/* Location: Unified city/village search -> Radius */}
           <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-3.5">
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
               <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
               <span>Zonă & Rază</span>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <MobileSelectField
-                id="adv-county"
-                title="Județ"
-                ariaLabel="Județ"
-                value={county}
-                options={[
-                  { value: '', label: 'Toată țara' },
-                  ...ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c })),
-                ]}
-                onChange={(nextCounty) => {
-                  setCounty(nextCounty);
-                  if (!nextCounty) {
-                    setCity('');
-                  } else {
-                    const list = getCitiesByCounty(nextCounty);
-                    setCity(list[0]?.name || nextCounty);
-                  }
-                }}
-              />
-
-              <MobileSelectField
-                id="adv-city"
-                title="Oraș / Sector"
-                ariaLabel="Oraș / Sector"
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_180px]">
+              <UnifiedLocationSearch
+                id="adv-location-search"
                 value={city}
-                disabled={!county}
-                options={[
-                  { value: '', label: county ? `Tot județul ${county}` : 'Alege întâi județul' },
-                  ...countyCities.map((c) => ({ value: c.name, label: c.name })),
-                ]}
-                onChange={(nextCity) => setCity(nextCity)}
+                county={county}
+                placeholder="Caută oraș, comună sau sat..."
+                ariaLabel="Caută oraș, comună sau sat"
+                onSelect={(item) => {
+                  setCounty(item.county);
+                  setCity(item.name);
+                  if (radiusKm < 0) setRadiusKm(25);
+                }}
+                onClearToCountry={() => {
+                  setCounty('');
+                  setCity('');
+                  setRadiusKm(-1);
+                }}
               />
 
               <MobileSelectField

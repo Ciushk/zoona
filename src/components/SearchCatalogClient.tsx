@@ -27,8 +27,6 @@ import {
   findCityByNameOrSlug,
   getCitiesByCounty,
   RADIUS_OPTIONS,
-  ROMANIAN_CITIES,
-  ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import { filterAndSortListings } from '@/lib/search';
 import type { Listing, ListingCondition, SearchFilters, SellerType, SortOption } from '@/lib/types';
@@ -40,7 +38,7 @@ import {
 } from '@/lib/ads';
 import { InFeedAdCard } from './InFeedAdCard';
 import { ListingCard } from './ListingCard';
-import { LocationCombobox, useCountyCities } from './LocationCombobox';
+import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
 
@@ -335,11 +333,6 @@ export function SearchCatalogClient({
   const unifiedFilterFields = useMemo(
     () => getFilterFieldsForSelection(categorySlug, subcategorySlug),
     [categorySlug, subcategorySlug]
-  );
-  const { cities: loadedCountyCities, loading: countyCitiesLoading } = useCountyCities(county);
-  const availableCities = useMemo(
-    () => (county ? loadedCountyCities : ROMANIAN_CITIES),
-    [county, loadedCountyCities]
   );
 
   const filters: SearchFilters = useMemo(() => {
@@ -899,54 +892,28 @@ export function SearchCatalogClient({
         </div>
       )}
 
-      {/* Location & Radius (2-step) — top bar already provides location on jobs */}
+      {/* Location & Radius (unified search) — top bar already provides location on jobs */}
       {!isJobsSearch && (
         <div className="space-y-2">
           <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
             Zonă & Rază
           </label>
-          <LocationCombobox
-            title="Alege județul"
-            value={county}
-            placeholder="Toate județele"
-            searchPlaceholder="Caută județul..."
-            ariaLabel="Județ"
-            options={[
-              { value: '', label: 'Toate județele' },
-              ...ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c })),
-            ]}
-            onChange={(nextCounty) => {
-              setCounty(nextCounty);
+          <UnifiedLocationSearch
+            value={city}
+            county={county}
+            placeholder="Caută oraș, comună sau sat..."
+            ariaLabel="Caută oraș, comună sau sat"
+            onSelect={(item) => {
+              setCity(item.name);
+              setCounty(item.county);
+              if (radiusKm < 0) setRadiusKm(25);
+            }}
+            onClearToCountry={() => {
+              setCounty('');
               setCity('Toată țara');
               setRadiusKm(-1);
             }}
-            triggerClassName="bg-[var(--surface-muted)]"
           />
-
-          {county && (
-            <LocationCombobox
-              title={`Alege orașul / satul (${county})`}
-              value={city === 'Toată țara' ? '' : city}
-              placeholder={`Tot județul ${county}`}
-              searchPlaceholder="Caută oraș, comună sau sat..."
-              loading={countyCitiesLoading}
-              ariaLabel="Oraș / Sat / Sector"
-              options={[
-                { value: '', label: `Tot județul ${county}` },
-                ...availableCities.map((c) => ({ value: c.name, label: c.name })),
-              ]}
-              onChange={(val) => {
-                if (!val) {
-                  setCity('Toată țara');
-                  setRadiusKm(-1);
-                } else {
-                  setCity(val);
-                  if (radiusKm < 0) setRadiusKm(25);
-                }
-              }}
-              triggerClassName="bg-[var(--surface-muted)]"
-            />
-          )}
 
           {city && city !== 'Toată țara' && (
             <select
@@ -1350,82 +1317,35 @@ export function SearchCatalogClient({
             />
           </div>
 
-          <LocationCombobox
-            id="catalog-county-select"
-            title="Alege județul sau locația"
-            value={county || (city === 'Toată țara' ? '' : '__gps__')}
-            placeholder="Toată țara"
-            searchPlaceholder="Caută județul..."
-            ariaLabel="Locație sau județ"
-            options={[
-              { value: '', label: 'Toată țara' },
-              {
-                value: '__gps__',
-                label: gpsLoading
-                  ? 'Se detectează locația...'
-                  : gpsCity
-                  ? `Folosește locația mea (${gpsCity})`
-                  : 'Folosește locația mea (GPS)',
-              },
-              ...ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c })),
-            ]}
-            onChange={async (val) => {
-              if (val === '') {
-                setCounty('');
-                setCity('Toată țara');
-                setRadiusKm(-1);
-              } else if (val === '__gps__') {
-                const detected = await requestGpsLocation(false);
-                if (detected) {
-                  const matched = findCityByNameOrSlug(detected);
-                  setCity(matched?.name || detected);
-                  setCounty(matched?.county || '');
-                  setRadiusKm(25);
-                }
-              } else {
-                setCounty(val);
-                setCity('Toată țara');
-                setRadiusKm(-1);
+          <UnifiedLocationSearch
+            id="catalog-location-search"
+            value={city}
+            county={county}
+            placeholder="Caută oraș, comună sau sat..."
+            ariaLabel="Caută oraș, comună sau sat"
+            showGpsButton
+            gpsLoading={gpsLoading}
+            gpsCity={gpsCity}
+            onUseGps={async () => {
+              const detected = await requestGpsLocation(false);
+              if (detected) {
+                const matched = findCityByNameOrSlug(detected);
+                setCity(matched?.name || detected);
+                setCounty(matched?.county || '');
+                setRadiusKm(25);
               }
             }}
-            triggerClassName="bg-[var(--surface-muted)]"
+            onSelect={(item) => {
+              setCity(item.name);
+              setCounty(item.county);
+              if (radiusKm < 0) setRadiusKm(25);
+            }}
+            onClearToCountry={() => {
+              setCounty('');
+              setCity('Toată țara');
+              setRadiusKm(-1);
+            }}
           />
-
-          {county && (
-            <LocationCombobox
-              id="catalog-city-select"
-              title={
-                county === 'București'
-                  ? 'Alege sectorul (București)'
-                  : `Alege orașul / satul (${county})`
-              }
-              value={city}
-              placeholder={
-                county === 'București'
-                  ? 'Toate sectoarele (București)'
-                  : `Tot județul ${county}`
-              }
-              searchPlaceholder="Caută oraș, comună sau sat..."
-              loading={countyCitiesLoading}
-              ariaLabel={`Oraș sau sector din ${county}`}
-              options={[
-                {
-                  value: 'Toată țara',
-                  label:
-                    county === 'București'
-                      ? 'Toate sectoarele (București)'
-                      : `Tot județul ${county}`,
-                },
-                ...availableCities.map((c) => ({ value: c.name, label: c.name })),
-              ]}
-              onChange={(val) => {
-                setCity(val);
-                if (val === 'Toată țara') setRadiusKm(-1);
-                else if (radiusKm === -1) setRadiusKm(25);
-              }}
-              triggerClassName="border-[var(--primary)] bg-[var(--surface)]"
-            />
-          )}
 
           <select
             value={String(radiusKm)}

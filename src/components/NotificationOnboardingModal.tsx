@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   AlertCircle,
@@ -13,6 +13,7 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
+import { resolveNotificationPreferences } from '@/lib/notification-defaults';
 import {
   getCurrentDevicePushEndpoint,
   isPushSupported,
@@ -24,7 +25,7 @@ import { usePwaInstall } from './PwaInstallProvider';
 
 export function NotificationOnboardingModal() {
   const pathname = usePathname() || '/';
-  const { currentUser, authModalOpen, updateUserProfile, showToast } = useMarketplace();
+  const { currentUser, authModalOpen, updateUserProfile, showToast, appReady } = useMarketplace();
   const {
     platform,
     canInstallNatively,
@@ -40,68 +41,134 @@ export function NotificationOnboardingModal() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [autoShownForUser, setAutoShownForUser] = useState<string | null>(null);
   const [hasSub, setHasSub] = useState(false);
+  const [subChecked, setSubChecked] = useState(false);
   const [canAutoShowNow, setCanAutoShowNow] = useState(false);
+  const silentSubscribedUidRef = useRef<string | null>(null);
 
   useEffect(() => {
-    void getCurrentDevicePushEndpoint().then((ep) => setHasSub(Boolean(ep)));
+    let active = true;
+    void getCurrentDevicePushEndpoint().then((ep) => {
+      if (!active) return;
+      setHasSub(Boolean(ep));
+      setSubChecked(true);
+    });
+    return () => {
+      active = false;
+    };
   }, [currentUser?.id]);
 
-  // Afișează automat DOAR pe pagini reale de browsing (/, /anunturi, /anunturi/*), după onboarding și fără alt modal deschis
+  // Silent background auto-subscribe in standalone PWA if permission is already granted but subscription is missing
+  useEffect(() => {
+    if (!currentUser || !platform.isStandalone || !subChecked || hasSub) return;
+    if (!isPushSupported()) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    if (silentSubscribedUidRef.current === currentUser.id) return;
+
+    silentSubscribedUidRef.current = currentUser.id;
+    void subscribeCurrentDeviceToPush().then((res) => {
+      if (res.ok) {
+        setHasSub(true);
+      }
+    });
+  }, [currentUser, platform.isStandalone, subChecked, hasSub]);
+
+  const isStandaloneEligiblePage =
+    pathname === '/' ||
+    pathname === '/anunturi' ||
+    pathname.startsWith('/anunturi/') ||
+    pathname === '/mesaje' ||
+    pathname.startsWith('/mesaje/') ||
+    pathname === '/favorite' ||
+    pathname === '/cont' ||
+    pathname.startsWith('/cont/');
+
   const isBrowsingPage =
     pathname === '/' ||
     pathname === '/anunturi' ||
     pathname.startsWith('/anunturi/');
 
-  let locallyDismissed = false;
+  let browserDismissed = false;
+  let pwaDismissed = false;
   if (currentUser && typeof window !== 'undefined') {
     try {
-      locallyDismissed =
+      browserDismissed =
         window.localStorage.getItem(`zoona_notif_prompt_dismissed_${currentUser.id}`) === '1';
+      pwaDismissed =
+        window.localStorage.getItem(`zoona_pwa_push_prompt_dismissed_${currentUser.id}`) === '1';
     } catch {
-      locallyDismissed = false;
+      browserDismissed = false;
+      pwaDismissed = false;
     }
   }
 
-  const eligibleForAutoShow = Boolean(
-    isBrowsingPage &&
+  const pushPermission =
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+
+  const eligibleForStandaloneAutoShow = Boolean(
+    platform.isStandalone &&
+      appReady &&
+      subChecked &&
+      isStandaloneEligiblePage &&
+      currentUser &&
+      !authModalOpen &&
+      !hasSub &&
+      isPushSupported() &&
+      pushPermission === 'default' &&
+      !pwaDismissed &&
+      autoShownForUser !== currentUser.id
+  );
+
+  const eligibleForBrowserAutoShow = Boolean(
+    !platform.isStandalone &&
+      subChecked &&
+      isBrowsingPage &&
       currentUser &&
       currentUser.onboardingCompleted === true &&
       !authModalOpen &&
       !currentUser.notificationPromptDismissedAt &&
-      !locallyDismissed &&
+      !browserDismissed &&
       !currentUser.notificationsMuted &&
       !hasSub &&
       autoShownForUser !== currentUser.id
   );
 
+  const eligibleForAutoShow = eligibleForStandaloneAutoShow || eligibleForBrowserAutoShow;
+
   useEffect(() => {
-    if (!eligibleForAutoShow) {
-      setCanAutoShowNow(false);
-      return;
-    }
+    if (!eligibleForAutoShow) return;
+    const delayMs = platform.isStandalone ? 1400 : 2500;
     const timer = window.setTimeout(() => {
       const otherDialog = document.querySelector(
         '[role="dialog"][aria-modal="true"]:not([aria-labelledby="notif-onboarding-title"])'
       );
       setCanAutoShowNow(!otherDialog);
-    }, 2500);
-    return () => window.clearTimeout(timer);
-  }, [eligibleForAutoShow, pathname]);
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+      queueMicrotask(() => setCanAutoShowNow(false));
+    };
+  }, [eligibleForAutoShow, pathname, platform.isStandalone]);
 
-  const isOpen = notificationModalOpen || canAutoShowNow || openedFromIosHandoff;
+  const isOpen =
+    notificationModalOpen || (eligibleForAutoShow && canAutoShowNow) || openedFromIosHandoff;
 
   if (!currentUser || !isOpen) return null;
 
   const dismissPrompt = async () => {
     setAutoShownForUser(currentUser.id);
+    setCanAutoShowNow(false);
     clearIosHandoffFlag();
     closeNotificationModal();
     try {
-      window.localStorage.setItem(`zoona_notif_prompt_dismissed_${currentUser.id}`, '1');
+      if (platform.isStandalone) {
+        window.localStorage.setItem(`zoona_pwa_push_prompt_dismissed_${currentUser.id}`, '1');
+      } else {
+        window.localStorage.setItem(`zoona_notif_prompt_dismissed_${currentUser.id}`, '1');
+      }
     } catch {
       // Ignore storage errors
     }
-    if (!currentUser.notificationPromptDismissedAt) {
+    if (!platform.isStandalone && !currentUser.notificationPromptDismissedAt) {
       await updateUserProfile({
         notificationPromptDismissedAt: new Date().toISOString(),
       }).catch(() => {});
@@ -125,7 +192,7 @@ export function NotificationOnboardingModal() {
       return;
     }
 
-    // 2. Android / Windows: trigger native install if available, then subscribe to Push
+    // 2. Android / Windows / Standalone PWA: trigger native install if available, then subscribe to Push
     setBusy(true);
     try {
       if (!platform.isIos && !platform.isStandalone && canInstallNatively) {
@@ -154,11 +221,24 @@ export function NotificationOnboardingModal() {
       }
 
       setHasSub(true);
-      setStep('done');
-      showToast('Notificările Push au fost activate!');
+      setAutoShownForUser(currentUser.id);
+      setCanAutoShowNow(false);
+      clearIosHandoffFlag();
+      closeNotificationModal();
+      try {
+        window.localStorage.setItem(`zoona_pwa_push_prompt_dismissed_${currentUser.id}`, '1');
+        window.localStorage.setItem(`zoona_notif_prompt_dismissed_${currentUser.id}`, '1');
+      } catch {
+        // Ignore storage errors
+      }
       await updateUserProfile({
-        notificationPromptDismissedAt: new Date().toISOString(),
+        notificationsMuted: false,
+        notificationPreferences: resolveNotificationPreferences(currentUser.notificationPreferences),
+        ...(currentUser.notificationPromptDismissedAt
+          ? {}
+          : { notificationPromptDismissedAt: new Date().toISOString() }),
       }).catch(() => {});
+      showToast('Notificările au fost activate automat!');
     } finally {
       setBusy(false);
     }

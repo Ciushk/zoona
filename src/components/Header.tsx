@@ -23,12 +23,11 @@ import {
 import { formatRelativeTimeRo } from '@/lib/diacritics';
 import {
   findCityByNameOrSlug,
-  ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import type { AppNotification } from '@/lib/types';
 import { AdvancedSearchModal } from './AdvancedSearchModal';
 import { ChristmasHeaderGarland } from './ChristmasHeaderGarland';
-import { LocationCombobox, useCountyCities } from './LocationCombobox';
+import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
 
 function renderNotifIcon(n: AppNotification) {
@@ -94,15 +93,11 @@ export function Header() {
   } = useMarketplace();
   const headerRef = useRef<HTMLElement | null>(null);
   const [cityOpen, setCityOpen] = useState(false);
-  const [headerCounty, setHeaderCounty] = useState<string>(
-    () => findCityByNameOrSlug(selectedCity)?.county || ''
-  );
   const [notifOpen, setNotifOpen] = useState(false);
   const [portalTop, setPortalTop] = useState<number>(70);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advancedQuery, setAdvancedQuery] = useState('');
   const [advancedCategory, setAdvancedCategory] = useState('');
-  const { cities: countyCities, loading: countyCitiesLoading } = useCountyCities(headerCounty);
 
   const updatePortalTop = useCallback(() => {
     const rect = headerRef.current?.getBoundingClientRect();
@@ -193,10 +188,6 @@ export function Header() {
                 onClick={() => {
                   updatePortalTop();
                   setNotifOpen(false);
-                  if (!cityOpen) {
-                    const matched = findCityByNameOrSlug(selectedCity)?.county || '';
-                    setHeaderCounty(matched);
-                  }
                   setCityOpen((v) => !v);
                 }}
                 className="flex min-h-[32px] w-full min-w-0 max-w-[116px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[175px] sm:px-3"
@@ -297,14 +288,10 @@ export function Header() {
               <button
                 type="button"
                 onClick={async () => {
-                  const detected = await requestGpsLocation(false);
-                  if (detected) {
-                    const matched = findCityByNameOrSlug(detected)?.county || '';
-                    setHeaderCounty(matched);
-                  }
+                  await requestGpsLocation(false);
                   setCityOpen(false);
                 }}
-                className="mb-2 flex w-full items-center gap-2 rounded-xl bg-[var(--primary-soft)] px-2.5 py-2 text-left text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                className="mb-2.5 flex w-full items-center gap-2 rounded-xl bg-[var(--primary-soft)] px-2.5 py-2 text-left text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
               >
                 <LocateFixed className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
@@ -316,63 +303,31 @@ export function Header() {
                 </span>
               </button>
 
-              <div className="space-y-2.5 border-t border-[var(--border)] pt-2.5">
-                <div>
-                  <label
-                    htmlFor="header-county-select"
-                    className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]"
-                  >
-                    1. Alege județul
-                  </label>
-                  <LocationCombobox
-                    id="header-county-select"
-                    title="Alege județul"
-                    value={headerCounty}
-                    placeholder="Selectează județul..."
-                    searchPlaceholder="Caută județul..."
-                    options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
-                    onChange={(val) => setHeaderCounty(val)}
-                    triggerClassName="min-h-[40px] bg-[var(--surface-muted)]"
-                  />
-                </div>
-
-                {headerCounty && (
-                  <div>
-                    <label
-                      htmlFor="header-city-select"
-                      className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]"
-                    >
-                      2. Oraș / Sat ({headerCounty})
-                    </label>
-                    <LocationCombobox
-                      id="header-city-select"
-                      title={`Alege orașul / satul (${headerCounty})`}
-                      value={
-                        countyCities.some((c) => c.name === selectedCity)
-                          ? selectedCity
-                          : ''
-                      }
-                      placeholder="Alege orașul / satul..."
-                      searchPlaceholder="Caută oraș, comună sau sat..."
-                      loading={countyCitiesLoading}
-                      options={countyCities.map((city) => ({
-                        value: city.name,
-                        label: city.name,
-                      }))}
-                      onChange={(val) => {
-                        if (!val) return;
-                        setSelectedCity(val);
-                        setCityOpen(false);
-                      }}
-                      triggerClassName="min-h-[40px] border-[var(--primary)] bg-[var(--surface)]"
-                    />
-                  </div>
-                )}
+              <div className="space-y-2 border-t border-[var(--border)] pt-2.5">
+                <label
+                  htmlFor="header-unified-city-search"
+                  className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]"
+                >
+                  Alege orașul / satul
+                </label>
+                <UnifiedLocationSearch
+                  id="header-unified-city-search"
+                  value={selectedCity}
+                  county={findCityByNameOrSlug(selectedCity)?.county || ''}
+                  placeholder="Caută oraș, comună sau sat..."
+                  onSelect={(item) => {
+                    setSelectedCity(item.name);
+                    setCityOpen(false);
+                  }}
+                  onClearToCountry={() => {
+                    setSelectedCity('Toată țara');
+                    setCityOpen(false);
+                  }}
+                />
 
                 <button
                   type="button"
                   onClick={() => {
-                    setHeaderCounty('');
                     setSelectedCity('Toată țara');
                     setCityOpen(false);
                   }}
