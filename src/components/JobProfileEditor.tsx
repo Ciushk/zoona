@@ -273,6 +273,14 @@ export function JobProfileEditor({
         </div>
       )}
 
+      <p className="text-[11px] leading-relaxed text-[var(--text-subtle)]">
+        CV-ul tău (inclusiv PDF-ul atașat) este stocat securizat și este transmis exclusiv angajatorilor la care alegi să aplici, în calitate de operatori independenți. Detalii în{' '}
+        <a href="/confidentialitate" className="font-semibold text-[var(--primary)] hover:underline">
+          Politica de confidențialitate
+        </a>
+        .
+      </p>
+
       {/* 1. Date personale & contact */}
       <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
         <h3 className="font-heading text-sm font-extrabold text-[var(--text)]">

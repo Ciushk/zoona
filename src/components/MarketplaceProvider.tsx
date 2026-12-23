@@ -131,6 +131,7 @@ interface MarketplaceState {
   openAuthModal: (onSuccess?: (user: UserProfile) => void, initialMode?: AuthMode) => void;
   closeAuthModal: () => void;
   appReady: boolean;
+  listingsLoaded: boolean;
 
   // Data
   listings: Listing[];
@@ -270,10 +271,16 @@ function buildProfileFromFirebaseUser(fbUser: FirebaseUser, fallbackCity: string
   };
 }
 
-export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
+export function MarketplaceProvider({
+  children,
+  initialListings,
+}: {
+  children: React.ReactNode;
+  initialListings?: Listing[];
+}) {
   const [ready, setReady] = useState(false);
   const [currency, setCurrencyState] = useState<Currency>('RON');
-  const [selectedCity, setSelectedCityState] = useState<string>('Constanța');
+  const [selectedCity, setSelectedCityState] = useState<string>('Toată țara');
   const [cityManuallySelected, setCityManuallySelected] = useState<boolean>(false);
   const [gpsCity, setGpsCity] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -285,9 +292,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [authModalMode, setAuthModalMode] = useState<AuthMode>('options');
   const [authCallback, setAuthCallback] = useState<((user: UserProfile) => void) | null>(null);
 
-  const [firestoreListings, setFirestoreListings] = useState<Listing[]>([]);
+  const [firestoreListings, setFirestoreListings] = useState<Listing[]>(
+    () => initialListings ?? []
+  );
   const [authResolved, setAuthResolved] = useState<boolean>(() => !isFirebaseConfigured || !auth);
-  const [listingsLoaded, setListingsLoaded] = useState<boolean>(() => !isFirebaseConfigured);
+  const [listingsLoaded, setListingsLoaded] = useState<boolean>(
+    () => !isFirebaseConfigured || (Array.isArray(initialListings) && initialListings.length > 0)
+  );
   const sessionRestoredAttemptedRef = useRef<boolean>(false);
   const sessionSyncedUidRef = useRef<string | null>(null);
   const appReady = authResolved && listingsLoaded;
@@ -418,16 +429,41 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
-    fetchFirestoreListings()
-      .then((items) => {
-        if (items.length > 0) setFirestoreListings(items);
-      })
-      .catch((err) => {
-        console.warn('Firestore listings fetch:', mapFirestoreError(err));
-      })
-      .finally(() => {
-        setListingsLoaded(true);
-      });
+    const loadListingsWithFallback = async () => {
+      try {
+        const items = await Promise.race([
+          fetchFirestoreListings(),
+          new Promise<Listing[]>((_, reject) =>
+            setTimeout(() => reject(new Error('firestore_timeout')), 3000)
+          ),
+        ]);
+        if (items.length > 0) {
+          setFirestoreListings(items);
+          return;
+        }
+      } catch (err) {
+        console.warn('Firestore listings fetch fallback:', mapFirestoreError(err));
+      }
+
+      try {
+        const res = await fetch('/api/listings');
+        if (res.ok) {
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            items?: Listing[];
+          };
+          if (data.ok && Array.isArray(data.items) && data.items.length > 0) {
+            setFirestoreListings(data.items);
+          }
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    void loadListingsWithFallback().finally(() => {
+      setListingsLoaded(true);
+    });
 
     fetchFirestoreUsers()
       .then((fsUsers) => {
@@ -863,17 +899,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const toggleLargeText = useCallback(() => {
-    setLargeText((prev) => {
-      const next = !prev;
-      if (next) {
-        document.documentElement.setAttribute('data-zoom', 'large');
-      } else {
-        document.documentElement.removeAttribute('data-zoom');
-      }
-      showToast(next ? 'Text mărit activat (mod ușor de citit).' : 'Dimensiune normală activată.');
-      return next;
-    });
-  }, [showToast]);
+    const next = !largeText;
+    setLargeText(next);
+    if (next) {
+      document.documentElement.setAttribute('data-zoom', 'large');
+    } else {
+      document.documentElement.removeAttribute('data-zoom');
+    }
+    showToast(next ? 'Text mărit activat (mod ușor de citit).' : 'Dimensiune normală activată.');
+  }, [largeText, showToast]);
 
   const openAuthModal = useCallback(
     (onSuccess?: (user: UserProfile) => void, initialMode: AuthMode = 'options') => {
@@ -1200,6 +1234,16 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     setFavorites([]);
     setSavedSearches([]);
     setPromotionOrders([]);
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('zoona_publish_draft_')) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
     showToast('Te-ai deconectat din contul Zoona.');
   }, [showToast]);
 
@@ -2546,6 +2590,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         toastMessage,
         showToast,
         appReady,
+        listingsLoaded,
       }}
     >
       {children}

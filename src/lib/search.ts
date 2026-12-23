@@ -56,6 +56,9 @@ export function filterAndSortListings(
     if (getEffectiveListingStatus(item) !== 'active') return false;
 
     if (targetCategory && item.category_id !== targetCategory.id) return false;
+    if (!targetCategory && tokens.length === 0 && item.category_id === 'cat-munca') {
+      return false;
+    }
 
     if (filters.subcategory) {
       const itemSub = item.subcategorySlug || item.subcategory || '';

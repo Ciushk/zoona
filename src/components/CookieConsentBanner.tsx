@@ -23,22 +23,26 @@ export function CookieConsentBanner() {
   const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(COOKIE_CONSENT_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<CookiePreferences>;
-        setFunctional(Boolean(parsed.functional));
-        setAnalytics(Boolean(parsed.analytics));
-        setMarketing(Boolean(parsed.marketing));
-        setShowBanner(false);
-      } else {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const raw = window.localStorage.getItem(COOKIE_CONSENT_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<CookiePreferences>;
+          setFunctional(Boolean(parsed.functional));
+          setAnalytics(Boolean(parsed.analytics));
+          setMarketing(Boolean(parsed.marketing));
+          setShowBanner(false);
+        } else {
+          setShowBanner(true);
+        }
+      } catch {
         setShowBanner(true);
+      } finally {
+        setReady(true);
       }
-    } catch {
-      setShowBanner(true);
-    } finally {
-      setReady(true);
-    }
+    });
 
     const handleOpenSettings = () => {
       setShowModal(true);
@@ -46,6 +50,7 @@ export function CookieConsentBanner() {
 
     window.addEventListener('zoona:open-cookie-settings', handleOpenSettings);
     return () => {
+      cancelled = true;
       window.removeEventListener('zoona:open-cookie-settings', handleOpenSettings);
     };
   }, []);
@@ -94,8 +99,9 @@ export function CookieConsentBanner() {
               <div className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
                 <p className="font-bold text-[var(--text)]">Preferințele tale de confidențialitate</p>
                 <p className="mt-0.5">
-                  Folosim stocare strict necesară pentru funcționarea Zoona și, opțional, module
-                  funcționale sau analitice. Vezi{' '}
+                  Folosim stocare strict necesară pentru funcționarea Zoona și, doar cu acordul
+                  tău, module funcționale, analiză de trafic (Google Analytics 4) și
+                  marketing/publicitate (Google Ads, Meta Pixel). Vezi{' '}
                   <Link href="/cookies" className="font-semibold text-[var(--primary)] hover:underline">
                     Politica de cookies
                   </Link>
@@ -218,8 +224,8 @@ export function CookieConsentBanner() {
                 <div>
                   <p className="text-sm font-bold text-[var(--text)]">Marketing & Publicitate</p>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                    Permite măsurarea conversiilor și reclamele relevante (Google Ads, Meta Pixel /
-                    AdSense), doar cu acordul tău.
+                    Permite măsurarea conversiilor și reclamele relevante (Google Ads, Meta Pixel),
+                    doar cu acordul tău.
                   </p>
                 </div>
                 <input

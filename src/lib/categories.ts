@@ -634,7 +634,7 @@ export const CATEGORIES: Category[] = [
         conditionRequired: false,
         attributes_schema: [
           { key: 'pc_type', label: 'Tip', type: 'chips', options: ['Laptop', 'PC Desktop', 'All-in-One', 'Mini PC'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Lenovo', 'Dell', 'HP', 'Asus', 'Acer', 'MSI', 'Custom/Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Lenovo', 'Dell', 'HP', 'ASUS', 'Acer', 'MSI', 'Custom/Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'cpu', label: 'Procesor', type: 'text', placeholder: 'ex. M3, Intel i7-13700H, Ryzen 7' },
           { key: 'ram', label: 'Memorie RAM', type: 'chips', options: ['8 GB', '16 GB', '32 GB', '64 GB+'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'storage', label: 'Stocare', type: 'select', options: ['256 GB SSD', '512 GB SSD', '1 TB SSD', '2 TB+'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },

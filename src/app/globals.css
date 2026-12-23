@@ -76,6 +76,7 @@
 }
 
 html {
+  font-size: 100%;
   background-color: var(--bg);
   color: var(--text);
   overflow-x: clip;

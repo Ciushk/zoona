@@ -69,6 +69,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const router = useRouter();
   const {
     ready,
+    listingsLoaded,
     currency,
     currentUser,
     openAuthModal,
@@ -99,6 +100,33 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     message: string;
     code?: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!listing?.id || !currentUser?.id || typeof window === 'undefined') return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const raw = window.localStorage.getItem('zoona_revealed_phones_v1');
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as Record<
+          string,
+          { phone?: string | null; whatsappPhone?: string | null }
+        >;
+        const entry = parsed[`${currentUser.id}:${listing.id}`];
+        if (entry) {
+          setRevealedPhone(entry.phone || null);
+          setRevealedWhatsapp(entry.whatsappPhone || null);
+          setPhoneRevealed(true);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [listing?.id, currentUser?.id]);
 
   const [msgModalOpen, setMsgModalOpen] = useState(false);
   const [msgText, setMsgText] = useState(() =>
@@ -237,6 +265,21 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [fullscreen, listing]);
+
+  if (!listing && !listingsLoaded) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="space-y-4">
+            <div className="aspect-[4/3] w-full animate-pulse rounded-3xl bg-[var(--surface-muted)]" />
+            <div className="h-8 w-2/3 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
+            <div className="h-24 w-full animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+          </div>
+          <div className="h-80 animate-pulse rounded-3xl bg-[var(--surface-muted)]" />
+        </div>
+      </div>
+    );
+  }
 
   if (!listing) {
     return (
@@ -395,9 +438,24 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
           showToast(errMsg);
           return;
         }
-        setRevealedPhone(data.phone || callPhone || null);
-        setRevealedWhatsapp(data.whatsappPhone || whatsappPhone || null);
+        const finalPhone = data.phone || callPhone || null;
+        const finalWa = data.whatsappPhone || whatsappPhone || null;
+        setRevealedPhone(finalPhone);
+        setRevealedWhatsapp(finalWa);
         setPhoneRevealed(true);
+        try {
+          const raw = window.localStorage.getItem('zoona_revealed_phones_v1');
+          const parsed = raw
+            ? (JSON.parse(raw) as Record<string, { phone?: string | null; whatsappPhone?: string | null }>)
+            : {};
+          parsed[`${currentUser.id}:${listing.id}`] = {
+            phone: finalPhone,
+            whatsappPhone: finalWa,
+          };
+          window.localStorage.setItem('zoona_revealed_phones_v1', JSON.stringify(parsed));
+        } catch {
+          // Ignore storage errors
+        }
         trackContactSeller({
           method: 'phone',
           listingId: listing.id,
@@ -417,6 +475,19 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     setRevealedPhone(callPhone || null);
     setRevealedWhatsapp(whatsappPhone || null);
     setPhoneRevealed(true);
+    try {
+      const raw = window.localStorage.getItem('zoona_revealed_phones_v1');
+      const parsed = raw
+        ? (JSON.parse(raw) as Record<string, { phone?: string | null; whatsappPhone?: string | null }>)
+        : {};
+      parsed[`${currentUser.id}:${listing.id}`] = {
+        phone: callPhone || null,
+        whatsappPhone: whatsappPhone || null,
+      };
+      window.localStorage.setItem('zoona_revealed_phones_v1', JSON.stringify(parsed));
+    } catch {
+      // Ignore storage errors
+    }
     trackContactSeller({
       method: 'phone',
       listingId: listing.id,
@@ -446,16 +517,49 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     }
   };
 
-  const handleReportSubmit = (e: React.FormEvent) => {
+  const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addReport({
-      listing_id: listing.id,
-      reporter_id: currentUser?.id || null,
-      reason: reportReason,
-      details: reportDetails,
-    });
-    setReportModalOpen(false);
-    setReportDetails('');
+    try {
+      const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+      const res = await fetch('/api/reports/dsa', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({
+          target: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+          listingId: listing.id,
+          reason: reportReason,
+          details: reportDetails.trim() || reportReason,
+          reporterName: currentUser?.name || '',
+          reporterEmail: currentUser?.email || '',
+          goodFaithConfirmed: true,
+          source: 'listing_modal',
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; id?: string };
+      if (data.ok && data.id) {
+        showToast(`Raportare înregistrată (${data.id}). Mulțumim!`);
+      } else {
+        addReport({
+          listing_id: listing.id,
+          reporter_id: currentUser?.id || null,
+          reason: reportReason,
+          details: reportDetails,
+        });
+      }
+    } catch {
+      addReport({
+        listing_id: listing.id,
+        reporter_id: currentUser?.id || null,
+        reason: reportReason,
+        details: reportDetails,
+      });
+    } finally {
+      setReportModalOpen(false);
+      setReportDetails('');
+    }
   };
 
   const handleApplyClick = () => {
@@ -1014,8 +1118,8 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                         href={`tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`}
                         className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
                       >
-                        <Phone className="h-4 w-4" />
-                        <span>Sună: {revealedPhone || callPhone}</span>
+                        <Phone className="h-4 w-4 shrink-0" />
+                        <span className="whitespace-nowrap">{revealedPhone || callPhone}</span>
                       </a>
                     )}
                     {(revealedWhatsapp || whatsappPhone) && (
@@ -1039,16 +1143,12 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                       className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)] disabled:opacity-60"
                     >
                       {revealingPhone ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" />
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
                       ) : (
-                        <Phone className="h-4 w-4 text-[var(--primary)]" />
+                        <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
                       )}
-                      <span>
-                        {revealingPhone
-                          ? 'Se verifică...'
-                          : callPhone
-                          ? `Arată numărul de telefon (${maskPhone(callPhone)})`
-                          : 'Arată numărul de telefon'}
+                      <span className="whitespace-nowrap">
+                        {revealingPhone ? 'Se verifică...' : 'Arată numărul de telefon'}
                       </span>
                     </button>
 

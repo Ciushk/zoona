@@ -104,6 +104,31 @@ export default function ReguliPage() {
             </div>
           ))}
         </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <h3 className="!mt-0 !mb-1.5 text-sm font-bold text-[var(--text)]">
+              Locuri de muncă (OUG nr. 137/2000)
+            </h3>
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+              Anunțurile de angajare pot fi publicate doar de firme verificate prin CUI. Este strict
+              interzisă discriminarea (vârstă, gen, etnie, religie, orientare) conform OUG
+              137/2000, precum și solicitarea de taxe de înscriere, comisioane de angajare sau
+              apeluri cu suprataxă de la candidați.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <h3 className="!mt-0 !mb-1.5 text-sm font-bold text-[var(--text)]">
+              Animale (OUG nr. 155/2001 &amp; CITES)
+            </h3>
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+              Pentru câini sunt obligatorii microciparea înregistrată în RECS și carnetul de
+              sănătate cu vaccinările la zi (OUG 155/2001). Sunt strict interzise comercializarea
+              speciilor sălbatice sau protejate, a animalelor bolnave ori obținute ilegal, precum și
+              încurajarea luptelor de animale.
+            </p>
+          </div>
+        </div>
       </section>
 
       <section id="masuri">

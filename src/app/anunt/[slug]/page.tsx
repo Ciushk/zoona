@@ -48,7 +48,7 @@ export default async function ListingDetailPage({
   const id = extractListingId(slug);
   const listing =
     SEED_LISTINGS.find((l) => l.id === id) || (await fetchFirestoreListingById(id));
-  if (!listing) {
+  if (!listing || (listing.status as string) === 'deleted') {
     notFound();
   }
   const category = getCategoryById(listing.category_id);

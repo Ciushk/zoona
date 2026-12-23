@@ -13,10 +13,11 @@ export const LEGAL_CONFIG = {
   dsaEmail: 'contact@pixel-webapp.ro',
   companyWebsite: 'https://pixel-webapp.ro',
   paymentProcessor: 'Stripe Payments Europe Ltd (Irlanda)',
-  lastUpdated: '20 decembrie 2026',
-  version: '1.0',
+  lastUpdated: '23 decembrie 2026',
+  version: '2.0',
   anpcUrl: 'https://anpc.ro',
   anpcSalUrl: 'https://anpc.ro/ce-este-sal/',
+  anpcSalPortalUrl: 'https://reclamatiisal.anpc.ro',
   anspdcpUrl: 'https://www.dataprotection.ro',
 } as const;
 

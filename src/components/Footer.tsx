@@ -129,15 +129,21 @@ export function Footer() {
             {LEGAL_CONFIG.address.replace(', România', '')}. {LEGAL_CONFIG.vatStatus}.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <a
-              href={LEGAL_CONFIG.anpcUrl}
+              href={LEGAL_CONFIG.anpcSalPortalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+              title="ANPC — Soluționarea Alternativă a Litigiilor (SAL)"
+              className="inline-block overflow-hidden rounded-md border border-[var(--border)] transition hover:opacity-90"
             >
-              <span>ANPC</span>
-              <ExternalLink className="h-3 w-3" />
+              <Image
+                src="/legal/anpc-sal.svg"
+                alt="ANPC — Soluționarea Alternativă a Litigiilor (SAL)"
+                width={250}
+                height={50}
+                className="block h-[50px] w-[250px]"
+              />
             </a>
             <a
               href={LEGAL_CONFIG.anpcSalUrl}
@@ -145,7 +151,7 @@ export function Footer() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
             >
-              <span>ANPC — Soluționarea Alternativă a Litigiilor (SAL)</span>
+              <span>Ce este SAL?</span>
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>

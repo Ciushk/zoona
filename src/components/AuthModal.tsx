@@ -273,8 +273,21 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
               </span>
               Continuă cu Google
             </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleOAuth('facebook')}
+              className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#1877F2] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-[#1877F2]">
+                f
+              </span>
+              Continuă cu Facebook
+            </button>
+
             <p className="px-1 text-center text-[11px] leading-relaxed text-[var(--text-subtle)]">
-              Prin continuare, confirmi că ai citit{' '}
+              Prin continuare, confirmi că ai cel puțin 18 ani și că ai citit{' '}
               <Link
                 href="/termeni"
                 onClick={closeAuthModal}
@@ -292,18 +305,6 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
               </Link>
               .
             </p>
-
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleOAuth('facebook')}
-              className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#1877F2] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
-            >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-[#1877F2]">
-                f
-              </span>
-              Continuă cu Facebook
-            </button>
 
             <button
               type="button"

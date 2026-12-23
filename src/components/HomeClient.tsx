@@ -3,9 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ChevronUp, LayoutGrid, MapPin, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ArrowRight, Briefcase, ChevronUp, LayoutGrid, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
-import { RADIUS_OPTIONS } from '@/lib/locations';
+import { distanceKm, findCityByNameOrSlug, RADIUS_OPTIONS } from '@/lib/locations';
 import { filterAndSortListings, isListingPromoted } from '@/lib/search';
 import {
   getEffectiveListingStatus,
@@ -25,6 +25,7 @@ export function HomeClient() {
   const router = useRouter();
   const {
     listings,
+    listingsLoaded,
     selectedCity,
     setSelectedCity,
     gpsCity,
@@ -193,17 +194,19 @@ export function HomeClient() {
     };
   }, [listings, selectedCity, currency, nearYou.items]);
 
-  // Homepage promoted listings (Pro 30d -> 7 days on homepage)
+  // Homepage promoted listings (Pro 30d -> 7 days on homepage, excluding jobs)
   const homepagePromoted = useMemo(() => {
     return listings
-      .filter((l) => isListingHomepagePromoted(l))
+      .filter((l) => l.category_id !== 'cat-munca' && isListingHomepagePromoted(l))
       .sort((a, b) => new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime())
       .slice(0, 8);
   }, [listings]);
 
-  // Recently added with AT MOST 2 promoted slots discretely marked
+  // Recently added with AT MOST 2 promoted slots discretely marked (excluding jobs)
   const recentFeed = useMemo(() => {
-    const active = listings.filter((l) => getEffectiveListingStatus(l) === 'active');
+    const active = listings.filter(
+      (l) => l.category_id !== 'cat-munca' && getEffectiveListingStatus(l) === 'active'
+    );
     const promoted = active
       .filter((l) => isListingPromoted(l))
       .sort((a, b) => new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime())
@@ -215,6 +218,27 @@ export function HomeClient() {
       .slice(0, 10);
     return [...promoted, ...organic];
   }, [listings]);
+
+  // Active jobs in user's zone (for "Joburi noi în zona ta" banner)
+  const jobsBannerInfo = useMemo(() => {
+    const activeJobs = listings.filter(
+      (l) => l.category_id === 'cat-munca' && getEffectiveListingStatus(l) === 'active'
+    );
+    if (activeJobs.length === 0) return { count: 0, zoneCity: '' };
+
+    const zoneCity = selectedCity !== 'Toată țara' ? selectedCity : gpsCity || '';
+    if (!zoneCity) {
+      return { count: activeJobs.length, zoneCity: '' };
+    }
+    const center = findCityByNameOrSlug(zoneCity);
+    const localCount = activeJobs.filter((j) => {
+      if (center && j.lat && j.lng) {
+        return distanceKm(center.lat, center.lng, j.lat, j.lng) <= 50;
+      }
+      return j.city.toLowerCase() === zoneCity.toLowerCase();
+    }).length;
+    return { count: localCount, zoneCity };
+  }, [listings, selectedCity, gpsCity]);
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
@@ -478,6 +502,37 @@ export function HomeClient() {
         </div>
       </section>
 
+      {/* Banner Joburi noi în zona ta */}
+      {jobsBannerInfo.count > 0 && (
+        <section className="mt-6">
+          <Link
+            href={`/anunturi?categorie=locuri-de-munca${
+              jobsBannerInfo.zoneCity
+                ? `&oras=${encodeURIComponent(jobsBannerInfo.zoneCity)}&raza=50`
+                : ''
+            }`}
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-4 py-3.5 transition hover:border-[var(--primary)] hover:shadow-sm sm:px-5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-xs">
+                <Briefcase className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-heading text-sm font-extrabold text-[var(--text)] sm:text-base">
+                  Joburi noi în zona ta
+                  {jobsBannerInfo.zoneCity ? ` (${jobsBannerInfo.zoneCity})` : ''}
+                </p>
+                <p className="text-xs font-medium text-[var(--text-muted)]">
+                  {jobsBannerInfo.count}{' '}
+                  {jobsBannerInfo.count === 1 ? 'loc de muncă activ' : 'locuri de muncă active'} — Click aici să le vezi
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-[var(--primary)] transition group-hover:translate-x-0.5" />
+          </Link>
+        </section>
+      )}
+
       {/* Aproape de tine */}
       <section className="mt-8">
         <div className="mb-3.5 flex items-center justify-between gap-2">
@@ -621,7 +676,23 @@ export function HomeClient() {
           </Link>
         </div>
 
-        {recentFeed.length === 0 ? (
+        {!listingsLoaded && recentFeed.length === 0 ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+              >
+                <div className="aspect-[4/3] w-full animate-pulse bg-[var(--surface-muted)]" />
+                <div className="space-y-2 p-3">
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--surface-muted)]" />
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--surface-muted)]" />
+                  <div className="h-3 w-2/3 animate-pulse rounded bg-[var(--surface-muted)]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : recentFeed.length === 0 ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
             <p className="font-heading text-base font-bold text-[var(--text)]">
               Încă nu au fost adăugate anunțuri

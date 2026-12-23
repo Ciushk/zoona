@@ -157,7 +157,23 @@ export default function ContactPage() {
           consumatorilor și mecanismul de Soluționare Alternativă a Litigiilor (SAL) sunt
           disponibile la:
         </p>
-        <div className="mt-3 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <a
+            href={LEGAL_CONFIG.anpcSalPortalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="ANPC — Soluționarea Alternativă a Litigiilor (SAL)"
+            className="inline-block overflow-hidden rounded-md border border-[var(--border)] transition hover:opacity-90"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/legal/anpc-sal.svg"
+              alt="ANPC — Soluționarea Alternativă a Litigiilor (SAL)"
+              width={250}
+              height={50}
+              className="block h-[50px] w-[250px]"
+            />
+          </a>
           <a
             href={LEGAL_CONFIG.anpcUrl}
             target="_blank"
@@ -173,7 +189,7 @@ export default function ContactPage() {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
           >
-            ANPC — Soluționarea Alternativă a Litigiilor (SAL)
+            Ce este SAL? (anpc.ro)
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         </div>

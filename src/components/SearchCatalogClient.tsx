@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Bookmark,
+  ChevronDown,
   ChevronRight,
   Grid,
   List,
@@ -125,18 +126,44 @@ export function SearchCatalogClient({
     searchParams.get('raza') ? Number(searchParams.get('raza')) : initialCityObj ? 25 : -1
   );
   const headerLocationSynced = useRef(hasExplicitLocationInUrl);
+  const prevSelectedCityRef = useRef(selectedCity);
 
   useEffect(() => {
-    if (!ready || headerLocationSynced.current) return;
-    headerLocationSynced.current = true;
-    if (selectedCity && selectedCity !== 'Toată țara') {
+    if (!ready) return;
+    if (!headerLocationSynced.current) {
+      headerLocationSynced.current = true;
+      prevSelectedCityRef.current = selectedCity;
+      if (selectedCity && selectedCity !== 'Toată țara') {
+        let cancelled = false;
+        queueMicrotask(() => {
+          if (cancelled) return;
+          const matched = findCityByNameOrSlug(selectedCity);
+          setCity(matched?.name || selectedCity);
+          if (matched?.county) setCounty(matched.county);
+          setRadiusKm(25);
+        });
+        return () => {
+          cancelled = true;
+        };
+      }
+      return;
+    }
+
+    if (prevSelectedCityRef.current !== selectedCity) {
+      prevSelectedCityRef.current = selectedCity;
       let cancelled = false;
       queueMicrotask(() => {
         if (cancelled) return;
-        const matched = findCityByNameOrSlug(selectedCity);
-        setCity(matched?.name || selectedCity);
-        if (matched?.county) setCounty(matched.county);
-        setRadiusKm(25);
+        if (!selectedCity || selectedCity === 'Toată țara') {
+          setCounty('');
+          setCity('Toată țara');
+          setRadiusKm(-1);
+        } else {
+          const matched = findCityByNameOrSlug(selectedCity);
+          setCity(matched?.name || selectedCity);
+          setCounty(matched?.county || '');
+          setRadiusKm(25);
+        }
       });
       return () => {
         cancelled = true;
@@ -1001,11 +1028,15 @@ export function SearchCatalogClient({
 
       {/* Unified Dynamic Category & Subcategory Filters */}
       {unifiedFilterFields.length > 0 && (
-        <div className="space-y-3.5 rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/40 p-3">
-          <p className="text-xs font-bold text-[var(--primary)]">
-            Filtre {activeSubcategory?.name || activeCategory?.name}
-          </p>
-          <div className="space-y-3">
+        <details
+          open
+          className="group rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)]/40 p-3"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-bold text-[var(--primary)]">
+            <span>Filtre {activeSubcategory?.name || activeCategory?.name}</span>
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-3 space-y-3">
             {unifiedFilterFields.map((field) => {
               const isRange =
                 field.filterType === 'range' ||
@@ -1169,7 +1200,7 @@ export function SearchCatalogClient({
               );
             })}
           </div>
-        </div>
+        </details>
       )}
 
       {/* Condition (multi-select) */}

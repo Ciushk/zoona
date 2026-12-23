@@ -22,6 +22,13 @@ import {
   User,
   ArrowLeftRight,
 } from 'lucide-react';
+import {
+  BillingInfoFields,
+  createInitialBillingInfo,
+  getOug34WaiverText,
+  validateBillingInfo,
+  type BillingInfo,
+} from '@/components/BillingInfoFields';
 import { getCategoryUx } from '@/lib/category-ux';
 import {
   CATEGORIES,
@@ -63,7 +70,7 @@ import { CategoryIcon } from './CategoryIcon';
 import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 
-const DRAFT_KEY = 'zoona_publish_draft_v2';
+const DRAFT_KEY_PREFIX = 'zoona_publish_draft_';
 
 type AttributeValue = string | number | boolean | string[];
 
@@ -179,6 +186,7 @@ export function PublishWizardClient() {
     selectedCity,
     showToast,
   } = useMarketplace();
+  const draftKey = `${DRAFT_KEY_PREFIX}${currentUser?.id || 'guest'}`;
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
@@ -194,6 +202,20 @@ export function PublishWizardClient() {
   });
   const [selectedPromo, setSelectedPromo] = useState<'none' | ActivePromotionTier>('none');
   const [acceptWaiver, setAcceptWaiver] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const [billingInfo, setBillingInfo] = useState<BillingInfo>(() =>
+    createInitialBillingInfo({
+      fullName: currentUser?.name,
+      companyName: currentUser?.businessProfile?.companyName,
+      cui: currentUser?.businessProfile?.cui,
+      address: currentUser?.savedAddress?.streetAddress
+        ? `${currentUser.savedAddress.streetAddress}, ${currentUser.city || ''}`
+        : currentUser?.city
+          ? `${currentUser.city}${currentUser.county ? `, jud. ${currentUser.county}` : ''}`
+          : '',
+      isBusiness: currentUser?.accountType === 'business',
+    })
+  );
   const [showFreeSecondaryPromo, setShowFreeSecondaryPromo] = useState(false);
   const [isSubmittingStep4, setIsSubmittingStep4] = useState(false);
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
@@ -313,7 +335,7 @@ export function PublishWizardClient() {
       let hasSavedName = false;
       let hasSavedStreet = false;
       try {
-        const raw = localStorage.getItem(DRAFT_KEY);
+        const raw = localStorage.getItem(draftKey);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<DraftData>;
           if (hasMeaningfulDraft(parsed)) {
@@ -325,7 +347,7 @@ export function PublishWizardClient() {
             hasSavedStreet = Boolean(parsed.streetAddress);
             setDraft((prev) => ({ ...prev, ...parsed }));
           } else {
-            localStorage.removeItem(DRAFT_KEY);
+            localStorage.removeItem(draftKey);
           }
         }
       } catch {
@@ -419,14 +441,14 @@ export function PublishWizardClient() {
     if (!hydrated || publishedId) return;
     try {
       if (hasMeaningfulDraft(draft)) {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        localStorage.setItem(draftKey, JSON.stringify(draft));
       } else {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(draftKey);
       }
     } catch {
       // ignore quota
     }
-  }, [draft, hydrated, publishedId]);
+  }, [draft, draftKey, hydrated, publishedId]);
 
   const handleSwitchPostAs = (mode: AccountType) => {
     const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
@@ -448,7 +470,7 @@ export function PublishWizardClient() {
 
   const handleResetDraft = () => {
     try {
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(draftKey);
     } catch {
       // ignore
     }
@@ -900,7 +922,7 @@ export function PublishWizardClient() {
     setPublishedId(created.id);
     setPublishedSlug(created.slug);
     try {
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(draftKey);
     } catch {
       // ignore storage errors
     }
@@ -1161,6 +1183,7 @@ export function PublishWizardClient() {
           tier: selectedPromo,
           acceptWaiver: true,
           acceptedWithdrawalWaiver: true,
+          billingInfo,
         }),
       });
       const data = (await res.json()) as {
@@ -1207,6 +1230,15 @@ export function PublishWizardClient() {
       handlePublishFree();
       return;
     }
+    const bErr = validateBillingInfo(billingInfo);
+    if (bErr) {
+      setBillingError(bErr);
+      setCheckoutNotice(bErr);
+      showToast(bErr);
+      focusFirstError(['step4-billing-box']);
+      return;
+    }
+    setBillingError(null);
     if (!acceptWaiver) {
       const msg = 'Bifează acordul OUG 34/2014 pentru activarea imediată a promovării.';
       setFieldErrors((prev) => ({ ...prev, acceptWaiver: msg }));
@@ -1868,6 +1900,16 @@ export function PublishWizardClient() {
 
         {step === 2 && (
           <div className="space-y-5">
+            {draft.categorySlug === 'locuri-de-munca' && (
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs leading-relaxed text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+                <strong>Notă legală (OUG nr. 137/2000):</strong> Anunțurile de angajare nu trebuie să conțină criterii discriminatorii (vârstă, sex, etnie, religie, orientare sau stare civilă) și trebuie să respecte legislația muncii din România.
+              </div>
+            )}
+            {draft.categorySlug === 'animale' && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs leading-relaxed text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <strong>Notă legală (OUG nr. 155/2001 & CITES):</strong> Sunt interzise anunțurile cu specii protejate sau sălbatice fără documente CITES, animale bolnave sau câini de luptă/agresivi fără respectarea legislației în vigoare (microcipare/sterilizare, după caz).
+              </div>
+            )}
             {/* Adapted Price Section based on subcategory.priceMode */}
             <div className="space-y-3">
               {priceMode === 'adoption' ? (
@@ -2795,6 +2837,19 @@ export function PublishWizardClient() {
               )}
 
               {selectedPromo !== 'none' && (
+                <div id="step4-billing-box" className="scroll-mt-24">
+                  <BillingInfoFields
+                    value={billingInfo}
+                    onChange={(next) => {
+                      setBillingInfo(next);
+                      if (billingError) setBillingError(null);
+                    }}
+                    error={billingError}
+                  />
+                </div>
+              )}
+
+              {selectedPromo !== 'none' && (
                 <div
                   id="step4-waiver-box"
                   className={`space-y-3 scroll-mt-24 rounded-2xl border bg-[var(--surface-muted)]/60 p-3.5 ${
@@ -2822,9 +2877,7 @@ export function PublishWizardClient() {
                       <Link href="/termeni" target="_blank" className="font-bold text-[var(--primary)] underline">
                         Termenii și condițiile
                       </Link>
-                      , solicit activarea imediată a promovării și confirm că înțeleg că îmi pierd
-                      dreptul de retragere de 14 zile conform OUG 34/2014 art. 16 lit. m) odată cu
-                      începerea prestării serviciului digital.
+                      , {getOug34WaiverText(selectedPromo)}
                     </span>
                   </label>
                   {fieldErrors.acceptWaiver && (

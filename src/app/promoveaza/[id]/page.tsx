@@ -24,6 +24,13 @@ import {
   type ActivePromotionTier,
 } from '@/lib/pricing';
 import { useMarketplace } from '@/components/MarketplaceProvider';
+import {
+  BillingInfoFields,
+  createInitialBillingInfo,
+  getOug34WaiverText,
+  validateBillingInfo,
+  type BillingInfo,
+} from '@/components/BillingInfoFields';
 
 export default function PromoteListingPage({
   params,
@@ -49,6 +56,20 @@ export default function PromoteListingPage({
   const [acceptWaiver, setAcceptWaiver] = useState(false);
   const [loading, setLoading] = useState(false);
   const [stripeNotice, setStripeNotice] = useState<string | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const [billingInfo, setBillingInfo] = useState<BillingInfo>(() =>
+    createInitialBillingInfo({
+      fullName: currentUser?.name,
+      companyName: currentUser?.businessProfile?.companyName,
+      cui: currentUser?.businessProfile?.cui,
+      address: currentUser?.savedAddress?.streetAddress
+        ? `${currentUser.savedAddress.streetAddress}, ${currentUser.city || ''}`
+        : currentUser?.city
+          ? `${currentUser.city}${currentUser.county ? `, jud. ${currentUser.county}` : ''}`
+          : '',
+      isBusiness: currentUser?.accountType === 'business',
+    })
+  );
 
   useEffect(() => {
     if (paymentStatus === 'succes') {
@@ -119,6 +140,14 @@ export default function PromoteListingPage({
       return;
     }
 
+    const bErr = validateBillingInfo(billingInfo);
+    if (bErr) {
+      setBillingError(bErr);
+      showToast(bErr);
+      return;
+    }
+    setBillingError(null);
+
     setStripeNotice(null);
     setLoading(true);
     try {
@@ -133,6 +162,7 @@ export default function PromoteListingPage({
           listingId: listing.id,
           tier: selectedTier,
           acceptWaiver,
+          billingInfo,
         }),
       });
       const data = (await res.json()) as {
@@ -274,6 +304,15 @@ export default function PromoteListingPage({
 
       {/* Consent & Checkout bar */}
       <div className="mt-6 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <BillingInfoFields
+          value={billingInfo}
+          onChange={(next) => {
+            setBillingInfo(next);
+            if (billingError) setBillingError(null);
+          }}
+          error={billingError}
+        />
+
         <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5 text-xs leading-relaxed text-[var(--text)]">
           <input
             type="checkbox"
@@ -287,9 +326,7 @@ export default function PromoteListingPage({
             <Link href="/termeni" className="font-semibold text-[var(--primary)] hover:underline">
               Termenii și condițiile
             </Link>
-            , solicit activarea imediată a promovării și confirm că înțeleg că îmi pierd dreptul de
-            retragere de 14 zile odată cu începerea prestării serviciului digital (OUG 34/2014 art.
-            16 lit. m).
+            , {getOug34WaiverText(selectedTier)}
           </span>
         </label>
 

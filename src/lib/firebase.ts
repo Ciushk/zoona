@@ -9,7 +9,11 @@ import {
   initializeAuth,
   type Auth,
 } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 
 // Note: authDomain should be "<projectId>.firebaseapp.com" (which serves /__/auth/handler and /__/firebase/init.json).
 // Add zoona.ro and your App Hosting domain in Firebase Console -> Authentication -> Settings -> Authorized domains.
@@ -48,7 +52,23 @@ if (isFirebaseConfigured) {
   } else {
     auth = getAuth(app);
   }
-  db = getFirestore(app, process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || 'default');
+  if (auth) {
+    auth.languageCode = 'ro';
+  }
+  const databaseId = process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || 'default';
+  if (typeof window !== 'undefined') {
+    try {
+      db = initializeFirestore(
+        app,
+        { experimentalAutoDetectLongPolling: true },
+        databaseId
+      );
+    } catch {
+      db = getFirestore(app, databaseId);
+    }
+  } else {
+    db = getFirestore(app, databaseId);
+  }
 }
 
 export const googleProvider = new GoogleAuthProvider();

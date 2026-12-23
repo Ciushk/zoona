@@ -187,18 +187,22 @@ export default function TermeniPage() {
         </p>
         <ul>
           <li>
-            <strong>Prețuri finale și facturare:</strong> Toate tarifele afișate în lei (RON) sunt
-            prețuri finale; <strong>{LEGAL_CONFIG.companyName}</strong> este{' '}
+            <strong>Prețuri finale și facturare (RO e-Factura):</strong> Toate tarifele afișate în
+            lei (RON) sunt prețuri finale; <strong>{LEGAL_CONFIG.companyName}</strong> este{' '}
             <strong>{LEGAL_CONFIG.vatStatus}</strong> (nu se adaugă TVA). Plățile sunt procesate
             securizat prin <strong>{LEGAL_CONFIG.paymentProcessor}</strong>, iar factura electronică
-            este emisă conform datelor furnizate.
+            (RO e-Factura) este emisă conform datelor de facturare furnizate (persoană fizică sau
+            persoană juridică).
           </li>
           <li>
-            <strong>Activare imediată și renunțarea la retragere (OUG 34/2014 art. 16 lit. m):</strong>{' '}
-            Promovarea este un serviciu digital prestat imediat după confirmarea plății. Prin
-            bifarea acordului expres din pagina de plată, utilizatorul solicită începerea imediată a
-            prestării serviciului și confirmă că înțelege că își pierde dreptul legal de retragere de
-            14 zile odată ce promovarea a fost activată.
+            <strong>Activare imediată și dreptul de retragere (OUG nr. 34/2014 art. 14 alin. 3 și art. 16 lit. a):</strong>{' '}
+            Pentru serviciul de <em>Reactualizare instant</em> (prestat integral imediat), solicitarea
+            începerii imediate duce la pierderea dreptului de retragere de 14 zile odată ce
+            reactualizarea a fost executată complet (art. 16 lit. a). Pentru pachetele cu durată
+            determinată (3, 7 sau 30 de zile), în cazul retragerii înainte de expirarea pachetului
+            după începerea prestării la cererea expresă a consumatorului, se aplică plata
+            proporțională pentru zilele deja prestate (art. 14 alin. 3), iar după prestarea
+            completă a pachetului dreptul de retragere se pierde (art. 16 lit. a).
           </li>
           <li>
             Dacă un anunț promovat este șters ulterior pentru încălcarea{' '}
@@ -211,12 +215,19 @@ export default function TermeniPage() {
       </section>
 
       <section id="moderare-dsa">
-        <h2>7. Moderare, ștergere și dreptul la contestație (DSA)</h2>
+        <h2>7. Moderare, raportare și dreptul la contestație (DSA)</h2>
         <p>
           În conformitate cu Regulamentul (UE) 2022/2065 privind serviciile digitale (Digital
           Services Act — DSA):
         </p>
         <ul>
+          <li>
+            Orice persoană poate semnala conținut ilegal sau contrar regulilor prin formularul{' '}
+            <Link href="/raporteaza" className="font-semibold text-[var(--primary)] hover:underline">
+              Raportează conținut (DSA)
+            </Link>
+            , primind confirmare automată cu număr de referință <code>DSA-...</code>.
+          </li>
           <li>
             La eliminarea unui anunț, restricționarea vizibilității sau suspendarea unui cont,
             utilizatorul primește o motivare clară privind temeiul deciziei (încălcarea legii sau a

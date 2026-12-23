@@ -12,10 +12,11 @@ export const metadata: Metadata = {
 const SECTIONS = [
   { id: 'operator-gdpr', title: '1. Operatorul de date' },
   { id: 'date-colectate', title: '2. Ce date colectăm și temeiul legal' },
-  { id: 'imputerniciti', title: '3. Destinatari și transferuri SEE' },
-  { id: 'stocare', title: '4. Durata de stocare' },
-  { id: 'drepturi', title: '5. Drepturile tale (GDPR)' },
-  { id: 'plangeri', title: '6. Autoritatea de supraveghere' },
+  { id: 'cv-angajatori', title: '3. GDPR pentru CV-urile PDF (/angajatori)' },
+  { id: 'imputerniciti', title: '4. Împuterniciți, sub-procesatori și SEE' },
+  { id: 'stocare', title: '5. Durata de stocare' },
+  { id: 'drepturi', title: '6. Drepturile tale (GDPR)' },
+  { id: 'plangeri', title: '7. Autoritatea de supraveghere' },
 ];
 
 export default function ConfidentialitatePage() {
@@ -77,16 +78,19 @@ export default function ConfidentialitatePage() {
             Temei: consimțământ (art. 6 alin. 1 lit. a).
           </li>
           <li>
-            <strong>Mesaje chat și evaluări:</strong> mesajele trimise între utilizatori prin chat-ul
-            intern și evaluările `/10` aferente tranzacțiilor finalizate. Temei: executarea
-            contractului și interes legitim pentru prevenirea fraudelor (art. 6 alin. 1 lit. b și f).
+            <strong>Mesaje chat, filtru anti-phishing și evaluări:</strong> mesajele trimise între
+            utilizatori prin chat-ul intern sunt verificate automat de un filtru anti-spam /
+            anti-phishing (pentru blocarea linkurilor false de curierat/plată, a tentativelor de
+            fraudă și a limbajului vulgar), iar evaluările <code>/10</code> sunt asociate
+            tranzacțiilor finalizate. Temei: executarea contractului și interes legitim pentru
+            prevenirea fraudelor (art. 6 alin. 1 lit. b și f).
           </li>
           <li>
             <strong>Plăți pentru promovări opționale:</strong> plățile sunt procesate exclusiv de{' '}
             <strong>{LEGAL_CONFIG.paymentProcessor}</strong>; Zoona{' '}
             <strong>nu stochează numere de card</strong> sau coduri CVV, ci doar identificatorul
-            tranzacției, pachetul achiziționat și datele de facturare. Temei: executarea
-            contractului și obligație legală fiscală (art. 6 alin. 1 lit. b și c).
+            tranzacției, pachetul achiziționat și datele de facturare (RO e-Factura). Temei:
+            executarea contractului și obligație legală fiscală (art. 6 alin. 1 lit. b și c).
           </li>
           <li>
             <strong>Securitate și protecție anti-bot:</strong> verificări Google reCAPTCHA la
@@ -96,21 +100,65 @@ export default function ConfidentialitatePage() {
         </ul>
       </section>
 
-      <section id="imputerniciti">
-        <h2>3. Destinatari, împuterniciți și transferuri internaționale</h2>
+      <section id="cv-angajatori">
+        <h2>3. GDPR pentru CV-urile PDF (/angajatori)</h2>
         <p>
-          Nu vindem datele tale personale și nu le cedăm către terți în scopuri de marketing.
-          Folosim exclusiv furnizori de infrastructură de încredere:
+          Atunci când aplici la un anunț din categoria <strong>Locuri de muncă</strong> și
+          încarci sau atașezi un CV PDF:
         </p>
         <ul>
           <li>
-            <strong>Google Cloud / Firebase</strong> (găzduire aplicație în regiunea{' '}
-            <code>europe-west4</code> — Olanda, autentificare Firebase Auth și bază de date Cloud
-            Firestore);
+            <strong>Firma angajatoare este operator independent GDPR</strong> pentru datele din
+            CV-ul primit și poartă întreaga responsabilitate pentru prelucrarea lor în scop de
+            recrutare.
+          </li>
+          <li>
+            <strong>Retenție pe Zoona:</strong> CV-urile PDF încărcate pe Zoona sunt păstrate
+            maximum <strong>90 de zile</strong> de la închiderea sau expirarea anunțului de
+            angajare, după care sunt șterse automat din stocarea Cloudflare R2 (cu excepția
+            cazului în care le ștergi tu mai devreme din <em>Contul meu</em>).
+          </li>
+        </ul>
+      </section>
+
+      <section id="imputerniciti">
+        <h2>4. Împuterniciți, sub-procesatori și transferuri SEE</h2>
+        <p>
+          Nu vindem datele tale personale și nu le cedăm către terți în scopuri de marketing.
+          Folosim exclusiv următorii furnizori și sub-procesatori tehnici:
+        </p>
+        <ul>
+          <li>
+            <strong>Firebase / Google Cloud</strong> (găzduire App Hosting, autentificare Firebase
+            Auth și bază de date Cloud Firestore în regiunea <code>europe-west4</code> — Olanda);
+          </li>
+          <li>
+            <strong>Cloudflare R2</strong> (stocare securizată pentru fotografiile anunțurilor și
+            CV-urile PDF ale candidaților);
+          </li>
+          <li>
+            <strong>Resend</strong> (trimiterea emailurilor tranzacționale: verificare cont,
+            alerte preț, notificări chat, confirmări DSA);
+          </li>
+          <li>
+            <strong>ANAF (API public)</strong> (verificarea automată a CUI-ului și a stării
+            fiscale pentru conturile de firmă);
+          </li>
+          <li>
+            <strong>Google &amp; Facebook Login (OAuth)</strong> (autentificare rapidă opțională,
+            inclusiv callback-ul Meta Data Deletion pentru ștergerea datelor asociate);
           </li>
           <li>
             <strong>{LEGAL_CONFIG.paymentProcessor}</strong> (procesarea securizată a plăților
             pentru pachetele de promovare);
+          </li>
+          <li>
+            <strong>Web Push PWA (browser/dispozitiv)</strong> (livrarea notificărilor push
+            activate de tine);
+          </li>
+          <li>
+            <strong>Google Analytics 4 (GA4), Google Ads &amp; Meta Pixel</strong> (activat
+            exclusiv după acordul tău explicit în bannerul de cookies);
           </li>
           <li>
             <strong>Google reCAPTCHA</strong> (protecția formularelor împotriva traficului automat
@@ -125,25 +173,33 @@ export default function ConfidentialitatePage() {
       </section>
 
       <section id="stocare">
-        <h2>4. Durata de stocare a datelor</h2>
+        <h2>5. Durata de stocare a datelor</h2>
         <ul>
           <li>
             <strong>Cont activ:</strong> păstrăm datele contului atât timp cât contul este activ.
           </li>
           <li>
-            <strong>Anunțuri și mesaje:</strong> anunțurile șterse sau expirate și conversațiile
-            aferente sunt eliminate sau anonimizate într-un termen rezonabil după ștergerea contului,
-            cu excepția cazurilor necesare soluționării unor sesizări de fraudă sau obligațiilor DSA.
+            <strong>Anunțuri și mesaje după ștergerea contului:</strong> anunțurile și mesajele sunt
+            șterse sau anonimizate în cel mult <strong>30 de zile</strong> de la ștergerea
+            definitivă a contului.
+          </li>
+          <li>
+            <strong>CV-uri PDF (/angajatori):</strong> maximum <strong>90 de zile</strong> de la
+            închiderea anunțului de angajare, apoi ștergere automată.
+          </li>
+          <li>
+            <strong>Jurnale DSA și raportări abuz:</strong> păstrate <strong>3 ani</strong> pentru
+            conformitate cu Regulamentul (UE) 2022/2065 (DSA) și soluționarea contestațiilor.
           </li>
           <li>
             <strong>Documente financiar-contabile:</strong> datele aferente facturilor pentru
-            promovări plătite se păstrează conform legislației fiscale din România (5–10 ani).
+            promovări plătite se păstrează <strong>5–10 ani</strong>, conform Legii contabilității.
           </li>
         </ul>
       </section>
 
       <section id="drepturi">
-        <h2>5. Drepturile tale conform GDPR</h2>
+        <h2>6. Drepturile tale conform GDPR</h2>
         <p>În orice moment poți exercita următoarele drepturi:</p>
         <ul>
           <li>Dreptul de acces la datele tale și dreptul la rectificarea datelor inexacte;</li>
@@ -175,7 +231,7 @@ export default function ConfidentialitatePage() {
       </section>
 
       <section id="plangeri">
-        <h2>6. Dreptul de a depune o plângere</h2>
+        <h2>7. Dreptul de a depune o plângere</h2>
         <p>
           Dacă consideri că prelucrarea datelor tale încalcă GDPR, ai dreptul să te adresezi
           autorității naționale de supraveghere:{' '}

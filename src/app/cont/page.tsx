@@ -14,6 +14,7 @@ import {
   Clock,
   Edit3,
   Eye,
+  EyeOff,
   Heart,
   KeyRound,
   LogOut,
@@ -76,6 +77,7 @@ export default function AccountPage() {
     transactions,
     promotionOrders,
     deleteListing,
+    updateListing,
     republishListing,
     currency,
     setCurrency,
@@ -874,7 +876,18 @@ export default function AccountPage() {
                                 <span>Vândut</span>
                               </button>
                             </div>
-                            <div className="flex justify-center">
+                            <div className="flex flex-wrap justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateListing(item.id, { status: 'paused' });
+                                  showToast('Anunțul a fost dezactivat temporar.');
+                                }}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--text)]"
+                              >
+                                <EyeOff className="h-3.5 w-3.5" />
+                                <span>Dezactivează</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => setDeleteConfirmListing(item)}
@@ -976,53 +989,61 @@ export default function AccountPage() {
             )}
 
             {/* Promovările mele history */}
-            {promotionOrders.length > 0 && (
-              <div className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-                <div className="mb-3 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-                  <h3 className="font-heading text-sm font-bold text-[var(--text)]">
-                    Promovările mele ({promotionOrders.length})
-                  </h3>
-                </div>
-                <div className="space-y-2">
-                  {promotionOrders.slice(0, 10).map((ord) => {
-                    const pkg = getPromotionPackage(ord.tier, ord.category);
-                    const targetListing = listings.find((l) => l.id === ord.listing_id);
-                    return (
-                      <div
-                        key={ord.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 px-3 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-bold text-[var(--text)]">
-                            {pkg?.name || ord.tier} · {ord.amount_ron} RON
-                          </p>
-                          <p className="truncate text-[var(--text-muted)]">
-                            {targetListing?.title || ord.listing_id} ·{' '}
-                            {new Date(ord.created_at).toLocaleDateString('ro-RO')}
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                            ord.status === 'paid'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                              : ord.status === 'failed'
-                              ? 'bg-[var(--danger-bg)] text-[var(--danger)]'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                          }`}
+            {(() => {
+              const visiblePromotionOrders = promotionOrders.filter((ord) => {
+                const targetListing = listings.find((l) => l.id === ord.listing_id);
+                if (ord.status === 'paid') return true;
+                return Boolean(targetListing);
+              });
+              if (visiblePromotionOrders.length === 0) return null;
+              return (
+                <div className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+                  <div className="mb-3 flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+                    <h3 className="font-heading text-sm font-bold text-[var(--text)]">
+                      Promovările mele ({visiblePromotionOrders.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {visiblePromotionOrders.slice(0, 10).map((ord) => {
+                      const pkg = getPromotionPackage(ord.tier, ord.category);
+                      const targetListing = listings.find((l) => l.id === ord.listing_id);
+                      return (
+                        <div
+                          key={ord.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 px-3 py-2.5 text-xs"
                         >
-                          {ord.status === 'paid'
-                            ? 'Plătit'
-                            : ord.status === 'failed'
-                            ? 'Eșuat'
-                            : 'În așteptare'}
-                        </span>
-                      </div>
-                    );
-                  })}
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-[var(--text)]">
+                              {pkg?.name || ord.tier} · {ord.amount_ron} RON
+                            </p>
+                            <p className="truncate text-[var(--text-muted)]">
+                              {targetListing?.title || 'Anunț șters'} ·{' '}
+                              {new Date(ord.created_at).toLocaleDateString('ro-RO')}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                              ord.status === 'paid'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                : ord.status === 'failed'
+                                ? 'bg-[var(--danger-bg)] text-[var(--danger)]'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                            }`}
+                          >
+                            {ord.status === 'paid'
+                              ? 'Plătit'
+                              : ord.status === 'failed'
+                              ? 'Eșuat'
+                              : 'În așteptare'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 

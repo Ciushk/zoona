@@ -1,10 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { doc, setDoc } from 'firebase/firestore';
 import { CheckCircle2, Flag, Mail } from 'lucide-react';
-import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { LEGAL_CONFIG } from '@/lib/legal';
 
 const REPORT_REASONS = [
@@ -12,6 +10,10 @@ const REPORT_REASONS = [
   'Tentativă de fraudă / phishing',
   'Produs contrafăcut / drepturi de autor',
   'Conținut ofensator / date personale expuse',
+  'Incitare la ură / discriminare / violență',
+  'Abuz asupra minorilor',
+  'Animale interzise / trafic ilegal de animale',
+  'Oferte de muncă discriminatorii sau ilegale',
   'Anunț duplicat / spam',
   'Alt motiv',
 ];
@@ -23,6 +25,7 @@ export function DsaReportForm() {
   const [target, setTarget] = useState(initialTarget);
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
+  const [reporterName, setReporterName] = useState('');
   const [email, setEmail] = useState('');
   const [goodFaith, setGoodFaith] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -30,11 +33,7 @@ export function DsaReportForm() {
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [fallbackMailto, setFallbackMailto] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (initialTarget && !target) {
-      setTarget(initialTarget);
-    }
-  }, [initialTarget, target]);
+  const isChildAbuse = reason.toLowerCase().includes('abuz asupra minorilor');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,6 +41,7 @@ export function DsaReportForm() {
 
     const trimmedTarget = target.trim();
     const trimmedDetails = details.trim();
+    const trimmedName = reporterName.trim();
     const trimmedEmail = email.trim();
 
     if (!trimmedTarget) {
@@ -56,6 +56,12 @@ export function DsaReportForm() {
       setError('Te rugăm să oferi o explicație detaliată (minim 20 de caractere).');
       return;
     }
+    if (!isChildAbuse && trimmedName.length < 2) {
+      setError(
+        'Te rugăm să introduci numele sau denumirea (obligatoriu conform art. 16 alin. 2 lit. c DSA).'
+      );
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError('Te rugăm să introduci o adresă de email validă.');
       return;
@@ -65,36 +71,38 @@ export function DsaReportForm() {
       return;
     }
 
-    const refId = `DSA-${Date.now().toString(36).toUpperCase()}`;
+    const fallbackRefId = `DSA-${Date.now().toString(36).toUpperCase()}`;
     const mailtoHref = `mailto:${LEGAL_CONFIG.dsaEmail}?subject=${encodeURIComponent(
-      `[Raportare DSA ${refId}] ${reason}`
+      `[Raportare DSA ${fallbackRefId}] ${reason}`
     )}&body=${encodeURIComponent(
-      `Referință: ${refId}\nAnunț/Link: ${trimmedTarget}\nMotiv: ${reason}\nEmail contact: ${trimmedEmail}\n\nDetalii:\n${trimmedDetails}`
+      `Referință: ${fallbackRefId}\nAnunț/Link: ${trimmedTarget}\nMotiv: ${reason}\nNume / Denumire: ${trimmedName || 'Anonim'}\nEmail contact: ${trimmedEmail}\n\nDetalii:\n${trimmedDetails}`
     )}`;
 
     setSubmitting(true);
     try {
-      if (isFirebaseConfigured && db) {
-        await setDoc(doc(db, 'reports', refId), {
-          id: refId,
-          target: trimmedTarget.slice(0, 500),
+      const res = await fetch('/api/reports/dsa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          target: trimmedTarget,
           reason,
-          details: trimmedDetails.slice(0, 2000),
-          reporterEmail: trimmedEmail.slice(0, 200),
+          details: trimmedDetails,
+          reporterName: trimmedName,
+          reporterEmail: trimmedEmail,
           goodFaithConfirmed: true,
-          status: 'open',
           source: 'dsa_form',
-          createdAt: new Date().toISOString(),
-        });
-        setFallbackMailto(null);
-      } else {
-        setFallbackMailto(mailtoHref);
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; id?: string; error?: string };
+      if (!res.ok || !data.ok || !data.id) {
+        setError(data.error || 'Nu am putut înregistra raportarea.');
+        return;
       }
-      setSubmittedRef(refId);
+      setFallbackMailto(null);
+      setSubmittedRef(data.id);
     } catch {
-      // Safe fallback if Firestore denies unauthenticated write or is offline
       setFallbackMailto(mailtoHref);
-      setSubmittedRef(refId);
+      setSubmittedRef(fallbackRefId);
     } finally {
       setSubmitting(false);
     }
@@ -218,6 +226,24 @@ export function DsaReportForm() {
         <p className="mt-1 text-right text-[11px] text-[var(--text-subtle)]">
           {details.trim().length} / 20+ caractere
         </p>
+      </div>
+
+      <div>
+        <label
+          htmlFor="dsa-name"
+          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+        >
+          Nume / Denumire {isChildAbuse ? '(opțional pentru această categorie)' : '*'}
+        </label>
+        <input
+          id="dsa-name"
+          type="text"
+          required={!isChildAbuse}
+          value={reporterName}
+          onChange={(e) => setReporterName(e.target.value)}
+          placeholder="Numele tău complet sau denumirea organizației"
+          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+        />
       </div>
 
       <div>

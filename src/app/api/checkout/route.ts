@@ -12,11 +12,18 @@ import type { Listing, PromotionOrder } from '@/lib/types';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { listingId, tier, acceptWaiver, acceptedWithdrawalWaiver } = body as {
+    const { listingId, tier, acceptWaiver, acceptedWithdrawalWaiver, billingInfo } = body as {
       listingId?: string;
       tier?: string;
       acceptWaiver?: boolean;
       acceptedWithdrawalWaiver?: boolean;
+      billingInfo?: {
+        customerType?: 'individual' | 'company';
+        fullName?: string;
+        companyName?: string;
+        cui?: string;
+        address?: string;
+      };
     };
 
     if (!listingId || !tier) {
@@ -32,6 +39,33 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+
+    const customerType = billingInfo?.customerType === 'company' ? 'company' : 'individual';
+    const billingFullName = (billingInfo?.fullName || '').trim();
+    const billingCompanyName = (billingInfo?.companyName || '').trim();
+    const billingCui = (billingInfo?.cui || '').replace(/\s+/g, '').toUpperCase();
+    const billingAddress = (billingInfo?.address || '').trim();
+
+    if (customerType === 'company') {
+      if (billingCompanyName.length < 2 || !/^(RO)?\d{2,10}$/.test(billingCui) || billingAddress.length < 5) {
+        return NextResponse.json(
+          { error: 'Completează datele firmei (Denumire, CUI/CIF valid și adresă sediu) pentru facturarea RO e-Factura.' },
+          { status: 400 }
+        );
+      }
+    } else if (!billingInfo || billingFullName.length < 2 || billingAddress.length < 5) {
+      return NextResponse.json(
+        { error: 'Completează numele complet și adresa de facturare pentru emiterea facturii.' },
+        { status: 400 }
+      );
+    }
+
+    const normalizedBilling = {
+      customerType,
+      ...(customerType === 'company'
+        ? { companyName: billingCompanyName, cui: billingCui, address: billingAddress }
+        : { fullName: billingFullName, address: billingAddress }),
+    };
 
     const normalizedTier = normalizePromotionTier(tier);
     if (!normalizedTier) {
@@ -115,7 +149,10 @@ export async function POST(req: Request) {
       created_at: nowIso,
     };
 
-    await adminDb.collection('promotion_orders').doc(orderId).set(order);
+    await adminDb.collection('promotion_orders').doc(orderId).set({
+      ...order,
+      billing_info: normalizedBilling,
+    });
 
     const reqOrigin = new URL(req.url).origin;
     const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || reqOrigin).replace(/\/$/, '');
@@ -142,6 +179,10 @@ export async function POST(req: Request) {
         userId: uid,
         tier: normalizedTier,
         category: categoryKey,
+        billingType: normalizedBilling.customerType,
+        billingName: (normalizedBilling.customerType === 'company' ? billingCompanyName : billingFullName).slice(0, 120),
+        ...(normalizedBilling.customerType === 'company' ? { billingCui } : {}),
+        billingAddress: billingAddress.slice(0, 200),
       },
       success_url: `${appOrigin}/promoveaza/${listingId}?plata=succes&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${appOrigin}/promoveaza/${listingId}?plata=anulata`,

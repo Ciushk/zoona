@@ -207,9 +207,9 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     e.target.value = '';
     if (files.length === 0 || !listing) return;
 
-    const remaining = Math.max(0, 10 - images.length);
+    const remaining = Math.max(0, 8 - images.length);
     if (remaining === 0) {
-      showToast('Poți încărca cel mult 10 fotografii pentru un anunț.');
+      showToast('Poți încărca cel mult 8 fotografii pentru un anunț.');
       return;
     }
 
