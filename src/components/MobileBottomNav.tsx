@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Heart, Home, MessageCircle, Plus, User } from 'lucide-react';
@@ -12,8 +12,6 @@ export function MobileBottomNav() {
   const [tapBurstKey, setTapBurstKey] = useState(0);
   const [isBursting, setIsBursting] = useState(false);
   const [overlayHidden, setOverlayHidden] = useState(false);
-  const [scrollHidden, setScrollHidden] = useState(false);
-  const lastScrollYRef = useRef(0);
 
   const unreadCount = currentUser ? unreadMessagesCount : 0;
 
@@ -38,41 +36,13 @@ export function MobileBottomNav() {
     return () => window.removeEventListener('zoona:overlay-toggle', onOverlayToggle);
   }, []);
 
-  useEffect(() => {
-    lastScrollYRef.current = window.scrollY;
-    let rafId = 0;
-    const onScroll = () => {
-      if (rafId) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        const y = window.scrollY;
-        const delta = y - lastScrollYRef.current;
-        lastScrollYRef.current = y;
-        if (window.innerWidth >= 1024) {
-          if (y > 120 && delta > 12) {
-            setScrollHidden(true);
-          } else if (delta < -6 || y <= 80) {
-            setScrollHidden(false);
-          }
-        } else {
-          setScrollHidden(false);
-        }
-      });
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
-
   const triggerTapBurst = () => {
     setTapBurstKey((k) => k + 1);
     setIsBursting(true);
   };
 
-  // Hide dock on /mesaje when inside chat to keep input unobstructed, or when modal/filters open
-  const isDockHidden = authModalOpen || overlayHidden || scrollHidden;
+  // Hide dock when auth modal or inline filters overlay are open
+  const isDockHidden = authModalOpen || overlayHidden;
   const hideMobileDockOnListing = pathname.startsWith('/anunt/');
 
   const dockVisibilityClass = isDockHidden

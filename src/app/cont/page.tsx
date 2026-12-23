@@ -544,7 +544,15 @@ export default function AccountPage() {
         )}
 
       {/* Discreet upgrade card for individual accounts */}
-      {currentUser.accountType !== 'business' && (
+      {(() => {
+        const hasBusinessAccount =
+          currentUser.accountType === 'business' ||
+          Boolean(
+            currentUser.businessProfile?.companyName?.trim() ||
+              currentUser.businessProfile?.cui?.trim()
+          );
+        if (hasBusinessAccount) return null;
+        return (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
@@ -568,7 +576,8 @@ export default function AccountPage() {
             Treci la cont de firmă
           </button>
         </div>
-      )}
+        );
+      })()}
 
       {/* Tabs */}
       <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto border-b border-[var(--border)] pb-2 md:flex-wrap md:gap-2">
@@ -611,7 +620,11 @@ export default function AccountPage() {
             </span>
           )}
         </button>
-        {currentUser.accountType === 'business' && (
+        {(currentUser.accountType === 'business' ||
+          Boolean(
+            currentUser.businessProfile?.companyName?.trim() ||
+              currentUser.businessProfile?.cui?.trim()
+          )) && (
           <button
             type="button"
             onClick={() => setTab('business')}
@@ -1277,7 +1290,11 @@ export default function AccountPage() {
             </form>
 
             {/* Secțiune 2: Date firmă salvate (doar pentru conturile de firmă) */}
-            {currentUser.accountType === 'business' && (
+            {(currentUser.accountType === 'business' ||
+              Boolean(
+                currentUser.businessProfile?.companyName?.trim() ||
+                  currentUser.businessProfile?.cui?.trim()
+              )) && (
               <form
                 id="settings-business-form"
                 onSubmit={async (e) => {
