@@ -8,6 +8,8 @@ interface PriceAlertDoc {
   user_id: string;
   watched_price?: number;
   last_notified_price?: number;
+  notify_push?: boolean;
+  notify_email?: boolean;
 }
 
 export async function POST(
@@ -106,13 +108,17 @@ export async function POST(
     try {
       await Promise.race([
         notifyUser(sub.user_id, {
-          category: 'saved_searches',
+          category: 'price_alerts',
           title: `A scăzut prețul: ${listingTitle}`,
           body: `Preț nou: ${newPrice} ${currency} (redus de la ${oldPrice} ${currency}).`,
           url: listingUrl,
           tag: `price-drop-${listingId}`,
           emailSubject: `Scădere de preț pe Zoona: ${listingTitle}`,
           ctaLabel: 'Vezi anunțul',
+          channelOverride: {
+            push: sub.notify_push !== false,
+            email: sub.notify_email !== false,
+          },
         }),
         new Promise((r) => setTimeout(r, 6000)),
       ]);

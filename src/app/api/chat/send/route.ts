@@ -568,7 +568,7 @@ export async function POST(req: Request) {
         category: 'chat',
         title: `Mesaj nou de la ${senderDisplay}`,
         body: sanitizedText.slice(0, 120),
-        url: `/mesaje?c=${encodeURIComponent(convId)}`,
+        url: `/mesaje?conv=${encodeURIComponent(convId)}`,
         tag: `chat-${convId}`,
         conversationId: convId,
         emailSubject: `Mesaj nou pe Zoona de la ${senderDisplay}`,

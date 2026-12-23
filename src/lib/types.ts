@@ -57,6 +57,7 @@ export type NotificationCategory =
   | 'chat'
   | 'saved_searches'
   | 'price_drops'
+  | 'price_alerts'
   | 'my_listings'
   | 'reviews'
   | 'business';
@@ -384,9 +385,10 @@ export interface Review {
 export interface AppNotification {
   id: string;
   user_id: string;
-  type: 'review_invite' | 'review_published';
-  transaction_id: string;
-  listing_id: string;
+  category?: NotificationCategory;
+  type?: 'review_invite' | 'review_published';
+  transaction_id?: string;
+  listing_id?: string;
   title: string;
   body: string;
   href: string;

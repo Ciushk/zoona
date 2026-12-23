@@ -57,6 +57,11 @@ service cloud.firestore {
       match /pushSubscriptions/{subId} {
         allow read, write, delete: if isOwner(userId);
       }
+
+      match /notifications/{notificationId} {
+        allow read, update, delete: if isOwner(userId);
+        allow create: if false;
+      }
     }
 
     // Token-uri de handoff PWA pentru iOS (citire/scriere exclusiv din server Admin SDK)

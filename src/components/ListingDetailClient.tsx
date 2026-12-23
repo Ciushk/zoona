@@ -123,6 +123,9 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
 
   const [priceAlertActive, setPriceAlertActive] = useState(false);
   const [priceAlertBusy, setPriceAlertBusy] = useState(false);
+  const [priceAlertModalOpen, setPriceAlertModalOpen] = useState(false);
+  const [priceAlertNotifyPush, setPriceAlertNotifyPush] = useState(true);
+  const [priceAlertNotifyEmail, setPriceAlertNotifyEmail] = useState(true);
 
   useEffect(() => {
     if (!ready || !listing || !currentUser || currentUser.id === listing.user_id) return;
@@ -136,9 +139,11 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
         })
       )
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { ok?: boolean; active?: boolean } | null) => {
+      .then((data: { ok?: boolean; active?: boolean; notifyPush?: boolean; notifyEmail?: boolean } | null) => {
         if (active && data?.ok) {
           setPriceAlertActive(Boolean(data.active));
+          if (typeof data.notifyPush === 'boolean') setPriceAlertNotifyPush(data.notifyPush);
+          if (typeof data.notifyEmail === 'boolean') setPriceAlertNotifyEmail(data.notifyEmail);
         }
       })
       .catch(() => {});
@@ -819,45 +824,13 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                   <button
                     type="button"
                     disabled={priceAlertBusy}
-                    onClick={async () => {
-                      if (priceAlertBusy) return;
+                    onClick={() => {
                       if (!currentUser || !auth?.currentUser) {
                         showToast('Conectează-te pentru a activa alerta de preț.');
                         openAuthModal();
                         return;
                       }
-                      const currentlyActive = Boolean(currentUser && !isOwner && priceAlertActive);
-                      setPriceAlertBusy(true);
-                      try {
-                        const token = await auth.currentUser.getIdToken();
-                        const res = await fetch(
-                          `/api/listings/${encodeURIComponent(listing.id)}/price-alert`,
-                          {
-                            method: currentlyActive ? 'DELETE' : 'POST',
-                            headers: { Authorization: `Bearer ${token}` },
-                          }
-                        );
-                        const data = (await res.json().catch(() => ({}))) as {
-                          ok?: boolean;
-                          active?: boolean;
-                          error?: string;
-                        };
-                        if (!res.ok || !data.ok) {
-                          showToast(data.error || 'Nu am putut actualiza alerta de preț.');
-                          return;
-                        }
-                        const nextActive = Boolean(data.active);
-                        setPriceAlertActive(nextActive);
-                        showToast(
-                          nextActive
-                            ? 'Alertă de preț activată! Te anunțăm imediat dacă scade prețul.'
-                            : 'Alerta de preț a fost dezactivată.'
-                        );
-                      } catch {
-                        showToast('Eroare de rețea la actualizarea alertei de preț.');
-                      } finally {
-                        setPriceAlertBusy(false);
-                      }
+                      setPriceAlertModalOpen(true);
                     }}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
                       currentUser && !isOwner && priceAlertActive
@@ -1669,6 +1642,178 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
               )}
             </button>
           </form>
+        </div>
+      )}
+
+      {/* Price Alert Channel Selection Modal */}
+      {priceAlertModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="price-alert-modal-title"
+          onClick={() => setPriceAlertModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                  <BellRing className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2
+                    id="price-alert-modal-title"
+                    className="font-heading text-base font-extrabold text-[var(--text)]"
+                  >
+                    {priceAlertActive ? 'Preferințe alertă preț' : 'Activează alerta de preț'}
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Alege cum vrei să fii anunțat când vânzătorul scade prețul.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPriceAlertModalOpen(false)}
+                aria-label="Închide"
+                className="rounded-full p-1 text-[var(--text-subtle)] hover:bg-[var(--surface-muted)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-3.5 py-2.5 text-sm font-semibold text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  checked={priceAlertNotifyPush}
+                  onChange={(e) => setPriceAlertNotifyPush(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--primary)]"
+                />
+                <span>Notificare (push & în site)</span>
+              </label>
+              <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-3.5 py-2.5 text-sm font-semibold text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  checked={priceAlertNotifyEmail}
+                  onChange={(e) => setPriceAlertNotifyEmail(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--primary)]"
+                />
+                <span>Email</span>
+              </label>
+              {!priceAlertNotifyPush && !priceAlertNotifyEmail && (
+                <p className="text-xs font-semibold text-[var(--danger)]">
+                  Alege cel puțin un canal: notificare sau email.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              {priceAlertActive && (
+                <button
+                  type="button"
+                  disabled={priceAlertBusy}
+                  onClick={async () => {
+                    if (priceAlertBusy || !auth?.currentUser) return;
+                    setPriceAlertBusy(true);
+                    try {
+                      const token = await auth.currentUser.getIdToken();
+                      const res = await fetch(
+                        `/api/listings/${encodeURIComponent(listing.id)}/price-alert`,
+                        {
+                          method: 'DELETE',
+                          headers: { Authorization: `Bearer ${token}` },
+                        }
+                      );
+                      const data = (await res.json().catch(() => ({}))) as {
+                        ok?: boolean;
+                        error?: string;
+                      };
+                      if (!res.ok || !data.ok) {
+                        showToast(data.error || 'Nu am putut dezactiva alerta.');
+                        return;
+                      }
+                      setPriceAlertActive(false);
+                      setPriceAlertModalOpen(false);
+                      showToast('Alerta de preț a fost dezactivată.');
+                    } catch {
+                      showToast('Eroare de rețea la dezactivarea alertei.');
+                    } finally {
+                      setPriceAlertBusy(false);
+                    }
+                  }}
+                  className="mr-auto min-h-[44px] rounded-xl border border-[var(--danger)]/40 px-3.5 py-2 text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger-bg)] disabled:opacity-60"
+                >
+                  Dezactivează alerta
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={priceAlertBusy}
+                onClick={() => setPriceAlertModalOpen(false)}
+                className="min-h-[44px] rounded-xl border border-[var(--border)] px-4 py-2 text-xs font-bold text-[var(--text-muted)]"
+              >
+                Anulează
+              </button>
+              <button
+                type="button"
+                disabled={priceAlertBusy || (!priceAlertNotifyPush && !priceAlertNotifyEmail)}
+                onClick={async () => {
+                  if (priceAlertBusy || !auth?.currentUser) return;
+                  if (!priceAlertNotifyPush && !priceAlertNotifyEmail) {
+                    showToast('Alege cel puțin un canal: notificare sau email.');
+                    return;
+                  }
+                  setPriceAlertBusy(true);
+                  try {
+                    const token = await auth.currentUser.getIdToken();
+                    const res = await fetch(
+                      `/api/listings/${encodeURIComponent(listing.id)}/price-alert`,
+                      {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({
+                          notifyPush: priceAlertNotifyPush,
+                          notifyEmail: priceAlertNotifyEmail,
+                        }),
+                      }
+                    );
+                    const data = (await res.json().catch(() => ({}))) as {
+                      ok?: boolean;
+                      active?: boolean;
+                      error?: string;
+                    };
+                    if (!res.ok || !data.ok) {
+                      showToast(data.error || 'Nu am putut salva alerta de preț.');
+                      return;
+                    }
+                    const wasActive = priceAlertActive;
+                    setPriceAlertActive(true);
+                    setPriceAlertModalOpen(false);
+                    showToast(
+                      wasActive
+                        ? 'Preferințele alertei de preț au fost salvate!'
+                        : 'Alertă de preț activată! Te anunțăm imediat dacă scade prețul.'
+                    );
+                  } catch {
+                    showToast('Eroare de rețea la salvarea alertei de preț.');
+                  } finally {
+                    setPriceAlertBusy(false);
+                  }
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+              >
+                {priceAlertBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {priceAlertActive ? 'Salvează preferințele' : 'Activează alerta'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

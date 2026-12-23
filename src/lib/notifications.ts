@@ -20,6 +20,7 @@ export interface NotifyUserPayload {
   ctaLabel?: string;
   conversationId?: string;
   bypassThrottle?: boolean;
+  channelOverride?: { push?: boolean; email?: boolean };
   savedSearchEmail?: {
     listings: SavedSearchEmailListing[];
     totalCount?: number;
@@ -83,11 +84,31 @@ export async function notifyUser(
       return result;
     }
 
+    // 0. Persist in-app notification for bell center regardless of push/email channel prefs
+    await userRef
+      .collection('notifications')
+      .add({
+        user_id: uid,
+        category: payload.category,
+        title: payload.title,
+        body: payload.body,
+        href: payload.url || '/',
+        read: false,
+        created_at: new Date().toISOString(),
+      })
+      .catch(() => {});
+
     const prefs = resolveNotificationPreferences(user.notificationPreferences);
     const catPref = prefs[payload.category];
+    const shouldPush =
+      payload.channelOverride?.push !== undefined ? payload.channelOverride.push : catPref.push;
+    const shouldEmail =
+      payload.channelOverride?.email !== undefined
+        ? payload.channelOverride.email
+        : user.emailNotificationsEnabled !== false && catPref.email;
 
     // 1. Web Push
-    if (catPref.push) {
+    if (shouldPush) {
       if (!configureWebPush()) {
         result.pushSkippedReason = 'Cheile VAPID nu sunt configurate';
       } else {
@@ -140,7 +161,7 @@ export async function notifyUser(
     }
 
     // 2. Email (Resend)
-    const emailEnabled = user.emailNotificationsEnabled !== false && catPref.email;
+    const emailEnabled = shouldEmail;
     const targetEmail = (user.notificationEmail || user.email || '').trim();
     if (!emailEnabled) {
       result.emailSkippedReason = 'Notificările pe email sunt dezactivate';

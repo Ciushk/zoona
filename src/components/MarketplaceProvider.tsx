@@ -20,10 +20,13 @@ import {
 import {
   collection,
   doc,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -170,6 +173,7 @@ interface MarketplaceState {
   replyToReview: (reviewId: string, replyText: string) => { ok: boolean; error?: string };
   deleteReview: (reviewId: string) => void;
   reportReview: (reviewId: string, reason: string, details?: string) => void;
+  markNotificationRead: (id: string) => void;
   markNotificationsRead: () => void;
   sendMessage: (
     listingId: string,
@@ -299,6 +303,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [transactions, setTransactions] = useState<Transaction[]>(SEED_TRANSACTIONS);
   const [reviews, setReviews] = useState<Review[]>(SEED_REVIEWS);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [firestoreNotifications, setFirestoreNotifications] = useState<AppNotification[]>([]);
   const [promotionOrders, setPromotionOrders] = useState<PromotionOrder[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -702,6 +707,33 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       unsubBuyer();
       unsubSeller();
     };
+  }, [currentUser?.id]);
+
+  // Realtime in-app notifications subscription for the authenticated user
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!isFirebaseConfigured || !db || !uid || !auth?.currentUser) return;
+    if (auth.currentUser.uid !== uid) return;
+
+    const notifQuery = query(
+      collection(db, 'users', uid, 'notifications'),
+      orderBy('created_at', 'desc'),
+      limit(30)
+    );
+
+    const unsubscribe = onSnapshot(
+      notifQuery,
+      (snap) => {
+        const list: AppNotification[] = snap.docs.map((d) => ({
+          ...(d.data() as Omit<AppNotification, 'id'>),
+          id: d.id,
+        }));
+        setFirestoreNotifications(list);
+      },
+      () => {}
+    );
+
+    return () => unsubscribe();
   }, [currentUser?.id]);
 
   const unreadMessagesCount = useMemo(() => {
@@ -1148,6 +1180,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     setCustomListings((prev) => prev.filter((l) => l.user_id !== deletedUid));
     setConversations([]);
     setMessages([]);
+    setFirestoreNotifications([]);
     setFavorites([]);
     setSavedSearches([]);
     setPromotionOrders([]);
@@ -1163,6 +1196,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     setCurrentUser(null);
     setConversations([]);
     setMessages([]);
+    setFirestoreNotifications([]);
     setFavorites([]);
     setSavedSearches([]);
     setPromotionOrders([]);
@@ -2374,12 +2408,62 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     [showToast]
   );
 
+  const markNotificationRead = useCallback(
+    (id: string) => {
+      if (!currentUser || !id) return;
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+      );
+      setFirestoreNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+      );
+      if (
+        isFirebaseConfigured &&
+        db &&
+        auth?.currentUser?.uid === currentUser.id &&
+        firestoreNotifications.some((n) => n.id === id)
+      ) {
+        updateDoc(doc(db, 'users', currentUser.id, 'notifications', id), {
+          read: true,
+        }).catch(() => {});
+      }
+    },
+    [currentUser, firestoreNotifications]
+  );
+
   const markNotificationsRead = useCallback(() => {
     if (!currentUser) return;
+    const unreadFs = firestoreNotifications.filter((n) => !n.read);
     setNotifications((prev) =>
       prev.map((n) => (n.user_id === currentUser.id ? { ...n, read: true } : n))
     );
-  }, [currentUser]);
+    setFirestoreNotifications((prev) =>
+      prev.map((n) => (n.user_id === currentUser.id ? { ...n, read: true } : n))
+    );
+    if (
+      isFirebaseConfigured &&
+      db &&
+      auth?.currentUser?.uid === currentUser.id &&
+      unreadFs.length > 0
+    ) {
+      const batch = writeBatch(db);
+      for (const n of unreadFs) {
+        batch.update(doc(db, 'users', currentUser.id, 'notifications', n.id), {
+          read: true,
+        });
+      }
+      batch.commit().catch(() => {});
+    }
+  }, [currentUser, firestoreNotifications]);
+
+  const mergedNotifications = useMemo(() => {
+    const map = new Map<string, AppNotification>();
+    for (const n of notifications) map.set(n.id, n);
+    for (const n of firestoreNotifications) map.set(n.id, n);
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }, [notifications, firestoreNotifications]);
 
   const addReport = useCallback(
     (_report: Omit<Report, 'id' | 'created_at'>) => {
@@ -2423,7 +2507,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         users,
         transactions,
         reviews,
-        notifications,
+        notifications: mergedNotifications,
         favorites,
         savedSearches,
         conversations,
@@ -2449,6 +2533,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         replyToReview,
         deleteReview,
         reportReview,
+        markNotificationRead,
         markNotificationsRead,
         sendMessage,
         sendReplyInConversation,

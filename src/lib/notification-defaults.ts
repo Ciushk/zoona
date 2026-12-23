@@ -4,6 +4,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   chat: { push: true, email: true },
   saved_searches: { push: true, email: true },
   price_drops: { push: true, email: true },
+  price_alerts: { push: true, email: true },
   my_listings: { push: true, email: true },
   reviews: { push: true, email: false },
   business: { push: true, email: true },
@@ -24,6 +25,11 @@ export const NOTIFICATION_CATEGORY_META: Array<{
     key: 'saved_searches',
     label: 'Căutări salvate',
     description: 'Anunțuri noi care se potrivesc filtrelor și razei tale salvate.',
+  },
+  {
+    key: 'price_alerts',
+    label: 'Alerte scădere preț',
+    description: 'Când un vânzător reduce prețul unui anunț urmărit.',
   },
   {
     key: 'price_drops',
@@ -63,6 +69,10 @@ export function resolveNotificationPreferences(
     price_drops: {
       push: partial?.price_drops?.push ?? DEFAULT_NOTIFICATION_PREFERENCES.price_drops.push,
       email: partial?.price_drops?.email ?? DEFAULT_NOTIFICATION_PREFERENCES.price_drops.email,
+    },
+    price_alerts: {
+      push: partial?.price_alerts?.push ?? DEFAULT_NOTIFICATION_PREFERENCES.price_alerts.push,
+      email: partial?.price_alerts?.email ?? DEFAULT_NOTIFICATION_PREFERENCES.price_alerts.email,
     },
     my_listings: {
       push: partial?.my_listings?.push ?? DEFAULT_NOTIFICATION_PREFERENCES.my_listings.push,

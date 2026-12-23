@@ -89,7 +89,7 @@ function getLgServerSnapshot() {
 function MessagesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialConvId = searchParams.get('c') || '';
+  const initialConvId = searchParams.get('conv') || searchParams.get('c') || '';
 
   const {
     conversations,
@@ -131,19 +131,25 @@ function MessagesContent() {
 
   const myId = currentUser?.id || DEMO_CURRENT_USER_ID;
 
-  // Sync if URL ?c= changes externally (e.g. clicking push notification while already on /mesaje)
+  // Sync if URL ?conv= / ?c= changes externally (e.g. clicking push/bell notification)
   useEffect(() => {
     if (!initialConvId) return;
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) {
-        setActiveConvId(initialConvId);
+      if (cancelled) return;
+      setActiveConvId(initialConvId);
+      const target = conversations.find((c) => c.id === initialConvId);
+      if (target?.listing_id) {
+        const count = conversations.filter((c) => c.listing_id === target.listing_id).length;
+        if (count >= 2) {
+          setSelectedListingId(target.listing_id);
+        }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [initialConvId]);
+  }, [initialConvId, conversations]);
 
   const sortedConvs = useMemo(
     () =>
