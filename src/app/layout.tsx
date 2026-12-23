@@ -12,6 +12,7 @@ import { PwaInstallProvider } from '@/components/PwaInstallProvider';
 import { PwaRegister } from '@/components/PwaRegister';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
+import { ScrollToTop } from '@/components/ScrollToTop';
 
 const inter = Inter({
   subsets: ['latin', 'latin-ext'],
@@ -99,6 +100,7 @@ export default function RootLayout({
         <PwaRegister />
         <PwaInstallProvider>
           <MarketplaceProvider>
+            <ScrollToTop />
             <div className="flex min-h-screen flex-col">
               <Header />
               <main className="pb-safe-nav flex-1 md:pb-24">{children}</main>

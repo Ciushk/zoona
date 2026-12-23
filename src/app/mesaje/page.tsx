@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
@@ -72,6 +72,20 @@ function getListingThumb(listing: Listing | undefined): string | null {
   );
 }
 
+function subscribeLg(cb: () => void) {
+  const mq = window.matchMedia('(min-width: 1024px)');
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+
+function getLgSnapshot() {
+  return window.matchMedia('(min-width: 1024px)').matches;
+}
+
+function getLgServerSnapshot() {
+  return false;
+}
+
 function MessagesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -97,8 +111,9 @@ function MessagesContent() {
   const [draft, setDraft] = useState('');
 
   const [liveMessagesByConv, setLiveMessagesByConv] = useState<Record<string, Message[]>>({});
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const prevActiveConvIdRef = useRef<string>('');
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+  const isDesktop = useSyncExternalStore(subscribeLg, getLgSnapshot, getLgServerSnapshot);
+  const [vvStyle, setVvStyle] = useState<{ height: number; top: number } | null>(null);
 
   const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
   const [markSoldBuyerId, setMarkSoldBuyerId] = useState<string | null>(null);
@@ -231,21 +246,68 @@ function MessagesContent() {
     return messages.filter((m) => m.conversation_id === activeConv.id);
   }, [activeConv, liveMessagesByConv, messages]);
 
-  // Auto-scroll to latest message on conversation open or new incoming message
+  // Lock html/body scroll strictly when Level 3 conversation is open on mobile or in desktop split view
   useEffect(() => {
-    if (!activeConv) {
-      prevActiveConvIdRef.current = '';
-      return;
-    }
-    const isInitialOpen = prevActiveConvIdRef.current !== activeConv.id;
-    prevActiveConvIdRef.current = activeConv.id;
-    const raf = window.requestAnimationFrame(() => {
-      messagesEndRef.current?.scrollIntoView({
-        behavior: isInitialOpen ? 'instant' : 'smooth',
+    const shouldLockBody = Boolean(currentUser) && (Boolean(activeConv) || isDesktop);
+    if (!shouldLockBody) return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+
+    html.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [currentUser, activeConv, isDesktop]);
+
+  // Track mobile virtual keyboard via visualViewport when Level 3 is open on < lg
+  useEffect(() => {
+    if (!activeConv || isDesktop) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      if (!vv) {
+        setVvStyle(null);
+        return;
+      }
+      setVvStyle({
+        height: Math.round(vv.height),
+        top: Math.round(vv.offsetTop),
       });
+    };
+    const raf = window.requestAnimationFrame(update);
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [activeConv, isDesktop]);
+
+  // Auto-scroll internal messages container to bottom without scrolling window
+  useEffect(() => {
+    if (!activeConv) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = messagesContainerRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [activeConv, activeMessages.length]);
+  }, [activeConv, activeMessages.length, vvStyle?.height]);
 
   const getOtherParty = useCallback(
     (conv: Conversation) => {
@@ -399,8 +461,8 @@ function MessagesContent() {
 
   // Render Level 1: Grouped by listing
   const renderLevel1 = () => (
-    <div className="flex h-full flex-col">
-      <div className="sticky top-0 z-10 flex min-h-[56px] items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="sticky top-0 z-10 flex min-h-[56px] shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3 lg:static">
         <h1 className="font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl">
           Mesaje
         </h1>
@@ -430,7 +492,7 @@ function MessagesContent() {
           </Link>
         </div>
       ) : (
-        <div className="flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain">
+        <div className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain">
           {listingGroups.map((group) => {
             const thumb = getListingThumb(group.listing);
             const isMulti = group.conversations.length >= 2;
@@ -554,8 +616,8 @@ function MessagesContent() {
 
   // Render Level 2: People who wrote on the selected listing
   const renderLevel2 = (group: ListingThreadGroup) => (
-    <div className="flex h-full flex-col">
-      <div className="sticky top-0 z-10 flex min-h-[56px] items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="sticky top-0 z-10 flex min-h-[56px] shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 lg:static">
         <button
           type="button"
           onClick={() => {
@@ -577,7 +639,7 @@ function MessagesContent() {
         </div>
       </div>
 
-      <div className="flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain">
+      <div className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain">
         {group.conversations.map((conv) => {
           const party = getOtherParty(conv);
           const unread = getConvUnread(conv);
@@ -653,9 +715,18 @@ function MessagesContent() {
     const activeListingStatus = activeListing ? getEffectiveListingStatus(activeListing) : null;
 
     return (
-      <div className="flex h-full flex-col">
-        {/* Sticky Level 3 Header: Back + Interlocutor name + ... menu */}
-        <div className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:px-4">
+      <div
+        className="fixed inset-x-0 z-50 flex flex-col overflow-hidden bg-[var(--surface)] lg:static lg:inset-auto lg:z-auto lg:h-full lg:min-h-0"
+        style={
+          !isDesktop && activeConv
+            ? vvStyle
+              ? { top: `${vvStyle.top}px`, height: `${vvStyle.height}px` }
+              : { top: 0, height: '100dvh' }
+            : undefined
+        }
+      >
+        {/* Fixed Top Header: Back + Interlocutor name + ... menu */}
+        <div className="z-20 flex min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:px-4">
           <button
             type="button"
             onClick={handleBackFromThread}
@@ -755,7 +826,7 @@ function MessagesContent() {
         </div>
 
         {/* Compact listing card bar right below header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-muted)]/40 px-3.5 py-2.5 sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-muted)]/40 px-3.5 py-2.5 sm:px-4">
           {activeListing ? (
             <Link
               href={`/anunt/${activeListing.slug}-${activeListing.id}`}
@@ -827,7 +898,7 @@ function MessagesContent() {
             );
             if (!tx) return null;
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--primary-soft)] px-4 py-2 text-xs">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--primary-soft)] px-4 py-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary)]">
                   <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                   Tranzacție finalizată — acum vă puteți evalua reciproc (21 zile).
@@ -844,7 +915,7 @@ function MessagesContent() {
 
         {/* Hidden seller profile banner */}
         {activeConv.sellerProfileRevealed === false && activeConv.seller_id === myId && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--primary-soft)]/60 px-4 py-2 text-xs">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--primary-soft)]/60 px-4 py-2 text-xs">
             <span className="font-medium text-[var(--text)]">
               Profilul tău este ascuns în această conversație. Când trimiți primul mesaj, numele tău va deveni vizibil pentru acest cumpărător.
             </span>
@@ -859,13 +930,16 @@ function MessagesContent() {
         )}
 
         {/* Safety tip */}
-        <div className="flex items-center gap-2 bg-[var(--warning-bg)] px-4 py-2 text-[11px] text-[#92400E] dark:text-amber-200">
+        <div className="flex shrink-0 items-center gap-2 bg-[var(--warning-bg)] px-4 py-2 text-[11px] text-[#92400E] dark:text-amber-200">
           <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
           <span>Nu trimite datele cardului sau avans în chat. Preferă predarea personală.</span>
         </div>
 
-        {/* Messages list */}
-        <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3.5 sm:p-4">
+        {/* Messages list (sole scrollable region inside Level 3) */}
+        <div
+          ref={messagesContainerRef}
+          className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3.5 sm:p-4"
+        >
           {activeMessages.map((msg, idx) => {
             const prev = activeMessages[idx - 1];
             const currentDay = formatDayLabel(msg.created_at);
@@ -914,12 +988,11 @@ function MessagesContent() {
               </React.Fragment>
             );
           })}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Anti-scam / block / error warning */}
         {sendError && (
-          <div className="mx-3 mb-2 flex items-start gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]">
+          <div className="mx-3 mb-2 flex shrink-0 items-start gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{sendError.message}</span>
           </div>
@@ -927,11 +1000,11 @@ function MessagesContent() {
 
         {/* Chat input / restrictions */}
         {isMyChatRestricted ? (
-          <div className="border-t border-[var(--border)] bg-[var(--danger-bg)]/60 p-3 text-center text-xs font-semibold text-[var(--danger)]">
+          <div className="shrink-0 border-t border-[var(--border)] bg-[var(--danger-bg)]/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-xs font-semibold text-[var(--danger)] lg:pb-3">
             Contul tău are accesul la mesagerie restricționat momentan.
           </div>
         ) : isOtherBlocked ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-xs text-[var(--text-muted)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[var(--text-muted)] lg:pb-3">
             <span>Ai blocat acest utilizator.</span>
             <button
               type="button"
@@ -943,11 +1016,11 @@ function MessagesContent() {
             </button>
           </div>
         ) : (
-          <div className="border-t border-[var(--border)] bg-[var(--surface)]">
+          <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-3">
             <p className="px-3.5 pt-2 text-[10px] text-[var(--text-subtle)]">
               {CHAT_SAFETY_WARNING_TEXT}
             </p>
-            <form onSubmit={(e) => void handleSend(e)} className="flex gap-2 p-3 pt-1.5">
+            <form onSubmit={(e) => void handleSend(e)} className="flex gap-2 px-3 pt-1.5">
               <input
                 type="text"
                 value={draft}
@@ -982,8 +1055,8 @@ function MessagesContent() {
   const showLevel2InSidebar = Boolean(selectedGroup && selectedGroup.conversations.length >= 2);
 
   return (
-    <div className="mx-auto max-w-6xl px-0 py-0 sm:px-6 sm:py-6">
-      <div className="grid h-[calc(100dvh-8.5rem)] min-h-[460px] overflow-hidden border-y border-[var(--border)] bg-[var(--surface)] sm:h-[680px] sm:rounded-3xl sm:border lg:grid-cols-[360px_1fr]">
+    <div className="mx-auto max-w-6xl px-0 py-0 lg:px-6 lg:py-0">
+      <div className="grid min-h-[calc(100dvh-8.5rem)] border-y border-[var(--border)] bg-[var(--surface)] lg:h-[calc(100dvh-4.5rem)] lg:min-h-[460px] lg:grid-cols-[360px_1fr] lg:overflow-hidden lg:rounded-3xl lg:border">
         {/* Left column on desktop; active screen on mobile when not in Level 3 */}
         <div
           className={`flex min-h-0 flex-col border-[var(--border)] lg:border-r ${
@@ -1008,7 +1081,7 @@ function MessagesContent() {
       {/* Report Scam / Spam Modal */}
       {reportModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="chat-report-modal-title"

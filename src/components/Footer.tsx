@@ -1,12 +1,20 @@
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
 import { LEGAL_CONFIG, LEGAL_PAGES } from '@/lib/legal';
 import { OpenCookieSettingsButton } from './OpenCookieSettingsButton';
 
 export function Footer() {
+  const pathname = usePathname();
   const year = new Date().getFullYear();
+
+  if (pathname?.startsWith('/mesaje')) {
+    return null;
+  }
 
   return (
     <footer className="mt-12 border-t border-[var(--border)] bg-[var(--surface)] pb-24 pt-10 md:pb-10">
