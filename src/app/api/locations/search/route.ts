@@ -1,8 +1,6 @@
-import fs from 'fs';
-import path from 'path';
 import { NextResponse } from 'next/server';
+import rawLocations from '@/data/localitati-index.json';
 import { normalizeRo } from '@/lib/diacritics';
-import { COUNTIES_AND_CITIES } from '@/lib/locations';
 
 export interface SearchLocationItem {
   name: string;
@@ -18,13 +16,7 @@ interface IndexedLocation extends SearchLocationItem {
   normCounty: string;
 }
 
-interface RawLocalitate {
-  name: string;
-  slug: string;
-  lat: number;
-  lng: number;
-  population?: number;
-}
+type RawLocationTuple = [string, string, string, number, number, number];
 
 declare global {
   var __zoonaLocationsCache: IndexedLocation[] | undefined;
@@ -35,52 +27,18 @@ function loadAllLocations(): IndexedLocation[] {
     return globalThis.__zoonaLocationsCache;
   }
 
-  const dir = path.join(process.cwd(), 'public', 'data', 'localitati');
-  const countyBySlug = new Map(COUNTIES_AND_CITIES.map((c) => [c.slug, c.county]));
-  const indexed: IndexedLocation[] = [];
+  const tuples = rawLocations as RawLocationTuple[];
+  const indexed: IndexedLocation[] = tuples.map(([name, slug, county, lat, lng, population]) => ({
+    name,
+    slug,
+    county,
+    lat: Number(lat) || 0,
+    lng: Number(lng) || 0,
+    population: Number(population) || 0,
+    normName: normalizeRo(name).toLowerCase(),
+    normCounty: normalizeRo(county).toLowerCase(),
+  }));
 
-  try {
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
-    for (const file of files) {
-      const slug = file.replace(/\.json$/, '');
-      const county = countyBySlug.get(slug) || slug;
-      const normCounty = normalizeRo(county).toLowerCase();
-      const raw = fs.readFileSync(path.join(dir, file), 'utf8');
-      const entries = JSON.parse(raw) as RawLocalitate[];
-      for (const entry of entries) {
-        if (!entry?.name) continue;
-        indexed.push({
-          name: entry.name,
-          slug: entry.slug,
-          county,
-          lat: Number(entry.lat) || 0,
-          lng: Number(entry.lng) || 0,
-          population: Number(entry.population) || 0,
-          normName: normalizeRo(entry.name).toLowerCase(),
-          normCounty,
-        });
-      }
-    }
-  } catch {
-    // Fallback to core cities if static JSON dir is unavailable
-    for (const group of COUNTIES_AND_CITIES) {
-      const normCounty = normalizeRo(group.county).toLowerCase();
-      for (const city of group.cities) {
-        indexed.push({
-          name: city.name,
-          slug: city.slug,
-          county: group.county,
-          lat: city.lat,
-          lng: city.lng,
-          population: city.popular ? 100000 : 10000,
-          normName: normalizeRo(city.name).toLowerCase(),
-          normCounty,
-        });
-      }
-    }
-  }
-
-  indexed.sort((a, b) => b.population - a.population || a.name.localeCompare(b.name, 'ro'));
   globalThis.__zoonaLocationsCache = indexed;
   return indexed;
 }
@@ -128,7 +86,7 @@ export async function GET(req: Request) {
     }
   }
 
-  // Since `all` is already sorted by population desc, name asc, each tier preserves that order
+  // `rawLocations` is pre-sorted by population desc, name asc, so each tier preserves that order
   const merged = [...tier1Exact, ...tier2StartsWith, ...tier3Includes, ...tier4County]
     .slice(0, limit)
     .map(toPublicItem);
