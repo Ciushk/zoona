@@ -216,12 +216,14 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
 
   return (
     <article
-      className={`group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[18px] border bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-md ${
-        promoted ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
-      } ${liveAnimClass}`}
+      className={`group relative flex h-full cursor-pointer flex-col transition-transform duration-[240ms] ease-out motion-reduce:transition-none lg:hover:-translate-y-0.5 lg:motion-reduce:hover:translate-y-0 ${liveAnimClass}`}
     >
       <div
-        className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--surface-muted)]"
+        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[16px] border bg-[var(--surface-muted)] ${
+          promoted
+            ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30'
+            : 'border-[var(--border)]'
+        }`}
       >
         {isJob && !hasRealImage ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--primary-soft)]/70 p-4 text-center">
@@ -254,7 +256,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           <img
             src={imageUrl}
             alt={listing.title}
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-[240ms] ease-out motion-reduce:transition-none group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
             loading="lazy"
           />
         )}
@@ -272,44 +274,48 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           type="button"
           onClick={handleFav}
           aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
-          className={`absolute right-2.5 top-2.5 z-20 flex h-8 items-center justify-center rounded-full bg-white/90 text-[var(--text-muted)] shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-[var(--danger)] ${
-            listing.favorites_count >= 1 ? 'gap-1 px-2.5' : 'w-8'
-          }`}
+          className="absolute right-1 top-1 z-20 flex min-h-[44px] min-w-[44px] items-center justify-center"
         >
-          <Heart
-            className={`h-4 w-4 ${fav ? 'fill-[var(--danger)] text-[var(--danger)]' : ''}`}
-          />
-          {listing.favorites_count >= 1 && (
-            <span className={`text-[11px] font-bold tabular-nums ${fav ? 'text-[var(--danger)]' : ''}`}>
-              {listing.favorites_count}
-            </span>
-          )}
+          <span
+            className={`flex h-[34px] items-center justify-center rounded-full bg-white/88 shadow-sm backdrop-blur-sm transition-transform duration-150 hover:scale-105 dark:bg-slate-900/75 ${
+              fav ? 'text-[#EF4444]' : 'text-[var(--text-muted)] hover:text-[#EF4444]'
+            } ${listing.favorites_count >= 1 ? 'gap-1 px-2.5' : 'w-[34px]'}`}
+          >
+            <Heart className={`h-4 w-4 ${fav ? 'fill-[#EF4444] text-[#EF4444]' : ''}`} />
+            {listing.favorites_count >= 1 && (
+              <span className={`text-[11px] font-bold tabular-nums ${fav ? 'text-[#EF4444]' : ''}`}>
+                {listing.favorites_count}
+              </span>
+            )}
+          </span>
         </button>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col p-3">
+      <div className="flex min-w-0 flex-1 flex-col px-[2px] pb-[2px] pt-[9px]">
         <Link
           href={href}
           className="block min-w-0 after:absolute after:inset-0 after:z-10 after:content-['']"
         >
-          <h3 className="line-clamp-2 break-words font-heading text-sm font-semibold leading-snug text-[var(--text)] transition group-hover:text-[var(--primary)]">
+          <h3 className="line-clamp-2 break-words font-heading text-[15px] font-semibold leading-snug text-[var(--text)] transition-colors group-hover:text-[var(--primary)]">
             {listing.title}
           </h3>
         </Link>
 
-        <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
           {isExchange ? (
-            <span className="inline-flex items-center gap-1.5 font-heading text-base font-extrabold text-[var(--text)]">
+            <span className="inline-flex items-center gap-1.5 font-heading text-[17px] font-extrabold text-[var(--text)]">
               <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--primary)]" />
               Schimb
             </span>
           ) : (
             <>
-              <span className="font-heading text-base font-extrabold text-[var(--text)]">
+              <span className="font-heading text-[17px] font-extrabold text-[var(--text)]">
                 {priceDisplay.primary}
               </span>
               {priceDisplay.secondary && (
-                <span className="text-[11px] text-[var(--text-subtle)]">{priceDisplay.secondary}</span>
+                <span className="text-[0.78rem] text-[var(--text-subtle)]">
+                  {priceDisplay.secondary}
+                </span>
               )}
             </>
           )}
@@ -338,19 +344,19 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
               </span>
             )}
             {!isExchange && listing.market_price_hint === 'pret_bun' && (
-              <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">
+              <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#047857] dark:text-[#34D399]">
                 Preț bun
               </span>
             )}
             {!isExchange && listing.negotiable && priceDisplay.kind === 'priced' && (
-              <span className="rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
+              <span className="rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-[#FCD34D]">
                 Negociabil
               </span>
             )}
           </div>
         )}
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px] text-[var(--text-subtle)]">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-[var(--text-subtle)]">
           <span className="inline-flex min-w-0 items-center gap-1 truncate text-[var(--text-muted)]">
             <MapPin className="h-3 w-3 shrink-0 text-[var(--primary)]" />
             <span className="truncate">

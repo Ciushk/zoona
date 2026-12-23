@@ -153,9 +153,9 @@ export function Header() {
     <>
       <header
         ref={headerRef}
-        className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md"
+        className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-[14px]"
       >
-        <div className="mx-auto flex min-h-[60px] max-w-7xl items-center justify-between gap-1.5 px-3 py-1.5 sm:gap-2 sm:px-6 lg:min-h-[68px]">
+        <div className="mx-auto flex min-h-[56px] max-w-7xl items-center justify-between gap-1.5 px-3 py-1 sm:gap-2 sm:px-6 lg:min-h-[64px]">
           {/* Left: Logo */}
           <div className="flex shrink-0 items-center">
             <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
