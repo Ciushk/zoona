@@ -125,6 +125,8 @@ export async function notifyUser(
                 typeof err === 'object' && err !== null && 'statusCode' in err
                   ? Number((err as { statusCode: unknown }).statusCode)
                   : 0;
+              const message = err instanceof Error ? err.message : String(err);
+              console.warn('[notifications] web-push failed:', { statusCode, message });
               if (statusCode === 404 || statusCode === 410) {
                 await subDoc.ref.delete().catch(() => {});
                 result.pushRemoved += 1;

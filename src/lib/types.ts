@@ -293,6 +293,10 @@ export interface Conversation {
   sellerProfileRevealed?: boolean;
   last_message_at: string;
   unread_count: number;
+  unread_by_buyer?: number;
+  unread_by_seller?: number;
+  last_message_text?: string;
+  last_message_sender_id?: string;
 }
 
 export interface Message {

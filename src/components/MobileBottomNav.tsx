@@ -11,7 +11,7 @@ const MOVE_THRESHOLD_PX = 8;
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { favorites, conversations, currentUser } = useMarketplace();
+  const { favorites, unreadMessagesCount, currentUser } = useMarketplace();
   const [tapBurstKey, setTapBurstKey] = useState(0);
   const [isBursting, setIsBursting] = useState(false);
 
@@ -19,9 +19,7 @@ export function MobileBottomNav() {
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const movedDuringTapRef = useRef(false);
 
-  const unreadCount = currentUser
-    ? conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0)
-    : 0;
+  const unreadCount = currentUser ? unreadMessagesCount : 0;
 
   const isHome = pathname === '/';
   const isFav = pathname.startsWith('/favorite');

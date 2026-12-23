@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { NextResponse } from 'next/server';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   ANTI_SPAM_LIMITS,
   analyzeChatMessage,
@@ -377,29 +378,42 @@ export async function POST(req: Request) {
   const convRef = adminDb.collection('conversations').doc(convId);
 
   if (isNewConversation) {
+    const buyerId = isOwnerInitiating ? recipientId : uid;
+    const sellerId = isOwnerInitiating ? uid : recipientId;
+    const isSenderBuyer = uid === buyerId;
+
     savedConv = {
       id: convId,
       listing_id: targetListing!.id,
-      buyer_id: isOwnerInitiating ? recipientId : uid,
-      seller_id: isOwnerInitiating ? uid : recipientId,
+      buyer_id: buyerId,
+      seller_id: sellerId,
       sellerProfileRevealed: isOwnerInitiating
         ? true
         : targetListing?.hideSellerProfile
         ? false
         : true,
       last_message_at: nowIso,
+      last_message_text: text.slice(0, 140),
+      last_message_sender_id: uid,
       unread_count: 1,
+      unread_by_seller: isSenderBuyer ? 1 : 0,
+      unread_by_buyer: isSenderBuyer ? 0 : 1,
     };
     await convRef.set(savedConv);
     await convRef.collection('messages').doc(msgId).set(newMsg);
   } else {
     const shouldReveal =
       existingConv!.seller_id === uid && existingConv!.sellerProfileRevealed === false;
+    const isSenderBuyer = existingConv!.buyer_id === uid;
 
     savedConv = {
       ...existingConv!,
       last_message_at: nowIso,
+      last_message_text: text.slice(0, 140),
+      last_message_sender_id: uid,
       unread_count: 0,
+      unread_by_seller: isSenderBuyer ? (existingConv!.unread_by_seller ?? 0) + 1 : 0,
+      unread_by_buyer: isSenderBuyer ? 0 : (existingConv!.unread_by_buyer ?? 0) + 1,
       ...(shouldReveal ? { sellerProfileRevealed: true } : {}),
     };
 
@@ -442,7 +456,12 @@ export async function POST(req: Request) {
     await convRef.collection('messages').doc(msgId).set(newMsg);
     await convRef.update({
       last_message_at: nowIso,
+      last_message_text: text.slice(0, 140),
+      last_message_sender_id: uid,
       unread_count: 0,
+      ...(isSenderBuyer
+        ? { unread_by_seller: FieldValue.increment(1), unread_by_buyer: 0 }
+        : { unread_by_buyer: FieldValue.increment(1), unread_by_seller: 0 }),
       ...(shouldReveal ? { sellerProfileRevealed: true } : {}),
     });
 
@@ -501,23 +520,45 @@ export async function POST(req: Request) {
     })
     .catch(() => {});
 
-  // 9. Trigger Push + Email notification to recipient (non-blocking)
+  // 9. Trigger Push + Email notification to recipient (awaited with 6s safety timeout for Cloud Run)
   if (recipientId && recipientId !== uid) {
     const senderDisplay =
       savedConv.seller_id === uid && savedConv.sellerProfileRevealed === false
         ? 'Vânzător privat'
         : senderProfile?.name || senderAuth?.displayName || 'Un utilizator Zoona';
 
-    void notifyUser(recipientId, {
-      category: 'chat',
-      title: `Mesaj nou de la ${senderDisplay}`,
-      body: text.slice(0, 120),
-      url: `/mesaje?c=${encodeURIComponent(convId)}`,
-      tag: `chat-${convId}`,
-      conversationId: convId,
-      emailSubject: `Mesaj nou pe Zoona de la ${senderDisplay}`,
-      ctaLabel: 'Răspunde în chat',
-    });
+    try {
+      const notifyPromise = notifyUser(recipientId, {
+        category: 'chat',
+        title: `Mesaj nou de la ${senderDisplay}`,
+        body: text.slice(0, 120),
+        url: `/mesaje?c=${encodeURIComponent(convId)}`,
+        tag: `chat-${convId}`,
+        conversationId: convId,
+        emailSubject: `Mesaj nou pe Zoona de la ${senderDisplay}`,
+        ctaLabel: 'Răspunde în chat',
+      });
+      const timeoutPromise = new Promise<'timeout'>((resolve) =>
+        setTimeout(() => resolve('timeout'), 6000)
+      );
+      const notifyRes = await Promise.race([notifyPromise, timeoutPromise]);
+      if (notifyRes === 'timeout') {
+        console.warn('[chat/send] notifyUser timed out after 6000ms', {
+          convId,
+          recipientId,
+        });
+      } else if (notifyRes.pushTotal > 0 && notifyRes.pushSent === 0) {
+        console.warn('[chat/send] pushSent === 0 despite subscriptions', {
+          convId,
+          recipientId,
+          pushTotal: notifyRes.pushTotal,
+          pushRemoved: notifyRes.pushRemoved,
+          pushSkippedReason: notifyRes.pushSkippedReason,
+        });
+      }
+    } catch (notifyErr) {
+      console.warn('[chat/send] notifyUser failed:', notifyErr);
+    }
   }
 
   return NextResponse.json({

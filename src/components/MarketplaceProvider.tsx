@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 export type AuthMode = 'options' | 'email-login' | 'email-register' | 'reset';
 import {
   createUserWithEmailAndPassword,
@@ -17,7 +17,16 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import {
   auth,
+  db,
   facebookProvider,
   googleProvider,
   isFirebaseConfigured,
@@ -31,6 +40,7 @@ import {
   createFirestoreListing,
   createFirestoreReview,
   deleteFirestoreListing,
+  fetchFirestoreListingById,
   fetchFirestoreListings,
   fetchFirestoreUsers,
   fetchPublishedReviews,
@@ -191,6 +201,8 @@ interface MarketplaceState {
     details?: string;
   }) => Promise<{ ok: boolean; message?: string; error?: string }>;
   revealConversationProfile: (conversationId: string) => void;
+  markConversationRead: (conversationId: string) => Promise<void>;
+  unreadMessagesCount: number;
   addReport: (report: Omit<Report, 'id' | 'created_at'>) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -536,6 +548,151 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const fetchedConvUsersRef = useRef<Set<string>>(new Set());
+  const fetchedConvListingsRef = useRef<Set<string>>(new Set());
+
+  // Realtime conversations subscription for the authenticated user
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!isFirebaseConfigured || !db || !uid || !auth?.currentUser) return;
+    if (auth.currentUser.uid !== uid) return;
+
+    const demoConvIds = new Set(['conv-1', 'conv-2', 'conv-3']);
+    const buyerDocs = new Map<string, Conversation>();
+    const sellerDocs = new Map<string, Conversation>();
+
+    const syncMerged = () => {
+      const mergedMap = new Map<string, Conversation>();
+      buyerDocs.forEach((c, id) => {
+        if (!demoConvIds.has(id)) mergedMap.set(id, c);
+      });
+      sellerDocs.forEach((c, id) => {
+        if (!demoConvIds.has(id)) mergedMap.set(id, c);
+      });
+
+      const merged = Array.from(mergedMap.values()).sort(
+        (a, b) =>
+          new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime()
+      );
+      setConversations(merged);
+
+      // Hydrate any missing interlocutor profile or listing asynchronously (once per ID)
+      for (const conv of merged) {
+        const otherId = conv.buyer_id === uid ? conv.seller_id : conv.buyer_id;
+        if (otherId && !fetchedConvUsersRef.current.has(otherId)) {
+          fetchedConvUsersRef.current.add(otherId);
+          fetchUserProfile(otherId)
+            .then((prof) => {
+              if (!prof) return;
+              setFirestoreUsers((prev) => {
+                if (prev.some((u) => u.id === prof.id)) return prev;
+                return [...prev, prof];
+              });
+            })
+            .catch(() => {});
+        }
+        if (conv.listing_id && !fetchedConvListingsRef.current.has(conv.listing_id)) {
+          fetchedConvListingsRef.current.add(conv.listing_id);
+          fetchFirestoreListingById(conv.listing_id)
+            .then((item) => {
+              if (!item) return;
+              setFirestoreListings((prev) => {
+                if (prev.some((l) => l.id === item.id)) return prev;
+                return [...prev, item];
+              });
+            })
+            .catch(() => {});
+        }
+      }
+    };
+
+    const qBuyer = query(
+      collection(db, 'conversations'),
+      where('buyer_id', '==', uid)
+    );
+    const qSeller = query(
+      collection(db, 'conversations'),
+      where('seller_id', '==', uid)
+    );
+
+    const unsubBuyer = onSnapshot(
+      qBuyer,
+      (snap) => {
+        buyerDocs.clear();
+        snap.docs.forEach((d) => {
+          const data = { ...(d.data() as Conversation), id: d.id };
+          buyerDocs.set(d.id, data);
+        });
+        syncMerged();
+      },
+      () => {}
+    );
+
+    const unsubSeller = onSnapshot(
+      qSeller,
+      (snap) => {
+        sellerDocs.clear();
+        snap.docs.forEach((d) => {
+          const data = { ...(d.data() as Conversation), id: d.id };
+          sellerDocs.set(d.id, data);
+        });
+        syncMerged();
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubBuyer();
+      unsubSeller();
+    };
+  }, [currentUser?.id]);
+
+  const unreadMessagesCount = useMemo(() => {
+    if (!currentUser) return 0;
+    return conversations.reduce((sum, c) => {
+      const count =
+        currentUser.id === c.buyer_id
+          ? (c.unread_by_buyer ?? 0)
+          : currentUser.id === c.seller_id
+          ? (c.unread_by_seller ?? 0)
+          : 0;
+      return sum + (Number.isFinite(count) && count > 0 ? count : 0);
+    }, 0);
+  }, [conversations, currentUser]);
+
+  const markConversationRead = useCallback(
+    async (conversationId: string) => {
+      if (!currentUser || !conversationId) return;
+      const conv = conversations.find((c) => c.id === conversationId);
+      if (!conv) return;
+      const isBuyer = conv.buyer_id === currentUser.id;
+      const isSeller = conv.seller_id === currentUser.id;
+      if (!isBuyer && !isSeller) return;
+
+      const currentUnread = isBuyer
+        ? (conv.unread_by_buyer ?? 0)
+        : (conv.unread_by_seller ?? 0);
+      if (currentUnread <= 0 && conv.unread_count === 0) return;
+
+      const fieldPatch = isBuyer
+        ? { unread_by_buyer: 0, unread_count: 0 }
+        : { unread_by_seller: 0, unread_count: 0 };
+
+      setConversations((prev) =>
+        prev.map((c) => (c.id === conversationId ? { ...c, ...fieldPatch } : c))
+      );
+
+      if (isFirebaseConfigured && db) {
+        try {
+          await updateDoc(doc(db, 'conversations', conversationId), fieldPatch);
+        } catch {
+          // Ignore non-critical read-receipt error
+        }
+      }
+    },
+    [conversations, currentUser]
+  );
 
   // Persist changes to localStorage
   useEffect(() => {
@@ -2205,6 +2362,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         blockChatUser,
         reportChatUser,
         revealConversationProfile,
+        markConversationRead,
+        unreadMessagesCount,
         addReport,
         toastMessage,
         showToast,
