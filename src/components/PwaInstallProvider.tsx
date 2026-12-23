@@ -10,12 +10,10 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
+import { signInWithCustomToken } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import {
-  clearIosPwaHandoff,
   detectDevicePlatform,
-  prepareIosPwaHandoff,
   type DevicePlatformInfo,
 } from '@/lib/pwa-notifications-client';
 
@@ -92,8 +90,6 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
   const [openedFromIosHandoff, setOpenedFromIosHandoff] = useState(false);
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
 
-  const handoffPreparedForUidRef = useRef<string | null>(null);
-  const activeHandoffTokenRef = useRef<string | null>(null);
   const handoffConsumedRef = useRef(false);
 
   useEffect(() => {
@@ -176,38 +172,6 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     };
   }, []);
 
-  // Pregătește automat token-ul de handoff o singură dată pentru utilizatorii autentificați
-  // pe iOS în afara modului standalone (ca să meargă și direct din Share → Add to Home Screen).
-  useEffect(() => {
-    if (!auth || !platform.isIos || platform.isStandalone) return;
-
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      if (!fbUser) {
-        const hadPrepared = Boolean(
-          handoffPreparedForUidRef.current || activeHandoffTokenRef.current
-        );
-        handoffPreparedForUidRef.current = null;
-        activeHandoffTokenRef.current = null;
-        if (hadPrepared || new URLSearchParams(window.location.search).has('pwa_handoff')) {
-          void clearIosPwaHandoff();
-        }
-        return;
-      }
-
-      if (handoffPreparedForUidRef.current === fbUser.uid) return;
-      handoffPreparedForUidRef.current = fbUser.uid;
-
-      void prepareIosPwaHandoff().then((token) => {
-        if (token) {
-          activeHandoffTokenRef.current = token;
-        } else {
-          handoffPreparedForUidRef.current = null;
-        }
-      });
-    });
-
-    return () => unsubscribe();
-  }, [platform.isIos, platform.isStandalone]);
 
   const promptNativeInstall = useCallback(async (): Promise<boolean> => {
     if (!deferredPrompt) return false;

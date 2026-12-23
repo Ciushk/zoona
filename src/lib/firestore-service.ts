@@ -165,12 +165,16 @@ export async function fetchUserConversations(
   }
 
   const conversations = Array.from(convMap.values());
+  const messageSnaps = await Promise.all(
+    conversations.map((conv) =>
+      getDocs(
+        query(collection(db!, 'conversations', conv.id, 'messages'), orderBy('created_at', 'asc'))
+      ).catch(() => null)
+    )
+  );
   const messages: Message[] = [];
-
-  for (const conv of conversations) {
-    const msgsSnap = await getDocs(
-      query(collection(db, 'conversations', conv.id, 'messages'), orderBy('created_at', 'asc'))
-    );
+  for (const msgsSnap of messageSnaps) {
+    if (!msgsSnap) continue;
     msgsSnap.forEach((m) => messages.push(m.data() as Message));
   }
 

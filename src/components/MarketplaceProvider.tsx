@@ -707,6 +707,12 @@ export function MarketplaceProvider({
             : undefined;
         showToast(mapFirebaseAuthError(err, detectedProvider));
       });
+    const authSafetyTimeout = setTimeout(() => {
+      if (!cancelled) {
+        setAuthResolved(true);
+      }
+    }, 3500);
+
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         if (!sessionRestoredAttemptedRef.current && auth) {
@@ -737,6 +743,12 @@ export function MarketplaceProvider({
 
       sessionRestoredAttemptedRef.current = true;
 
+      // Resolve auth immediately with an optimistic profile built from fbUser
+      // so /cont and /mesaje never hang on skeleton while Firestore syncs in background.
+      const built = buildProfileFromFirebaseUser(fbUser, selectedCity);
+      setCurrentUser((prev) => (prev && prev.id === fbUser.uid ? prev : built));
+      setAuthResolved(true);
+
       // Silently renew persistent 14-day session cookie once per open for this user
       if (sessionSyncedUidRef.current !== fbUser.uid) {
         sessionSyncedUidRef.current = fbUser.uid;
@@ -753,96 +765,109 @@ export function MarketplaceProvider({
           .catch(() => {});
       }
 
-      try {
-        let profile = await fetchUserProfile(fbUser.uid);
-        const built = buildProfileFromFirebaseUser(fbUser, selectedCity);
-        if (!profile) {
-          profile = built;
-          await upsertUserProfile(profile);
-        } else if (
-          (!profile.avatar_url && built.avatar_url) ||
-          !profile.auth_provider ||
-          profile.email_verified !== built.email_verified
-        ) {
-          profile = {
-            ...profile,
-            avatar_url: profile.avatar_url || built.avatar_url,
-            auth_provider: profile.auth_provider || built.auth_provider,
-            email_verified: built.email_verified,
-            id_verified: profile.id_verified || built.id_verified,
-          };
-          await upsertUserProfile(profile).catch(() => {});
-        }
-        setCurrentUser(profile);
-        setFirestoreUsers((prev) => {
-          const map = new Map(prev.map((u) => [u.id, u]));
-          map.set(profile!.id, profile!);
-          return Array.from(map.values());
-        });
-
-        // Silently send password-changed confirmation if user just completed a password reset
-        if (built.auth_provider === 'email') {
-          fbUser
-            .getIdToken()
-            .then((token) =>
-              fetch('/api/auth/password-changed', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ mode: 'check_reset' }),
-              })
-            )
-            .catch(() => {});
-        }
-
-        const [prefs, convData, userTxs, userOrders, userScopedListings] = await Promise.all([
-          fetchUserPreferences(fbUser.uid).catch(() => null),
-          fetchUserConversations(fbUser.uid).catch(() => ({ conversations: [], messages: [] })),
-          fetchUserTransactions(fbUser.uid).catch(() => []),
-          fetchUserPromotionOrders(fbUser.uid).catch(() => []),
-          fetchFirestoreListings(fbUser.uid).catch(() => []),
-        ]);
-        if (userScopedListings.length > 0) {
-          setFirestoreListings(userScopedListings);
-        }
-        setPromotionOrders(userOrders);
-
-        if (prefs) {
-          setFavorites(prefs.favorites);
-          setSavedSearches(prefs.savedSearches);
-          const localCurr =
-            typeof window !== 'undefined' ? window.localStorage.getItem('zoona_currency') : null;
-          if (!localCurr && prefs.currency) {
-            setCurrencyState(prefs.currency);
-            try {
-              window.localStorage.setItem('zoona_currency', prefs.currency);
-            } catch {}
+      // Sync full Firestore user profile in background without blocking authResolved
+      void (async () => {
+        try {
+          let profile = await fetchUserProfile(fbUser.uid).catch(() => null);
+          if (cancelled) return;
+          if (!profile) {
+            profile = built;
+            void upsertUserProfile(profile).catch(() => {});
+          } else if (
+            (!profile.avatar_url && built.avatar_url) ||
+            !profile.auth_provider ||
+            profile.email_verified !== built.email_verified
+          ) {
+            profile = {
+              ...profile,
+              avatar_url: profile.avatar_url || built.avatar_url,
+              auth_provider: profile.auth_provider || built.auth_provider,
+              email_verified: built.email_verified,
+              id_verified: profile.id_verified || built.id_verified,
+            };
+            void upsertUserProfile(profile).catch(() => {});
           }
-        }
-        if (convData.conversations.length > 0) {
-          setConversations(convData.conversations);
-          setMessages(convData.messages);
-        }
-        if (userTxs.length > 0) {
-          setTransactions((prev) => {
-            const map = new Map(prev.map((t) => [t.id, t]));
-            userTxs.forEach((t) => map.set(t.id, t));
+          setCurrentUser(profile);
+          setFirestoreUsers((prev) => {
+            const map = new Map(prev.map((u) => [u.id, u]));
+            map.set(profile!.id, profile!);
             return Array.from(map.values());
           });
+        } catch (err) {
+          console.warn('Firestore user profile sync:', mapFirestoreError(err));
         }
-      } catch (err) {
-        showToast(mapFirestoreError(err));
-        setCurrentUser(buildProfileFromFirebaseUser(fbUser, selectedCity));
-      } finally {
-        setAuthResolved(true);
+      })();
+
+      // Silently send password-changed confirmation if user just completed a password reset
+      if (built.auth_provider === 'email') {
+        fbUser
+          .getIdToken()
+          .then((token) =>
+            fetch('/api/auth/password-changed', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ mode: 'check_reset' }),
+            })
+          )
+          .catch(() => {});
       }
+
+      // Load user-scoped collections in background with isolated error handling
+      void Promise.all([
+        fetchUserPreferences(fbUser.uid)
+          .then((prefs) => {
+            if (cancelled || !prefs) return;
+            setFavorites(prefs.favorites);
+            setSavedSearches(prefs.savedSearches);
+            const localCurr =
+              typeof window !== 'undefined' ? window.localStorage.getItem('zoona_currency') : null;
+            if (!localCurr && prefs.currency) {
+              setCurrencyState(prefs.currency);
+              try {
+                window.localStorage.setItem('zoona_currency', prefs.currency);
+              } catch {}
+            }
+          })
+          .catch(() => {}),
+        fetchUserConversations(fbUser.uid)
+          .then((convData) => {
+            if (cancelled || convData.conversations.length === 0) return;
+            setConversations(convData.conversations);
+            setMessages(convData.messages);
+          })
+          .catch(() => {}),
+        fetchUserTransactions(fbUser.uid)
+          .then((userTxs) => {
+            if (cancelled || userTxs.length === 0) return;
+            setTransactions((prev) => {
+              const map = new Map(prev.map((t) => [t.id, t]));
+              userTxs.forEach((t) => map.set(t.id, t));
+              return Array.from(map.values());
+            });
+          })
+          .catch(() => {}),
+        fetchUserPromotionOrders(fbUser.uid)
+          .then((userOrders) => {
+            if (cancelled) return;
+            setPromotionOrders(userOrders);
+          })
+          .catch(() => {}),
+        fetchFirestoreListings(fbUser.uid)
+          .then((userScopedListings) => {
+            if (cancelled || userScopedListings.length === 0) return;
+            setFirestoreListings(userScopedListings);
+          })
+          .catch(() => {}),
+      ]);
     });
 
     return () => {
       cancelled = true;
       clearTimeout(fallbackTimeout);
+      clearTimeout(authSafetyTimeout);
       if (pollInterval) clearInterval(pollInterval);
       if (unsubListings) unsubListings();
       timersRef.current.forEach((t) => clearTimeout(t));
