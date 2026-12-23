@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import { Car, Home, Smartphone, Wrench } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
 
 const SPLASH_STORAGE_KEY = 'zoona_splash_shown';
-const MIN_DURATION_MS = 1150;
+const MIN_DURATION_MS = 1350;
 const MAX_DURATION_MS = 2300;
 const REDUCED_MOTION_MAX_MS = 600;
 const FADE_OUT_MS = 250;
@@ -37,6 +38,8 @@ function getReducedMotionServer(): boolean {
   return false;
 }
 
+const PROGRESS_BY_STAGE = [15, 32, 50, 68, 85, 100] as const;
+
 export function SplashScreen() {
   const { appReady } = useMarketplace();
   const canShowOnClient = useSyncExternalStore(
@@ -50,20 +53,21 @@ export function SplashScreen() {
     getReducedMotionServer
   );
 
-  // stage: 0..3 = category icons, 4 = final 'Z'
+  // stage: 0 = official Z, 1..4 = category icons, 5 = final official Z
   const [stage, setStage] = useState<number>(0);
   const [minElapsed, setMinElapsed] = useState<boolean>(false);
   const [maxElapsed, setMaxElapsed] = useState<boolean>(false);
   const [phase, setPhase] = useState<'visible' | 'fading' | 'hidden'>('visible');
 
-  // Icon sequence timers
+  // Icon sequence timers: Z -> Car -> Home -> Smartphone -> Wrench -> Z
   useEffect(() => {
     if (!canShowOnClient || reducedMotion) return;
 
-    const t1 = window.setTimeout(() => setStage(1), 210);
-    const t2 = window.setTimeout(() => setStage(2), 420);
-    const t3 = window.setTimeout(() => setStage(3), 630);
-    const t4 = window.setTimeout(() => setStage(4), 840);
+    const t1 = window.setTimeout(() => setStage(1), 240);
+    const t2 = window.setTimeout(() => setStage(2), 430);
+    const t3 = window.setTimeout(() => setStage(3), 620);
+    const t4 = window.setTimeout(() => setStage(4), 810);
+    const t5 = window.setTimeout(() => setStage(5), 1000);
     const tMin = window.setTimeout(() => setMinElapsed(true), MIN_DURATION_MS);
     const tMax = window.setTimeout(() => setMaxElapsed(true), MAX_DURATION_MS);
 
@@ -72,6 +76,7 @@ export function SplashScreen() {
       window.clearTimeout(t2);
       window.clearTimeout(t3);
       window.clearTimeout(t4);
+      window.clearTimeout(t5);
       window.clearTimeout(tMin);
       window.clearTimeout(tMax);
     };
@@ -84,7 +89,9 @@ export function SplashScreen() {
     return () => window.clearTimeout(tCap);
   }, [canShowOnClient, reducedMotion]);
 
-  const shouldClose = canShowOnClient && (reducedMotion ? appReady || maxElapsed : (minElapsed && appReady) || maxElapsed);
+  const shouldClose =
+    canShowOnClient &&
+    (reducedMotion ? appReady || maxElapsed : (minElapsed && appReady) || maxElapsed);
 
   useEffect(() => {
     if (!shouldClose || phase !== 'visible') return;
@@ -109,18 +116,9 @@ export function SplashScreen() {
     return null;
   }
 
-  const effectiveStage = reducedMotion ? 4 : stage;
-  const progressPercent = reducedMotion
-    ? 100
-    : effectiveStage === 0
-    ? 22
-    : effectiveStage === 1
-    ? 42
-    : effectiveStage === 2
-    ? 62
-    : effectiveStage === 3
-    ? 82
-    : 100;
+  const effectiveStage = reducedMotion ? 5 : stage;
+  const isOfficialLogoStage = effectiveStage === 0 || effectiveStage === 5;
+  const progressPercent = PROGRESS_BY_STAGE[effectiveStage] ?? 100;
 
   return (
     <div
@@ -129,62 +127,94 @@ export function SplashScreen() {
         phase === 'fading' ? 'pointer-events-none scale-[1.03] opacity-0' : 'opacity-100'
       }`}
     >
-      {/* Center Lockup: [Pin]oona */}
-      <div className="flex items-center gap-1">
-        {/* Zoona Blue Pin with animated category icon -> Z */}
-        <div className="relative flex h-14 w-12 items-center justify-center sm:h-16 sm:w-14">
+      {/* Center Lockup: [Official Pin]oona */}
+      <div className="flex items-center gap-0.5 sm:gap-1">
+        {/* Pin container matching public/logo/zoona-icon.png dimensions */}
+        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center sm:h-16 sm:w-16">
           {/* Soft glow behind pin */}
-          <div className="absolute inset-1 rounded-full bg-[#2563EB]/25 blur-xl" />
+          <div className="absolute inset-1.5 rounded-full bg-[#1668F3]/20 blur-xl" />
 
-          {/* Pin silhouette */}
-          <svg
-            viewBox="0 0 48 56"
-            className="relative h-full w-full drop-shadow-[0_8px_22px_rgba(37,99,235,0.35)]"
-            fill="none"
+          {/* Official Zoona Pin PNG (stages 0 & 5) */}
+          <div
+            className={`absolute inset-0 flex items-center justify-center transition-all duration-250 ease-out ${
+              isOfficialLogoStage
+                ? effectiveStage === 5
+                  ? 'scale-100 opacity-100'
+                  : 'scale-100 opacity-100'
+                : 'scale-90 opacity-0'
+            }`}
           >
-            <path
-              d="M24 2C11.85 2 2 11.85 2 24c0 14.3 18.08 28.4 20.62 30.31a2.3 2.3 0 0 0 2.76 0C27.92 52.4 46 38.3 46 24 46 11.85 36.15 2 24 2Z"
-              fill="#2563EB"
+            <Image
+              src="/logo/zoona-icon.png"
+              alt="Zoona"
+              width={64}
+              height={64}
+              priority
+              className="h-14 w-14 object-contain drop-shadow-[0_8px_20px_rgba(22,104,243,0.28)] sm:h-16 sm:w-16"
             />
-          </svg>
+          </div>
 
-          {/* Animated inner icon / Z */}
-          <div className="absolute top-[11px] flex h-7 w-7 items-center justify-center text-white sm:top-[13px] sm:h-8 sm:w-8">
-            <span
-              className={`absolute flex items-center justify-center transition-all duration-200 ${
-                effectiveStage === 0 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
-              }`}
+          {/* Intermediate Category Icon Pin (stages 1..4) with exact #1668F3 pin + #FA6A38 bottom-right accent */}
+          <div
+            className={`absolute inset-0 flex items-center justify-center transition-all duration-200 ease-out ${
+              !isOfficialLogoStage ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+            }`}
+          >
+            <svg
+              viewBox="0 0 64 64"
+              className="h-14 w-14 drop-shadow-[0_8px_20px_rgba(22,104,243,0.28)] sm:h-16 sm:w-16"
+              fill="none"
             >
-              <Car className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
-            </span>
-            <span
-              className={`absolute flex items-center justify-center transition-all duration-200 ${
-                effectiveStage === 1 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
-              }`}
-            >
-              <Home className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
-            </span>
-            <span
-              className={`absolute flex items-center justify-center transition-all duration-200 ${
-                effectiveStage === 2 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
-              }`}
-            >
-              <Smartphone className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
-            </span>
-            <span
-              className={`absolute flex items-center justify-center transition-all duration-200 ${
-                effectiveStage === 3 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
-              }`}
-            >
-              <Wrench className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
-            </span>
-            <span
-              className={`font-heading text-2xl font-extrabold leading-none text-white transition-all duration-300 ease-out sm:text-[28px] ${
-                effectiveStage === 4 ? 'scale-110 opacity-100' : 'scale-50 opacity-0'
-              }`}
-            >
-              Z
-            </span>
+              <defs>
+                <clipPath id="zoona-splash-pin-clip">
+                  <path d="M32 4C18.5 4 9 13.8 9 27c0 14.5 18.2 30 21.3 32.5a2.7 2.7 0 0 0 3.4 0C36.8 57 55 41.5 55 27 55 13.8 45.5 4 32 4Z" />
+                </clipPath>
+              </defs>
+              <g clipPath="url(#zoona-splash-pin-clip)">
+                <rect x="0" y="0" width="64" height="64" fill="#1668F3" />
+                <rect
+                  x="25"
+                  y="45"
+                  width="36"
+                  height="11"
+                  rx="5.5"
+                  transform="rotate(-44 43 50.5)"
+                  fill="#FA6A38"
+                />
+              </g>
+            </svg>
+
+            {/* Category icons centered inside the pin */}
+            <div className="absolute top-[13px] flex h-7 w-7 items-center justify-center text-white sm:top-[15px] sm:h-8 sm:w-8">
+              <span
+                className={`absolute flex items-center justify-center transition-all duration-150 ${
+                  effectiveStage === 1 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+                }`}
+              >
+                <Car className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
+              </span>
+              <span
+                className={`absolute flex items-center justify-center transition-all duration-150 ${
+                  effectiveStage === 2 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+                }`}
+              >
+                <Home className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
+              </span>
+              <span
+                className={`absolute flex items-center justify-center transition-all duration-150 ${
+                  effectiveStage === 3 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+                }`}
+              >
+                <Smartphone className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
+              </span>
+              <span
+                className={`absolute flex items-center justify-center transition-all duration-150 ${
+                  effectiveStage === 4 ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+                }`}
+              >
+                <Wrench className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.4} />
+              </span>
+            </div>
           </div>
         </div>
 
@@ -195,18 +225,14 @@ export function SplashScreen() {
       </div>
 
       {/* Slogan */}
-      <p
-        className={`mt-4 font-heading text-sm font-semibold tracking-tight text-[var(--text-subtle)] transition-opacity duration-300 sm:text-base ${
-          reducedMotion || effectiveStage >= 1 ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
+      <p className="mt-4 font-heading text-sm font-semibold tracking-tight text-[var(--text-subtle)] sm:text-base">
         Totul în zoona ta.
       </p>
 
       {/* Subtle thin progress bar */}
       <div className="mt-5 h-0.5 w-28 overflow-hidden rounded-full bg-[var(--border)]">
         <div
-          className="h-full rounded-full bg-[var(--primary)] transition-all duration-250 ease-out"
+          className="h-full rounded-full bg-[var(--primary)] transition-all duration-200 ease-out"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
