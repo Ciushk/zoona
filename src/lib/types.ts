@@ -14,7 +14,8 @@ export type ListingStatus =
   | 'paused'
   | 'archived'
   | 'draft'
-  | 'suspended';
+  | 'suspended'
+  | 'deleted';
 export type CategoryPriceTier = 'standard' | 'medium' | 'premium';
 export type PromotionTier =
   | 'none'

@@ -93,13 +93,19 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /admin_audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Anunțuri: citire publică doar dacă nu e pending_review / rejected / suspended (acestea doar pentru proprietar sau admin)
     // Creare/modificare fără auto-promovare, fără falsificare views_count/bumped_at, fără auto-verificare firmă și fără ocolirea moderării
     match /listings/{listingId} {
       allow read: if (
           resource.data.status != 'pending_review' &&
           resource.data.status != 'rejected' &&
-          resource.data.status != 'suspended'
+          resource.data.status != 'suspended' &&
+          resource.data.status != 'deleted'
         )
         || (isSignedIn() && (resource.data.user_id == request.auth.uid || isAdmin()));
       allow create: if isSignedIn()
@@ -108,6 +114,7 @@ service cloud.firestore {
         && (!('sellerVerifiedBusiness' in request.resource.data) || request.resource.data.sellerVerifiedBusiness == false)
         && request.resource.data.status != 'rejected'
         && request.resource.data.status != 'suspended'
+        && request.resource.data.status != 'deleted'
         && (!('moderation_status' in request.resource.data) || request.resource.data.moderation_status == 'pending')
         && (!('views_count' in request.resource.data) || request.resource.data.views_count in [0, 1])
         && (!('favorites_count' in request.resource.data) || request.resource.data.favorites_count == 0)
@@ -119,7 +126,7 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && isNotSuspendedOrBanned()
         && resource.data.user_id == request.auth.uid
-        && !(resource.data.status in ['pending_review', 'rejected', 'suspended']
+        && !(resource.data.status in ['pending_review', 'rejected', 'suspended', 'deleted']
              && request.resource.data.status in ['active', 'expired', 'draft'])
         && !(request.resource.data.status == 'active'
              && !(resource.data.status in ['active', 'expired']))

@@ -144,6 +144,15 @@ export async function POST(req: Request) {
 
   await listingRef.update(listingUpdate);
 
+  const { emitAdminBotWebhook } = await import('@/lib/admin-bot-webhook');
+  emitAdminBotWebhook({
+    event: 'listing.created',
+    id: listingId,
+    listingId,
+    userId: uid,
+    timestamp: new Date().toISOString(),
+  });
+
   // Auto-salvare date lipsă în profil la primul anunț (NU suprascrie niciodată datele deja salvate!)
   if (userProfile) {
     const profilePatch: Record<string, unknown> = {};

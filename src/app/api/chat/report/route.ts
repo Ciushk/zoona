@@ -110,6 +110,15 @@ export async function POST(req: Request) {
 
   await adminDb.collection('userReports').doc(reportId).set(newReport);
 
+  const { emitAdminBotWebhook } = await import('@/lib/admin-bot-webhook');
+  emitAdminBotWebhook({
+    event: 'report.created',
+    id: reportId,
+    ...(listingId ? { listingId } : {}),
+    userId: reportedUserId,
+    timestamp: nowIso,
+  });
+
   // Auto-suspend check: >= 2 distinct reporters in 24h OR >= 3 distinct reporters total
   const allReportsForUser = [...existingReports, newReport];
   const distinctReporters24h = new Set(

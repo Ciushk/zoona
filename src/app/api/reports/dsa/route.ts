@@ -113,6 +113,14 @@ export async function POST(req: Request) {
         createdAt,
         created_at: createdAt,
       });
+      const { emitAdminBotWebhook } = await import('@/lib/admin-bot-webhook');
+      emitAdminBotWebhook({
+        event: 'report.created',
+        id: refId,
+        ...(listingId ? { listingId } : {}),
+        ...(reporterUid ? { userId: reporterUid } : {}),
+        timestamp: createdAt,
+      });
     }
 
     const apiKey = process.env.RESEND_API_KEY?.trim();
