@@ -33,12 +33,9 @@ import {
 import { filterAndSortListings } from '@/lib/search';
 import type { Listing, ListingCondition, SearchFilters, SellerType, SortOption } from '@/lib/types';
 import {
-  ADS_CONFIG,
-  fetchActiveSponsoredAds,
   interleaveAds,
-  type SponsoredAd,
 } from '@/lib/ads';
-import { InFeedAdCard } from './InFeedAdCard';
+import AdSlot from './AdSlot';
 import { ListingCard } from './ListingCard';
 import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
@@ -661,23 +658,7 @@ export function SearchCatalogClient({
     return gpsCity || selectedCity || 'zona selectată';
   }, [city, radiusKm, county, gpsCity, selectedCity]);
 
-  const [sponsoredAds, setSponsoredAds] = useState<SponsoredAd[]>([]);
-
-  useEffect(() => {
-    if (!ADS_CONFIG.enabled) return;
-    let cancelled = false;
-    fetchActiveSponsoredAds({
-      categorySlug: categorySlug || undefined,
-      county: county || undefined,
-    }).then((ads) => {
-      if (!cancelled) setSponsoredAds(ads);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [categorySlug, county]);
-
-  const feedItems = useMemo(() => interleaveAds(paginatedItems), [paginatedItems]);
+  const feedItems = useMemo(() => interleaveAds(paginatedItems, 8, true), [paginatedItems]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2001,6 +1982,13 @@ export function SearchCatalogClient({
             </div>
           )}
 
+          <AdSlot
+            slot="category_top"
+            category={categorySlug}
+            county={county || (city !== 'Toată țara' ? city : '')}
+            className="mb-4"
+          />
+
           {!isCatalogReady ? (
             <div
               aria-label="Se încarcă anunțurile"
@@ -2142,49 +2130,13 @@ export function SearchCatalogClient({
                   );
                 }
 
-                const directAd =
-                  sponsoredAds.length > 0
-                    ? sponsoredAds[entry.slotIndex % sponsoredAds.length]
-                    : undefined;
-
-                if (ADS_CONFIG.provider === 'direct') {
-                  if (!directAd) return null;
-                  return (
-                    <InFeedAdCard
-                      key={entry.key}
-                      viewMode={layout}
-                      provider="direct"
-                      ad={directAd}
-                    />
-                  );
-                }
-
-                if (ADS_CONFIG.provider === 'adsense') {
-                  return (
-                    <InFeedAdCard
-                      key={entry.key}
-                      viewMode={layout}
-                      provider="adsense"
-                    />
-                  );
-                }
-
-                if (directAd) {
-                  return (
-                    <InFeedAdCard
-                      key={entry.key}
-                      viewMode={layout}
-                      provider="direct"
-                      ad={directAd}
-                    />
-                  );
-                }
-
                 return (
-                  <InFeedAdCard
+                  <AdSlot
                     key={entry.key}
-                    viewMode={layout}
-                    provider="adsense"
+                    slot="in_feed"
+                    category={categorySlug}
+                    county={county || (city !== 'Toată țara' ? city : '')}
+                    slotIndex={entry.slotIndex}
                   />
                 );
               })}

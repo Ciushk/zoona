@@ -273,5 +273,23 @@ service cloud.firestore {
         ]);
       allow delete: if isSignedIn() && resource.data.applicantId == request.auth.uid;
     }
+
+    // Configurații globale (inclusiv settings/ads_config): exclusiv Admin SDK
+    match /settings/{docId} {
+      allow read, write: if false;
+    }
+
+    // Sistem reclame B2B (campanii, statistici zilnice, coduri promoționale): exclusiv Admin SDK
+    match /ad_campaigns/{campaignId} {
+      allow read, write: if false;
+    }
+
+    match /ad_daily_stats/{statId} {
+      allow read, write: if false;
+    }
+
+    match /ad_promo_codes/{code} {
+      allow read, write: if false;
+    }
   }
 }

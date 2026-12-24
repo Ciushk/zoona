@@ -1,0 +1,1417 @@
+'use client';
+
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  Info,
+  Loader2,
+  Monitor,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Tag,
+  Upload,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AD_CTA_OPTIONS,
+  AD_SLOTS_META,
+  DEFAULT_TRAFFIC_ESTIMATES,
+  MIN_BUDGET_EUR,
+  calculateAdQuote,
+  type AdBillingModel,
+  type AdCtaType,
+  type AdDisplayMode,
+  type AdPaymentMethod,
+  type AdPromoCode,
+  type AdSlotId,
+  type AdTargetingScope,
+  type AdTrafficEstimateRange,
+  type SingleAdSlotId,
+} from '@/lib/ads';
+import { CATEGORIES } from '@/lib/categories';
+import { auth } from '@/lib/firebase';
+import { COUNTIES_AND_CITIES } from '@/lib/locations';
+import { AdCreativeRenderer, type ServedAdCampaign } from './AdSlot';
+import { useMarketplace } from './MarketplaceProvider';
+
+const SLOT_ORDER: AdSlotId[] = [
+  'homepage_spotlight',
+  'category_top',
+  'in_feed',
+  'listing_detail',
+  'combo',
+];
+
+const ALL_COUNTIES = COUNTIES_AND_CITIES.map((c) => c.county);
+const DURATION_CHOICES = [7, 14, 30, 60];
+
+export default function PublicitateClient() {
+  const router = useRouter();
+  const { currentUser, openAuthModal, showToast } = useMarketplace();
+
+  const [trafficEstimates, setTrafficEstimates] = useState<
+    Record<AdSlotId, AdTrafficEstimateRange>
+  >(DEFAULT_TRAFFIC_ESTIMATES);
+
+  // Gallery state
+  const [gallerySlot, setGallerySlot] = useState<AdSlotId>('homepage_spotlight');
+  const [galleryDevice, setGalleryDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [galleryMode, setGalleryMode] = useState<AdDisplayMode>('native');
+
+  // Wizard state (Steps 1..4)
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
+  const [slot, setSlot] = useState<AdSlotId>('in_feed');
+  const [billingModel, setBillingModel] = useState<AdBillingModel>('fixed');
+  const [targetingScope, setTargetingScope] = useState<AdTargetingScope>('local_single');
+  const [selectedCounties, setSelectedCounties] = useState<string[]>(['București']);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(['all']);
+  const [durationDays, setDurationDays] = useState<number>(30);
+  const [budgetEur, setBudgetEur] = useState<number>(50);
+
+  // Promo
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<AdPromoCode | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState('');
+
+  // Step 2: Creative
+  const [displayMode, setDisplayMode] = useState<AdDisplayMode>('native');
+  const [brandName, setBrandName] = useState('');
+  const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [ctaType, setCtaType] = useState<AdCtaType>('site');
+  const [ctaValue, setCtaValue] = useState('');
+  const [ctaButtonText, setCtaButtonText] = useState('');
+  const [desktopImageUrl, setDesktopImageUrl] = useState('');
+  const [mobileImageUrl, setMobileImageUrl] = useState('');
+  const [uploadingField, setUploadingField] = useState<'desktop' | 'mobile' | null>(null);
+  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+
+  // Step 3: Billing
+  const [cui, setCui] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [regCom, setRegCom] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [county, setCounty] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [anafLoading, setAnafLoading] = useState(false);
+  const [anafMessage, setAnafMessage] = useState('');
+
+  // Step 4: Payment
+  const [paymentMethod, setPaymentMethod] = useState<AdPaymentMethod>('stripe');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
+  useEffect(() => {
+    fetch('/api/ads/config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.trafficEstimates) {
+          setTrafficEstimates(data.trafficEstimates);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Pre-fill billing from currentUser if available
+  useEffect(() => {
+    if (!currentUser) return;
+    setContactName((prev) => prev || currentUser.name || '');
+    setContactEmail((prev) => prev || currentUser.email || '');
+    setContactPhone((prev) => prev || currentUser.phone || '');
+    if (currentUser.businessProfile) {
+      setCui((prev) => prev || currentUser.businessProfile?.cui || '');
+      setCompanyName((prev) => prev || currentUser.businessProfile?.companyName || '');
+      setBrandName((prev) => prev || currentUser.businessProfile?.companyName || '');
+    }
+  }, [currentUser]);
+
+  const slotMeta = AD_SLOTS_META[slot];
+  const effectiveBillingModel: AdBillingModel = slotMeta.supportsCpmCpc ? billingModel : 'fixed';
+
+  const quote = useMemo(
+    () =>
+      calculateAdQuote({
+        slot,
+        billingModel: effectiveBillingModel,
+        targetingScope,
+        countiesCount:
+          targetingScope === 'local_multi' ? Math.max(2, selectedCounties.length) : 1,
+        durationDays,
+        budgetEur,
+        promo: appliedPromo,
+        trafficEstimates,
+      }),
+    [
+      slot,
+      effectiveBillingModel,
+      targetingScope,
+      selectedCounties.length,
+      durationDays,
+      budgetEur,
+      appliedPromo,
+      trafficEstimates,
+    ]
+  );
+
+  const gallerySampleCampaign: ServedAdCampaign = useMemo(
+    () => ({
+      id: 'gallery-demo',
+      slot: gallerySlot === 'combo' ? 'in_feed' : gallerySlot,
+      displayMode: galleryMode,
+      brandName: 'AutoHaus România',
+      title: 'Finanțare 0% avans pentru mașini rulate verificate',
+      subtitle: 'Garanție 24 luni · Livrare oriunde în țară · Istoric complet',
+      badgeText: 'Sponsorizat',
+      ctaType: 'whatsapp',
+      ctaValue: '0722123456',
+      ctaButtonText: 'Cere ofertă pe WhatsApp',
+      desktopImageUrl:
+        'https://images.unsplash.com/photo-1549317661-bd82c83572c9?auto=format&fit=crop&w=1200&q=80',
+      mobileImageUrl:
+        'https://images.unsplash.com/photo-1549317661-bd82c83572c9?auto=format&fit=crop&w=800&q=80',
+    }),
+    [gallerySlot, galleryMode]
+  );
+
+  const livePreviewCampaign: ServedAdCampaign = useMemo(
+    () => ({
+      id: 'wizard-preview',
+      slot: slot === 'combo' ? 'in_feed' : slot,
+      displayMode,
+      brandName: brandName.trim() || 'Brandul Tău',
+      title: title.trim() || 'Titlul campaniei tale apare aici',
+      subtitle:
+        subtitle.trim() || 'Descriere scurtă, clară și atractivă pentru clienții Zoona.ro.',
+      badgeText: 'Sponsorizat',
+      ctaType,
+      ctaValue: ctaValue.trim() || 'https://zoona.ro',
+      ctaButtonText: ctaButtonText.trim() || undefined,
+      desktopImageUrl: desktopImageUrl || undefined,
+      mobileImageUrl: mobileImageUrl || undefined,
+    }),
+    [
+      slot,
+      displayMode,
+      brandName,
+      title,
+      subtitle,
+      ctaType,
+      ctaValue,
+      ctaButtonText,
+      desktopImageUrl,
+      mobileImageUrl,
+    ]
+  );
+
+  function toggleCounty(name: string) {
+    if (targetingScope === 'local_single') {
+      setSelectedCounties([name]);
+      return;
+    }
+    setSelectedCounties((prev) => {
+      if (prev.includes(name)) {
+        return prev.length > 1 ? prev.filter((c) => c !== name) : prev;
+      }
+      if (prev.length >= 5) {
+        showToast('Poți selecta maxim 5 județe pentru pachetul multi-județ.');
+        return prev;
+      }
+      return [...prev, name];
+    });
+  }
+
+  function toggleCategory(slug: string) {
+    if (slug === 'all') {
+      setSelectedCategories(['all']);
+      return;
+    }
+    setSelectedCategories((prev) => {
+      const withoutAll = prev.filter((c) => c !== 'all');
+      if (withoutAll.includes(slug)) {
+        const next = withoutAll.filter((c) => c !== slug);
+        return next.length === 0 ? ['all'] : next;
+      }
+      return [...withoutAll, slug];
+    });
+  }
+
+  async function handleApplyPromo() {
+    setPromoError('');
+    if (!promoInput.trim()) return;
+    setPromoLoading(true);
+    try {
+      const res = await fetch('/api/ads/promo/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: promoInput.trim() }),
+      });
+      const data = (await res.json()) as {
+        valid?: boolean;
+        error?: string;
+        promo?: AdPromoCode;
+      };
+      if (!res.ok || !data.valid || !data.promo) {
+        setAppliedPromo(null);
+        setPromoError(data.error || 'Cod invalid.');
+      } else {
+        setAppliedPromo({ ...data.promo, active: true });
+        showToast(`Codul ${data.promo.code} a fost aplicat!`);
+      }
+    } catch {
+      setPromoError('Eroare la verificarea codului.');
+    } finally {
+      setPromoLoading(false);
+    }
+  }
+
+  async function handleImageUpload(
+    field: 'desktop' | 'mobile',
+    file: File | undefined
+  ) {
+    if (!file) return;
+    if (!currentUser || !auth?.currentUser) {
+      openAuthModal();
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      showToast('Imaginea trebuie să aibă maxim 300 KB.');
+      return;
+    }
+
+    setUploadingField(field);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch('/api/ads/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        showToast(data.error || 'Eroare la încărcare.');
+        return;
+      }
+      if (field === 'desktop') {
+        setDesktopImageUrl(data.url);
+      } else {
+        setMobileImageUrl(data.url);
+      }
+      showToast('Imagine încărcată cu succes.');
+    } catch {
+      showToast('Nu am putut încărca imaginea.');
+    } finally {
+      setUploadingField(null);
+    }
+  }
+
+  async function handleLookupCui() {
+    if (!cui.trim()) return;
+    setAnafLoading(true);
+    setAnafMessage('');
+    try {
+      const res = await fetch('/api/company/lookup-cui', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cui: cui.trim() }),
+      });
+      const data = (await res.json()) as {
+        found?: boolean;
+        companyName?: string;
+        regCom?: string;
+        address?: string;
+        city?: string;
+        county?: string;
+        message?: string;
+      };
+      if (data.found) {
+        if (data.companyName) setCompanyName(data.companyName);
+        if (data.regCom) setRegCom(data.regCom);
+        if (data.address) setAddress(data.address);
+        if (data.city) setCity(data.city);
+        if (data.county) setCounty(data.county);
+        setAnafMessage('Datele firmei au fost completate automat din ANAF.');
+      } else {
+        setAnafMessage(data.message || 'Nu am găsit firma în ANAF. Completează manual.');
+      }
+    } catch {
+      setAnafMessage('Serviciul ANAF este indisponibil. Completează manual.');
+    } finally {
+      setAnafLoading(false);
+    }
+  }
+
+  async function handleSubmitCampaign() {
+    setSubmitError('');
+    if (!currentUser || !auth?.currentUser) {
+      openAuthModal();
+      return;
+    }
+    if (!title.trim() || !brandName.trim() || !ctaValue.trim()) {
+      setSubmitError('Completează titlul, brandul și destinația CTA la pasul 2.');
+      return;
+    }
+    if (displayMode === 'banner' && !desktopImageUrl && !mobileImageUrl) {
+      setSubmitError('Încarcă cel puțin o imagine pentru modul Banner la pasul 2.');
+      return;
+    }
+    if (!companyName.trim() || !cui.trim() || !contactEmail.trim()) {
+      setSubmitError('Completează denumirea firmei, CUI-ul și email-ul la pasul 3.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/ads/campaigns', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          slot,
+          billingModel: effectiveBillingModel,
+          targetingScope,
+          counties: targetingScope === 'national' ? ['all'] : selectedCounties,
+          categories: selectedCategories,
+          durationDays,
+          budgetEur: effectiveBillingModel !== 'fixed' ? budgetEur : undefined,
+          displayMode,
+          title: title.trim(),
+          subtitle: subtitle.trim(),
+          brandName: brandName.trim(),
+          desktopImageUrl,
+          mobileImageUrl,
+          ctaType,
+          ctaValue: ctaValue.trim(),
+          ctaButtonText: ctaButtonText.trim(),
+          promoCode: appliedPromo?.code || '',
+          paymentMethod,
+          billing: {
+            companyName: companyName.trim(),
+            cui: cui.trim(),
+            regCom: regCom.trim(),
+            address: address.trim(),
+            city: city.trim(),
+            county: county.trim(),
+            contactName: contactName.trim(),
+            contactEmail: contactEmail.trim(),
+            contactPhone: contactPhone.trim(),
+          },
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        checkoutUrl?: string;
+        proformaNumber?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setSubmitError(data.error || 'Eroare la trimiterea campaniei.');
+        return;
+      }
+
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+
+      showToast(
+        `Campania a fost înregistrată (Proformă ${data.proformaNumber || ''}) și trimisă la moderare!`
+      );
+      router.push('/cont/reclamele-mele');
+    } catch {
+      setSubmitError('Eroare de rețea. Încearcă din nou.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-[1200px] px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))] lg:px-6 lg:pt-8 lg:pb-[104px]">
+      {/* Hero + Trust Bar */}
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            Zoona Ads · Publicitate B2B
+          </span>
+          {currentUser ? (
+            <Link
+              href="/cont/reclamele-mele"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-blue-500 hover:text-blue-600"
+            >
+              Campaniile mele
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : null}
+        </div>
+
+        <h1 className="mt-4 font-heading text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
+          Ajungi direct la cumpărătorii din orașul sau categoria ta
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+          Prețuri transparente la jumătate față de marile portaluri, targetare pe județ și
+          categorie, statistici zilnice reale și zero costuri ascunse.
+        </p>
+
+        <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)] sm:grid-cols-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>PIXEL WEBAPP S.R.L. · Neplătitor de TVA (prețuri finale)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-blue-600" />
+            <span>Plată cu cardul (Stripe) sau Factură Proformă</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-blue-600" />
+            <span>Mod Banner (2× Retina) sau Nativ cu 6 butoane CTA</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive 4-Slot Gallery */}
+      <section className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
+              Galerie interactivă a formatelor
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] sm:text-sm">
+              Comută între Desktop / Mobil și Mod Banner / Nativ pentru fiecare amplasare.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
+              <button
+                type="button"
+                onClick={() => setGalleryDevice('desktop')}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                  galleryDevice === 'desktop'
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Monitor className="h-3.5 w-3.5" />
+                Desktop
+              </button>
+              <button
+                type="button"
+                onClick={() => setGalleryDevice('mobile')}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                  galleryDevice === 'mobile'
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                Mobil
+              </button>
+            </div>
+
+            <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
+              <button
+                type="button"
+                onClick={() => setGalleryMode('native')}
+                className={`inline-flex min-h-[38px] items-center rounded-lg px-3 text-xs font-semibold transition ${
+                  galleryMode === 'native'
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Mod Nativ
+              </button>
+              <button
+                type="button"
+                onClick={() => setGalleryMode('banner')}
+                className={`inline-flex min-h-[38px] items-center rounded-lg px-3 text-xs font-semibold transition ${
+                  galleryMode === 'banner'
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Mod Banner
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {SLOT_ORDER.map((id) => {
+            const m = AD_SLOTS_META[id];
+            const active = gallerySlot === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setGallerySlot(id)}
+                className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                  active
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-blue-400'
+                }`}
+              >
+                {m.shortName}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span>
+              <strong className="text-[var(--text)]">{AD_SLOTS_META[gallerySlot].name}</strong> —{' '}
+              {AD_SLOTS_META[gallerySlot].placementLabel}
+            </span>
+            <span>
+              Dimensiuni recomandate:{' '}
+              <strong className="text-[var(--text)]">
+                {galleryDevice === 'desktop'
+                  ? AD_SLOTS_META[gallerySlot].desktopDimensions
+                  : AD_SLOTS_META[gallerySlot].mobileDimensions}
+              </strong>
+            </span>
+          </div>
+
+          <div
+            className={
+              galleryDevice === 'mobile'
+                ? 'mx-auto max-w-[360px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3'
+                : 'mx-auto max-w-[920px]'
+            }
+          >
+            <AdCreativeRenderer
+              campaign={gallerySampleCampaign}
+              slot={(gallerySlot === 'combo' ? 'in_feed' : gallerySlot) as SingleAdSlotId}
+              viewportOverride={galleryDevice}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Step Campaign Wizard + Live Calculator */}
+      <section id="configurator" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7 lg:col-span-8">
+          {/* Stepper */}
+          <div className="mb-6 grid grid-cols-4 gap-2">
+            {[
+              { n: 1, label: '1. Pachet' },
+              { n: 2, label: '2. Creativ' },
+              { n: 3, label: '3. Firmă' },
+              { n: 4, label: '4. Plată' },
+            ].map((s) => (
+              <button
+                key={s.n}
+                type="button"
+                onClick={() => setWizardStep(s.n as 1 | 2 | 3 | 4)}
+                className={`min-h-[44px] rounded-xl border px-2 py-2 text-xs font-bold transition ${
+                  wizardStep === s.n
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : wizardStep > s.n
+                      ? 'border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {/* STEP 1: Slot, Billing, Targeting, Duration, Promo */}
+          {wizardStep === 1 && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                  Alege amplasarea reclamei
+                </h2>
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {SLOT_ORDER.map((id) => {
+                    const m = AD_SLOTS_META[id];
+                    const selected = slot === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSlot(id)}
+                        className={`flex min-h-[44px] flex-col items-start rounded-2xl border p-3.5 text-left transition ${
+                          selected
+                            ? 'border-[#2563EB] bg-blue-50/70 ring-2 ring-[#2563EB]/20 dark:bg-blue-950/30'
+                            : 'border-[var(--border)] bg-[var(--surface)] hover:border-blue-300'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[var(--text)]">{m.name}</span>
+                          {m.badge ? (
+                            <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              {m.badge}
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="mt-1 text-xs text-[var(--text-muted)]">
+                          Local: {m.localPriceRon30d} RON/30 zile · Național: {m.nationalPriceEur} €/{m.nationalBaseDays} zile
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-bold text-[var(--text)]">Model de tarifare</h3>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {[
+                    { id: 'fixed' as const, label: 'Pachet Fix (Perioadă)', disabled: false },
+                    {
+                      id: 'cpm' as const,
+                      label: `CPM (${slotMeta.cpmEur ?? '—'} €/1000 afișări)`,
+                      disabled: !slotMeta.supportsCpmCpc,
+                    },
+                    {
+                      id: 'cpc' as const,
+                      label: `CPC (${slotMeta.cpcEur ?? '—'} €/click)`,
+                      disabled: !slotMeta.supportsCpmCpc,
+                    },
+                  ].map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={b.disabled}
+                      onClick={() => setBillingModel(b.id)}
+                      className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        effectiveBillingModel === b.id
+                          ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                          : b.disabled
+                            ? 'cursor-not-allowed border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] opacity-50'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                      }`}
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {effectiveBillingModel === 'fixed' ? (
+                <>
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text)]">Acoperire geografică</h3>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {[
+                        { id: 'local_single' as const, label: '1 Județ (RON)' },
+                        { id: 'local_multi' as const, label: '2–5 Județe (-15% la 3–5)' },
+                        { id: 'national' as const, label: 'Național (Toată țara · €)' },
+                      ].map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setTargetingScope(t.id)}
+                          className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                            targetingScope === t.id
+                              ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {targetingScope !== 'national' && (
+                      <div className="mt-3 max-h-40 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {ALL_COUNTIES.map((ct) => {
+                            const active = selectedCounties.includes(ct);
+                            return (
+                              <button
+                                key={ct}
+                                type="button"
+                                onClick={() => toggleCounty(ct)}
+                                className={`min-h-[36px] rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                                  active
+                                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                                }`}
+                              >
+                                {ct}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text)]">Durată campanie</h3>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {DURATION_CHOICES.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDurationDays(d)}
+                          className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                            durationDays === d
+                              ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                          }`}
+                        >
+                          {d} zile
+                          {d === 60 ? ' (-15%)' : d === 30 && targetingScope === 'national' ? ' (-10%)' : ''}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <label className="block text-sm font-bold text-[var(--text)]">
+                    Buget campanie (€, minim {MIN_BUDGET_EUR} €)
+                  </label>
+                  <input
+                    type="number"
+                    min={MIN_BUDGET_EUR}
+                    max={5000}
+                    value={budgetEur}
+                    onChange={(e) => setBudgetEur(Math.max(MIN_BUDGET_EUR, Number(e.target.value) || MIN_BUDGET_EUR))}
+                    className="mt-2 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+              )}
+
+              <div>
+                <h3 className="text-sm font-bold text-[var(--text)]">Categorii țintite</h3>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory('all')}
+                    className={`min-h-[38px] rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                      selectedCategories.includes('all')
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                    }`}
+                  >
+                    Toate categoriile
+                  </button>
+                  {CATEGORIES.map((cat) => {
+                    const active = selectedCategories.includes(cat.slug);
+                    return (
+                      <button
+                        key={cat.slug}
+                        type="button"
+                        onClick={() => toggleCategory(cat.slug)}
+                        className={`min-h-[38px] rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                          active
+                            ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                        }`}
+                      >
+                        {cat.shortName || cat.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(2)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
+                >
+                  Continuă la Creativ
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: Creative + Live Preview */}
+          {wizardStep === 2 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                  Mod de afișare & Creativ
+                </h2>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMode('native')}
+                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold ${
+                      displayMode === 'native'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                    }`}
+                  >
+                    Mod Nativ Zoona (recomandat)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMode('banner')}
+                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold ${
+                      displayMode === 'banner'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                    }`}
+                  >
+                    Mod Banner Imagine
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Nume brand / firmă afișat *
+                  </label>
+                  <input
+                    type="text"
+                    value={brandName}
+                    onChange={(e) => setBrandName(e.target.value)}
+                    placeholder="ex. AutoHaus România"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Titlu reclamă *
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={90}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="ex. Finanțare 0% avans pentru mașini verificate"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text)]">
+                  Subtitlu / descriere scurtă
+                </label>
+                <input
+                  type="text"
+                  maxLength={140}
+                  value={subtitle}
+                  onChange={(e) => setSubtitle(e.target.value)}
+                  placeholder="ex. Garanție 24 luni · Livrare în toată țara"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text)]">
+                  Acțiune buton (CTA) *
+                </label>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {AD_CTA_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCtaType(opt.id)}
+                      className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold ${
+                        ctaType === opt.id
+                          ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Destinație CTA (URL sau telefon) *
+                  </label>
+                  <input
+                    type="text"
+                    value={ctaValue}
+                    onChange={(e) => setCtaValue(e.target.value)}
+                    placeholder={
+                      AD_CTA_OPTIONS.find((o) => o.id === ctaType)?.placeholder || 'https://...'
+                    }
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Text personalizat buton
+                  </label>
+                  <input
+                    type="text"
+                    value={ctaButtonText}
+                    onChange={(e) => setCtaButtonText(e.target.value)}
+                    placeholder={
+                      AD_CTA_OPTIONS.find((o) => o.id === ctaType)?.defaultButtonText || ''
+                    }
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+              </div>
+
+              {/* Image Uploads (max 300 KB) */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+                  <p className="text-xs font-bold text-[var(--text)]">
+                    Imagine Desktop ({slotMeta.desktopDimensions})
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    JPG, PNG sau WebP · max 300 KB
+                  </p>
+                  <label className="mt-2.5 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text)]">
+                    {uploadingField === 'desktop' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    <span>{desktopImageUrl ? 'Schimbă imaginea' : 'Încarcă Desktop'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => void handleImageUpload('desktop', e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+                  <p className="text-xs font-bold text-[var(--text)]">
+                    Imagine Mobil ({slotMeta.mobileDimensions})
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    JPG, PNG sau WebP · max 300 KB
+                  </p>
+                  <label className="mt-2.5 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text)]">
+                    {uploadingField === 'mobile' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    <span>{mobileImageUrl ? 'Schimbă imaginea' : 'Încarcă Mobil'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => void handleImageUpload('mobile', e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Live Preview Box */}
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-xs font-bold text-[var(--text)]">
+                    Previzualizare Live
+                  </span>
+                  <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice('desktop')}
+                      className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold ${
+                        previewDevice === 'desktop'
+                          ? 'bg-[#2563EB] text-white'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      Desktop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice('mobile')}
+                      className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold ${
+                        previewDevice === 'mobile'
+                          ? 'bg-[#2563EB] text-white'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      Mobil
+                    </button>
+                  </div>
+                </div>
+                <div className={previewDevice === 'mobile' ? 'mx-auto max-w-[350px]' : ''}>
+                  <AdCreativeRenderer
+                    campaign={livePreviewCampaign}
+                    slot={(slot === 'combo' ? 'in_feed' : slot) as SingleAdSlotId}
+                    viewportOverride={previewDevice}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(1)}
+                  className="min-h-[44px] rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text)]"
+                >
+                  Înapoi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(3)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white"
+                >
+                  Continuă la Date Firmă
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Company Billing + CUI ANAF lookup */}
+          {wizardStep === 3 && (
+            <div className="space-y-5">
+              <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                Date firmă pentru facturare
+              </h2>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    CUI / CIF Firmă *
+                  </label>
+                  <input
+                    type="text"
+                    value={cui}
+                    onChange={(e) => setCui(e.target.value)}
+                    placeholder="ex. 12345678"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={anafLoading}
+                  onClick={() => void handleLookupCui()}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#2563EB] px-4 py-2 text-xs font-bold text-[#2563EB] transition hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                >
+                  {anafLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Building2 className="h-4 w-4" />
+                  )}
+                  Preia automat din ANAF
+                </button>
+              </div>
+              {anafMessage ? (
+                <p className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                  {anafMessage}
+                </p>
+              ) : null}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Denumire Firmă *
+                  </label>
+                  <input
+                    type="text"
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Nr. Reg. Comerțului
+                  </label>
+                  <input
+                    type="text"
+                    value={regCom}
+                    onChange={(e) => setRegCom(e.target.value)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text)]">
+                  Adresă sediu social
+                </label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Persoană contact
+                  </label>
+                  <input
+                    type="text"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Email facturare *
+                  </label>
+                  <input
+                    type="email"
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text)]">
+                    Telefon contact
+                  </label>
+                  <input
+                    type="tel"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(2)}
+                  className="min-h-[44px] rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text)]"
+                >
+                  Înapoi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(4)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white"
+                >
+                  Continuă la Plată
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Payment & Submit */}
+          {wizardStep === 4 && (
+            <div className="space-y-5">
+              <h2 className="font-heading text-base font-bold text-[var(--text)]">
+                Metodă de plată & Confirmare
+              </h2>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('stripe')}
+                  className={`flex min-h-[44px] items-start gap-3 rounded-2xl border p-4 text-left transition ${
+                    paymentMethod === 'stripe'
+                      ? 'border-[#2563EB] bg-blue-50/70 ring-2 ring-[#2563EB]/20 dark:bg-blue-950/30'
+                      : 'border-[var(--border)] bg-[var(--surface)]'
+                  }`}
+                >
+                  <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+                  <div>
+                    <p className="text-sm font-bold text-[var(--text)]">
+                      Plată online cu cardul (Stripe)
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      Confirmare instantă, intră imediat în moderare.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('proforma')}
+                  className={`flex min-h-[44px] items-start gap-3 rounded-2xl border p-4 text-left transition ${
+                    paymentMethod === 'proforma'
+                      ? 'border-[#2563EB] bg-blue-50/70 ring-2 ring-[#2563EB]/20 dark:bg-blue-950/30'
+                      : 'border-[var(--border)] bg-[var(--surface)]'
+                  }`}
+                >
+                  <FileText className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                  <div>
+                    <p className="text-sm font-bold text-[var(--text)]">
+                      Factură Proformă (Transfer bancar)
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      Primești proforma pe email și plătești prin OP.
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              {submitError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                >
+                  {submitError}
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(3)}
+                  className="min-h-[44px] rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text)]"
+                >
+                  Înapoi
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleSubmitCampaign()}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2563EB] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
+                >
+                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  {currentUser
+                    ? paymentMethod === 'stripe'
+                      ? `Plătește ${quote.finalTotal} ${quote.currency}`
+                      : `Emite Proformă (${quote.finalTotal} ${quote.currency})`
+                    : 'Autentifică-te pentru a continua'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sticky Quote Summary */}
+        <aside className="lg:col-span-4">
+          <div className="sticky top-20 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+            <h3 className="font-heading text-base font-bold text-[var(--text)]">
+              Rezumat ofertă & Estimare
+            </h3>
+
+            <dl className="mt-4 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-muted)]">Format:</dt>
+                <dd className="font-semibold text-[var(--text)]">{slotMeta.shortName}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-muted)]">Durată efectivă:</dt>
+                <dd className="font-semibold text-[var(--text)]">
+                  {quote.effectiveDurationDays} zile
+                  {quote.bonusDays > 0 ? ` (+${quote.bonusDays} bonus)` : ''}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-muted)]">Subtotal:</dt>
+                <dd className="font-semibold text-[var(--text)]">
+                  {quote.subtotal} {quote.currency}
+                </dd>
+              </div>
+              {quote.autoDiscountAmount > 0 && (
+                <div className="flex items-center justify-between gap-2 text-emerald-600 dark:text-emerald-400">
+                  <dt>{quote.autoDiscountLabel}:</dt>
+                  <dd className="font-bold">
+                    -{quote.autoDiscountAmount} {quote.currency}
+                  </dd>
+                </div>
+              )}
+              {quote.promoDiscountAmount > 0 && (
+                <div className="flex items-center justify-between gap-2 text-emerald-600 dark:text-emerald-400">
+                  <dt>Cod {quote.promoCode}:</dt>
+                  <dd className="font-bold">
+                    -{quote.promoDiscountAmount} {quote.currency}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            {/* Promo input */}
+            <div className="mt-4 border-t border-[var(--border)] pt-4">
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
+                <Tag className="h-3.5 w-3.5 text-blue-600" />
+                Cod promoțional
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value)}
+                  placeholder="ex. ZOONA20"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base uppercase text-[var(--text)]"
+                />
+                <button
+                  type="button"
+                  disabled={promoLoading}
+                  onClick={() => void handleApplyPromo()}
+                  className="min-h-[44px] shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-bold text-[var(--text)]"
+                >
+                  {promoLoading ? '...' : 'Aplică'}
+                </button>
+              </div>
+              {promoError ? (
+                <p className="mt-1 text-xs text-red-600">{promoError}</p>
+              ) : null}
+            </div>
+
+            <div className="mt-4 border-t border-[var(--border)] pt-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm font-bold text-[var(--text)]">Total final:</span>
+                <span className="font-heading text-2xl font-extrabold text-[#2563EB]">
+                  {quote.finalTotal} {quote.currency}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                Echivalent ~{quote.currency === 'EUR' ? `${quote.finalTotalRon} RON` : `${quote.finalTotalEur} €`} · Neplătitor de TVA (preț final)
+              </p>
+            </div>
+
+            {/* Honest Estimates Box */}
+            <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-xs">
+              <p className="flex items-center gap-1.5 font-bold text-[var(--text)]">
+                <Info className="h-3.5 w-3.5 text-blue-600" />
+                {quote.isExactVolumeEstimate ? 'Volum exact estimat' : 'Estimare realistă trafic'}
+              </p>
+              <p className="mt-1.5 text-[var(--text-muted)]">
+                Afișări:{' '}
+                <strong className="text-[var(--text)]">
+                  {quote.estimatedImpressionsMin.toLocaleString('ro-RO')}
+                  {quote.estimatedImpressionsMax > quote.estimatedImpressionsMin
+                    ? ` – ${quote.estimatedImpressionsMax.toLocaleString('ro-RO')}`
+                    : ''}
+                </strong>
+              </p>
+              <p className="mt-0.5 text-[var(--text-muted)]">
+                Click-uri:{' '}
+                <strong className="text-[var(--text)]">
+                  {quote.estimatedClicksMin.toLocaleString('ro-RO')}
+                  {quote.estimatedClicksMax > quote.estimatedClicksMin
+                    ? ` – ${quote.estimatedClicksMax.toLocaleString('ro-RO')}`
+                    : ''}
+                </strong>
+              </p>
+              {!quote.isExactVolumeEstimate && (
+                <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  Interval orientativ bazat pe traficul curent Zoona.ro; nu reprezintă o garanție
+                  fixă de volum.
+                </p>
+              )}
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+  );
+}

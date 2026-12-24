@@ -24,6 +24,7 @@ import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { distanceKm, findCityByNameOrSlug, RADIUS_OPTIONS } from '@/lib/locations';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
 import type { Listing } from '@/lib/types';
+import AdSlot from './AdSlot';
 import { AdvancedSearchModal } from './AdvancedSearchModal';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
@@ -1369,6 +1370,12 @@ export function HomeClient({
         </section>
       )}
 
+      <AdSlot
+        slot="homepage_spotlight"
+        county={selectedCity !== 'Toată țara' ? selectedCity : ''}
+        className="mt-4 lg:mt-5"
+      />
+
       {/* Unified Hybrid Continuous Feed */}
       <section className="mt-5 lg:mt-6" aria-labelledby="home-feed-heading">
         {/* Feed Header + GPS Pill + Sort Pills */}
@@ -1499,13 +1506,21 @@ export function HomeClient({
             {/* Local / Primary Grid */}
             {localItems.length > 0 && (
               <div className="grid grid-cols-2 gap-x-[10px] gap-y-4 min-[680px]:grid-cols-3 min-[680px]:gap-x-3.5 lg:grid-cols-4 lg:gap-4">
-                {localItems.map((item) => (
-                  <ListingCard
-                    key={item.id}
-                    listing={item}
-                    distance={distances[item.id]}
-                    distanceVariant={hasActiveLocalRadius && activeSort === 'aproape' ? 'local' : 'far'}
-                  />
+                {localItems.map((item, idx) => (
+                  <React.Fragment key={item.id}>
+                    <ListingCard
+                      listing={item}
+                      distance={distances[item.id]}
+                      distanceVariant={hasActiveLocalRadius && activeSort === 'aproape' ? 'local' : 'far'}
+                    />
+                    {(idx + 1) >= 8 && (idx + 1) % 8 === 0 && idx < localItems.length - 1 && (
+                      <AdSlot
+                        slot="in_feed"
+                        county={selectedCity !== 'Toată țara' ? selectedCity : ''}
+                        slotIndex={Math.floor((idx + 1) / 8) - 1}
+                      />
+                    )}
+                  </React.Fragment>
                 ))}
 
                 {/* If there are NO beyondItems, place Load More / Auto Skeleton inside this grid */}

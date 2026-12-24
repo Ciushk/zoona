@@ -3,144 +3,664 @@ import { normalizeRo } from './diacritics';
 import { db } from './firebase';
 import type { Listing } from './types';
 
-export type AdsProvider = 'direct' | 'adsense' | 'hybrid';
+// ============================================================================
+// B2B ADS SYSTEM — CONFIG, TYPES & SERVER/CLIENT PRICING ENGINE
+// PIXEL WEBAPP S.R.L. (neplătitor de TVA — toate prețurile sunt finale, fără TVA)
+// ============================================================================
 
-export interface AdsConfig {
-  enabled: boolean;
-  provider: AdsProvider;
-  frequency: number;
-  adsenseClient: string;
-  adsenseSlotGrid: string;
-  adsenseSlotList: string;
+export type AdSlotId =
+  | 'homepage_spotlight'
+  | 'category_top'
+  | 'in_feed'
+  | 'listing_detail'
+  | 'combo';
+
+export type SingleAdSlotId = Exclude<AdSlotId, 'combo'>;
+
+export type AdBillingModel = 'fixed' | 'cpm' | 'cpc';
+
+export type AdTargetingScope = 'local_single' | 'local_multi' | 'national';
+
+export type AdDisplayMode = 'banner' | 'native';
+
+export type AdCtaType =
+  | 'site'
+  | 'phone'
+  | 'whatsapp'
+  | 'facebook'
+  | 'social'
+  | 'offer';
+
+export type AdCampaignStatus =
+  | 'pending_payment'
+  | 'pending_review'
+  | 'scheduled'
+  | 'active'
+  | 'paused'
+  | 'expired'
+  | 'rejected';
+
+export type AdPaymentMethod = 'stripe' | 'proforma' | 'admin_manual';
+
+export interface AdTrafficEstimateRange {
+  minImpressionsPerDay: number;
+  maxImpressionsPerDay: number;
+  minClicksPerDay: number;
+  maxClicksPerDay: number;
 }
 
-const rawProvider = process.env.NEXT_PUBLIC_ADS_PROVIDER;
-const resolvedProvider: AdsProvider =
-  rawProvider === 'direct' || rawProvider === 'adsense' || rawProvider === 'hybrid'
-    ? rawProvider
-    : 'hybrid';
+export interface AdsGlobalConfig {
+  adSlotsVisible: boolean;
+  publicPageLinked: boolean;
+  trafficEstimates: Record<AdSlotId, AdTrafficEstimateRange>;
+  updatedAt?: string;
+  updatedBy?: string;
+}
 
-const parsedFrequency = Number(process.env.NEXT_PUBLIC_ADS_FREQUENCY);
-const resolvedFrequency =
-  Number.isFinite(parsedFrequency) && parsedFrequency >= 4
-    ? Math.floor(parsedFrequency)
-    : 8;
-
-export const ADS_CONFIG: AdsConfig = {
-  enabled: process.env.NEXT_PUBLIC_ADS_ENABLED === 'true',
-  provider: resolvedProvider,
-  frequency: resolvedFrequency,
-  adsenseClient: process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '',
-  adsenseSlotGrid: process.env.NEXT_PUBLIC_ADSENSE_SLOT_GRID || '',
-  adsenseSlotList: process.env.NEXT_PUBLIC_ADSENSE_SLOT_LIST || '',
+export const DEFAULT_TRAFFIC_ESTIMATES: Record<AdSlotId, AdTrafficEstimateRange> = {
+  homepage_spotlight: {
+    minImpressionsPerDay: 900,
+    maxImpressionsPerDay: 2400,
+    minClicksPerDay: 18,
+    maxClicksPerDay: 55,
+  },
+  category_top: {
+    minImpressionsPerDay: 450,
+    maxImpressionsPerDay: 1300,
+    minClicksPerDay: 10,
+    maxClicksPerDay: 35,
+  },
+  in_feed: {
+    minImpressionsPerDay: 650,
+    maxImpressionsPerDay: 1800,
+    minClicksPerDay: 12,
+    maxClicksPerDay: 42,
+  },
+  listing_detail: {
+    minImpressionsPerDay: 500,
+    maxImpressionsPerDay: 1400,
+    minClicksPerDay: 8,
+    maxClicksPerDay: 28,
+  },
+  combo: {
+    minImpressionsPerDay: 1600,
+    maxImpressionsPerDay: 4200,
+    minClicksPerDay: 32,
+    maxClicksPerDay: 95,
+  },
 };
 
-export interface AdPricingPackage {
-  id: 'local_7d' | 'local_30d' | 'category_7d' | 'category_30d' | 'all_7d' | 'all_30d';
+export const DEFAULT_ADS_CONFIG: AdsGlobalConfig = {
+  adSlotsVisible: false,
+  publicPageLinked: false,
+  trafficEstimates: DEFAULT_TRAFFIC_ESTIMATES,
+};
+
+export interface AdSlotMetadata {
+  id: AdSlotId;
   name: string;
-  priceRon: number;
-  scope: string;
-  durationDays: number;
+  shortName: string;
   description: string;
+  placementLabel: string;
+  desktopRatio: string;
+  mobileRatio: string;
+  desktopDimensions: string;
+  mobileDimensions: string;
+  localPriceRon30d: number;
+  nationalPriceEur: number;
+  nationalBaseDays: number;
+  cpmEur: number | null;
+  cpcEur: number | null;
+  supportsCpmCpc: boolean;
+  badge?: string;
 }
 
-export const AD_PRICING_CATALOG: AdPricingPackage[] = [
+export const AD_SLOTS_META: Record<AdSlotId, AdSlotMetadata> = {
+  homepage_spotlight: {
+    id: 'homepage_spotlight',
+    name: 'Banner Prima Pagină (Spotlight)',
+    shortName: 'Prima Pagină',
+    description:
+      'Plasat direct sub banda de căutare și categorii pe prima pagină Zoona.ro — vizibilitate maximă de la primul ecran.',
+    placementLabel: 'Sub categoriile de pe prima pagină',
+    desktopRatio: '4 / 1',
+    mobileRatio: '16 / 9',
+    desktopDimensions: '1200 × 300 px (2×: 2400 × 600 px)',
+    mobileDimensions: '800 × 450 px (2×: 1600 × 900 px)',
+    localPriceRon30d: 499,
+    nationalPriceEur: 149,
+    nationalBaseDays: 7,
+    cpmEur: 3.0,
+    cpcEur: 0.25,
+    supportsCpmCpc: true,
+    badge: 'Impact Maxim',
+  },
+  category_top: {
+    id: 'category_top',
+    name: 'Banner Top Categorie (/anunturi)',
+    shortName: 'Top Categorie',
+    description:
+      'Afișat deasupra rezultatelor în categoria și județul ales. Ideal pentru dealeri auto, agenții și magazine locale.',
+    placementLabel: 'Deasupra rezultatelor în /anunturi',
+    desktopRatio: '6 / 1',
+    mobileRatio: '3 / 1',
+    desktopDimensions: '1200 × 200 px (2×: 2400 × 400 px)',
+    mobileDimensions: '900 × 300 px (2×: 1800 × 600 px)',
+    localPriceRon30d: 299,
+    nationalPriceEur: 99,
+    nationalBaseDays: 14,
+    cpmEur: 2.0,
+    cpcEur: 0.15,
+    supportsCpmCpc: true,
+  },
+  in_feed: {
+    id: 'in_feed',
+    name: 'Card Sponsorizat în Feed',
+    shortName: 'În Feed',
+    description:
+      'Integrat natural printre anunțuri (maxim 1 la 8–10 anunțuri reale, niciodată în primele 4). Aspect nativ cu rată mare de click.',
+    placementLabel: 'Intercalat natural în listele de anunțuri',
+    desktopRatio: '16 / 10',
+    mobileRatio: '16 / 10',
+    desktopDimensions: '800 × 500 px (2×: 1600 × 1000 px)',
+    mobileDimensions: '800 × 500 px (2×: 1600 × 1000 px)',
+    localPriceRon30d: 349,
+    nationalPriceEur: 149,
+    nationalBaseDays: 14,
+    cpmEur: 2.2,
+    cpcEur: 0.18,
+    supportsCpmCpc: true,
+    badge: 'Cel mai ales',
+  },
+  listing_detail: {
+    id: 'listing_detail',
+    name: 'Banner Pagină Anunț',
+    shortName: 'Pagină Anunț',
+    description:
+      'Afișat sub descrierea anunțului, înainte de „Anunțuri similare” — captează cumpărătorii activi în momentul deciziei.',
+    placementLabel: 'Sub descriere, înainte de Anunțuri similare',
+    desktopRatio: '97 / 25',
+    mobileRatio: '16 / 9',
+    desktopDimensions: '970 × 250 px (2×: 1940 × 500 px)',
+    mobileDimensions: '800 × 450 px (2×: 1600 × 900 px)',
+    localPriceRon30d: 249,
+    nationalPriceEur: 119,
+    nationalBaseDays: 14,
+    cpmEur: 1.5,
+    cpcEur: 0.1,
+    supportsCpmCpc: true,
+  },
+  combo: {
+    id: 'combo',
+    name: 'Pachet Combo (Top + In-Feed + Pagină Anunț)',
+    shortName: 'Pachet Combo',
+    description:
+      'Prezență completă în 3 zone cheie simultan: Top Categorie, Card în Feed și Pagina de Anunț, cu reducere integrată.',
+    placementLabel: 'Top Categorie + În Feed + Pagină Anunț',
+    desktopRatio: '16 / 10',
+    mobileRatio: '16 / 10',
+    desktopDimensions: '800 × 500 px (adaptat automat pe toate 3)',
+    mobileDimensions: '800 × 500 px (adaptat automat pe toate 3)',
+    localPriceRon30d: 599,
+    nationalPriceEur: 249,
+    nationalBaseDays: 14,
+    cpmEur: null,
+    cpcEur: null,
+    supportsCpmCpc: false,
+    badge: 'Cel mai bun raport',
+  },
+};
+
+export interface AdCtaOption {
+  id: AdCtaType;
+  label: string;
+  defaultButtonText: string;
+  placeholder: string;
+  helper: string;
+}
+
+export const AD_CTA_OPTIONS: AdCtaOption[] = [
   {
-    id: 'local_7d',
-    name: 'Local 7 zile',
-    priceRon: 149,
-    scope: '1 județ + 1 categorie',
-    durationDays: 7,
-    description: '1 județ + 1 categorie, 7 zile',
+    id: 'site',
+    label: 'Vizitează site-ul',
+    defaultButtonText: 'Vezi site-ul',
+    placeholder: 'https://exemplu.ro/oferta',
+    helper: 'URL complet către site-ul sau magazinul tău.',
   },
   {
-    id: 'local_30d',
-    name: 'Local 30 zile',
-    priceRon: 399,
-    scope: '1 județ + 1 categorie',
-    durationDays: 30,
-    description: '1 județ + 1 categorie, 30 zile',
+    id: 'phone',
+    label: 'Sună acum',
+    defaultButtonText: 'Sună acum',
+    placeholder: '0722 123 456',
+    helper: 'Număr de telefon românesc (deschide apel direct).',
   },
   {
-    id: 'category_7d',
-    name: 'Categorie Național 7 zile',
-    priceRon: 299,
-    scope: 'Național, 1 categorie',
-    durationDays: 7,
-    description: 'Național, 1 categorie, 7 zile',
+    id: 'whatsapp',
+    label: 'Scrie pe WhatsApp',
+    defaultButtonText: 'Scrie pe WhatsApp',
+    placeholder: '0722 123 456',
+    helper: 'Număr de WhatsApp (deschide conversație directă).',
   },
   {
-    id: 'category_30d',
-    name: 'Categorie Național 30 zile',
-    priceRon: 799,
-    scope: 'Național, 1 categorie',
-    durationDays: 30,
-    description: 'Național, 1 categorie, 30 zile',
+    id: 'facebook',
+    label: 'Vezi pagina Facebook',
+    defaultButtonText: 'Pagina Facebook',
+    placeholder: 'https://facebook.com/pagina-ta',
+    helper: 'Link către pagina oficială de Facebook.',
   },
   {
-    id: 'all_7d',
-    name: 'Național Complet 7 zile',
-    priceRon: 499,
-    scope: 'Național, toate categoriile + Home',
-    durationDays: 7,
-    description: 'Național, toate categoriile + Home, 7 zile',
+    id: 'social',
+    label: 'Instagram / TikTok',
+    defaultButtonText: 'Vezi profilul',
+    placeholder: 'https://instagram.com/contul-tau',
+    helper: 'Link către profilul Instagram sau TikTok.',
   },
   {
-    id: 'all_30d',
-    name: 'Național Complet 30 zile',
-    priceRon: 1299,
-    scope: 'Național, toate categoriile + Home',
-    durationDays: 30,
-    description: 'Național, toate categoriile + Home, 30 zile',
+    id: 'offer',
+    label: 'Solicită ofertă',
+    defaultButtonText: 'Solicită ofertă',
+    placeholder: 'https://exemplu.ro/cere-oferta',
+    helper: 'Link către formularul de ofertă, site sau număr WhatsApp.',
   },
 ];
 
-export type FirestoreTimestampLike =
-  | string
-  | number
-  | Date
-  | { seconds: number; nanoseconds?: number; toDate?: () => Date };
+export const AD_MODERATION_REASONS = [
+  'Imagine neclară, pixelată sau cu text excesiv',
+  'Link de destinație nefuncțional sau neconform',
+  'Conținut înșelător sau promisiuni nerealiste',
+  'Produs/serviciu interzis pe Zoona.ro',
+  'Date de identificare firmă incomplete sau invalide',
+] as const;
 
-export interface SponsoredAd {
-  id: string;
+export const EUR_TO_RON_RATE = 5.0;
+export const MIN_BUDGET_EUR = 30;
+
+export interface AdPromoCode {
+  code: string;
+  type: 'percent' | 'fixed' | 'bonus_days';
+  value: number;
   active: boolean;
+  maxUses?: number | null;
+  usedCount?: number;
+  expiresAt?: string | null;
+  description?: string;
+  createdAt?: string;
+}
+
+export interface AdCampaignBilling {
+  companyName: string;
+  cui: string;
+  regCom?: string;
+  address?: string;
+  city?: string;
+  county?: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+}
+
+export interface AdCampaignStats {
+  impressions: number;
+  clicks: number;
+  spentEur?: number;
+}
+
+export interface AdCampaign {
+  id: string;
+  userId: string;
+  userEmail?: string;
+  slot: AdSlotId;
+  billingModel: AdBillingModel;
+  targetingScope: AdTargetingScope;
+  counties: string[]; // ['all'] or county names
+  categories: string[]; // ['all'] or category slugs
+  durationDays: number;
+  bonusDays?: number;
+  budgetEur?: number;
+  displayMode: AdDisplayMode;
+  // Creative fields
   title: string;
   subtitle?: string;
-  priceLabel?: string;
-  ctaLabel: string;
-  targetUrl: string;
-  imageUrl: string;
-  advertiserName: string;
-  categories: string[];
-  counties: string[];
-  startsAt: FirestoreTimestampLike;
-  endsAt: FirestoreTimestampLike;
+  brandName: string;
+  badgeText?: string;
+  desktopImageUrl?: string;
+  mobileImageUrl?: string;
+  ctaType: AdCtaType;
+  ctaValue: string;
+  ctaButtonText?: string;
+  // Pricing & Payment
+  currency: 'RON' | 'EUR';
+  subtotal: number;
+  autoDiscountAmount: number;
+  promoCode?: string | null;
+  promoDiscountAmount: number;
+  finalTotal: number;
+  finalTotalRon: number;
+  finalTotalEur: number;
+  paymentMethod: AdPaymentMethod;
+  stripeSessionId?: string;
+  proformaNumber?: string;
+  // Status & Lifecycle
+  status: AdCampaignStatus;
+  rejectionReason?: string;
+  billing: AdCampaignBilling;
+  stats: AdCampaignStats;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  paidAt?: string | null;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdDailyStat {
+  id: string; // `${campaignId}_${YYYY-MM-DD}`
+  campaignId: string;
+  date: string; // YYYY-MM-DD
   impressions: number;
   clicks: number;
 }
 
-function toEpochMs(val: FirestoreTimestampLike | undefined | null): number | null {
-  if (!val) return null;
-  if (typeof val === 'number') return val;
-  if (typeof val === 'string') {
-    const ms = Date.parse(val);
-    return Number.isNaN(ms) ? null : ms;
+export interface AdQuoteInput {
+  slot: AdSlotId;
+  billingModel: AdBillingModel;
+  targetingScope: AdTargetingScope;
+  countiesCount?: number;
+  durationDays: number;
+  budgetEur?: number;
+  promo?: AdPromoCode | null;
+  trafficEstimates?: Record<AdSlotId, AdTrafficEstimateRange>;
+}
+
+export interface AdQuoteResult {
+  slot: AdSlotId;
+  billingModel: AdBillingModel;
+  targetingScope: AdTargetingScope;
+  currency: 'RON' | 'EUR';
+  subtotal: number;
+  autoDiscountPercent: number;
+  autoDiscountAmount: number;
+  autoDiscountLabel: string | null;
+  promoCode: string | null;
+  promoDiscountAmount: number;
+  bonusDays: number;
+  finalTotal: number;
+  finalTotalRon: number;
+  finalTotalEur: number;
+  durationDays: number;
+  effectiveDurationDays: number;
+  unitRateEur: number | null;
+  estimatedImpressionsMin: number;
+  estimatedImpressionsMax: number;
+  estimatedClicksMin: number;
+  estimatedClicksMax: number;
+  isExactVolumeEstimate: boolean;
+}
+
+function round2(n: number): number {
+  return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
+}
+
+export function calculateAdQuote(input: AdQuoteInput): AdQuoteResult {
+  const meta = AD_SLOTS_META[input.slot] || AD_SLOTS_META.in_feed;
+  const billingModel: AdBillingModel =
+    meta.supportsCpmCpc || input.billingModel === 'fixed' ? input.billingModel : 'fixed';
+  const durationDays = Math.max(7, Math.min(90, Math.round(input.durationDays || 14)));
+  const estimatesMap = input.trafficEstimates || DEFAULT_TRAFFIC_ESTIMATES;
+  const slotEst = estimatesMap[input.slot] || DEFAULT_TRAFFIC_ESTIMATES.in_feed;
+
+  let currency: 'RON' | 'EUR' = 'RON';
+  let subtotal = 0;
+  let autoDiscountPercent = 0;
+  let autoDiscountLabel: string | null = null;
+  let unitRateEur: number | null = null;
+  let estimatedImpressionsMin = 0;
+  let estimatedImpressionsMax = 0;
+  let estimatedClicksMin = 0;
+  let estimatedClicksMax = 0;
+  let isExactVolumeEstimate = false;
+
+  if (billingModel === 'cpm' || billingModel === 'cpc') {
+    currency = 'EUR';
+    const budget = Math.max(MIN_BUDGET_EUR, Number(input.budgetEur || MIN_BUDGET_EUR));
+    subtotal = round2(budget);
+    unitRateEur = billingModel === 'cpm' ? meta.cpmEur ?? 2.0 : meta.cpcEur ?? 0.15;
+    isExactVolumeEstimate = true;
+
+    if (billingModel === 'cpm') {
+      const exactImpr = Math.floor((budget / unitRateEur) * 1000);
+      estimatedImpressionsMin = exactImpr;
+      estimatedImpressionsMax = exactImpr;
+      estimatedClicksMin = Math.floor(exactImpr * 0.012);
+      estimatedClicksMax = Math.floor(exactImpr * 0.028);
+    } else {
+      const exactClicks = Math.floor(budget / unitRateEur);
+      estimatedClicksMin = exactClicks;
+      estimatedClicksMax = exactClicks;
+      estimatedImpressionsMin = exactClicks * 35;
+      estimatedImpressionsMax = exactClicks * 80;
+    }
+  } else if (input.targetingScope === 'national') {
+    currency = 'EUR';
+    const basePrice = meta.nationalPriceEur;
+    const baseDays = meta.nationalBaseDays;
+    subtotal = round2((basePrice / baseDays) * durationDays);
+
+    if (durationDays >= 60) {
+      autoDiscountPercent = 15;
+      autoDiscountLabel = 'Reducere 60 zile (-15%)';
+    } else if (durationDays >= 30) {
+      autoDiscountPercent = 10;
+      autoDiscountLabel = 'Reducere 30 zile (-10%)';
+    }
+
+    estimatedImpressionsMin = Math.round(slotEst.minImpressionsPerDay * durationDays);
+    estimatedImpressionsMax = Math.round(slotEst.maxImpressionsPerDay * durationDays);
+    estimatedClicksMin = Math.round(slotEst.minClicksPerDay * durationDays);
+    estimatedClicksMax = Math.round(slotEst.maxClicksPerDay * durationDays);
+  } else {
+    // local_single or local_multi (RON)
+    currency = 'RON';
+    const countiesCount =
+      input.targetingScope === 'local_multi'
+        ? Math.max(2, Math.min(5, Math.round(input.countiesCount || 3)))
+        : 1;
+    const perCountyBase = (meta.localPriceRon30d / 30) * durationDays;
+    subtotal = round2(perCountyBase * countiesCount);
+
+    const hasMultiCountyDiscount = input.targetingScope === 'local_multi' && countiesCount >= 3;
+    const has60dDiscount = durationDays >= 60;
+
+    if (hasMultiCountyDiscount && has60dDiscount) {
+      // Combined 15% + 15% -> 25% capped or sequential: let's apply 20% or 15% max clearly
+      autoDiscountPercent = 25;
+      autoDiscountLabel = 'Reducere 3–5 județe + 60 zile (-25%)';
+    } else if (has60dDiscount) {
+      autoDiscountPercent = 15;
+      autoDiscountLabel = 'Reducere 60 zile (-15%)';
+    } else if (hasMultiCountyDiscount) {
+      autoDiscountPercent = 15;
+      autoDiscountLabel = `Reducere ${countiesCount} județe (-15%)`;
+    }
+
+    const scaleFactor = Math.min(0.85, 0.25 + (countiesCount - 1) * 0.12);
+    estimatedImpressionsMin = Math.round(slotEst.minImpressionsPerDay * scaleFactor * durationDays);
+    estimatedImpressionsMax = Math.round(slotEst.maxImpressionsPerDay * scaleFactor * durationDays);
+    estimatedClicksMin = Math.round(slotEst.minClicksPerDay * scaleFactor * durationDays);
+    estimatedClicksMax = Math.round(slotEst.maxClicksPerDay * scaleFactor * durationDays);
   }
-  if (val instanceof Date) return val.getTime();
-  if (typeof val === 'object') {
-    if (typeof val.toDate === 'function') return val.toDate().getTime();
-    if (typeof val.seconds === 'number') return val.seconds * 1000;
+
+  const autoDiscountAmount = round2((subtotal * autoDiscountPercent) / 100);
+  const afterAuto = Math.max(0, round2(subtotal - autoDiscountAmount));
+
+  let promoDiscountAmount = 0;
+  let bonusDays = 0;
+  let promoCode: string | null = null;
+
+  if (input.promo && input.promo.active) {
+    promoCode = input.promo.code.toUpperCase();
+    if (input.promo.type === 'percent') {
+      const pct = Math.max(0, Math.min(100, input.promo.value));
+      promoDiscountAmount = round2((afterAuto * pct) / 100);
+    } else if (input.promo.type === 'fixed') {
+      promoDiscountAmount = round2(Math.min(afterAuto, Math.max(0, input.promo.value)));
+    } else if (input.promo.type === 'bonus_days') {
+      bonusDays = Math.max(0, Math.round(input.promo.value));
+    }
   }
-  return null;
+
+  const minFloor = currency === 'EUR' ? 5 : 25;
+  const finalTotal = round2(Math.max(minFloor, afterAuto - promoDiscountAmount));
+  const finalTotalRon = currency === 'RON' ? finalTotal : round2(finalTotal * EUR_TO_RON_RATE);
+  const finalTotalEur = currency === 'EUR' ? finalTotal : round2(finalTotal / EUR_TO_RON_RATE);
+
+  return {
+    slot: input.slot,
+    billingModel,
+    targetingScope: input.targetingScope,
+    currency,
+    subtotal,
+    autoDiscountPercent,
+    autoDiscountAmount,
+    autoDiscountLabel,
+    promoCode,
+    promoDiscountAmount,
+    bonusDays,
+    finalTotal,
+    finalTotalRon,
+    finalTotalEur,
+    durationDays,
+    effectiveDurationDays: durationDays + bonusDays,
+    unitRateEur,
+    estimatedImpressionsMin,
+    estimatedImpressionsMax,
+    estimatedClicksMin,
+    estimatedClicksMax,
+    isExactVolumeEstimate,
+  };
+}
+
+export function buildAdCtaHref(ctaType: AdCtaType, rawValue: string): string {
+  const val = (rawValue || '').trim();
+  if (!val) return '#';
+  if (ctaType === 'phone') {
+    const digits = val.replace(/[^\d+]/g, '');
+    return `tel:${digits}`;
+  }
+  if (ctaType === 'whatsapp') {
+    let digits = val.replace(/\D/g, '');
+    if (digits.startsWith('0') && digits.length === 10) {
+      digits = `4${digits}`;
+    }
+    return `https://wa.me/${digits}`;
+  }
+  if (/^https?:\/\//i.test(val)) {
+    return val;
+  }
+  return `https://${val}`;
+}
+
+export function getCampaignStatusLabel(status: AdCampaignStatus): string {
+  switch (status) {
+    case 'active':
+      return 'Activă';
+    case 'pending_review':
+      return 'În moderare';
+    case 'pending_payment':
+      return 'Așteaptă plata';
+    case 'scheduled':
+      return 'Programată';
+    case 'paused':
+      return 'Pauzată';
+    case 'expired':
+      return 'Expirată';
+    case 'rejected':
+      return 'Respinsă';
+    default:
+      return status;
+  }
+}
+
+// ============================================================================
+// LEGACY / COMPATIBILITY EXPORTS (used by existing HomeClient / SearchCatalogClient)
+// ============================================================================
+
+export const ADS_CONFIG = {
+  /** Global master switch — kept false by default; runtime controlled via /api/ads/config */
+  enabled: false,
+  inFeedFrequency: 8,
+  storageConsentKey: 'zoona_cookie_consent',
+  adsenseClient: '',
+  adsenseSlotGrid: '',
+  adsenseSlotList: '',
+} as const;
+
+export const AD_PRICING_CATALOG = [
+  {
+    id: 'homepage_spotlight',
+    name: 'Banner Prima Pagină (Spotlight)',
+    priceLabel: '499 RON / 30 zile (local) · 149 € / 7 zile (național)',
+    description: 'Plasare premium sub banda de categorii pe prima pagină.',
+    placement: 'Acasă',
+  },
+  {
+    id: 'category_top',
+    name: 'Banner Top Categorie',
+    priceLabel: '299 RON / 30 zile (local) · 99 € / 14 zile (național)',
+    description: 'Vizibilitate imediată deasupra rezultatelor în categoria aleasă.',
+    placement: 'Pagină categorie / căutare',
+  },
+  {
+    id: 'in_feed',
+    name: 'Card Sponsorizat în Feed',
+    priceLabel: '349 RON / 30 zile (local) · 149 € / 14 zile (național)',
+    description: 'Card nativ intercalat curat printre anunțurile din feed.',
+    placement: 'Acasă & /anunturi',
+  },
+  {
+    id: 'listing_detail',
+    name: 'Banner Pagină Anunț',
+    priceLabel: '249 RON / 30 zile (local) · 119 € / 14 zile (național)',
+    description: 'Sub descrierea anunțului, înainte de anunțurile similare.',
+    placement: 'Detaliu anunț',
+  },
+  {
+    id: 'combo',
+    name: 'Pachet Combo (3 zone)',
+    priceLabel: '599 RON / 30 zile (local) · 249 € / 14 zile (național)',
+    description: 'Top Categorie + Card în Feed + Pagină Anunț la pachet.',
+    placement: 'Toate zonele principale',
+  },
+] as const;
+
+export interface SponsoredAd {
+  id: string;
+  title: string;
+  subtitle?: string;
+  priceLabel?: string;
+  description: string;
+  imageUrl?: string;
+  ctaLabel: string;
+  targetUrl: string;
+  advertiserName: string;
+  categories?: string[];
+  counties?: string[];
+  active: boolean;
+  startsAt?: string | number | null;
+  endsAt?: string | number | null;
+  priority?: number;
+  impressions?: number;
+  clicks?: number;
 }
 
 export function hasMarketingConsent(): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    const raw = window.localStorage.getItem('zoona_cookie_consent_v1');
+    const raw = window.localStorage.getItem(ADS_CONFIG.storageConsentKey);
     if (!raw) return false;
     const parsed = JSON.parse(raw) as { marketing?: boolean };
-    return Boolean(parsed.marketing);
+    return Boolean(parsed?.marketing);
   } catch {
     return false;
   }
@@ -150,26 +670,33 @@ export type FeedItem =
   | { kind: 'listing'; listing: Listing }
   | { kind: 'ad'; slotIndex: number; key: string };
 
-/**
- * Intercalează sloturi de reclamă la fiecare `frequency` anunțuri (niciodată pe pozițiile 1–4).
- * Când `NEXT_PUBLIC_ADS_ENABLED !== "true"`, returnează lista nemodificată.
- */
+function toEpochMs(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return null;
+}
+
 export function interleaveAds(
   listings: Listing[],
-  frequency: number = ADS_CONFIG.frequency
+  frequency: number = ADS_CONFIG.inFeedFrequency,
+  enabledOverride?: boolean
 ): FeedItem[] {
-  if (!ADS_CONFIG.enabled) {
+  const isEnabled = typeof enabledOverride === 'boolean' ? enabledOverride : ADS_CONFIG.enabled;
+  if (!isEnabled) {
     return listings.map((listing) => ({ kind: 'listing', listing }));
   }
 
-  const safeFrequency = Math.max(4, Math.floor(frequency || 8));
+  const safeFrequency = Math.max(8, Math.floor(frequency || 8));
   const result: FeedItem[] = [];
   let slotIndex = 0;
 
   listings.forEach((listing, idx) => {
     result.push({ kind: 'listing', listing });
     const countSoFar = idx + 1;
-    // Never insert on positions 1-4; insert after every `safeFrequency` listings
+    // Never insert on positions 1-4; max 1 ad per 8-10 real listings
     if (countSoFar >= 4 && countSoFar % safeFrequency === 0 && idx < listings.length - 1) {
       result.push({
         kind: 'ad',

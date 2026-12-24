@@ -45,6 +45,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ received: true, skipped: 'unpaid' });
     }
 
+    if (session.metadata?.type === 'ad_campaign') {
+      const campaignId = session.metadata?.campaignId;
+      if (!campaignId) {
+        return NextResponse.json({ error: 'Missing campaignId metadata.' }, { status: 400 });
+      }
+      const campaignRef = adminDb.collection('ad_campaigns').doc(campaignId);
+      const campaignSnap = await campaignRef.get();
+      if (!campaignSnap.exists) {
+        return NextResponse.json({ error: 'Ad campaign not found.' }, { status: 404 });
+      }
+      const nowIso = new Date().toISOString();
+      await campaignRef.update({
+        status: 'pending_review',
+        paidAt: nowIso,
+        stripeSessionId: session.id,
+        updatedAt: nowIso,
+      });
+      return NextResponse.json({ received: true, type: 'ad_campaign', campaignId });
+    }
+
     const orderId = session.metadata?.orderId;
     const listingId = session.metadata?.listingId;
     const tier = session.metadata?.tier;

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import AdSlot from './AdSlot';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -1754,6 +1755,13 @@ export function ListingDetailClient({
           </div>
         </aside>
       </div>
+
+      <AdSlot
+        slot="listing_detail"
+        category={category?.slug || ''}
+        county={listing.county || ''}
+        className="mt-8"
+      />
 
       {/* Full-width Similar Listings (Photo-first v2 cards) */}
       {similar.length > 0 && (
