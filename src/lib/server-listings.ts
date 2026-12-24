@@ -9,18 +9,35 @@ declare global {
     | undefined;
 }
 
+export function sanitizePublicListing(listing: Listing): Listing {
+  if (!listing.hideSellerProfile) return listing;
+  const sanitized: Listing = {
+    ...listing,
+    user_id: 'private-seller',
+  };
+  delete sanitized.contact_name;
+  delete sanitized.contact_email;
+  delete sanitized.contact_phone;
+  delete sanitized.whatsapp_phone;
+  delete sanitized.company_name;
+  delete sanitized.company_cui;
+  delete sanitized.sellerSummary;
+  return sanitized;
+}
+
 export function toFeedListing(listing: Listing): Listing {
-  const rawImages = Array.isArray(listing.images) ? listing.images : [];
-  const rawThumbs = Array.isArray(listing.imageThumbs) ? listing.imageThumbs : [];
+  const safeListing = sanitizePublicListing(listing);
+  const rawImages = Array.isArray(safeListing.images) ? safeListing.images : [];
+  const rawThumbs = Array.isArray(safeListing.imageThumbs) ? safeListing.imageThumbs : [];
   const firstThumb =
-    listing.thumbnailUrl ||
+    safeListing.thumbnailUrl ||
     rawThumbs[0] ||
     rawImages[0]?.thumbUrl ||
     rawImages[0]?.url ||
     '';
 
   return {
-    ...listing,
+    ...safeListing,
     ...(firstThumb ? { thumbnailUrl: firstThumb } : {}),
     ...(rawThumbs.length > 0 ? { imageThumbs: [rawThumbs[0]] } : {}),
     imagesCount: rawImages.length,

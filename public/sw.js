@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zoona-pwa-v5';
+const CACHE_NAME = 'zoona-pwa-v6';
 const IMAGE_CACHE = 'zoona-img-v1';
 const MAX_CACHED_IMAGES = 250;
 const OFFLINE_URL = '/offline.html';

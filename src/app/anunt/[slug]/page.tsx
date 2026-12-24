@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getCategoryById } from '@/lib/categories';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { SEED_LISTINGS } from '@/lib/seed-data';
+import { sanitizePublicListing } from '@/lib/server-listings';
 import type { Listing } from '@/lib/types';
 import { ListingDetailClient } from '@/components/ListingDetailClient';
 
@@ -147,7 +148,7 @@ export default async function ListingDetailPage({
           }}
         />
       )}
-      <ListingDetailClient listingId={id} initialListing={listing} />
+      <ListingDetailClient listingId={id} initialListing={sanitizePublicListing(listing)} />
     </>
   );
 }

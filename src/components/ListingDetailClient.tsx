@@ -272,19 +272,22 @@ export function ListingDetailClient({
   useEffect(() => {
     if (!listing?.id || !listing?.user_id) return;
     let active = true;
-    const cachedSeller = getUserById(listing.user_id);
-    if (!cachedSeller) {
+    const isMaskedSeller = listing.user_id === 'private-seller';
+    const cachedSeller = !isMaskedSeller ? getUserById(listing.user_id) : undefined;
+    if (!isMaskedSeller && !cachedSeller) {
       fetchUsersByIds([listing.user_id])
         .then((users) => {
           if (active && users[0]) setFetchedSeller(users[0]);
         })
         .catch(() => {});
     }
-    fetchReviewsForUser(listing.user_id)
-      .then((revs) => {
-        if (active) setFetchedSellerReviews(revs);
-      })
-      .catch(() => {});
+    if (!isMaskedSeller) {
+      fetchReviewsForUser(listing.user_id)
+        .then((revs) => {
+          if (active) setFetchedSellerReviews(revs);
+        })
+        .catch(() => {});
+    }
     fetchListingStatsViews(listing.id)
       .then((statsViews) => {
         if (active && statsViews > 0) {

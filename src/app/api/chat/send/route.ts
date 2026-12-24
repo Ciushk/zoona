@@ -166,12 +166,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Anunțul nu a fost găsit.' }, { status: 404 });
     }
     targetListing = listingSnap.data() as Listing;
-    const requestedOtherId =
+    const rawRequestedOtherId =
       typeof body.sellerId === 'string' ? body.sellerId.trim() : '';
+    const requestedOtherId =
+      rawRequestedOtherId === 'private-seller' ? '' : rawRequestedOtherId;
     const isOwnerMessagingApplicant =
       targetListing.user_id === uid && Boolean(requestedOtherId) && requestedOtherId !== uid;
     const buyerIdToQuery = isOwnerMessagingApplicant ? requestedOtherId : uid;
-    const sellerIdToUse = isOwnerMessagingApplicant ? uid : targetListing.user_id || requestedOtherId;
+    const sellerIdToUse = isOwnerMessagingApplicant ? uid : targetListing.user_id;
 
     if (!sellerIdToUse || (!isOwnerMessagingApplicant && sellerIdToUse === uid)) {
       return NextResponse.json(
@@ -212,8 +214,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const requestedOtherId =
+  const rawOtherId =
     typeof body.sellerId === 'string' ? body.sellerId.trim() : '';
+  const requestedOtherId = rawOtherId === 'private-seller' ? '' : rawOtherId;
   const isOwnerInitiating =
     Boolean(targetListing) &&
     targetListing!.user_id === uid &&

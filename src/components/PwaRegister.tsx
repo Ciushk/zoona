@@ -5,10 +5,11 @@ import { RefreshCw, X } from 'lucide-react';
 
 export function PwaRegister() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [hasNewBuild, setHasNewBuild] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (typeof window === 'undefined') return;
 
     let refreshing = false;
     const onControllerChange = () => {
@@ -17,7 +18,11 @@ export function PwaRegister() {
       refreshing = true;
       window.location.reload();
     };
-    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+
+    const hasSw = 'serviceWorker' in navigator;
+    if (hasSw) {
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    }
 
     let regRef: ServiceWorkerRegistration | null = null;
 
@@ -31,9 +36,14 @@ export function PwaRegister() {
     };
 
     const register = async () => {
+      if (!hasSw) return;
       try {
-        const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        const registration = await navigator.serviceWorker.register('/sw.js', {
+          scope: '/',
+          updateViaCache: 'none',
+        });
         regRef = registration;
+        registration.update().catch(() => {});
 
         if (registration.waiting && navigator.serviceWorker.controller) {
           setWaitingWorker(registration.waiting);
@@ -49,31 +59,77 @@ export function PwaRegister() {
       }
     };
 
-    if (document.readyState === 'complete') {
-      register();
-    } else {
-      window.addEventListener('load', register, { once: true });
-    }
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && regRef) {
-        regRef.update().catch(() => {});
+    const checkServerVersion = async () => {
+      try {
+        const res = await fetch('/api/version', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { buildId?: string };
+        const currentBuildId = process.env.NEXT_PUBLIC_BUILD_ID;
+        if (data.buildId && currentBuildId && data.buildId !== currentBuildId) {
+          setHasNewBuild(true);
+          setDismissed(false);
+        }
+      } catch {
+        // Ignore transient offline/network errors
       }
     };
+
+    if (document.readyState === 'complete') {
+      void register();
+    } else {
+      window.addEventListener('load', () => void register(), { once: true });
+    }
+    void checkServerVersion();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        regRef?.update().catch(() => {});
+        void checkServerVersion();
+      }
+    };
+    const onFocus = () => {
+      regRef?.update().catch(() => {});
+      void checkServerVersion();
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onFocus);
+    const intervalId = window.setInterval(() => {
+      void checkServerVersion();
+    }, 3 * 60 * 1000);
 
     return () => {
-      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      if (hasSw) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      }
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(intervalId);
     };
   }, []);
 
-  const handleUpdate = () => {
-    if (!waitingWorker) return;
-    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  const handleUpdate = async () => {
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys.filter((k) => k.startsWith('zoona-pwa-')).map((k) => caches.delete(k))
+        );
+      } catch {
+        // Ignore cache cleanup errors
+      }
+    }
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      window.setTimeout(() => {
+        window.location.reload();
+      }, 500);
+      return;
+    }
+    window.location.reload();
   };
 
-  if (!waitingWorker || dismissed) return null;
+  if ((!waitingWorker && !hasNewBuild) || dismissed) return null;
 
   return (
     <div

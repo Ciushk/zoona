@@ -61,7 +61,11 @@ export async function fetchUserProfile(uid: string): Promise<UserProfile | null>
 export async function fetchUsersByIds(ids: string[]): Promise<UserProfile[]> {
   if (typeof window === 'undefined') return [];
   const uniqueIds = Array.from(
-    new Set(ids.map((id) => id.trim()).filter((id) => Boolean(id) && !id.includes('/')))
+    new Set(
+      ids
+        .map((id) => id.trim())
+        .filter((id) => Boolean(id) && id !== 'private-seller' && !id.includes('/'))
+    )
   );
   if (uniqueIds.length === 0) return [];
   const results: UserProfile[] = [];

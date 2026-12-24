@@ -1062,9 +1062,20 @@ function MessagesContent() {
             )}
 
             <div className="min-w-0 flex-1">
-              <p className="truncate font-heading text-sm font-extrabold text-[var(--text)]">
-                {activeOtherLabel}
-              </p>
+              {!activeOther?.isHiddenSeller &&
+              activeOtherUserId &&
+              activeOtherUserId !== 'private-seller' ? (
+                <Link
+                  href={`/vanzator/${activeOtherUserId}`}
+                  className="block truncate font-heading text-sm font-extrabold text-[var(--text)] hover:text-[#2563EB] hover:underline dark:hover:text-[#60A5FA]"
+                >
+                  {activeOtherLabel}
+                </Link>
+              ) : (
+                <p className="truncate font-heading text-sm font-extrabold text-[var(--text)]">
+                  {activeOtherLabel}
+                </p>
+              )}
               <p className="truncate text-[11px] font-medium text-[var(--text-muted)]">
                 {partnerRoleLabel}
                 {activeListing?.city ? ` · ${activeListing.city}` : ''}
@@ -1250,6 +1261,10 @@ function MessagesContent() {
                 isTransactionWindowOpen(t)
             );
             if (!tx) return null;
+            const alreadyReviewed = reviews.some(
+              (r) => r.transaction_id === tx.id && r.reviewer_id === currentUser.id
+            );
+            if (alreadyReviewed) return null;
             return (
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--primary-soft)] px-4 py-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#2563EB] dark:text-[#60A5FA]">
