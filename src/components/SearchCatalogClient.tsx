@@ -44,10 +44,18 @@ import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
 
+export interface CatalogActiveCityLink {
+  catSlug: string;
+  citySlug: string;
+  cityName: string;
+  count: number;
+}
+
 interface SearchCatalogClientProps {
   initialCategorySlug?: string;
   initialCitySlug?: string;
   initialListings?: Listing[];
+  activeCityLinks?: CatalogActiveCityLink[];
 }
 
 const PAGE_SIZE = 12;
@@ -85,6 +93,7 @@ export function SearchCatalogClient({
   initialCategorySlug,
   initialCitySlug,
   initialListings,
+  activeCityLinks,
 }: SearchCatalogClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -102,6 +111,8 @@ export function SearchCatalogClient({
     gpsLoading,
     requestGpsLocation,
   } = useMarketplace();
+
+  const isCatalogReady = ready || initialListings !== undefined;
 
   const [serverCursor, setServerCursor] = useState<string | null>(() =>
     initialListings && initialListings.length >= 250
@@ -1484,7 +1495,7 @@ export function SearchCatalogClient({
     ? activeCategory.name
     : q
     ? `Rezultate pentru „${q}”`
-    : 'Toate anunțurile';
+    : 'Anunțuri locale în România';
 
   const nextEmptyRadius = radiusKm < 25 ? 25 : radiusKm < 50 ? 50 : 100;
 
@@ -1750,11 +1761,11 @@ export function SearchCatalogClient({
         {/* Row 3: Title + Count (left) + Sort dropdown (right) */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="min-w-0">
-            <h1 className="truncate font-heading text-lg font-extrabold text-[var(--text)]">
+            <p className="truncate font-heading text-lg font-extrabold text-[var(--text)]">
               {headingTitle}
-            </h1>
+            </p>
             <p className="text-xs font-medium text-[var(--text-muted)]">
-              {!ready
+              {!isCatalogReady
                 ? 'Se încarcă...'
                 : `${displayResult.total} ${displayResult.total === 1 ? 'rezultat' : 'rezultate'}`}
             </p>
@@ -1829,7 +1840,7 @@ export function SearchCatalogClient({
                 {city !== 'Toată țara' ? ` · ${city}` : ''}
               </h1>
               <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-3 py-1 text-xs font-bold text-[var(--text-muted)]">
-                {!ready
+                {!isCatalogReady
                   ? 'Se încarcă...'
                   : `${displayResult.total} ${displayResult.total === 1 ? 'anunț' : 'anunțuri'}`}
               </span>
@@ -1990,7 +2001,7 @@ export function SearchCatalogClient({
             </div>
           )}
 
-          {!ready ? (
+          {!isCatalogReady ? (
             <div
               aria-label="Se încarcă anunțurile"
               className="grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-3"
@@ -2363,6 +2374,33 @@ export function SearchCatalogClient({
             </div>
           </div>
         </div>
+      )}
+
+      {activeCityLinks && activeCityLinks.length > 0 && (
+        <section
+          aria-label="Anunțuri active după oraș"
+          className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+        >
+          <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
+            Anunțuri active după oraș
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {activeCityLinks.map((item) => (
+              <Link
+                key={`${item.catSlug}-${item.citySlug}`}
+                href={`/anunturi/${item.catSlug}/${item.citySlug}`}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+              >
+                <span>
+                  {activeCategory ? `${activeCategory.name} în ${item.cityName}` : item.cityName}
+                </span>
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                  ({item.count})
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

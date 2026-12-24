@@ -50,16 +50,27 @@ export async function generateMetadata({
   const publicOgImages = listing.images
     .map((i) => i.url)
     .filter((url) => /^https?:\/\//i.test(url));
+  const canonicalUrl = `https://zoona.ro/anunt/${listing.slug}-${listing.id}`;
+  const ogImage = publicOgImages[0] || 'https://zoona.ro/logo/zoona-icon.png';
+  const desc = listing.description.slice(0, 155);
   return {
     title: `${listing.title} — ${listing.city}`,
-    description: listing.description.slice(0, 155),
+    description: desc,
     alternates: {
-      canonical: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+      canonical: canonicalUrl,
     },
     openGraph: {
+      url: canonicalUrl,
       title: listing.title,
-      description: listing.description.slice(0, 155),
-      images: publicOgImages[0] ? [publicOgImages[0]] : [],
+      description: desc,
+      images: [ogImage],
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: listing.title,
+      description: desc,
+      images: [ogImage],
     },
   };
 }
@@ -85,7 +96,6 @@ export default async function ListingDetailPage({
     listing.priceType !== 'on_request' &&
     !(listing.priceType === 'exchange' && (!listing.price || listing.price <= 0));
 
-  const publicListing = sanitizePublicListing(listing);
   const resolvedCity = findCityByNameOrSlug(listing.city);
   const breadcrumbItems = [
     { '@type': 'ListItem', position: 1, name: 'Acasă', item: 'https://zoona.ro/' },
@@ -117,34 +127,72 @@ export default async function ListingDetailPage({
     },
   ];
 
-  // Schema.org JSON-LD (Product, Offer, BreadcrumbList)
+  const catSlug = category?.slug || '';
+  const isVehicle = catSlug === 'auto-moto';
+  const isRealEstate = catSlug === 'imobiliare';
+  const isJob = catSlug === 'locuri-de-munca';
+  const isService = catSlug === 'servicii-meseriasi';
+  const isRental =
+    Boolean(listing.subcategorySlug?.includes('inchirier')) ||
+    Boolean(listing.subcategorySlug?.includes('chiri'));
+  const omitItemCondition = isRealEstate || isRental || isService || isJob;
+
+  const mainEntityJsonLd = isJob
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'JobPosting',
+        title: listing.title,
+        description: listing.description,
+        ...(listing.created_at ? { datePosted: listing.created_at } : {}),
+        jobLocation: {
+          '@type': 'Place',
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: resolvedCity?.name || listing.city,
+            addressCountry: 'RO',
+          },
+        },
+      }
+    : {
+        '@context': 'https://schema.org',
+        '@type': isVehicle
+          ? 'Vehicle'
+          : isRealEstate
+          ? 'RealEstateListing'
+          : isService
+          ? 'Service'
+          : 'Product',
+        name: listing.title,
+        description: listing.description,
+        ...(publicImageUrls.length > 0 ? { image: publicImageUrls } : {}),
+        ...(shouldEmitOffer
+          ? {
+              offers: {
+                '@type': 'Offer',
+                price: listing.price,
+                priceCurrency: listing.currency,
+                availability:
+                  listing.status === 'sold' || listing.status === 'expired'
+                    ? 'https://schema.org/OutOfStock'
+                    : 'https://schema.org/InStock',
+                ...(!omitItemCondition
+                  ? {
+                      itemCondition:
+                        listing.condition === 'nou'
+                          ? 'https://schema.org/NewCondition'
+                          : 'https://schema.org/UsedCondition',
+                    }
+                  : {}),
+                url: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+              },
+            }
+          : {}),
+      };
+
+  // Schema.org JSON-LD (Entity + BreadcrumbList)
   const jsonLd = listing
     ? [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'Product',
-          name: listing.title,
-          description: listing.description,
-          image: publicImageUrls,
-          ...(shouldEmitOffer
-            ? {
-                offers: {
-                  '@type': 'Offer',
-                  price: listing.price,
-                  priceCurrency: listing.currency,
-                  availability:
-                    listing.status === 'sold' || listing.status === 'expired'
-                      ? 'https://schema.org/OutOfStock'
-                      : 'https://schema.org/InStock',
-                  itemCondition:
-                    listing.condition === 'nou'
-                      ? 'https://schema.org/NewCondition'
-                      : 'https://schema.org/UsedCondition',
-                  url: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
-                },
-              }
-            : {}),
-        },
+        mainEntityJsonLd,
         {
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',

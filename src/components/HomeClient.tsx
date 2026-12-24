@@ -39,7 +39,21 @@ function getProximityRing(dist: number | undefined): number {
   return 3;
 }
 
-export function HomeClient({ initialListings }: { initialListings?: Listing[] } = {}) {
+export interface ActiveCityLink {
+  catSlug: string;
+  catName: string;
+  citySlug: string;
+  cityName: string;
+  count: number;
+}
+
+export function HomeClient({
+  initialListings,
+  activeCityLinks,
+}: {
+  initialListings?: Listing[];
+  activeCityLinks?: ActiveCityLink[];
+} = {}) {
   const router = useRouter();
   const {
     listings: contextListings,
@@ -1145,6 +1159,33 @@ export function HomeClient({ initialListings }: { initialListings?: Listing[] } 
           </>
         )}
       </section>
+
+      {activeCityLinks && activeCityLinks.length > 0 && (
+        <section
+          aria-label="Anunțuri active după oraș"
+          className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+        >
+          <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
+            Anunțuri active după oraș
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {activeCityLinks.map((item) => (
+              <Link
+                key={`${item.catSlug}-${item.citySlug}`}
+                href={`/anunturi/${item.catSlug}/${item.citySlug}`}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+              >
+                <span>
+                  {item.catName} în {item.cityName}
+                </span>
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                  ({item.count})
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
