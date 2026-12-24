@@ -134,12 +134,16 @@ export default function AdminAdsClient() {
     }
   }, [authResolved, isAdminUser, loadAll]);
 
-  async function toggleGlobalFlag(key: 'adSlotsVisible' | 'publicPageLinked') {
+  async function toggleGlobalFlag(
+    key: 'adSlotsVisible' | 'publicPageLinked' | 'adminPreviewOnly'
+  ) {
     if (!auth?.currentUser) return;
     setSavingFlag(true);
     try {
       const token = await auth.currentUser.getIdToken();
-      const nextVal = !config[key];
+      const currentVal =
+        key === 'adminPreviewOnly' ? config.adminPreviewOnly !== false : config[key];
+      const nextVal = !currentVal;
       const res = await fetch('/api/admin/ads/config', {
         method: 'PUT',
         headers: {
@@ -456,6 +460,25 @@ export default function AdminAdsClient() {
                 }`}
               />
               Link /publicitate: {config.publicPageLinked ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
+              disabled={savingFlag}
+              onClick={() => void toggleGlobalFlag('adminPreviewOnly')}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                config.adminPreviewOnly !== false
+                  ? 'border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
+                  : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+              }`}
+            >
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${
+                  config.adminPreviewOnly !== false ? 'bg-blue-600' : 'bg-slate-400'
+                }`}
+              />
+              Preview live doar pentru eu.andrei89@gmail.com:{' '}
+              {config.adminPreviewOnly !== false ? 'ON' : 'OFF'}
             </button>
 
             <Link

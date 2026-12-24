@@ -68,6 +68,10 @@ export async function PUT(req: Request) {
       typeof body.publicPageLinked === 'boolean'
         ? body.publicPageLinked
         : current.publicPageLinked,
+    adminPreviewOnly:
+      typeof body.adminPreviewOnly === 'boolean'
+        ? body.adminPreviewOnly
+        : current.adminPreviewOnly,
     trafficEstimates: nextTraffic,
     updatedAt: new Date().toISOString(),
     updatedBy: admin.email || admin.uid || 'admin',

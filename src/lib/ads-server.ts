@@ -51,6 +51,8 @@ export async function getAdsGlobalConfig(): Promise<AdsGlobalConfig> {
     const config: AdsGlobalConfig = {
       adSlotsVisible: Boolean(data?.adSlotsVisible),
       publicPageLinked: Boolean(data?.publicPageLinked),
+      adminPreviewOnly:
+        typeof data?.adminPreviewOnly === 'boolean' ? data.adminPreviewOnly : true,
       trafficEstimates: {
         ...DEFAULT_TRAFFIC_ESTIMATES,
         ...(data?.trafficEstimates || {}),
@@ -66,6 +68,24 @@ export async function getAdsGlobalConfig(): Promise<AdsGlobalConfig> {
     return config;
   } catch {
     return DEFAULT_ADS_CONFIG;
+  }
+}
+
+export const ADS_OWNER_PREVIEW_EMAIL = 'eu.andrei89@gmail.com';
+
+export async function verifyOwnerPreviewToken(req: Request): Promise<boolean> {
+  const adminAuth = getAdminAuth();
+  if (!adminAuth) return false;
+
+  const authHeader = req.headers.get('authorization') || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!bearerToken) return false;
+
+  try {
+    const decoded = await adminAuth.verifyIdToken(bearerToken);
+    return (decoded.email || '').toLowerCase() === ADS_OWNER_PREVIEW_EMAIL;
+  } catch {
+    return false;
   }
 }
 

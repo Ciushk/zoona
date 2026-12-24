@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
 import type { SingleAdSlotId } from '@/lib/ads';
-import { getAdsGlobalConfig, getMatchingActiveCampaigns } from '@/lib/ads-server';
+import {
+  getAdsGlobalConfig,
+  getMatchingActiveCampaigns,
+  verifyOwnerPreviewToken,
+} from '@/lib/ads-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +22,7 @@ export async function GET(req: Request) {
   const category = searchParams.get('category') || '';
   const county = searchParams.get('county') || '';
   const wantsPreview = searchParams.get('preview') === '1';
+  const hasAuthHeader = Boolean(req.headers.get('authorization'));
 
   if (!VALID_SLOTS.has(slotParam)) {
     return NextResponse.json({ visible: false, campaigns: [] }, { status: 400 });
@@ -27,12 +32,25 @@ export async function GET(req: Request) {
   let previewMode = false;
 
   if (!config.adSlotsVisible) {
-    if (!wantsPreview) {
-      return NextResponse.json({ visible: false, previewMode: false, campaigns: [] });
-    }
-    const adminCheck = await verifyAdminRequest(req);
-    if (!adminCheck.isAdmin) {
-      return NextResponse.json({ visible: false, previewMode: false, campaigns: [] });
+    const isOwnerPreview = hasAuthHeader ? await verifyOwnerPreviewToken(req) : false;
+    const ownerAllowed = isOwnerPreview && config.adminPreviewOnly !== false;
+
+    if (!ownerAllowed) {
+      if (!wantsPreview) {
+        return NextResponse.json(
+          { visible: false, previewMode: false, campaigns: [] },
+          {
+            headers: hasAuthHeader ? { 'Cache-Control': 'private, no-store' } : undefined,
+          }
+        );
+      }
+      const adminCheck = await verifyAdminRequest(req);
+      if (!adminCheck.isAdmin) {
+        return NextResponse.json(
+          { visible: false, previewMode: false, campaigns: [] },
+          { headers: { 'Cache-Control': 'private, no-store' } }
+        );
+      }
     }
     previewMode = true;
   }
@@ -70,9 +88,10 @@ export async function GET(req: Request) {
     },
     {
       headers: {
-        'Cache-Control': previewMode
-          ? 'private, no-store'
-          : 'public, s-maxage=15, stale-while-revalidate=30',
+        'Cache-Control':
+          previewMode || hasAuthHeader
+            ? 'private, no-store'
+            : 'public, s-maxage=15, stale-while-revalidate=30',
       },
     }
   );

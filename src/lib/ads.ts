@@ -52,6 +52,7 @@ export interface AdTrafficEstimateRange {
 export interface AdsGlobalConfig {
   adSlotsVisible: boolean;
   publicPageLinked: boolean;
+  adminPreviewOnly: boolean;
   trafficEstimates: Record<AdSlotId, AdTrafficEstimateRange>;
   updatedAt?: string;
   updatedBy?: string;
@@ -93,6 +94,7 @@ export const DEFAULT_TRAFFIC_ESTIMATES: Record<AdSlotId, AdTrafficEstimateRange>
 export const DEFAULT_ADS_CONFIG: AdsGlobalConfig = {
   adSlotsVisible: false,
   publicPageLinked: false,
+  adminPreviewOnly: true,
   trafficEstimates: DEFAULT_TRAFFIC_ESTIMATES,
 };
 

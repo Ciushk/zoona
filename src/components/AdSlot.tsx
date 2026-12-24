@@ -1,5 +1,6 @@
 'use client';
 
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { ExternalLink, MessageCircle, Phone, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -459,7 +460,8 @@ export default function AdSlot({
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
+
+    async function load(fbUser: User | null) {
       try {
         const searchParams = new URLSearchParams(window.location.search);
         const wantsPreview = searchParams.get('adsPreview') === '1';
@@ -471,8 +473,8 @@ export default function AdSlot({
         if (wantsPreview) apiUrl.searchParams.set('preview', '1');
 
         const headers: Record<string, string> = {};
-        if (wantsPreview && auth?.currentUser) {
-          const token = await auth.currentUser.getIdToken().catch(() => '');
+        if (fbUser) {
+          const token = await fbUser.getIdToken().catch(() => '');
           if (token) headers.Authorization = `Bearer ${token}`;
         }
 
@@ -494,9 +496,20 @@ export default function AdSlot({
       }
     }
 
-    void load();
+    if (!auth) {
+      void load(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      void load(fbUser);
+    });
+
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [slot, category, county]);
 
