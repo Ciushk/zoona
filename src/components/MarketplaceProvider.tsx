@@ -104,6 +104,7 @@ interface MarketplaceState {
   selectedCity: string;
   setSelectedCity: (city: string) => void;
   gpsCity: string | null;
+  gpsCoords: { lat: number; lng: number } | null;
   gpsLoading: boolean;
   requestGpsLocation: (silent?: boolean) => Promise<string | null>;
   theme: 'light' | 'dark';
@@ -303,6 +304,7 @@ export function MarketplaceProvider({
   const [selectedCity, setSelectedCityState] = useState<string>('Toată țara');
   const [cityManuallySelected, setCityManuallySelected] = useState<boolean>(false);
   const [gpsCity, setGpsCity] = useState<string | null>(null);
+  const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [largeText, setLargeText] = useState(false);
@@ -472,6 +474,7 @@ export function MarketplaceProvider({
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             const nearest = findNearestCity(pos.coords.latitude, pos.coords.longitude);
+            setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
             setGpsCity(nearest.name);
             setSelectedCityState(nearest.name);
             setCityManuallySelected(false);
@@ -496,7 +499,6 @@ export function MarketplaceProvider({
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      let manualCity = false;
       try {
         const savedCurr = localStorage.getItem('zoona_currency');
         if (savedCurr === 'EUR' || savedCurr === 'RON') {
@@ -511,7 +513,6 @@ export function MarketplaceProvider({
           }
           if (parsed.cityManuallySelected) {
             setCityManuallySelected(true);
-            manualCity = true;
           }
           if (parsed.theme) {
             setTheme(parsed.theme);
@@ -551,15 +552,12 @@ export function MarketplaceProvider({
         // Ignore storage errors
       } finally {
         setReady(true);
-        if (!manualCity) {
-          requestGpsLocation(true);
-        }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [requestGpsLocation]);
+  }, []);
 
   // Load public listings via CDN-cached /api/listings & subscribe to Firebase Auth state
   useEffect(() => {
@@ -2892,6 +2890,7 @@ export function MarketplaceProvider({
       selectedCity,
       setSelectedCity,
       gpsCity,
+      gpsCoords,
       gpsLoading,
       requestGpsLocation,
       theme,
@@ -2972,6 +2971,7 @@ export function MarketplaceProvider({
       selectedCity,
       setSelectedCity,
       gpsCity,
+      gpsCoords,
       gpsLoading,
       requestGpsLocation,
       theme,

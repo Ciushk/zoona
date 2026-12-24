@@ -14,13 +14,27 @@ import type { Listing } from '@/lib/types';
 import { CategoryIcon } from './CategoryIcon';
 import { useMarketplace } from './MarketplaceProvider';
 
+function formatDistanceKmRo(km: number): string {
+  if (km < 10) {
+    const rounded = Math.round(km * 10) / 10;
+    return `${rounded.toFixed(1).replace('.', ',')} km`;
+  }
+  return `${Math.round(km)} km`;
+}
+
 interface ListingCardProps {
   listing: Listing;
   layout?: 'grid' | 'list';
   distance?: number;
+  distanceVariant?: 'local' | 'far';
 }
 
-export function ListingCard({ listing, layout = 'grid', distance }: ListingCardProps) {
+export function ListingCard({
+  listing,
+  layout = 'grid',
+  distance,
+  distanceVariant = 'far',
+}: ListingCardProps) {
   const { currency, isFavorite, toggleFavorite, getUserById, liveNewListingIds, liveExitingIds } =
     useMarketplace();
   const isLiveNew = liveNewListingIds.has(listing.id);
@@ -363,15 +377,28 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
           </div>
         )}
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-[var(--text-subtle)]">
-          <span className="inline-flex min-w-0 items-center gap-1 truncate text-[var(--text-muted)]">
-            <MapPin className="h-3 w-3 shrink-0 text-[var(--primary)]" />
-            <span className="truncate">
-              {listing.city}
-              {distance !== undefined && distance > 0 ? ` · ${Math.round(distance)} km` : ''}
+        <div className="mt-auto flex flex-col gap-[3px] pt-2 text-xs text-[var(--text-muted)] min-[680px]:flex-row min-[680px]:items-center min-[680px]:justify-between min-[680px]:gap-2">
+          {distance !== undefined && distance >= 0 && distanceVariant === 'local' ? (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8] dark:bg-[rgba(59,130,246,0.18)] dark:text-[#93C5FD]">
+                {formatDistanceKmRo(distance)}
+              </span>
+              <span className="truncate font-medium text-[var(--text-muted)]">{listing.city}</span>
             </span>
+          ) : (
+            <span className="inline-flex min-w-0 items-center gap-1 text-[var(--text-muted)]">
+              <MapPin className="h-3 w-3 shrink-0 text-[var(--primary)]" />
+              <span className="truncate">
+                {listing.city}
+                {distance !== undefined && distance >= 0
+                  ? ` · ${formatDistanceKmRo(distance)}`
+                  : ''}
+              </span>
+            </span>
+          )}
+          <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+            {formatRelativeTimeRo(listing.bumped_at)}
           </span>
-          <span className="shrink-0">{formatRelativeTimeRo(listing.bumped_at)}</span>
         </div>
       </div>
     </article>
