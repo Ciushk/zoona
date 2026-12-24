@@ -159,7 +159,7 @@ interface MarketplaceState {
   getUserById: (id: string) => UserProfile | undefined;
   getListingById: (id: string) => Listing | undefined;
   updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
-  refreshListings: () => Promise<void>;
+  refreshListings: (options?: { fresh?: boolean }) => Promise<void>;
   toggleFavorite: (listingId: string) => void;
   isFavorite: (listingId: string) => boolean;
   saveSearch: (search: Omit<SavedSearch, 'id' | 'user_id' | 'created_at'>) => void;
@@ -1740,38 +1740,185 @@ export function MarketplaceProvider({
     [currency, currentUser, favorites, showToast]
   );
 
-  const refreshListings = useCallback(async () => {
-    if (!isFirebaseConfigured) return;
-    try {
-      const [apiRes, ownItems, orders] = await Promise.all([
-        fetch('/api/listings')
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null) as Promise<{ ok?: boolean; items?: Listing[] } | null>,
-        currentUser ? fetchUserListings(currentUser.id).catch(() => []) : Promise.resolve([]),
-        currentUser ? fetchUserPromotionOrders(currentUser.id).catch(() => []) : Promise.resolve([]),
-      ]);
-      const publicItems = apiRes?.ok && Array.isArray(apiRes.items) ? apiRes.items : [];
-      if (publicItems.length > 0 || ownItems.length > 0) {
-        setFirestoreListings((prev) => {
+  const firestoreListingsRef = useRef<Listing[]>(firestoreListings);
+  useEffect(() => {
+    firestoreListingsRef.current = firestoreListings;
+  }, [firestoreListings]);
+
+  const buildListingsSignature = useCallback((items: Listing[]): string => {
+    return items
+      .map((l) => `${l.id}:${l.status}:${l.updated_at || ''}:${l.bumped_at || ''}`)
+      .join('|');
+  }, []);
+
+  const broadcastListingsSync = useCallback(
+    (payload: { type: 'deleted'; id: string } | { type: 'changed' }) => {
+      if (typeof BroadcastChannel === 'undefined') return;
+      try {
+        const bc = new BroadcastChannel('zoona_listings_sync');
+        bc.postMessage(payload);
+        bc.close();
+      } catch {
+        // ignore BroadcastChannel errors
+      }
+    },
+    []
+  );
+
+  const refreshListings = useCallback(
+    async (options?: { fresh?: boolean }) => {
+      if (!isFirebaseConfigured) return;
+      try {
+        const url = options?.fresh ? '/api/listings?fresh=1' : '/api/listings';
+        const [apiRes, ownItems, orders] = await Promise.all([
+          fetch(url, options?.fresh ? { cache: 'no-store' } : undefined)
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null) as Promise<{ ok?: boolean; items?: Listing[] } | null>,
+          currentUser ? fetchUserListings(currentUser.id).catch(() => []) : Promise.resolve([]),
+          currentUser ? fetchUserPromotionOrders(currentUser.id).catch(() => []) : Promise.resolve([]),
+        ]);
+
+        if (apiRes?.ok && Array.isArray(apiRes.items)) {
           const map = new Map<string, Listing>();
-          for (const item of publicItems.length > 0 ? publicItems : prev) {
-            map.set(item.id, item);
+          for (const item of apiRes.items) {
+            if (!deletingListingIdsRef.current.has(item.id)) {
+              map.set(item.id, item);
+            }
           }
           for (const ownItem of ownItems) {
-            map.set(ownItem.id, ownItem);
+            if (!deletingListingIdsRef.current.has(ownItem.id)) {
+              map.set(ownItem.id, ownItem);
+            }
           }
-          return Array.from(map.values()).sort(
+          const sortedNext = Array.from(map.values()).sort(
             (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
           );
-        });
+          if (buildListingsSignature(firestoreListingsRef.current) !== buildListingsSignature(sortedNext)) {
+            applyLiveListingsDiff(sortedNext);
+            setFirestoreListings(sortedNext);
+          }
+        } else if (ownItems.length > 0) {
+          setFirestoreListings((prev) => {
+            const map = new Map<string, Listing>();
+            for (const item of prev) map.set(item.id, item);
+            for (const ownItem of ownItems) map.set(ownItem.id, ownItem);
+            const sortedNext = Array.from(map.values()).sort(
+              (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+            return buildListingsSignature(prev) === buildListingsSignature(sortedNext)
+              ? prev
+              : sortedNext;
+          });
+        }
+
+        if (currentUser) {
+          setPromotionOrders(orders);
+        }
+      } catch (err) {
+        console.warn('Listings refresh:', mapFirestoreError(err));
       }
-      if (currentUser) {
-        setPromotionOrders(orders);
+    },
+    [applyLiveListingsDiff, buildListingsSignature, currentUser]
+  );
+
+  const lastLiveSyncAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || typeof window === 'undefined') return;
+    let cancelled = false;
+
+    const syncPublicListings = async (respectThrottle: boolean) => {
+      if (cancelled) return;
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (respectThrottle && now - lastLiveSyncAtRef.current < 5_000) return;
+      lastLiveSyncAtRef.current = now;
+
+      try {
+        const res = await fetch('/api/listings');
+        if (!res.ok || cancelled) return;
+        const apiRes = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          items?: Listing[];
+        } | null;
+        if (!apiRes?.ok || !Array.isArray(apiRes.items) || cancelled) return;
+
+        const prev = firestoreListingsRef.current;
+        const nextMap = new Map<string, Listing>();
+        for (const item of apiRes.items) {
+          if (!deletingListingIdsRef.current.has(item.id)) {
+            nextMap.set(item.id, item);
+          }
+        }
+        for (const prevItem of prev) {
+          if (
+            currentUser &&
+            prevItem.user_id === currentUser.id &&
+            prevItem.status !== 'active' &&
+            !nextMap.has(prevItem.id) &&
+            !deletingListingIdsRef.current.has(prevItem.id)
+          ) {
+            nextMap.set(prevItem.id, prevItem);
+          }
+        }
+
+        const sortedNext = Array.from(nextMap.values()).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+        if (buildListingsSignature(prev) !== buildListingsSignature(sortedNext)) {
+          applyLiveListingsDiff(sortedNext);
+          setFirestoreListings(sortedNext);
+        }
+      } catch {
+        // ignore transient network errors
       }
-    } catch (err) {
-      console.warn('Listings refresh:', mapFirestoreError(err));
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncPublicListings(false);
+      }
+    }, 15_000);
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void syncPublicListings(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener('focus', onVisibilityOrFocus);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+    };
+  }, [applyLiveListingsDiff, buildListingsSignature, currentUser]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel('zoona_listings_sync');
+      bc.onmessage = (event: MessageEvent<{ type?: string; id?: string }>) => {
+        const data = event.data;
+        if (!data) return;
+        if (data.type === 'deleted' && data.id) {
+          const deletedId = data.id;
+          setDeletedListingIds((prev) => (prev.includes(deletedId) ? prev : [...prev, deletedId]));
+        } else if (data.type === 'changed') {
+          void refreshListings({ fresh: true });
+        }
+      };
+    } catch {
+      // ignore BroadcastChannel errors
     }
-  }, [currentUser]);
+    return () => {
+      bc?.close();
+    };
+  }, [refreshListings]);
 
   const addListing = useCallback(
     async (
@@ -1825,6 +1972,8 @@ export function MarketplaceProvider({
       };
       if (isFirebaseConfigured) {
         await createFirestoreListing(created);
+        broadcastListingsSync({ type: 'changed' });
+        fetch('/api/listings?fresh=1', { cache: 'no-store' }).catch(() => {});
       }
       setCustomListings((prev) => {
         const filtered = prev.filter((item) => item.id !== created.id);
@@ -1846,7 +1995,7 @@ export function MarketplaceProvider({
       }
       return created;
     },
-    [currentUser, updateUserProfile]
+    [broadcastListingsSync, currentUser, updateUserProfile]
   );
 
   const patchListingViewsLocal = useCallback((listingId: string, viewsCount: number) => {
@@ -1883,7 +2032,12 @@ export function MarketplaceProvider({
         },
       }));
       if (isFirebaseConfigured) {
-        updateFirestoreListing(id, updatedPatch).catch((err) => showToast(mapFirestoreError(err)));
+        updateFirestoreListing(id, updatedPatch)
+          .then(() => {
+            broadcastListingsSync({ type: 'changed' });
+            fetch('/api/listings?fresh=1', { cache: 'no-store' }).catch(() => {});
+          })
+          .catch((err) => showToast(mapFirestoreError(err)));
         if (
           existing &&
           typeof patch.price === 'number' &&
@@ -1913,7 +2067,7 @@ export function MarketplaceProvider({
       }
       showToast('Modificările au fost salvate.');
     },
-    [deletedListingIds, listings, showToast]
+    [broadcastListingsSync, deletedListingIds, listings, showToast]
   );
 
   const republishListing = useCallback(
@@ -1938,11 +2092,16 @@ export function MarketplaceProvider({
         },
       }));
       if (isFirebaseConfigured) {
-        updateFirestoreListing(id, patch).catch((err) => showToast(mapFirestoreError(err)));
+        updateFirestoreListing(id, patch)
+          .then(() => {
+            broadcastListingsSync({ type: 'changed' });
+            fetch('/api/listings?fresh=1', { cache: 'no-store' }).catch(() => {});
+          })
+          .catch((err) => showToast(mapFirestoreError(err)));
       }
       showToast('Anunțul a fost republicat gratuit pentru încă 30 de zile!');
     },
-    [deletedListingIds, showToast]
+    [broadcastListingsSync, deletedListingIds, showToast]
   );
 
   const deleteListing = useCallback(
@@ -1987,6 +2146,10 @@ export function MarketplaceProvider({
           }
         }
         if (deleteSucceeded) {
+          broadcastListingsSync({ type: 'deleted', id });
+          if (isFirebaseConfigured) {
+            fetch('/api/listings?fresh=1', { cache: 'no-store' }).catch(() => {});
+          }
           if (urlsToDelete.length > 0) {
             void deleteUploadedImages(urlsToDelete);
           }
@@ -1996,7 +2159,7 @@ export function MarketplaceProvider({
         deletingListingIdsRef.current.delete(id);
       }
     },
-    [deletedListingIds, listings, showToast]
+    [broadcastListingsSync, deletedListingIds, listings, showToast]
   );
 
   const promoteListing = useCallback(
@@ -2476,7 +2639,12 @@ export function MarketplaceProvider({
         [listingId]: { ...prev[listingId], ...updatedPatch },
       }));
       if (isFirebaseConfigured) {
-        updateFirestoreListing(listingId, updatedPatch).catch(() => {});
+        updateFirestoreListing(listingId, updatedPatch)
+          .then(() => {
+            broadcastListingsSync({ type: 'changed' });
+            fetch('/api/listings?fresh=1', { cache: 'no-store' }).catch(() => {});
+          })
+          .catch(() => {});
       }
 
       const tx: Transaction = {
@@ -2600,7 +2768,7 @@ export function MarketplaceProvider({
 
       return tx;
     },
-    [conversations, currentUser, deletedListingIds, firestoreUsers, listings, showToast]
+    [broadcastListingsSync, conversations, currentUser, deletedListingIds, firestoreUsers, listings, showToast]
   );
 
   const assignTransactionBuyer = useCallback(

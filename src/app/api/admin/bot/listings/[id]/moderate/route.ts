@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
 import { verifyAdminBotRequest } from '@/lib/admin-bot-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { invalidateServerListingsCache } from '@/lib/server-listings';
 import type { ListingStatus } from '@/lib/types';
 
 type BotListingAction = 'approve' | 'hide' | 'soft_delete' | 'restore';
@@ -78,6 +79,7 @@ export async function POST(
     moderatedBy: 'admin-bot',
     updated_at: nowIso,
   });
+  invalidateServerListingsCache();
 
   const auditLogId = await writeAdminAuditLog(adminDb, {
     actor: 'admin-bot',

@@ -230,7 +230,7 @@ export function AdminAccountTab({
           ? 'Raport marcat ca rezolvat.'
           : 'Raport respins.'
       );
-      if (deleteListingId) void refreshListings();
+      if (deleteListingId) void refreshListings({ fresh: true });
       await fetchQueue();
     } finally {
       setBusyKey(null);
@@ -260,7 +260,7 @@ export function AdminAccountTab({
         return;
       }
       showToast('Anunțul a fost șters definitiv.');
-      void refreshListings();
+      void refreshListings({ fresh: true });
       await fetchQueue();
     } finally {
       setBusyKey(null);
@@ -289,7 +289,7 @@ export function AdminAccountTab({
         return;
       }
       showToast(action === 'approve' ? 'Anunț aprobat!' : 'Anunț respins.');
-      void refreshListings();
+      void refreshListings({ fresh: true });
       await fetchQueue();
     } finally {
       setBusyKey(null);
@@ -354,7 +354,7 @@ export function AdminAccountTab({
         return;
       }
       showToast(`Cont blocat pentru ${days} ${days === 1 ? 'zi' : 'zile'}.`);
-      void refreshListings();
+      void refreshListings({ fresh: true });
       await fetchQueue();
     } finally {
       setBusyKey(null);

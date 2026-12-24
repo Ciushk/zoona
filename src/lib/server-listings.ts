@@ -1,12 +1,16 @@
 import { getAdminDb } from './firebase-admin';
 import type { Listing } from './types';
 
-const CACHE_TTL_MS = 20_000;
+const CACHE_TTL_MS = 10_000;
 
 declare global {
   var __zoonaServerListingsCache:
     | { items: Listing[]; expiresAt: number }
     | undefined;
+}
+
+export function invalidateServerListingsCache(): void {
+  globalThis.__zoonaServerListingsCache = undefined;
 }
 
 export function sanitizePublicListing(listing: Listing): Listing {
@@ -45,10 +49,12 @@ export function toFeedListing(listing: Listing): Listing {
   };
 }
 
-export async function getServerInitialListings(): Promise<Listing[]> {
+export async function getServerInitialListings(options?: {
+  bypassCache?: boolean;
+}): Promise<Listing[]> {
   const now = Date.now();
   const cached = globalThis.__zoonaServerListingsCache;
-  if (cached && cached.expiresAt > now) {
+  if (!options?.bypassCache && cached && cached.expiresAt > now) {
     return cached.items;
   }
 

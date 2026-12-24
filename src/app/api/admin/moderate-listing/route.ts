@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { invalidateServerListingsCache } from '@/lib/server-listings';
 
 export async function POST(req: Request) {
   const authResult = await verifyAdminRequest(req);
@@ -43,6 +44,7 @@ export async function POST(req: Request) {
 
   if (action === 'delete') {
     await listingRef.delete();
+    invalidateServerListingsCache();
     const openReportsSnap = await adminDb
       .collection('reports')
       .where('listingId', '==', listingId)
@@ -73,6 +75,7 @@ export async function POST(req: Request) {
       moderationNote: '',
       updated_at: nowIso,
     });
+    invalidateServerListingsCache();
     try {
       await notifyUser(listing.user_id, {
         category: 'my_listings',
@@ -104,6 +107,7 @@ export async function POST(req: Request) {
     moderationNote: reason,
     updated_at: nowIso,
   });
+  invalidateServerListingsCache();
 
   try {
     await notifyUser(listing.user_id, {

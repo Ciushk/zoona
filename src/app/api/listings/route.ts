@@ -4,7 +4,11 @@ import { getServerInitialListings, toFeedListing } from '@/lib/server-listings';
 import type { Listing } from '@/lib/types';
 
 const CACHE_HEADERS = {
-  'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+  'Cache-Control': 'public, s-maxage=10, stale-while-revalidate=15',
+};
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
 };
 
 export async function GET(req: Request) {
@@ -14,10 +18,13 @@ export async function GET(req: Request) {
   const category = searchParams.get('category')?.trim() || '';
   const city = searchParams.get('city')?.trim() || '';
   const sort = searchParams.get('sort')?.trim() || '';
+  const freshParam = searchParams.get('fresh');
+  const isFresh = freshParam === '1' || freshParam === 'true';
+  const responseHeaders = isFresh ? NO_STORE_HEADERS : CACHE_HEADERS;
 
   // Backward-compatible fast path for callers without pagination/filter params
   if (!limitParam && !cursor && !category && !city && !sort) {
-    const items = await getServerInitialListings();
+    const items = await getServerInitialListings({ bypassCache: isFresh });
     const lastId = items.length > 0 ? items[items.length - 1].id : null;
     return NextResponse.json(
       {
@@ -27,7 +34,7 @@ export async function GET(req: Request) {
         nextCursor: items.length >= 250 ? lastId : null,
         hasMore: items.length >= 250,
       },
-      { headers: CACHE_HEADERS }
+      { headers: responseHeaders }
     );
   }
 
@@ -35,7 +42,7 @@ export async function GET(req: Request) {
   if (!adminDb) {
     return NextResponse.json(
       { ok: true, items: [], listings: [], nextCursor: null, hasMore: false },
-      { headers: CACHE_HEADERS }
+      { headers: responseHeaders }
     );
   }
 
@@ -84,12 +91,12 @@ export async function GET(req: Request) {
 
     return NextResponse.json(
       { ok: true, items: listings, listings, nextCursor, hasMore },
-      { headers: CACHE_HEADERS }
+      { headers: responseHeaders }
     );
   } catch {
     return NextResponse.json(
       { ok: true, items: [], listings: [], nextCursor: null, hasMore: false },
-      { headers: CACHE_HEADERS }
+      { headers: responseHeaders }
     );
   }
 }

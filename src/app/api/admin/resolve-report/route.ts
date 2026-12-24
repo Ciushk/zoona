@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { invalidateServerListingsCache } from '@/lib/server-listings';
 
 export async function POST(req: Request) {
   const authResult = await verifyAdminRequest(req);
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
     const listingSnap = await listingRef.get();
     if (listingSnap.exists) {
       await listingRef.delete();
+      invalidateServerListingsCache();
       deletedListing = true;
     }
   }
