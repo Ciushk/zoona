@@ -43,7 +43,8 @@ export function MobileBottomNav() {
 
   // Hide dock when auth modal or inline filters overlay are open
   const isDockHidden = authModalOpen || overlayHidden;
-  const hideMobileDockOnListing = pathname.startsWith('/anunt/');
+  const hideMobileDockOnListing =
+    pathname.startsWith('/anunt/') || pathname.startsWith('/publica');
 
   const dockVisibilityClass = isDockHidden
     ? 'translate-y-24 opacity-0 pointer-events-none'
