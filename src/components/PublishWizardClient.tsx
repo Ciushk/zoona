@@ -192,7 +192,7 @@ export function PublishWizardClient() {
   } = useMarketplace();
   const router = useRouter();
   const draftKey = `${DRAFT_KEY_PREFIX}${currentUser?.id || 'guest'}`;
-  const [activeSection, setActiveSection] = useState<1 | 2 | 3>(1);
+  const [activeSection, setActiveSection] = useState<1 | 2 | 3 | 4>(1);
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const [publishedDone, setPublishedDone] = useState(false);
@@ -241,7 +241,7 @@ export function PublishWizardClient() {
     () => false
   );
 
-  const scrollToSection = (sec: 1 | 2 | 3) => {
+  const scrollToSection = (sec: 1 | 2 | 3 | 4) => {
     setActiveSection(sec);
     if (typeof document === 'undefined') return;
     const el = document.getElementById(`pub-sec-${sec}`);
@@ -691,7 +691,9 @@ export function PublishWizardClient() {
 
   const validateStep1 = (): boolean => {
     if (uploadingFiles.length > 0) {
-      setStepError('Așteaptă finalizarea optimizării și încărcării fotografiilor.');
+      const msg = 'Așteaptă finalizarea optimizării și încărcării fotografiilor.';
+      setStepError(msg);
+      showToast(msg);
       return false;
     }
 
@@ -715,9 +717,7 @@ export function PublishWizardClient() {
       setFieldErrors((prev) => ({ ...prev, ...errors }));
       const firstErr = Object.values(errors)[0];
       setStepError(firstErr);
-      if (errors.title === LISTING_PHONE_IN_TEXT_ERROR) {
-        showToast(LISTING_PHONE_IN_TEXT_ERROR);
-      }
+      showToast(firstErr);
       focusFirstError(errorIds);
       return false;
     }
@@ -780,10 +780,9 @@ export function PublishWizardClient() {
 
     if (errorIds.length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...errors }));
-      setStepError(Object.values(errors)[0]);
-      if (errors.description === LISTING_PHONE_IN_TEXT_ERROR) {
-        showToast(LISTING_PHONE_IN_TEXT_ERROR);
-      }
+      const firstErr = Object.values(errors)[0];
+      setStepError(firstErr);
+      showToast(firstErr);
       focusFirstError(errorIds);
       return false;
     }
@@ -1149,12 +1148,11 @@ export function PublishWizardClient() {
     setPhoneError(null);
     setCheckoutNotice(null);
 
-    if (draft.priceType === 'free' || draft.priceType === 'exchange' || priceMode === 'adoption') {
-      setSelectedPromo('none');
-      setShowFreeSecondaryPromo(false);
+    if (selectedPromo !== 'none') {
+      handlePublishAndPay();
+    } else {
+      handlePublishFree();
     }
-
-    handlePublishFree();
   };
 
   const executePublishFree = async (ownerId: string) => {
@@ -1173,6 +1171,7 @@ export function PublishWizardClient() {
         error: err,
       });
       setCheckoutNotice('A apărut o eroare la salvarea anunțului. Te rugăm să încerci din nou.');
+      showToast('A apărut o eroare la salvarea anunțului. Încearcă din nou.');
     } finally {
       setIsSubmittingStep4(false);
     }
@@ -1248,6 +1247,7 @@ export function PublishWizardClient() {
       setCheckoutNotice(
         'Eroare de conexiune la inițierea plății. Anunțul tău a fost salvat gratuit — poți reîncerca sau continua fără promovare.'
       );
+      showToast('A apărut o eroare la salvarea anunțului. Încearcă din nou.');
     } finally {
       setIsSubmittingStep4(false);
     }
@@ -1456,6 +1456,16 @@ export function PublishWizardClient() {
   const approxRon =
     draft.currency === 'EUR' && numericPriceVal > 0 ? Math.round(numericPriceVal * 4.97) : null;
 
+  const requiredAttrsDone = (activeSubcategory?.attributes_schema || []).every((field) => {
+    if (!field.required) return true;
+    if (field.conditionalOn) {
+      const parentVal = draft.attributes[field.conditionalOn.key];
+      if (!field.conditionalOn.values.includes(String(parentVal || ''))) return true;
+    }
+    const raw = draft.attributes[field.key];
+    return raw !== undefined && raw !== null && String(raw).trim() !== '';
+  });
+
   const checklistItems = [
     {
       id: 'photos',
@@ -1471,13 +1481,14 @@ export function PublishWizardClient() {
       id: 'price',
       label: 'Preț & Detalii',
       done:
-        priceMode === 'adoption' ||
-        draft.priceType === 'free' ||
-        draft.priceType === 'on_request' ||
-        draft.priceType === 'exchange' ||
-        (priceMode === 'salary'
-          ? draft.priceType === 'negotiable' || Boolean(draft.salaryFrom || draft.salaryTo)
-          : numericPriceVal > 0),
+        requiredAttrsDone &&
+        (priceMode === 'adoption' ||
+          draft.priceType === 'free' ||
+          draft.priceType === 'on_request' ||
+          draft.priceType === 'exchange' ||
+          (priceMode === 'salary'
+            ? draft.priceType === 'negotiable' || Boolean(draft.salaryFrom || draft.salaryTo)
+            : numericPriceVal > 0)),
     },
     {
       id: 'location',
@@ -1514,21 +1525,25 @@ export function PublishWizardClient() {
     { slug: 'locuri-de-munca', label: 'Joburi' },
   ];
 
+  const promoPackages = getPromotionPackagesForCategory(draft.categorySlug);
+  const numericPriceForPromo =
+    priceMode === 'adoption' || draft.priceType === 'free'
+      ? 0
+      : priceMode === 'salary'
+      ? Number(draft.salaryFrom || draft.salaryTo || 0)
+      : Number(draft.price || 0);
+  const promoRecommendation = getContextualPromoRecommendation(
+    draft.categorySlug,
+    draft.priceType,
+    numericPriceForPromo
+  );
+  const chosenPromoPkg = promoPackages.find((p) => p.id === selectedPromo);
+  const isFreeOrDonation = draft.priceType === 'free' || priceMode === 'adoption';
+
   if (publishedDone && publishedId) {
-    const packages = getPromotionPackagesForCategory(draft.categorySlug);
-    const numericPriceForPromo =
-      priceMode === 'adoption' || draft.priceType === 'free'
-        ? 0
-        : priceMode === 'salary'
-        ? Number(draft.salaryFrom || draft.salaryTo || 0)
-        : Number(draft.price || 0);
-    const recommendation = getContextualPromoRecommendation(
-      draft.categorySlug,
-      draft.priceType,
-      numericPriceForPromo
-    );
-    const chosenPkg = packages.find((p) => p.id === selectedPromo);
-    const isFreeOrDonation = draft.priceType === 'free' || priceMode === 'adoption';
+    const packages = promoPackages;
+    const recommendation = promoRecommendation;
+    const chosenPkg = chosenPromoPkg;
 
     return (
       <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
@@ -1831,7 +1846,7 @@ export function PublishWizardClient() {
           </div>
         )}
 
-        {/* 3 Quick Navigation Pills (single row, horizontal scroll on mobile) */}
+        {/* 4 Quick Navigation Pills (single row, horizontal scroll on mobile) */}
         <nav
           aria-label="Navigare secțiuni formular"
           className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-1"
@@ -1840,6 +1855,7 @@ export function PublishWizardClient() {
             { num: 1 as const, label: '1. Poze & Categorie' },
             { num: 2 as const, label: '2. Titlu, Preț & Detalii' },
             { num: 3 as const, label: '3. Localitate & Contact' },
+            { num: 4 as const, label: '4. Promovare' },
           ].map((sec) => {
             const isActive = activeSection === sec.num;
             return (
@@ -2914,6 +2930,223 @@ export function PublishWizardClient() {
                 .
               </p>
 
+            </div>
+          </section>
+
+          {/* SECTION 4: Promovare (opțional) */}
+          <section
+            id="pub-sec-4"
+            className="scroll-mt-24 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
+          >
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2563EB] text-xs font-extrabold text-white">
+                  4
+                </span>
+                <div>
+                  <h2 className="font-heading text-lg font-extrabold text-[var(--text)]">
+                    Promovare (opțional)
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Publicarea este 100% gratuită. Poți adăuga promovare dacă vrei mai multă vizibilitate.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {/* Default Free Card */}
+              <button
+                type="button"
+                id="promo-option-none"
+                onClick={() => {
+                  setSelectedPromo('none');
+                  setCheckoutNotice(null);
+                  setBillingError(null);
+                  clearFieldError('acceptWaiver');
+                }}
+                className={`flex w-full items-start justify-between gap-3 rounded-2xl border-2 p-4 text-left transition ${
+                  selectedPromo === 'none'
+                    ? 'border-[#2563EB] bg-[#2563EB]/5 shadow-sm'
+                    : 'border-[var(--border)] bg-[var(--surface)] hover:border-[#2563EB]/40'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                      selectedPromo === 'none'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface)]'
+                    }`}
+                  >
+                    {selectedPromo === 'none' && <Check className="h-3 w-3" />}
+                  </span>
+                  <div>
+                    <p className="font-heading text-sm font-bold text-[var(--text)]">
+                      Publicare gratuită — 0 lei
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      Activ 30 de zile, fără comisioane, predare personală.
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 font-heading text-base font-extrabold text-emerald-600 dark:text-emerald-400">
+                  0 lei
+                </span>
+              </button>
+
+              {isFreeOrDonation && !showFreeSecondaryPromo ? (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowFreeSecondaryPromo(true)}
+                    className="text-xs font-semibold text-[var(--primary)] underline hover:opacity-80"
+                  >
+                    Vrei totuși să promovezi acest anunț? Vezi pachetele opționale
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 p-3.5">
+                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+                    <div>
+                      <p className="text-xs font-bold text-[var(--text)]">
+                        {promoRecommendation.headline}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        {promoRecommendation.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {promoPackages.map((pkg) => {
+                      const isSelected = selectedPromo === pkg.id;
+                      const isRecommended = pkg.id === promoRecommendation.recommendedPackageId;
+                      return (
+                        <button
+                          key={pkg.id}
+                          type="button"
+                          id={`step4-promo-option-${pkg.id}`}
+                          onClick={() => {
+                            setSelectedPromo(isSelected ? 'none' : pkg.id);
+                            setCheckoutNotice(null);
+                            setBillingError(null);
+                            clearFieldError('acceptWaiver');
+                          }}
+                          className={`relative flex flex-col rounded-2xl border-2 p-3.5 text-left transition ${
+                            isSelected
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]/60 shadow-sm'
+                              : isRecommended
+                              ? 'border-[var(--accent)]/50 bg-[var(--surface)] hover:border-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[#2563EB]/40'
+                          }`}
+                        >
+                          {isRecommended && (
+                            <span className="mb-2 inline-flex w-fit items-center rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-fg)]">
+                              {promoRecommendation.badge}
+                            </span>
+                          )}
+                          <div className="flex w-full items-baseline justify-between gap-2">
+                            <span className="font-heading text-sm font-bold text-[var(--text)]">
+                              {pkg.shortName}
+                            </span>
+                            <span className="font-heading text-lg font-extrabold text-[var(--text)]">
+                              {pkg.priceRon}{' '}
+                              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                                lei
+                              </span>
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {pkg.tagline}
+                          </p>
+                          <ul className="mt-2 space-y-1">
+                            {pkg.features.slice(0, 3).map((feat) => (
+                              <li
+                                key={feat}
+                                className="flex items-start gap-1.5 text-[11px] text-[var(--text-muted)]"
+                              >
+                                <Check className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent)]" />
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[11px] text-[var(--text-subtle)]">
+                    Preț final în RON (PIXEL WEBAPP S.R.L. – Neînregistrată în scopuri de TVA).
+                  </p>
+                </>
+              )}
+
+              {selectedPromo !== 'none' && (
+                <>
+                  <div id="step4-billing-box" className="scroll-mt-24">
+                    <BillingInfoFields
+                      value={billingInfo}
+                      onChange={(next) => {
+                        setBillingInfo(next);
+                        if (billingError) setBillingError(null);
+                      }}
+                      error={billingError}
+                    />
+                  </div>
+
+                  <div
+                    id="step4-waiver-box"
+                    className={`space-y-3 scroll-mt-24 rounded-2xl border bg-[var(--surface-muted)]/60 p-3.5 ${
+                      fieldErrors.acceptWaiver
+                        ? 'border-red-500 ring-2 ring-red-500/20'
+                        : 'border-[var(--border)]'
+                    }`}
+                  >
+                    <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[var(--text)]">
+                      <input
+                        type="checkbox"
+                        id="step4-waiver-checkbox"
+                        checked={acceptWaiver}
+                        onChange={(e) => {
+                          setAcceptWaiver(e.target.checked);
+                          if (e.target.checked) {
+                            setCheckoutNotice(null);
+                            clearFieldError('acceptWaiver');
+                          }
+                        }}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                      />
+                      <span>
+                        Sunt de acord cu{' '}
+                        <Link href="/termeni" target="_blank" className="font-bold text-[var(--primary)] underline">
+                          Termenii și condițiile
+                        </Link>
+                        , {getOug34WaiverText(selectedPromo)}
+                      </span>
+                    </label>
+                    {fieldErrors.acceptWaiver && (
+                      <p className="text-xs font-medium text-red-600">{fieldErrors.acceptWaiver}</p>
+                    )}
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span>Plată securizată cu cardul prin Stripe</span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {(stepError || phoneError || billingError || checkoutNotice) && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-xs font-medium text-red-800 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-200"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                  <p>{stepError || phoneError || billingError || checkoutNotice}</p>
+                </div>
+              )}
+
               {/* Desktop Action Bar */}
               <div className="hidden items-center justify-between gap-3 border-t border-[var(--border)] pt-4 lg:flex">
                 <button
@@ -2939,6 +3172,11 @@ export function PublishWizardClient() {
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Se încarcă pozele...</span>
+                    </>
+                  ) : selectedPromo !== 'none' ? (
+                    <>
+                      <span>Publică și promovează · {chosenPromoPkg?.priceRon ?? 0} lei</span>
+                      <ArrowRight className="h-4 w-4" />
                     </>
                   ) : (
                     <>
@@ -3090,6 +3328,11 @@ export function PublishWizardClient() {
             </>
           ) : uploadingFiles.length > 0 ? (
             <span>Se încarcă...</span>
+          ) : selectedPromo !== 'none' ? (
+            <>
+              <span>Publică și promovează · {chosenPromoPkg?.priceRon ?? 0} lei</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
           ) : (
             <>
               <span>Publică gratuit</span>
