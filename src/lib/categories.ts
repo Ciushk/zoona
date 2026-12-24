@@ -1552,3 +1552,8 @@ export function suggestCategoryFromTitle(title: string): CategorySuggestion | nu
   }
   return null;
 }
+
+export function getDisplayFieldLabel(label: string): string {
+  return label.replace(/\s*\((opțional|optional)\)\s*$/i, '').trim();
+}
+

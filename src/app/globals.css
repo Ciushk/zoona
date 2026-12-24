@@ -421,3 +421,17 @@ a:focus-visible {
     animation: none;
   }
 }
+
+/* Previne ieșirea textelor lungi fără spații (VIN, link-uri, coduri, descrieri, mesaje) din carduri/containere */
+main p,
+main dd,
+main dt,
+main li,
+main h1,
+main h2,
+main h3,
+.zoona-wrap-safe {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+

@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import {
   getCategoryById,
+  getDisplayFieldLabel,
   getSubcategoryBySlug,
   getSubcategorySchema,
 } from '@/lib/categories';
@@ -481,7 +482,7 @@ export function ListingDetailClient({
           ? `${val}${field.unit === '%' ? '%' : ` ${field.unit}`}`
           : String(val);
         specRows.push({
-          label: field.label,
+          label: getDisplayFieldLabel(field.label),
           value: formatted,
         });
       }
@@ -1199,10 +1200,12 @@ export function ListingDetailClient({
                 {remainingSpecs.map((row) => (
                   <div
                     key={row.label}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
                   >
-                    <dt className="shrink-0 text-[var(--text-muted)]">{row.label}</dt>
-                    <dd className="text-right font-semibold text-[var(--text)]">{row.value}</dd>
+                    <dt className="min-w-0 text-[var(--text-muted)]">{row.label}</dt>
+                    <dd className="min-w-0 max-w-full break-words [overflow-wrap:anywhere] text-right font-semibold tabular-nums tracking-tight text-[var(--text)]">
+                      {row.value}
+                    </dd>
                   </div>
                 ))}
               </dl>

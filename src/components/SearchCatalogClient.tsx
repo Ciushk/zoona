@@ -18,6 +18,7 @@ import {
 import {
   CATEGORIES,
   getCategoryBySlug,
+  getDisplayFieldLabel,
   getFilterFieldsForSelection,
   getSubcategoryBySlug,
 } from '@/lib/categories';
@@ -1073,12 +1074,14 @@ export function SearchCatalogClient({
                 field.type === 'range' ||
                 field.type === 'number';
 
+              const displayLabel = getDisplayFieldLabel(field.label);
+
               if (isRange) {
                 const currentRange = dynamicRangeAttrs[field.key] || {};
                 return (
                   <div key={field.key} className="space-y-1">
                     <label className="block text-xs font-semibold text-[var(--text-muted)]">
-                      {field.label}
+                      {displayLabel}
                       {field.unit ? ` (${field.unit})` : ''}
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -1092,7 +1095,7 @@ export function SearchCatalogClient({
                           }))
                         }
                         placeholder="Min"
-                        aria-label={`${field.label} minim`}
+                        aria-label={`${displayLabel} minim`}
                         className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-base text-[var(--text)]"
                       />
                       <input
@@ -1105,7 +1108,7 @@ export function SearchCatalogClient({
                           }))
                         }
                         placeholder="Max"
-                        aria-label={`${field.label} maxim`}
+                        aria-label={`${displayLabel} maxim`}
                         className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-base text-[var(--text)]"
                       />
                     </div>
@@ -1133,7 +1136,7 @@ export function SearchCatalogClient({
                       }
                       className="h-4 w-4 accent-[#2563EB]"
                     />
-                    <span>{field.label}</span>
+                    <span>{displayLabel}</span>
                   </label>
                 );
               }
@@ -1149,7 +1152,7 @@ export function SearchCatalogClient({
                   <div key={field.key} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-semibold text-[var(--text-muted)]">
-                        {field.label}
+                        {displayLabel}
                         {selected.length > 0 ? ` (${selected.length})` : ''}
                       </label>
                       {selected.length > 0 && (
@@ -1178,7 +1181,7 @@ export function SearchCatalogClient({
                             [field.key]: e.target.value,
                           }))
                         }
-                        placeholder={`Caută ${field.label.toLowerCase()}...`}
+                        placeholder={`Caută ${displayLabel.toLowerCase()}...`}
                         className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
                       />
                     )}
@@ -1209,13 +1212,13 @@ export function SearchCatalogClient({
               return (
                 <div key={field.key}>
                   <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
-                    {field.label}
+                    {displayLabel}
                     {field.unit ? ` (${field.unit})` : ''}
                   </label>
                   <input
                     type="text"
                     value={val}
-                    placeholder={field.placeholder || field.label}
+                    placeholder={field.placeholder || displayLabel}
                     onChange={(e) =>
                       setDynamicMultiAttrs((prev) => {
                         const next = { ...prev };

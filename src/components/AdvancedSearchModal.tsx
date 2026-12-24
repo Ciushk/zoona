@@ -6,6 +6,7 @@ import { MapPin, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
   CATEGORIES,
   getCategoryBySlug,
+  getDisplayFieldLabel,
   getFilterFieldsForSelection,
 } from '@/lib/categories';
 import {
@@ -552,12 +553,14 @@ export function AdvancedSearchModal({
                     field.filterType === 'range' ||
                     field.type === 'range' ||
                     field.type === 'number';
+                  const displayLabel = getDisplayFieldLabel(field.label);
+
                   if (isRange) {
                     const currentRange = rangeAttrs[field.key] || {};
                     return (
                       <div key={field.key} className="space-y-1.5">
                         <label className="block text-xs font-bold text-[var(--text)]">
-                          {field.label} {field.unit ? `(${field.unit})` : ''}
+                          {displayLabel} {field.unit ? `(${field.unit})` : ''}
                         </label>
                         <div className="grid grid-cols-2 gap-2">
                           <input
@@ -603,7 +606,7 @@ export function AdvancedSearchModal({
                           }
                           className="h-4 w-4 accent-[var(--primary)]"
                         />
-                        <span>{field.label}</span>
+                        <span>{displayLabel}</span>
                       </label>
                     );
                   }
@@ -619,7 +622,7 @@ export function AdvancedSearchModal({
                       <div key={field.key} className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <label className="text-xs font-bold text-[var(--text)]">
-                            {field.label}
+                            {displayLabel}
                             {selected.length > 0 ? ` (${selected.length})` : ''}
                           </label>
                           {selected.length > 0 && (
@@ -644,7 +647,7 @@ export function AdvancedSearchModal({
                                 [field.key]: e.target.value,
                               }))
                             }
-                            placeholder={`Caută ${field.label.toLowerCase()}...`}
+                            placeholder={`Caută ${displayLabel.toLowerCase()}...`}
                             className="min-h-[34px] w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)]"
                           />
                         )}
@@ -674,7 +677,7 @@ export function AdvancedSearchModal({
                   return (
                     <div key={field.key} className="space-y-1.5">
                       <label className="block text-xs font-bold text-[var(--text)]">
-                        {field.label}
+                        {displayLabel}
                       </label>
                       <input
                         type="text"
@@ -682,7 +685,7 @@ export function AdvancedSearchModal({
                         onChange={(e) =>
                           setTextAttrs((prev) => ({ ...prev, [field.key]: e.target.value }))
                         }
-                        placeholder={field.placeholder || `Filtrează după ${field.label.toLowerCase()}`}
+                        placeholder={field.placeholder || `Filtrează după ${displayLabel.toLowerCase()}`}
                         className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)]"
                       />
                     </div>
