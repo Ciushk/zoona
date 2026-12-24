@@ -4,14 +4,12 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { SEED_LISTINGS } from '@/lib/seed-data';
 import type { Listing } from '@/lib/types';
 
-export const revalidate = 3600;
-
 const SITEMAP_PAGE_SIZE = 1000;
 
-export async function generateSitemaps() {
+export async function getSitemapIds(): Promise<number[]> {
   const adminDb = getAdminDb();
   if (!adminDb) {
-    return [{ id: 0 }];
+    return [0];
   }
   try {
     const countSnap = await adminDb
@@ -21,19 +19,14 @@ export async function generateSitemaps() {
       .get();
     const total = countSnap.data().count || 0;
     const totalPages = Math.max(1, Math.ceil(total / SITEMAP_PAGE_SIZE));
-    return Array.from({ length: totalPages }, (_, id) => ({ id }));
+    return Array.from({ length: totalPages }, (_, id) => id);
   } catch {
-    return [{ id: 0 }];
+    return [0];
   }
 }
 
-export default async function sitemap({
-  id = 0,
-}: {
-  id?: number;
-} = {}): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://zoona.ro';
-  const pageId = Number.isFinite(Number(id)) ? Math.max(0, Number(id)) : 0;
+export async function getSitemapEntries(pageId: number): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://zoona.ro').replace(/\/+$/, '');
 
   const staticRoutes: MetadataRoute.Sitemap =
     pageId === 0
