@@ -348,12 +348,30 @@ function MessagesContent() {
     (conv: Conversation) => {
       const otherId = conv.seller_id === myId ? conv.buyer_id : conv.seller_id;
       const user = getUserById(otherId);
-      const isHiddenSeller = conv.seller_id !== myId && conv.sellerProfileRevealed === false;
-      const name = isHiddenSeller ? 'Vânzător privat' : user?.name || 'Utilizator Zoona';
-      const avatarUrl = isHiddenSeller ? null : user?.avatar_url || null;
+      const isSellerOther = conv.seller_id !== myId;
+      const isHiddenSeller = isSellerOther && conv.sellerProfileRevealed === false;
+      const convListing = conv.listing_id ? getListingById(conv.listing_id) : undefined;
+      const userDisplayName =
+        user?.accountType === 'business' && user.businessProfile?.companyName
+          ? user.businessProfile.companyName
+          : user?.name;
+      const sellerSummaryName =
+        isSellerOther && !isHiddenSeller ? convListing?.sellerSummary?.name : undefined;
+      const convMsgs =
+        liveMessagesByConv[conv.id] || messages.filter((m) => m.conversation_id === conv.id);
+      const saleMsgMeta = convMsgs.find((m) => m.type === 'sale_completed' && m.meta)?.meta;
+      const metaName = isSellerOther ? saleMsgMeta?.sellerName : saleMsgMeta?.buyerName;
+
+      const name = isHiddenSeller
+        ? 'Vânzător privat'
+        : userDisplayName || sellerSummaryName || metaName || 'Utilizator Zoona';
+      const avatarUrl = isHiddenSeller
+        ? null
+        : user?.avatar_url ||
+          (isSellerOther ? convListing?.sellerSummary?.avatar || null : null);
       return { otherId, name, avatarUrl, isHiddenSeller };
     },
-    [myId, getUserById]
+    [myId, getUserById, getListingById, liveMessagesByConv, messages]
   );
 
   const getLastMessagePreview = useCallback(

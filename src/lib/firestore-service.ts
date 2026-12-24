@@ -391,33 +391,37 @@ export async function fetchPublishedReviews(): Promise<Review[]> {
 
 export async function fetchReviewsForUser(uid: string): Promise<Review[]> {
   if (!db || !uid) return [];
-  try {
-    const q = query(
-      collection(db, 'reviews'),
-      where('reviewee_id', '==', uid),
-      where('status', '==', 'published'),
-      orderBy('created_at', 'desc'),
-      limit(20)
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as Review);
-  } catch {
-    try {
-      const fallbackQ = query(
-        collection(db, 'reviews'),
-        where('reviewee_id', '==', uid),
-        where('is_published', '==', true),
-        limit(20)
-      );
-      const snap = await getDocs(fallbackQ);
-      return snap.docs
-        .map((d) => d.data() as Review)
-        .filter((r) => !r.deleted_by_author_at)
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    } catch {
-      return [];
+  const database = db;
+  const map = new Map<string, Review>();
+
+  const [asReviewee, asReviewer] = await Promise.all([
+    getDocs(query(collection(database, 'reviews'), where('reviewee_id', '==', uid), limit(50))).catch(
+      async () =>
+        getDocs(
+          query(
+            collection(database, 'reviews'),
+            where('reviewee_id', '==', uid),
+            where('is_published', '==', true),
+            limit(50)
+          )
+        ).catch(() => null)
+    ),
+    getDocs(query(collection(database, 'reviews'), where('reviewer_id', '==', uid), limit(50))).catch(
+      () => null
+    ),
+  ]);
+
+  for (const snap of [asReviewee, asReviewer]) {
+    if (!snap) continue;
+    for (const d of snap.docs) {
+      const r = d.data() as Review;
+      map.set(r.id || d.id, r);
     }
   }
+
+  return Array.from(map.values())
+    .filter((r) => !r.deleted_by_author_at)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }
 
 export async function createFirestoreReview(review: Review): Promise<void> {

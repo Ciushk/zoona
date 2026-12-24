@@ -73,6 +73,7 @@ export function MarkSoldModal({
     listings,
     conversations,
     messages,
+    transactions,
     getUserById,
     markListingAsSold,
     assignTransactionBuyer,
@@ -231,14 +232,20 @@ export function MarkSoldModal({
     setSubmitError(null);
     try {
       let targetTxId = transactionId || null;
+      let fallbackTx;
       if (targetTxId) {
+        const existingTx = transactions.find((t) => t.id === targetTxId);
         assignTransactionBuyer(targetTxId, selectedBuyerId);
+        fallbackTx = existingTx
+          ? { ...existingTx, buyer_id: selectedBuyerId, status: 'completed' as const }
+          : undefined;
       } else {
         const tx = markListingAsSold(listing.id, selectedBuyerId, {
           soldOnZoona: true,
           skipToast: true,
         });
         targetTxId = tx?.id || null;
+        fallbackTx = tx || undefined;
       }
 
       if (!targetTxId) {
@@ -251,6 +258,7 @@ export function MarkSoldModal({
         stars,
         tags: selectedTags,
         skipToast: true,
+        fallbackTransaction: fallbackTx,
       });
       if (!res.ok) {
         setSubmitError(res.error || 'Nu am putut trimite evaluarea.');

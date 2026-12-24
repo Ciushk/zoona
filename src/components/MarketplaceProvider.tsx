@@ -877,10 +877,17 @@ export function MarketplaceProvider({
       // Hydrate any missing interlocutor profile or listing asynchronously (once per ID)
       const missingOtherIds: string[] = [];
       for (const conv of merged) {
-        const otherId = conv.buyer_id === uid ? conv.seller_id : conv.buyer_id;
-        if (otherId && !fetchedConvUsersRef.current.has(otherId)) {
-          fetchedConvUsersRef.current.add(otherId);
-          missingOtherIds.push(otherId);
+        const rawParticipants = (conv as Conversation & { participant_ids?: string[] }).participant_ids;
+        const participantIds = new Set<string>([
+          ...(Array.isArray(rawParticipants) ? rawParticipants : []),
+          conv.buyer_id,
+          conv.seller_id,
+        ]);
+        for (const pid of participantIds) {
+          if (pid && pid !== uid && !fetchedConvUsersRef.current.has(pid)) {
+            fetchedConvUsersRef.current.add(pid);
+            missingOtherIds.push(pid);
+          }
         }
         if (conv.listing_id && !fetchedConvListingsRef.current.has(conv.listing_id)) {
           fetchedConvListingsRef.current.add(conv.listing_id);
@@ -905,7 +912,9 @@ export function MarketplaceProvider({
               return Array.from(map.values());
             });
           })
-          .catch(() => {});
+          .catch(() => {
+            missingOtherIds.forEach((id) => fetchedConvUsersRef.current.delete(id));
+          });
       }
     };
 
@@ -2703,7 +2712,7 @@ export function MarketplaceProvider({
         'Anunț Zoona';
 
       const newReview: Review = {
-        id: `rev-${Date.now()}`,
+        id: `rev-${transactionId}-${currentUser.id}`,
         transaction_id: transactionId,
         listing_id: tx.listing_id,
         listing_title: listingTitle,
