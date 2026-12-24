@@ -86,6 +86,8 @@ export default function AccountPage() {
     setCurrency,
     theme,
     toggleTheme,
+    largeText,
+    toggleLargeText,
     updateUserProfile,
     sendVerificationEmail,
     refreshEmailVerificationStatus,
@@ -273,29 +275,32 @@ export default function AccountPage() {
 
   if (!authResolved) {
     return (
-      <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
-        <div className="mb-6 flex items-center gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <div className="h-16 w-16 shrink-0 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+      <div className="mx-auto max-w-[1240px] px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-8 lg:pb-[104px]">
+        <div className="mb-6 flex items-center gap-4 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+          <div className="h-[58px] w-[58px] shrink-0 animate-pulse rounded-full bg-[var(--surface-muted)] motion-reduce:animate-none" />
           <div className="flex-1 space-y-2.5">
-            <div className="h-5 w-44 animate-pulse rounded bg-[var(--surface-muted)]" />
-            <div className="h-3.5 w-64 animate-pulse rounded bg-[var(--surface-muted)]" />
+            <div className="h-5 w-44 animate-pulse rounded bg-[var(--surface-muted)] motion-reduce:animate-none" />
+            <div className="h-3.5 w-64 animate-pulse rounded bg-[var(--surface-muted)] motion-reduce:animate-none" />
           </div>
         </div>
         <div className="mb-6 flex gap-2 overflow-hidden">
-          {Array.from({ length: 4 }).map((_, i) => (
+          {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className="h-10 w-28 shrink-0 animate-pulse rounded-xl bg-[var(--surface-muted)]"
+              className="h-11 w-28 shrink-0 animate-pulse rounded-xl bg-[var(--surface-muted)] motion-reduce:animate-none"
             />
           ))}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-32 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
-            />
-          ))}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.72fr)_minmax(310px,1fr)]">
+          <div className="space-y-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-32 animate-pulse rounded-[18px] border border-[var(--border)] bg-[var(--surface)] motion-reduce:animate-none"
+              />
+            ))}
+          </div>
+          <div className="hidden h-52 animate-pulse rounded-[20px] border border-[var(--border)] bg-[var(--surface)] motion-reduce:animate-none lg:block" />
         </div>
       </div>
     );
@@ -303,33 +308,106 @@ export default function AccountPage() {
 
   if (!currentUser) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-14 text-center">
-        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
-            <User className="h-7 w-7" />
-          </span>
-          <h1 className="mt-4 font-heading text-2xl font-extrabold text-[var(--text)]">
-            Contul meu Zoona
-          </h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">
-            Intră în cont pentru a gestiona anunțurile tale gratuite, statusul promovărilor și
-            mesajele. (Poți publica și începe draftul oricând fără login!)
-          </p>
-          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => openAuthModal()}
-              className="flex-1 rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
-            >
-              Intră în cont
-            </button>
-            <button
-              type="button"
-              onClick={() => openAuthModal(undefined, 'email-register')}
-              className="flex-1 rounded-xl border border-[var(--primary)] bg-[var(--surface)] py-3.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
-            >
-              Creează cont
-            </button>
+      <div className="mx-auto max-w-[1040px] px-4 py-8 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-12 lg:pb-[104px]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]">
+          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
+              <User className="h-7 w-7" />
+            </span>
+            <h1 className="mt-4 font-heading text-2xl font-extrabold text-[var(--text)]">
+              Contul meu Zoona
+            </h1>
+            <p className="mt-2 text-sm text-[var(--text-muted)]">
+              Intră în cont pentru a gestiona anunțurile tale gratuite, mesajele și alertele salvate.
+            </p>
+
+            <ul className="mt-6 space-y-2.5 text-left text-sm text-[var(--text)]">
+              <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>Publici și administrezi anunțuri 100% gratuit</span>
+              </li>
+              <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
+                <Bell className="h-5 w-5 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
+                <span>Alerte instant pentru mesaje și scăderi de preț</span>
+              </li>
+              <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
+                <Shield className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>Evaluări reale și profil verificat</span>
+              </li>
+            </ul>
+
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => openAuthModal()}
+                className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8]"
+              >
+                Intră în cont
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthModal(undefined, 'email-register')}
+                className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[#2563EB]"
+              >
+                Creează cont gratuit
+              </button>
+            </div>
+          </div>
+
+          {/* Preferințe rapide fără cont */}
+          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+            <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
+              Preferințe rapide fără cont
+            </h2>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Personalizează modul în care vezi anunțurile pe acest dispozitiv.
+            </p>
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-[var(--text)]">Monedă</span>
+                <div className="flex gap-1.5">
+                  {(['RON', 'EUR'] as const).map((curr) => (
+                    <button
+                      key={curr}
+                      type="button"
+                      onClick={() => setCurrency(curr)}
+                      className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                        currency === curr
+                          ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                          : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                      }`}
+                    >
+                      {curr === 'RON' ? 'lei' : '€'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+                <span className="text-xs font-bold text-[var(--text)]">Aspect</span>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB]"
+                >
+                  {theme === 'dark' ? 'Noapte' : 'Zi'}
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+                <span className="text-xs font-bold text-[var(--text)]">Text mare</span>
+                <button
+                  type="button"
+                  onClick={toggleLargeText}
+                  aria-pressed={largeText}
+                  className={`min-h-[44px] rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                    largeText
+                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                  }`}
+                >
+                  A+
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -371,95 +449,135 @@ export default function AccountPage() {
     (r) => r.reviewee_id === currentUser.id && isReviewVisible(r, reviews, transactions)
   );
   const stats = computeUserRatingStats(currentUser, reviews, transactions);
+  const totalViewsCount = myListings.reduce((sum, item) => sum + (item.views_count || 0), 0);
+  const totalSavesCount = favorites.length + savedSearches.length;
+  const isVerifiedAccount = Boolean(
+    currentUser.email_verified ||
+      currentUser.phone_verified ||
+      currentUser.auth_provider === 'google' ||
+      currentUser.auth_provider === 'facebook'
+  );
+  const locationParts = [
+    currentUser.city?.trim(),
+    currentUser.county && currentUser.county !== currentUser.city
+      ? currentUser.county.trim()
+      : '',
+  ].filter(Boolean);
+  const locationStr = locationParts.join(', ');
+  const metaParts = [currentUser.email || currentUser.phone, locationStr].filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
-      {/* Header card */}
-      <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3.5">
-          {currentUser.avatar_url && !avatarError ? (
-            <img
-              src={currentUser.avatar_url}
-              alt={currentUser.name}
-              referrerPolicy="no-referrer"
-              onError={() => setAvatarError(true)}
-              className="h-16 w-16 shrink-0 rounded-2xl border border-[var(--border)] object-cover"
-            />
-          ) : (
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] font-heading text-xl font-extrabold text-[var(--primary)]">
-              {getInitials(currentUser.name)}
+    <div className="mx-auto max-w-[1240px] px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-8 lg:pb-[104px]">
+      {/* Compact „Min FINN” Profile Header */}
+      <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="relative shrink-0">
+              {currentUser.avatar_url && !avatarError ? (
+                <img
+                  src={currentUser.avatar_url}
+                  alt={currentUser.name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
+                  className="h-[52px] w-[52px] rounded-full border border-[var(--border)] object-cover sm:h-[58px] sm:w-[58px]"
+                />
+              ) : (
+                <div className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--primary-soft)] font-heading text-lg font-extrabold text-[#2563EB] dark:text-[#60A5FA] sm:h-[58px] sm:w-[58px] sm:text-xl">
+                  {getInitials(currentUser.name)}
+                </div>
+              )}
+              {isVerifiedAccount && (
+                <span
+                  title="Cont verificat"
+                  className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-[var(--surface)] bg-emerald-500"
+                />
+              )}
             </div>
-          )}
-          <div>
-            <h1 className="font-heading text-xl font-extrabold text-[var(--text)]">
-              {currentUser.name}
-            </h1>
-            <p className="text-xs text-[var(--text-muted)]">
-              {currentUser.email || currentUser.phone} · {currentUser.city}
-              {currentUser.county && currentUser.county !== currentUser.city
-                ? `, ${currentUser.county}`
-                : ''}
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-              {currentUser.auth_provider === 'google' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 font-semibold text-[var(--primary)]">
-                  <BadgeCheck className="h-3.5 w-3.5" />
-                  Cont verificat prin Google
-                </span>
-              )}
-              {currentUser.auth_provider === 'facebook' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 font-semibold text-[var(--primary)]">
-                  <BadgeCheck className="h-3.5 w-3.5" />
-                  Cont verificat prin Facebook
-                </span>
-              )}
-              {currentUser.auth_provider !== 'google' &&
-                currentUser.auth_provider !== 'facebook' &&
-                currentUser.email_verified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 font-semibold text-[var(--primary)]">
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl">
+                  {currentUser.name}
+                </h1>
+                {isVerifiedAccount && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
                     <BadgeCheck className="h-3.5 w-3.5" />
-                    Email verificat
+                    Cont verificat
                   </span>
                 )}
-              {currentUser.phone_verified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 font-semibold text-[#047857] dark:text-emerald-300">
-                  <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
-                  Telefon verificat
-                </span>
+              </div>
+
+              {metaParts.length > 0 && (
+                <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+                  {metaParts.join(' · ')}
+                </p>
               )}
-              <span className="inline-flex items-center gap-1 font-bold text-[var(--text)]">
-                <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                {stats.count > 0 ? (
-                  <span>
-                    {formatScore10(stats.avg)} / 10 · {stats.count}{' '}
-                    {stats.count === 1 ? 'evaluare' : 'evaluări'}
-                  </span>
-                ) : (
-                  <span className="font-medium text-[var(--text-muted)]">
-                    Momentan fără evaluare
-                  </span>
-                )}
-              </span>
+
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1 font-bold text-[var(--text)]">
+                  <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                  {stats.count > 0 ? (
+                    <span>
+                      {formatScore10(stats.avg)} / 10 · {stats.count}{' '}
+                      {stats.count === 1 ? 'evaluare' : 'evaluări'}
+                    </span>
+                  ) : (
+                    <span className="font-medium text-[var(--text-muted)]">
+                      Momentan fără evaluare
+                    </span>
+                  )}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <Link
-            href="/publica"
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-white sm:flex-none"
-          >
-            <Plus className="h-4 w-4" />
-            Anunț nou gratuit
-          </Link>
-          <button
-            type="button"
-            onClick={logout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger)]"
-          >
-            <LogOut className="h-4 w-4" />
-            Ieși
-          </button>
+          {/* 3 Quick Indicators + Actions */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:gap-4">
+            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-2 text-center sm:min-w-[270px]">
+              <div className="px-2 py-1">
+                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
+                  {counts.active}
+                </p>
+                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
+                  Anunțuri active
+                </p>
+              </div>
+              <div className="border-x border-[var(--border)] px-2 py-1">
+                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
+                  {totalViewsCount}
+                </p>
+                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
+                  Vizualizări
+                </p>
+              </div>
+              <div className="px-2 py-1">
+                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
+                  {totalSavesCount}
+                </p>
+                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
+                  Salvări
+                </p>
+              </div>
+            </div>
+
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <Link
+                href="/publica"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)] sm:flex-none"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Anunț nou gratuit</span>
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--danger)]"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Ieși</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -580,13 +698,13 @@ export default function AccountPage() {
       })()}
 
       {/* Tabs */}
-      <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto border-b border-[var(--border)] pb-2 md:flex-wrap md:gap-2">
+      <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto border-b border-[var(--border)] pb-2.5 md:flex-wrap md:gap-2">
         <button
           type="button"
           onClick={() => setTab('listings')}
-          className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`min-h-[44px] shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'listings'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white shadow-sm'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
@@ -595,9 +713,9 @@ export default function AccountPage() {
         <button
           type="button"
           onClick={() => setTab('salvari')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'salvari'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white shadow-sm'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
@@ -607,15 +725,15 @@ export default function AccountPage() {
         <button
           type="button"
           onClick={() => setTab('reviews')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'reviews'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white shadow-sm'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
           <span>Evaluările mele ({myReviews.length})</span>
           {pendingToRateCount > 0 && (
-            <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+            <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--accent-fg)]">
               {pendingToRateCount}
             </span>
           )}
@@ -628,9 +746,9 @@ export default function AccountPage() {
           <button
             type="button"
             onClick={() => setTab('business')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
               tab === 'business'
-                ? 'bg-[var(--primary)] text-white'
+                ? 'bg-[#2563EB] text-white shadow-sm'
                 : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
             }`}
           >
@@ -642,9 +760,9 @@ export default function AccountPage() {
           <button
             type="button"
             onClick={() => setTab('employer_jobs')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
               tab === 'employer_jobs'
-                ? 'bg-[var(--primary)] text-white'
+                ? 'bg-[#2563EB] text-white shadow-sm'
                 : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
             }`}
           >
@@ -655,9 +773,9 @@ export default function AccountPage() {
         <button
           type="button"
           onClick={() => setTab('notifications')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'notifications'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white shadow-sm'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
@@ -668,9 +786,9 @@ export default function AccountPage() {
           <button
             type="button"
             onClick={() => setTab('jobs')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
               tab === 'jobs'
-                ? 'bg-[var(--primary)] text-white'
+                ? 'bg-[#2563EB] text-white shadow-sm'
                 : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
             }`}
           >
@@ -683,9 +801,9 @@ export default function AccountPage() {
           <button
             type="button"
             onClick={() => setTab('admin')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
               tab === 'admin'
-                ? 'bg-[var(--primary)] text-white'
+                ? 'bg-[#2563EB] text-white shadow-sm'
                 : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
             }`}
           >
@@ -701,19 +819,20 @@ export default function AccountPage() {
         <button
           type="button"
           onClick={() => setTab('settings')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'settings'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white shadow-sm'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
           <Settings className="h-3.5 w-3.5" />
-          Setări
+          <span>Setări</span>
         </button>
       </div>
 
-      {/* Tab Content */}
-      <div className="mt-5">
+      {/* 2-Column Desktop Grid: Left = Active Tab, Right = Preferințe rapide + Favorite & Alerte preview */}
+      <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.72fr)_minmax(310px,1fr)]">
+        <div className="min-w-0">
         {tab === 'listings' && (
           <div className="space-y-4">
             {/* FINN.no inspired header + search toggle */}
@@ -725,7 +844,7 @@ export default function AccountPage() {
                 type="button"
                 onClick={() => setSearchOpen((v) => !v)}
                 aria-label="Caută în anunțurile mele"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[#2563EB] hover:text-[#2563EB]"
               >
                 {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
               </button>
@@ -739,7 +858,7 @@ export default function AccountPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filtrează după titlu sau categorie..."
-                  className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-10 pr-4 text-sm text-[var(--text)]"
+                  className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-10 pr-4 text-base text-[var(--text)]"
                 />
               </div>
             )}
@@ -759,10 +878,10 @@ export default function AccountPage() {
                   key={seg.id}
                   type="button"
                   onClick={() => setStatusFilter(seg.id)}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`min-h-[44px] shrink-0 rounded-full border px-4 py-2 text-xs font-bold transition ${
                     statusFilter === seg.id
-                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]'
+                      ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]'
                   }`}
                 >
                   {seg.label}
@@ -772,7 +891,7 @@ export default function AccountPage() {
 
             {/* Listings list */}
             {filteredListings.length === 0 ? (
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center">
+              <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm">
                 <p className="font-heading text-base font-bold text-[var(--text)]">
                   {myListings.length === 0
                     ? 'Nu ai niciun anunț publicat'
@@ -783,7 +902,7 @@ export default function AccountPage() {
                 </p>
                 <Link
                   href="/publica"
-                  className="mt-4 inline-block rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white"
+                  className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
                 >
                   Publică primul anunț gratuit
                 </Link>
@@ -842,11 +961,11 @@ export default function AccountPage() {
                   return (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-sm"
+                      className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm"
                     >
                       <Link
                         href={`/anunt/${item.slug}-${item.id}`}
-                        className="flex items-start gap-3"
+                        className="flex items-start gap-3.5"
                       >
                         <img
                           src={
@@ -857,15 +976,15 @@ export default function AccountPage() {
                             '/images/iphone_14_pro.jpg'
                           }
                           alt={item.title}
-                          className="h-[76px] w-[76px] shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
+                          className="h-[78px] w-[96px] shrink-0 rounded-xl object-cover sm:h-[96px] sm:w-[128px]"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="line-clamp-2 font-heading text-sm font-bold leading-snug text-[var(--text)]">
+                            <h3 className="line-clamp-2 font-heading text-sm font-bold leading-snug text-[var(--text)] sm:text-base">
                               {item.title}
                             </h3>
                             <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${statusBadge.cls}`}
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusBadge.cls}`}
                             >
                               {statusBadge.label}
                             </span>
@@ -878,11 +997,11 @@ export default function AccountPage() {
 
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                             <div className="flex items-center gap-3">
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1 tabular-nums">
                                 <Eye className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
                                 {item.views_count}
                               </span>
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1 tabular-nums">
                                 <Heart className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
                                 {item.favorites_count}
                               </span>
@@ -918,21 +1037,21 @@ export default function AccountPage() {
                         </div>
                       </Link>
 
-                      {/* Quick actions */}
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
+                      {/* 1-tap Quick Actions (all >= 44px) */}
+                      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
                         {effStatus === 'active' && (
                           <div className="w-full space-y-2">
-                            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                            <div className="grid grid-cols-3 gap-2">
                               <Link
                                 href={`/promoveaza/${item.id}`}
-                                className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-[var(--accent)] px-2 py-2 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+                                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent)] px-2.5 py-2 text-xs font-bold text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)]"
                               >
                                 <TrendingUp className="h-3.5 w-3.5 shrink-0" />
                                 <span>Promovează</span>
                               </Link>
                               <Link
                                 href={`/editeaza/${item.id}`}
-                                className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]"
+                                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-[#2563EB]"
                               >
                                 <Edit3 className="h-3.5 w-3.5 shrink-0" />
                                 <span>Editează</span>
@@ -940,28 +1059,28 @@ export default function AccountPage() {
                               <button
                                 type="button"
                                 onClick={() => setMarkSoldListingId(item.id)}
-                                className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-2 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+                                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#2563EB]/30 bg-[var(--primary-soft)] px-2.5 py-2 text-xs font-bold text-[#2563EB] transition hover:bg-[#2563EB] hover:text-white dark:text-[#60A5FA]"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                                 <span>Vândut</span>
                               </button>
                             </div>
-                            <div className="flex flex-wrap justify-center gap-2">
+                            <div className="grid grid-cols-2 gap-2">
                               <button
                                 type="button"
                                 onClick={() => {
                                   updateListing(item.id, { status: 'paused' });
-                                  showToast('Anunțul a fost dezactivat temporar.');
+                                  showToast('Anunțul a fost pus în pauză.');
                                 }}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--text)]"
+                                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:border-[#2563EB] hover:text-[var(--text)]"
                               >
                                 <EyeOff className="h-3.5 w-3.5" />
-                                <span>Dezactivează</span>
+                                <span>Pauză</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeleteConfirmListing(item)}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-1.5 text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white"
+                                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-2 text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                                 <span>Șterge</span>
@@ -975,23 +1094,23 @@ export default function AccountPage() {
                             <button
                               type="button"
                               onClick={() => republishListing(item.id)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
                             >
                               <RefreshCw className="h-3.5 w-3.5" />
-                              Republică gratuit (+30 zile)
+                              <span>Republică gratuit (+30 zile)</span>
                             </button>
                             <Link
                               href={`/editeaza/${item.id}`}
-                              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)]"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--text)]"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
-                              Editează
+                              <span>Editează</span>
                             </Link>
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmListing(item)}
                               aria-label="Șterge anunțul"
-                              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                              className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Șterge</span>
@@ -1013,16 +1132,16 @@ export default function AccountPage() {
                             )}
                             <Link
                               href={`/editeaza/${item.id}`}
-                              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--text)]"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--text)]"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
-                              {effStatus === 'rejected' ? 'Editează și retrimite' : 'Editează'}
+                              <span>{effStatus === 'rejected' ? 'Editează și retrimite' : 'Editează'}</span>
                             </Link>
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmListing(item)}
                               aria-label="Șterge anunțul"
-                              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                              className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Șterge</span>
@@ -1035,16 +1154,16 @@ export default function AccountPage() {
                             <button
                               type="button"
                               onClick={() => republishListing(item.id)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
                             >
                               <RefreshCw className="h-3.5 w-3.5" />
-                              Reactivează (+30 zile)
+                              <span>Reactivează (+30 zile)</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmListing(item)}
                               aria-label="Șterge anunțul"
-                              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                              className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Șterge</span>
@@ -1178,7 +1297,7 @@ export default function AccountPage() {
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
                     placeholder="Nume și prenume"
-                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                   />
                 </div>
 
@@ -1192,10 +1311,11 @@ export default function AccountPage() {
                   <input
                     id="profile-phone-input"
                     type="tel"
+                    inputMode="tel"
                     value={editPhone}
                     onChange={(e) => setEditPhone(e.target.value)}
                     placeholder="07xx xxx xxx"
-                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                   />
                 </div>
               </div>
@@ -1213,7 +1333,7 @@ export default function AccountPage() {
                   value={editContactEmail}
                   onChange={(e) => setEditContactEmail(e.target.value)}
                   placeholder={currentUser.email || 'nume@exemplu.ro'}
-                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                 />
               </div>
 
@@ -1237,7 +1357,7 @@ export default function AccountPage() {
                       const first = getCitiesByCounty(nextCounty)[0];
                       setEditCity(first?.name || nextCounty);
                     }}
-                    triggerClassName="bg-[var(--surface-muted)]"
+                    triggerClassName="min-h-[48px] text-base bg-[var(--surface-muted)]"
                   />
                 </div>
 
@@ -1257,7 +1377,7 @@ export default function AccountPage() {
                     loading={editCitiesLoading}
                     options={citiesInEditCounty.map((c) => ({ value: c.name, label: c.name }))}
                     onChange={(val) => setEditCity(val)}
-                    triggerClassName="bg-[var(--surface-muted)]"
+                    triggerClassName="min-h-[48px] text-base bg-[var(--surface-muted)]"
                   />
                 </div>
               </div>
@@ -1275,7 +1395,7 @@ export default function AccountPage() {
                   value={editStreetAddress}
                   onChange={(e) => setEditStreetAddress(e.target.value)}
                   placeholder="ex. Str. Exemplu nr. 10, bl. A1"
-                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                  className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                 />
               </div>
 
@@ -1283,7 +1403,7 @@ export default function AccountPage() {
                 type="submit"
                 id="settings-save-personal-btn"
                 disabled={savingProfile}
-                className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                className="min-h-[48px] rounded-xl bg-[#2563EB] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
               >
                 {savingProfile ? 'Se salvează...' : 'Salvează datele'}
               </button>
@@ -1413,7 +1533,7 @@ export default function AccountPage() {
                       value={bizCompanyName}
                       onChange={(e) => setBizCompanyName(e.target.value)}
                       placeholder="S.C. Exemplu S.R.L."
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                      className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                     />
                   </div>
 
@@ -1431,7 +1551,7 @@ export default function AccountPage() {
                         value={bizCui}
                         onChange={(e) => setBizCui(e.target.value)}
                         placeholder="ex. 12345678"
-                        className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                        className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                       />
                       <button
                         type="button"
@@ -1499,7 +1619,7 @@ export default function AccountPage() {
                       value={bizRegCom}
                       onChange={(e) => setBizRegCom(e.target.value)}
                       placeholder="ex. J13/1234/2024"
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                      className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                     />
                   </div>
 
@@ -1516,7 +1636,7 @@ export default function AccountPage() {
                       value={bizPhone}
                       onChange={(e) => setBizPhone(e.target.value)}
                       placeholder="07xx xxx xxx"
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                      className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                     />
                   </div>
                 </div>
@@ -1535,7 +1655,7 @@ export default function AccountPage() {
                       value={bizEmail}
                       onChange={(e) => setBizEmail(e.target.value)}
                       placeholder="office@firma.ro"
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                      className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                     />
                   </div>
 
@@ -1552,7 +1672,7 @@ export default function AccountPage() {
                       value={bizWebsite}
                       onChange={(e) => setBizWebsite(e.target.value)}
                       placeholder="https://firma.ro"
-                      className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                      className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                     />
                   </div>
                 </div>
@@ -1615,7 +1735,7 @@ export default function AccountPage() {
                     value={bizAddress}
                     onChange={(e) => setBizAddress(e.target.value)}
                     placeholder="Stradă, nr., bloc, ap."
-                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+                    className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
                   />
                 </div>
 
@@ -1623,14 +1743,14 @@ export default function AccountPage() {
                   type="submit"
                   id="settings-save-business-btn"
                   disabled={savingBusiness}
-                  className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                  className="min-h-[48px] rounded-xl bg-[#2563EB] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
                 >
                   {savingBusiness ? 'Se salvează...' : 'Salvează datele firmei'}
                 </button>
               </form>
             )}
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-[var(--text)]">Monedă preferată</p>
                 <p className="text-xs text-[var(--text-muted)]">Conversie orientativă automată</p>
@@ -1638,12 +1758,12 @@ export default function AccountPage() {
               <button
                 type="button"
                 onClick={() => setCurrency(currency === 'RON' ? 'EUR' : 'RON')}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--primary)]"
+                className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[#2563EB] dark:text-[#60A5FA]"
               >
                 {currency === 'RON' ? 'RON (lei)' : 'EUR (€)'}
               </button>
             </div>
-            <div className="flex items-center justify-between border-t border-[var(--border)] pt-4">
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
               <div>
                 <p className="text-sm font-bold text-[var(--text)]">Aspect aplicație</p>
                 <p className="text-xs text-[var(--text-muted)]">Luminos (implicit) sau întunecat</p>
@@ -1651,9 +1771,27 @@ export default function AccountPage() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)]"
+                className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)]"
               >
                 {theme === 'dark' ? 'Mod întunecat' : 'Mod luminos'}
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+              <div>
+                <p className="text-sm font-bold text-[var(--text)]">Text mare (A+)</p>
+                <p className="text-xs text-[var(--text-muted)]">Mărește fontul și butoanele pentru citire ușoară</p>
+              </div>
+              <button
+                type="button"
+                onClick={toggleLargeText}
+                aria-pressed={largeText}
+                className={`min-h-[44px] rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                  largeText
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                }`}
+              >
+                {largeText ? 'Activat (A+)' : 'Normal'}
               </button>
             </div>
 
@@ -1887,6 +2025,151 @@ export default function AccountPage() {
             currentUser.email?.toLowerCase() === 'eu.andrei89@gmail.com') && (
             <AdminAccountTab onOpenReportsCountChange={setOpenAdminReportsCount} />
           )}
+        </div>
+
+        {/* Right Column: Preferințe rapide + Favorite & Alerte preview */}
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-[82px] lg:self-start">
+          {/* Preferințe rapide */}
+          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+            <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
+              Preferințe rapide
+            </h2>
+            <div className="mt-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-muted)]">Monedă</span>
+                <div className="flex gap-1.5">
+                  {(['RON', 'EUR'] as const).map((curr) => (
+                    <button
+                      key={curr}
+                      type="button"
+                      onClick={() => setCurrency(curr)}
+                      className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                        currency === curr
+                          ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
+                          : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                      }`}
+                    >
+                      {curr === 'RON' ? 'lei' : '€'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                <span className="text-xs font-semibold text-[var(--text-muted)]">Aspect</span>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB]"
+                >
+                  {theme === 'dark' ? 'Noapte' : 'Zi'}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                <span className="text-xs font-semibold text-[var(--text-muted)]">Text mare</span>
+                <button
+                  type="button"
+                  onClick={toggleLargeText}
+                  aria-pressed={largeText}
+                  className={`min-h-[44px] rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                    largeText
+                      ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                  }`}
+                >
+                  A+
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Favorite & Alerte preview */}
+          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
+                Favorite & Alerte
+              </h2>
+              <Link
+                href="/favorite"
+                className="text-xs font-bold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+              >
+                Vezi toate →
+              </Link>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Link
+                href="/favorite"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 transition hover:border-[#2563EB]/50"
+              >
+                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
+                  {favorites.length}
+                </p>
+                <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+                  Anunțuri salvate
+                </p>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setTab('salvari')}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-left transition hover:border-[#2563EB]/50"
+              >
+                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
+                  {savedSearches.length}
+                </p>
+                <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+                  Căutări salvate
+                </p>
+              </button>
+            </div>
+
+            {(() => {
+              const previewFavs = listings
+                .filter((l) => favorites.includes(l.id))
+                .slice(0, 2);
+              if (previewFavs.length === 0) return null;
+              return (
+                <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3">
+                  {previewFavs.map((fav) => (
+                    <Link
+                      key={fav.id}
+                      href={`/anunt/${fav.slug}-${fav.id}`}
+                      className="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-[var(--surface-muted)]"
+                    >
+                      <img
+                        src={
+                          fav.thumbnailUrl ||
+                          fav.imageThumbs?.[0] ||
+                          fav.images[0]?.thumbUrl ||
+                          fav.images[0]?.url ||
+                          '/images/iphone_14_pro.jpg'
+                        }
+                        alt={fav.title}
+                        className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-[var(--text)]">{fav.title}</p>
+                        <p className="text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                          {formatListingPriceText(fav, currency)}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              );
+            })()}
+
+            <button
+              type="button"
+              onClick={() => setTab('notifications')}
+              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB]"
+            >
+              <Bell className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+              <span>Gestionează alertele</span>
+            </button>
+          </div>
+        </aside>
       </div>
 
       {/* Delete Account GDPR Confirmation Modal */}
@@ -1955,7 +2238,7 @@ export default function AccountPage() {
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder="STERGE"
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold uppercase text-[var(--text)]"
+                className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-base font-bold uppercase text-[var(--text)]"
               />
             </div>
 
