@@ -265,6 +265,7 @@ export interface Listing {
   market_price_hint?: 'pret_bun' | 'corect' | null;
   thumbnailUrl?: string;
   imageThumbs?: string[];
+  imagesCount?: number;
   images: ListingImage[];
   created_at: string;
   updated_at: string;

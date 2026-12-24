@@ -907,6 +907,8 @@ export function ListingDetailClient({
                 <img
                   src={currentImg.url}
                   alt={currentImg.alt || listing.title}
+                  loading="eager"
+                  decoding="async"
                   draggable={false}
                   onClick={() => {
                     if (didSwipeRef.current) {
@@ -1007,8 +1009,10 @@ export function ListingDetailClient({
                     }`}
                   >
                     <img
-                      src={img.url}
+                      src={img.thumbUrl || img.url}
                       alt={img.alt || `${listing.title} — imagine ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   </button>
@@ -1914,6 +1918,8 @@ export function ListingDetailClient({
             <img
               src={currentImg.url}
               alt={currentImg.alt || listing.title}
+              loading="eager"
+              decoding="async"
               draggable={false}
               className="max-h-full max-w-full rounded-xl object-contain"
             />
@@ -1936,8 +1942,10 @@ export function ListingDetailClient({
                     }`}
                   >
                     <img
-                      src={img.url}
+                      src={img.thumbUrl || img.url}
                       alt={img.alt || `${listing.title} — imagine ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
                       draggable={false}
                       className="h-full w-full object-cover"
                     />

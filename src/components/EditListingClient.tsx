@@ -28,6 +28,7 @@ import {
   PROFANITY_WARNING_TEXT,
   sanitizeProfanity,
 } from '@/lib/content-safety';
+import { fetchFirestoreListingById } from '@/lib/firestore-service';
 import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import {
@@ -51,6 +52,7 @@ const subscribeNoop = () => () => {};
 
 interface EditListingClientProps {
   listingId: string;
+  initialListing?: Listing | null;
 }
 
 const CONDITION_OPTIONS: { value: ListingCondition; label: string }[] = [
@@ -60,7 +62,7 @@ const CONDITION_OPTIONS: { value: ListingCondition; label: string }[] = [
   { value: 'defect', label: 'Pentru piese' },
 ];
 
-export function EditListingClient({ listingId }: EditListingClientProps) {
+export function EditListingClient({ listingId, initialListing }: EditListingClientProps) {
   const router = useRouter();
   const isAndroid = useSyncExternalStore(
     subscribeNoop,
@@ -77,10 +79,44 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     showToast,
   } = useMarketplace();
 
-  const listing = useMemo(
+  const [fetchedFullListing, setFetchedFullListing] = useState<Listing | null>(null);
+  const contextListing = useMemo(
     () => listings.find((l) => l.id === listingId) || null,
     [listings, listingId]
   );
+
+  const listing = useMemo(() => {
+    const base = contextListing || fetchedFullListing || initialListing || null;
+    if (!base) return null;
+    const fullImagesSource =
+      (fetchedFullListing?.images?.length ? fetchedFullListing.images : null) ||
+      (initialListing?.images?.length ? initialListing.images : null) ||
+      (contextListing?.images?.length ? contextListing.images : null) ||
+      base.images;
+    return {
+      ...base,
+      images: fullImagesSource,
+    };
+  }, [contextListing, fetchedFullListing, initialListing]);
+
+  const needsFullFetch = Boolean(
+    listing &&
+      listing.images.length === 0 &&
+      ((listing.imagesCount ?? 0) > 0 || Boolean(listing.thumbnailUrl))
+  );
+
+  useEffect(() => {
+    if (!needsFullFetch || !listingId || fetchedFullListing) return;
+    let active = true;
+    fetchFirestoreListingById(listingId)
+      .then((doc) => {
+        if (active && doc) setFetchedFullListing(doc);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [needsFullFetch, listingId, fetchedFullListing]);
 
   const isOwner = Boolean(currentUser && listing && listing.user_id === currentUser.id);
 
@@ -147,7 +183,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
   };
 
   useEffect(() => {
-    if (!listing || initializedId === listing.id) return;
+    if (!listing || needsFullFetch || initializedId === listing.id) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
@@ -179,7 +215,7 @@ export function EditListingClient({ listingId }: EditListingClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [listing, initializedId]);
+  }, [listing, needsFullFetch, initializedId]);
 
   const activeCategory = useMemo(() => getCategoryBySlug(categorySlug), [categorySlug]);
   const activeSubcategory = useMemo(

@@ -40,7 +40,8 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
   const category = getCategoryById(listing.category_id);
   const categoryUx = getCategoryUx(listing.category_id, listing.subcategorySlug);
   const seller = getUserById(listing.user_id);
-  const hasRealImage = listing.images.length > 0 || Boolean(listing.thumbnailUrl);
+  const hasRealImage =
+    (listing.imagesCount ?? listing.images.length) > 0 || Boolean(listing.thumbnailUrl);
   const isBusinessListing =
     listing.sellerType === 'business' ||
     (!listing.sellerType && listing.seller_type === 'firma');

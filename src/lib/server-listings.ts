@@ -19,24 +19,12 @@ export function toFeedListing(listing: Listing): Listing {
     rawImages[0]?.url ||
     '';
 
-  const externalImages = rawImages.filter(
-    (img) => typeof img?.url === 'string' && /^https?:\/\//i.test(img.url)
-  );
-
-  // For legacy listings with inline base64 data:image/... blobs, keep only the single thumbnail
-  // and drop the rest from feed payloads so / and /anunturi stay lightweight.
-  const compactImages =
-    externalImages.length > 0
-      ? externalImages
-      : firstThumb
-        ? []
-        : rawImages.slice(0, 1);
-
   return {
     ...listing,
     ...(firstThumb ? { thumbnailUrl: firstThumb } : {}),
     ...(rawThumbs.length > 0 ? { imageThumbs: [rawThumbs[0]] } : {}),
-    images: compactImages,
+    imagesCount: rawImages.length,
+    images: firstThumb ? [] : rawImages.slice(0, 1),
   };
 }
 

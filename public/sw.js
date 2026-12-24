@@ -1,4 +1,6 @@
-const CACHE_NAME = 'zoona-pwa-v4';
+const CACHE_NAME = 'zoona-pwa-v5';
+const IMAGE_CACHE = 'zoona-img-v1';
+const MAX_CACHED_IMAGES = 250;
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [
@@ -9,6 +11,27 @@ const PRECACHE_URLS = [
   '/apple-touch-icon.png',
   '/logo/zoona-icon.png',
 ];
+
+async function trimImageCache(cacheName, maxItems) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length <= maxItems) return;
+  const deleteCount = keys.length - maxItems;
+  for (let i = 0; i < deleteCount; i += 1) {
+    await cache.delete(keys[i]);
+  }
+}
+
+function isR2ImageRequest(request, url) {
+  const isR2Host =
+    url.hostname.endsWith('.r2.dev') ||
+    url.hostname.endsWith('.r2.cloudflarestorage.com');
+  if (!isR2Host) return false;
+  return (
+    request.destination === 'image' ||
+    /\.(webp|jpe?g|png|avif)$/i.test(url.pathname)
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -27,7 +50,12 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter(
+            (key) =>
+              key !== CACHE_NAME &&
+              key !== IMAGE_CACHE &&
+              key.startsWith('zoona-pwa-')
+          )
           .map((key) => caches.delete(key))
       )
     )
@@ -40,6 +68,23 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+
+  if (isR2ImageRequest(request, url)) {
+    event.respondWith(
+      caches.open(IMAGE_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response && (response.ok || response.type === 'opaque')) {
+          await cache.put(request, response.clone());
+          trimImageCache(IMAGE_CACHE, MAX_CACHED_IMAGES).catch(() => {});
+        }
+        return response;
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
