@@ -21,6 +21,7 @@ export function emitAdminBotWebhook(payload: AdminBotWebhookPayload): void {
   if (secret) {
     const signature = createHmac('sha256', secret).update(body).digest('hex');
     headers['X-Zoona-Signature'] = `sha256=${signature}`;
+    headers['X-Hub-Signature-256'] = `sha256=${signature}`;
   }
 
   void fetch(url, {
