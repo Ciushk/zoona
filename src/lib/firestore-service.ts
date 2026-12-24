@@ -24,8 +24,28 @@ import type {
   UserProfile,
 } from './types';
 
+function stripUndefinedValue(val: unknown): unknown {
+  if (val === null || val === undefined || typeof val !== 'object') {
+    return val;
+  }
+  if (Array.isArray(val)) {
+    return val.filter((item) => item !== undefined).map((item) => stripUndefinedValue(item));
+  }
+  const proto = Object.getPrototypeOf(val);
+  if (proto === Object.prototype || proto === null) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedValue(v);
+      }
+    }
+    return out;
+  }
+  return val;
+}
+
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+  return stripUndefinedValue(obj) as Record<string, unknown>;
 }
 
 export async function fetchUserProfile(uid: string): Promise<UserProfile | null> {

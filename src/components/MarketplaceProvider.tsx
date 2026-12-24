@@ -1775,7 +1775,7 @@ export function MarketplaceProvider({
                 isBusinessPost && currentUser.businessProfile?.companyName
                   ? currentUser.businessProfile.companyName
                   : currentUser.name,
-              avatar: currentUser.avatar_url || undefined,
+              ...(currentUser.avatar_url ? { avatar: currentUser.avatar_url } : {}),
               verified: Boolean(
                 currentUser.email_verified ||
                   currentUser.phone_verified ||

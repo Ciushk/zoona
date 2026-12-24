@@ -901,7 +901,7 @@ export function PublishWizardClient() {
         id: `img-new-${Date.now()}-${i}`,
         listing_id: draftListingId,
         url,
-        thumbUrl: draft.imageThumbs?.[i] || undefined,
+        ...(draft.imageThumbs?.[i] ? { thumbUrl: draft.imageThumbs[i] } : {}),
         alt: draft.title,
         position: i,
       })),
@@ -1164,6 +1164,7 @@ export function PublishWizardClient() {
       setPublishedDone(true);
       showToast('Anunțul tău a fost publicat gratuit pe Zoona!');
     } catch (err) {
+      console.error('[publish] Failed to save listing:', err);
       const errObj = err as { code?: string; message?: string } | null;
       console.error('Publish listing failed:', {
         code: errObj?.code,
@@ -1238,6 +1239,7 @@ export function PublishWizardClient() {
           'Nu am putut iniția plata pe Stripe. Anunțul tău a fost salvat gratuit — poți reîncerca sau continua fără promovare.'
       );
     } catch (err) {
+      console.error('[publish] Failed to save listing:', err);
       const errObj = err as { code?: string; message?: string } | null;
       console.error('Publish and pay failed:', {
         code: errObj?.code,
