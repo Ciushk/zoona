@@ -147,7 +147,7 @@ export default async function ListingDetailPage({
           }}
         />
       )}
-      <ListingDetailClient listingId={id} />
+      <ListingDetailClient listingId={id} initialListing={listing} />
     </>
   );
 }

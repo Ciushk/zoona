@@ -71,12 +71,18 @@ import {
   fetchReviewsForUser,
   fetchUsersByIds,
 } from '@/lib/firestore-service';
-import type { JobApplication, JobProfile, Review, UserProfile } from '@/lib/types';
+import type { JobApplication, JobProfile, Listing, Review, UserProfile } from '@/lib/types';
 import { CategoryIcon } from './CategoryIcon';
 import { useMarketplace } from './MarketplaceProvider';
 import { ListingCard } from './ListingCard';
 
-export function ListingDetailClient({ listingId }: { listingId: string }) {
+export function ListingDetailClient({
+  listingId,
+  initialListing,
+}: {
+  listingId: string;
+  initialListing?: Listing;
+}) {
   const router = useRouter();
   const {
     ready,
@@ -97,7 +103,22 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     showToast,
   } = useMarketplace();
 
-  const listing = getListingById(listingId);
+  const contextListing = getListingById(listingId);
+  const listing = useMemo<Listing | undefined>(() => {
+    if (contextListing && initialListing) {
+      return {
+        ...contextListing,
+        images:
+          contextListing.images.length > 0
+            ? contextListing.images
+            : initialListing.images?.length > 0
+            ? initialListing.images
+            : [],
+        thumbnailUrl: contextListing.thumbnailUrl || initialListing.thumbnailUrl,
+      };
+    }
+    return contextListing || initialListing;
+  }, [contextListing, initialListing]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -420,7 +441,21 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     isHiddenSeller || listing.hidePhone ? undefined : listing.whatsapp_phone;
   const contactEmail = isHiddenSeller ? undefined : listing.contact_email;
 
-  const images = listing.images;
+  const images =
+    listing.images.length > 0
+      ? listing.images
+      : listing.thumbnailUrl
+      ? [
+          {
+            id: 'thumb-fallback',
+            listing_id: listing.id,
+            url: listing.thumbnailUrl,
+            thumbUrl: listing.thumbnailUrl,
+            alt: listing.title,
+            position: 0,
+          },
+        ]
+      : [];
   const currentImg = images[activeImageIdx] || images[0];
 
   const specRows: { label: string; value: string }[] = [
