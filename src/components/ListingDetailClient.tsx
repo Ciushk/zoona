@@ -66,7 +66,12 @@ import {
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { isListingPromoted } from '@/lib/search';
 import { computeUserRatingStats, formatScore10 } from '@/lib/ratings';
-import type { JobApplication, JobProfile } from '@/lib/types';
+import {
+  fetchListingStatsViews,
+  fetchReviewsForUser,
+  fetchUsersByIds,
+} from '@/lib/firestore-service';
+import type { JobApplication, JobProfile, Review, UserProfile } from '@/lib/types';
 import { CategoryIcon } from './CategoryIcon';
 import { useMarketplace } from './MarketplaceProvider';
 import { ListingCard } from './ListingCard';
@@ -239,6 +244,37 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     };
   }, [isJob, currentUser, listing?.id]);
 
+  const [fetchedSeller, setFetchedSeller] = useState<UserProfile | null>(null);
+  const [fetchedSellerReviews, setFetchedSellerReviews] = useState<Review[] | null>(null);
+
+  useEffect(() => {
+    if (!listing?.id || !listing?.user_id) return;
+    let active = true;
+    const cachedSeller = getUserById(listing.user_id);
+    if (!cachedSeller) {
+      fetchUsersByIds([listing.user_id])
+        .then((users) => {
+          if (active && users[0]) setFetchedSeller(users[0]);
+        })
+        .catch(() => {});
+    }
+    fetchReviewsForUser(listing.user_id)
+      .then((revs) => {
+        if (active) setFetchedSellerReviews(revs);
+      })
+      .catch(() => {});
+    fetchListingStatsViews(listing.id)
+      .then((statsViews) => {
+        if (active && statsViews > 0) {
+          patchListingViewsLocal(listing.id, Math.max(listing.views_count || 0, statsViews));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [listing?.id, listing?.user_id, getUserById, patchListingViewsLocal, listing?.views_count]);
+
   useEffect(() => {
     if (!ready || !listing) return;
     if (listing.status !== 'active') return;
@@ -262,8 +298,11 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { ok?: boolean; views_count?: number } | null) => {
-        if (data?.ok && typeof data.views_count === 'number') {
-          patchListingViewsLocal(listing.id, data.views_count);
+        if (data?.ok) {
+          patchListingViewsLocal(
+            listing.id,
+            typeof data.views_count === 'number' ? data.views_count : (listing.views_count || 0) + 1,
+          );
         }
       })
       .catch(() => {
@@ -340,7 +379,8 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
   const subcategory = getSubcategoryBySlug(category?.slug, subSlug);
   const subSchema = getSubcategorySchema(category?.slug, subSlug);
   const categoryUx = getCategoryUx(listing.category_id, subSlug);
-  const seller = getUserById(listing.user_id);
+  const seller = getUserById(listing.user_id) || fetchedSeller || undefined;
+  const sellerReviews = fetchedSellerReviews ?? reviews;
   const fav = isFavorite(listing.id);
   const promoted = isListingPromoted(listing);
   const priceDisplay = getListingPriceDisplay(listing, currency);
@@ -1563,7 +1603,7 @@ export function ListingDetailClient({ listingId }: { listingId: string }) {
                       <div className="mt-1 flex items-center gap-1 text-xs">
                         <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                         {(() => {
-                          const stats = computeUserRatingStats(seller, reviews, transactions);
+                          const stats = computeUserRatingStats(seller, sellerReviews, transactions);
                           if (stats.count === 0) {
                             return (
                               <span className="text-[var(--text-muted)]">

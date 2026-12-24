@@ -84,7 +84,7 @@ export const viewport: Viewport = {
   themeColor: '#2563EB',
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var r=localStorage.getItem('zoona_state_v2');var p=r?JSON.parse(r):null;var t=p&&p.theme?p.theme:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var d=document.documentElement;if(t==='dark'){d.classList.add('dark');d.setAttribute('data-theme','dark');d.style.backgroundColor='#0B1120';}else{d.classList.remove('dark');d.setAttribute('data-theme','light');d.style.backgroundColor='#F7F8FA';}if(p&&p.largeText){d.setAttribute('data-zoom','large');}else{d.removeAttribute('data-zoom');}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var u=localStorage.getItem('zoona_ui_prefs');var r=u||localStorage.getItem('zoona_state_v2');var p=r?JSON.parse(r):null;var t=p&&p.theme?p.theme:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var d=document.documentElement;if(t==='dark'){d.classList.add('dark');d.setAttribute('data-theme','dark');d.style.backgroundColor='#0B1120';}else{d.classList.remove('dark');d.setAttribute('data-theme','light');d.style.backgroundColor='#F7F8FA';}if(p&&p.largeText){d.setAttribute('data-zoom','large');}else{d.removeAttribute('data-zoom');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,

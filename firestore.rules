@@ -156,6 +156,12 @@ service cloud.firestore {
       }
     }
 
+    // Statistici anunțuri (vizualizări): citire publică, scriere exclusiv prin server Admin SDK
+    match /listing_stats/{listingId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Comenzi promovare Stripe: citire doar de către proprietar, scriere exclusiv din server (Admin SDK)
     match /promotion_orders/{orderId} {
       allow read: if isSignedIn() && resource.data.user_id == request.auth.uid;

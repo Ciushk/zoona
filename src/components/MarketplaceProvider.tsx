@@ -47,12 +47,12 @@ import {
   createFirestoreReview,
   deleteFirestoreListing,
   fetchFirestoreListingById,
-  fetchFirestoreListings,
-  fetchFirestoreUsers,
-  fetchPublishedReviews,
+  fetchReviewsForUser,
   fetchUserConversations,
+  fetchUserListings,
   fetchUserPreferences,
   fetchUserProfile,
+  fetchUsersByIds,
   fetchUserPromotionOrders,
   fetchUserTransactions,
   revealFirestoreConversationProfile,
@@ -228,6 +228,7 @@ interface MarketplaceState {
 const MarketplaceContext = createContext<MarketplaceState | null>(null);
 
 const STORAGE_KEY = 'zoona_state_v2';
+const UI_PREFS_STORAGE_KEY = 'zoona_ui_prefs';
 
 interface PersistedSlice {
   currency?: Currency;
@@ -548,92 +549,30 @@ export function MarketplaceProvider({
     };
   }, [requestGpsLocation]);
 
-  // Load Firestore listings (realtime onSnapshot + 15s /api/listings fallback) & subscribe to Firebase Auth state
+  // Load public listings via CDN-cached /api/listings & subscribe to Firebase Auth state
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
     let cancelled = false;
-    let snapshotReceived = false;
-    let pollInterval: ReturnType<typeof setInterval> | null = null;
     const timersRef = liveTimersRef;
 
-    const fetchApiListings = async () => {
-      try {
-        const res = await fetch('/api/listings');
-        if (!res.ok) return;
-        const data = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          items?: Listing[];
-        };
-        if (!cancelled && data.ok && Array.isArray(data.items) && data.items.length > 0) {
-          applyLiveListingsDiff(data.items);
-        }
-      } catch {
-        // Ignore transient network errors
-      }
-    };
-
-    const startFallbackPolling = () => {
-      if (pollInterval || cancelled) return;
-      void fetchApiListings();
-      pollInterval = setInterval(() => {
-        if (!cancelled && document.visibilityState === 'visible') {
-          void fetchApiListings();
-        }
-      }, 15000);
-    };
-
-    let unsubListings: (() => void) | null = null;
-    if (db) {
-      const publicQuery = query(
-        collection(db, 'listings'),
-        where('status', 'in', ['active', 'sold', 'expired', 'paused']),
-        orderBy('created_at', 'desc')
-      );
-      unsubListings = onSnapshot(
-        publicQuery,
-        (snap) => {
-          if (cancelled) return;
-          snapshotReceived = true;
-          const items = snap.docs.map((d) => d.data() as Listing);
-          applyLiveListingsDiff(items);
-        },
-        (err) => {
-          console.warn('Firestore listings onSnapshot fallback:', mapFirestoreError(err));
-          startFallbackPolling();
-        }
-      );
-    } else {
-      startFallbackPolling();
+    if (!initialListings || initialListings.length === 0) {
+      fetch('/api/listings')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { ok?: boolean; items?: Listing[] } | null) => {
+          if (!cancelled && data?.ok && Array.isArray(data.items) && data.items.length > 0) {
+            setFirestoreListings((prev) => {
+              const map = new Map<string, Listing>();
+              for (const item of data.items!) map.set(item.id, item);
+              for (const existing of prev) {
+                if (!map.has(existing.id)) map.set(existing.id, existing);
+              }
+              return Array.from(map.values());
+            });
+          }
+        })
+        .catch(() => {});
     }
-
-    const fallbackTimeout = setTimeout(() => {
-      if (!snapshotReceived && !cancelled) {
-        startFallbackPolling();
-      }
-    }, 3500);
-
-    fetchFirestoreUsers()
-      .then((fsUsers) => {
-        if (fsUsers.length > 0) setFirestoreUsers(fsUsers);
-      })
-      .catch((err) => {
-        console.warn('Firestore users fetch:', mapFirestoreError(err));
-      });
-
-    fetchPublishedReviews()
-      .then((fsReviews) => {
-        if (fsReviews.length > 0) {
-          setReviews((prev) => {
-            const map = new Map(prev.map((r) => [r.id, r]));
-            fsReviews.forEach((r) => map.set(r.id, r));
-            return Array.from(map.values());
-          });
-        }
-      })
-      .catch((err) => {
-        console.warn('Firestore reviews fetch:', mapFirestoreError(err));
-      });
 
     if (!auth) return;
     getRedirectResult(auth)
@@ -860,10 +799,28 @@ export function MarketplaceProvider({
             setPromotionOrders(userOrders);
           })
           .catch(() => {}),
-        fetchFirestoreListings(fbUser.uid)
+        fetchUserListings(fbUser.uid)
           .then((userScopedListings) => {
             if (cancelled || userScopedListings.length === 0) return;
-            setFirestoreListings(userScopedListings);
+            setFirestoreListings((prev) => {
+              const map = new Map(prev.map((l) => [l.id, l]));
+              for (const ownItem of userScopedListings) {
+                map.set(ownItem.id, ownItem);
+              }
+              return Array.from(map.values()).sort(
+                (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+              );
+            });
+          })
+          .catch(() => {}),
+        fetchReviewsForUser(fbUser.uid)
+          .then((userReviews) => {
+            if (cancelled || userReviews.length === 0) return;
+            setReviews((prev) => {
+              const map = new Map(prev.map((r) => [r.id, r]));
+              userReviews.forEach((r) => map.set(r.id, r));
+              return Array.from(map.values());
+            });
           })
           .catch(() => {}),
       ]);
@@ -871,10 +828,7 @@ export function MarketplaceProvider({
 
     return () => {
       cancelled = true;
-      clearTimeout(fallbackTimeout);
       clearTimeout(authSafetyTimeout);
-      if (pollInterval) clearInterval(pollInterval);
-      if (unsubListings) unsubListings();
       timersRef.current.forEach((t) => clearTimeout(t));
       timersRef.current.clear();
       unsubscribe();
@@ -911,19 +865,12 @@ export function MarketplaceProvider({
       setConversations(merged);
 
       // Hydrate any missing interlocutor profile or listing asynchronously (once per ID)
+      const missingOtherIds: string[] = [];
       for (const conv of merged) {
         const otherId = conv.buyer_id === uid ? conv.seller_id : conv.buyer_id;
         if (otherId && !fetchedConvUsersRef.current.has(otherId)) {
           fetchedConvUsersRef.current.add(otherId);
-          fetchUserProfile(otherId)
-            .then((prof) => {
-              if (!prof) return;
-              setFirestoreUsers((prev) => {
-                if (prev.some((u) => u.id === prof.id)) return prev;
-                return [...prev, prof];
-              });
-            })
-            .catch(() => {});
+          missingOtherIds.push(otherId);
         }
         if (conv.listing_id && !fetchedConvListingsRef.current.has(conv.listing_id)) {
           fetchedConvListingsRef.current.add(conv.listing_id);
@@ -937,6 +884,18 @@ export function MarketplaceProvider({
             })
             .catch(() => {});
         }
+      }
+      if (missingOtherIds.length > 0) {
+        fetchUsersByIds(missingOtherIds)
+          .then((profs) => {
+            if (profs.length === 0) return;
+            setFirestoreUsers((prev) => {
+              const map = new Map(prev.map((u) => [u.id, u]));
+              profs.forEach((p) => map.set(p.id, p));
+              return Array.from(map.values());
+            });
+          })
+          .catch(() => {});
       }
     };
 
@@ -1054,32 +1013,15 @@ export function MarketplaceProvider({
     [conversations, currentUser]
   );
 
-  // Persist changes to localStorage (debounced 400ms, stripping large base64 blobs)
+  // Persist only lightweight preferences to localStorage (no Firestore collections)
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(() => {
       try {
-        const compactCustomListings = customListings.map((l) => ({
-          ...l,
-          images: (l.images || []).filter(
-            (img) => typeof img?.url === 'string' && !img.url.startsWith('data:image/')
-          ),
-          imageThumbs: (l.imageThumbs || []).filter(
-            (t) => typeof t === 'string' && !t.startsWith('data:image/')
-          ),
-          ...(typeof l.thumbnailUrl === 'string' && l.thumbnailUrl.startsWith('data:image/')
-            ? { thumbnailUrl: undefined }
-            : {}),
-        }));
-        const sanitizedListingPatches: Record<string, Partial<Listing>> = {};
-        for (const [id, patch] of Object.entries(listingPatches)) {
-          if (!patch) continue;
-          const { views_count: _ignoredViews, ...rest } = patch;
-          void _ignoredViews;
-          if (Object.keys(rest).length > 0) {
-            sanitizedListingPatches[id] = rest;
-          }
-        }
+        localStorage.setItem(
+          UI_PREFS_STORAGE_KEY,
+          JSON.stringify({ theme, largeText })
+        );
         const payload: PersistedSlice = {
           currency,
           selectedCity,
@@ -1087,16 +1029,8 @@ export function MarketplaceProvider({
           theme,
           largeText,
           isLoggedIn: Boolean(currentUser),
-          favorites,
-          savedSearches,
-          customListings: compactCustomListings,
-          listingPatches: sanitizedListingPatches,
-          deletedListingIds,
-          conversations,
-          messages,
-          transactions,
-          reviews,
-          notifications,
+          favorites: currentUser ? [] : favorites,
+          savedSearches: currentUser ? [] : savedSearches,
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       } catch {
@@ -1114,14 +1048,6 @@ export function MarketplaceProvider({
     currentUser,
     favorites,
     savedSearches,
-    customListings,
-    listingPatches,
-    deletedListingIds,
-    conversations,
-    messages,
-    transactions,
-    reviews,
-    notifications,
   ]);
 
   const setCurrency = useCallback(
@@ -1780,14 +1706,33 @@ export function MarketplaceProvider({
   const refreshListings = useCallback(async () => {
     if (!isFirebaseConfigured) return;
     try {
-      const items = await fetchFirestoreListings();
-      if (items.length > 0) setFirestoreListings(items);
+      const [apiRes, ownItems, orders] = await Promise.all([
+        fetch('/api/listings')
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null) as Promise<{ ok?: boolean; items?: Listing[] } | null>,
+        currentUser ? fetchUserListings(currentUser.id).catch(() => []) : Promise.resolve([]),
+        currentUser ? fetchUserPromotionOrders(currentUser.id).catch(() => []) : Promise.resolve([]),
+      ]);
+      const publicItems = apiRes?.ok && Array.isArray(apiRes.items) ? apiRes.items : [];
+      if (publicItems.length > 0 || ownItems.length > 0) {
+        setFirestoreListings((prev) => {
+          const map = new Map<string, Listing>();
+          for (const item of publicItems.length > 0 ? publicItems : prev) {
+            map.set(item.id, item);
+          }
+          for (const ownItem of ownItems) {
+            map.set(ownItem.id, ownItem);
+          }
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        });
+      }
       if (currentUser) {
-        const orders = await fetchUserPromotionOrders(currentUser.id).catch(() => []);
         setPromotionOrders(orders);
       }
     } catch (err) {
-      console.warn('Firestore refresh:', mapFirestoreError(err));
+      console.warn('Listings refresh:', mapFirestoreError(err));
     }
   }, [currentUser]);
 
@@ -1807,8 +1752,30 @@ export function MarketplaceProvider({
         }`;
       const sanitizedTitle = sanitizeProfanity(data.title).sanitized;
       const sanitizedDescription = sanitizeProfanity(data.description).sanitized;
+      const isBusinessPost = data.sellerType === 'business' && currentUser?.accountType === 'business';
+      const sellerSummary =
+        data.sellerSummary ||
+        (currentUser && !data.hideSellerProfile
+          ? {
+              name:
+                isBusinessPost && currentUser.businessProfile?.companyName
+                  ? currentUser.businessProfile.companyName
+                  : currentUser.name,
+              avatar: currentUser.avatar_url || undefined,
+              verified: Boolean(
+                currentUser.email_verified ||
+                  currentUser.phone_verified ||
+                  currentUser.businessProfile?.verificationStatus === 'verified'
+              ),
+              accountType: isBusinessPost ? ('business' as const) : ('individual' as const),
+              ratingAvg: currentUser.rating_avg || 0,
+              ratingCount: currentUser.rating_count || 0,
+              memberSince: currentUser.created_at,
+            }
+          : undefined);
       const created: Listing = {
         ...data,
+        ...(sellerSummary ? { sellerSummary } : {}),
         title: sanitizedTitle,
         description: sanitizedDescription,
         id,

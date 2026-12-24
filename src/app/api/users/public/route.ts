@@ -3,23 +3,39 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { toPublicSellerProfile } from '@/lib/public-profile';
 import type { UserProfile } from '@/lib/types';
 
-export async function GET() {
+const CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+};
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const rawIds = searchParams.get('ids') || '';
+  const ids = Array.from(
+    new Set(
+      rawIds
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => Boolean(id) && !id.includes('/'))
+    )
+  ).slice(0, 30);
+
+  if (ids.length === 0) {
+    return NextResponse.json({ users: [] }, { headers: CACHE_HEADERS });
+  }
+
   const adminDb = getAdminDb();
   if (!adminDb) {
-    return NextResponse.json({ users: [] });
+    return NextResponse.json({ users: [] }, { headers: CACHE_HEADERS });
   }
 
   try {
-    const snap = await adminDb.collection('users').get();
-    const users = snap.docs.map((d) => toPublicSellerProfile(d.data() as UserProfile));
-    return NextResponse.json(
-      { users },
-      {
-        headers: {
-          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
-        },
-      }
-    );
+    const refs = ids.map((id) => adminDb.collection('users').doc(id));
+    const snaps = await adminDb.getAll(...refs);
+    const users = snaps
+      .filter((snap) => snap.exists)
+      .map((snap) => toPublicSellerProfile(snap.data() as UserProfile));
+
+    return NextResponse.json({ users }, { headers: CACHE_HEADERS });
   } catch (err) {
     console.error('[PublicUsers API] Error:', err);
     return NextResponse.json({ users: [] });

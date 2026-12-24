@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   orderBy,
   query,
   setDoc,
@@ -36,16 +37,31 @@ export async function fetchUserProfile(uid: string): Promise<UserProfile | null>
   }
 }
 
-export async function fetchFirestoreUsers(): Promise<UserProfile[]> {
+export async function fetchUsersByIds(ids: string[]): Promise<UserProfile[]> {
   if (typeof window === 'undefined') return [];
-  try {
-    const res = await fetch('/api/users/public');
-    if (!res.ok) return [];
-    const data = (await res.json()) as { users?: UserProfile[] };
-    return Array.isArray(data.users) ? data.users : [];
-  } catch {
-    return [];
+  const uniqueIds = Array.from(
+    new Set(ids.map((id) => id.trim()).filter((id) => Boolean(id) && !id.includes('/')))
+  );
+  if (uniqueIds.length === 0) return [];
+  const results: UserProfile[] = [];
+  for (let i = 0; i < uniqueIds.length; i += 30) {
+    const chunk = uniqueIds.slice(i, i + 30);
+    try {
+      const res = await fetch(`/api/users/public?ids=${encodeURIComponent(chunk.join(','))}`);
+      if (!res.ok) continue;
+      const data = (await res.json()) as { users?: UserProfile[] };
+      if (Array.isArray(data.users)) {
+        results.push(...data.users);
+      }
+    } catch {
+      // ignore transient network errors
+    }
   }
+  return results;
+}
+
+export async function fetchFirestoreUsers(): Promise<UserProfile[]> {
+  return [];
 }
 
 export async function upsertUserProfile(profile: UserProfile): Promise<void> {
@@ -55,29 +71,79 @@ export async function upsertUserProfile(profile: UserProfile): Promise<void> {
   });
 }
 
+export async function fetchListingStatsViews(listingId: string): Promise<number> {
+  if (!db || !listingId) return 0;
+  try {
+    const snap = await getDoc(doc(db, 'listing_stats', listingId));
+    if (!snap.exists()) return 0;
+    const views = snap.data()?.views_count;
+    return typeof views === 'number' && Number.isFinite(views) ? views : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function mergeListingStats(items: Listing[]): Promise<Listing[]> {
+  if (!db || items.length === 0) return items;
+  try {
+    const statsList = await Promise.all(items.map((item) => fetchListingStatsViews(item.id)));
+    return items.map((item, idx) => {
+      const extraViews = statsList[idx] || 0;
+      if (extraViews <= 0) return item;
+      return {
+        ...item,
+        views_count: (typeof item.views_count === 'number' ? item.views_count : 0) + extraViews,
+      };
+    });
+  } catch {
+    return items;
+  }
+}
+
+export async function fetchUserListings(uid: string): Promise<Listing[]> {
+  if (!db || !uid) return [];
+  try {
+    const ownQuery = query(
+      collection(db, 'listings'),
+      where('user_id', '==', uid),
+      orderBy('created_at', 'desc'),
+      limit(100)
+    );
+    const ownSnap = await getDocs(ownQuery);
+    const items = ownSnap.docs.map((d) => d.data() as Listing);
+    return mergeListingStats(items);
+  } catch {
+    try {
+      const fallbackSnap = await getDocs(
+        query(collection(db, 'listings'), where('user_id', '==', uid), limit(100))
+      );
+      const items = fallbackSnap.docs
+        .map((d) => d.data() as Listing)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      return mergeListingStats(items);
+    } catch {
+      return [];
+    }
+  }
+}
+
 export async function fetchFirestoreListings(currentUid?: string): Promise<Listing[]> {
   if (!db) return [];
   const publicQuery = query(
     collection(db, 'listings'),
     where('status', 'in', ['active', 'sold', 'expired', 'paused']),
-    orderBy('created_at', 'desc')
+    orderBy('created_at', 'desc'),
+    limit(150)
   );
   const publicSnap = await getDocs(publicQuery);
   const items = publicSnap.docs.map((d) => d.data() as Listing);
 
   if (currentUid) {
     try {
-      const ownQuery = query(
-        collection(db, 'listings'),
-        where('user_id', '==', currentUid)
-      );
-      const ownSnap = await getDocs(ownQuery);
+      const ownItems = await fetchUserListings(currentUid);
       const map = new Map<string, Listing>();
       for (const item of items) map.set(item.id, item);
-      for (const d of ownSnap.docs) {
-        const ownItem = d.data() as Listing;
-        map.set(ownItem.id, ownItem);
-      }
+      for (const ownItem of ownItems) map.set(ownItem.id, ownItem);
       return Array.from(map.values()).sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
@@ -92,8 +158,19 @@ export async function fetchFirestoreListings(currentUid?: string): Promise<Listi
 export async function fetchFirestoreListingById(id: string): Promise<Listing | null> {
   if (!db) return null;
   try {
-    const snap = await getDoc(doc(db, 'listings', id));
-    return snap.exists() ? (snap.data() as Listing) : null;
+    const [snap, statsViews] = await Promise.all([
+      getDoc(doc(db, 'listings', id)),
+      fetchListingStatsViews(id),
+    ]);
+    if (!snap.exists()) return null;
+    const listing = snap.data() as Listing;
+    if (statsViews > 0) {
+      return {
+        ...listing,
+        views_count: (typeof listing.views_count === 'number' ? listing.views_count : 0) + statsViews,
+      };
+    }
+    return listing;
   } catch {
     return null;
   }
@@ -256,10 +333,42 @@ export async function fetchPublishedReviews(): Promise<Review[]> {
     query(
       collection(db, 'reviews'),
       where('is_published', '==', true),
-      where('deleted_by_author_at', '==', null)
+      where('deleted_by_author_at', '==', null),
+      limit(50)
     )
   );
   return snap.docs.map((d) => d.data() as Review);
+}
+
+export async function fetchReviewsForUser(uid: string): Promise<Review[]> {
+  if (!db || !uid) return [];
+  try {
+    const q = query(
+      collection(db, 'reviews'),
+      where('reviewee_id', '==', uid),
+      where('status', '==', 'published'),
+      orderBy('created_at', 'desc'),
+      limit(20)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Review);
+  } catch {
+    try {
+      const fallbackQ = query(
+        collection(db, 'reviews'),
+        where('reviewee_id', '==', uid),
+        where('is_published', '==', true),
+        limit(20)
+      );
+      const snap = await getDocs(fallbackQ);
+      return snap.docs
+        .map((d) => d.data() as Review)
+        .filter((r) => !r.deleted_by_author_at)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    } catch {
+      return [];
+    }
+  }
 }
 
 export async function createFirestoreReview(review: Review): Promise<void> {

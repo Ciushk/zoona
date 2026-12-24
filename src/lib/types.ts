@@ -198,9 +198,20 @@ export interface ListingImage {
   position: number;
 }
 
+export interface SellerSummary {
+  name: string;
+  avatar?: string;
+  verified?: boolean;
+  accountType?: AccountType;
+  ratingAvg?: number;
+  ratingCount?: number;
+  memberSince?: string;
+}
+
 export interface Listing {
   id: string;
   user_id: string;
+  sellerSummary?: SellerSummary;
   category_id: string;
   subcategory?: string;
   subcategorySlug?: string;

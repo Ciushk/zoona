@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Briefcase,
@@ -13,8 +13,9 @@ import {
   ShieldCheck,
   Star,
 } from 'lucide-react';
+import { fetchReviewsForUser, fetchUsersByIds } from '@/lib/firestore-service';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
-import type { UserProfile } from '@/lib/types';
+import type { Review, UserProfile } from '@/lib/types';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -28,7 +29,32 @@ export function SellerPublicProfileClient({
   initialSeller,
 }: SellerPublicProfileClientProps) {
   const { getUserById, listings, reviews } = useMarketplace();
-  const seller = getUserById(sellerId) || initialSeller;
+  const [fetchedSeller, setFetchedSeller] = useState<UserProfile | null>(null);
+  const [fetchedReviews, setFetchedReviews] = useState<Review[] | null>(null);
+
+  const cachedSeller = getUserById(sellerId) || initialSeller;
+
+  useEffect(() => {
+    if (!sellerId) return;
+    let active = true;
+    if (!cachedSeller) {
+      fetchUsersByIds([sellerId])
+        .then((users) => {
+          if (active && users[0]) setFetchedSeller(users[0]);
+        })
+        .catch(() => {});
+    }
+    fetchReviewsForUser(sellerId)
+      .then((revs) => {
+        if (active) setFetchedReviews(revs);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [sellerId, cachedSeller]);
+
+  const seller = cachedSeller || fetchedSeller;
 
   const activeListings = useMemo(() => {
     return listings.filter(
@@ -49,16 +75,15 @@ export function SellerPublicProfileClient({
     [activeListings]
   );
 
-  const sellerReviews = useMemo(
-    () =>
-      reviews.filter(
-        (r) =>
-          r.reviewee_id === sellerId &&
-          r.is_published &&
-          !r.deleted_by_author_at
-      ),
-    [reviews, sellerId]
-  );
+  const sellerReviews = useMemo(() => {
+    const source = fetchedReviews ?? reviews;
+    return source.filter(
+      (r) =>
+        r.reviewee_id === sellerId &&
+        r.is_published &&
+        !r.deleted_by_author_at
+    );
+  }, [fetchedReviews, reviews, sellerId]);
 
   if (!seller) {
     return (

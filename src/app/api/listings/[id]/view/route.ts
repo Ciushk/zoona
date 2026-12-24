@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
-import type { Listing } from '@/lib/types';
 
 const BOT_UA_REGEX =
   /bot|crawler|spider|headless|lighthouse|slurp|bingpreview|facebookexternalhit|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot/i;
@@ -31,37 +30,20 @@ export async function POST(
   }
 
   try {
-    const listingRef = adminDb.collection('listings').doc(listingId);
-    const snap = await listingRef.get();
+    await adminDb
+      .collection('listing_stats')
+      .doc(listingId)
+      .set(
+        {
+          views_count: FieldValue.increment(1),
+          updated_at: new Date().toISOString(),
+        },
+        { merge: true }
+      );
 
-    if (!snap.exists) {
-      return NextResponse.json({ ok: false, error: 'Anunțul nu a fost găsit.' }, { status: 404 });
-    }
-
-    const data = snap.data() as Partial<Listing> | undefined;
-    if (!data || data.status !== 'active') {
-      return NextResponse.json({ ok: true, skipped: true });
-    }
-
-    const prevCount =
-      typeof data.views_count === 'number' && Number.isFinite(data.views_count)
-        ? data.views_count
-        : 0;
-
-    await listingRef.update({
-      views_count: FieldValue.increment(1),
-    });
-
-    const updatedSnap = await listingRef.get();
-    const updatedViews = updatedSnap.data()?.views_count;
-    const viewsCount =
-      typeof updatedViews === 'number' && Number.isFinite(updatedViews)
-        ? updatedViews
-        : prevCount + 1;
-
-    return NextResponse.json({ ok: true, views_count: viewsCount });
+    return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error('Failed to increment listing views_count:', err);
+    console.error('Failed to increment listing_stats views_count:', err);
     return NextResponse.json(
       { ok: false, error: 'Nu am putut actualiza vizualizările.' },
       { status: 500 }
