@@ -321,7 +321,7 @@ export const CATEGORIES: Category[] = [
     shortName: 'Auto & Moto',
     icon: 'Car',
     defaultInteractionMode: 'vehicle',
-    description: 'Mașini rulate, motociclete și autoutilitare pe Zoona, cu probă pe loc.',
+    description: 'Mașini rulate, motociclete, autoutilitare și închirieri auto pe Zoona, cu probă pe loc.',
     subcategories: [
       {
         slug: 'autoturisme',
@@ -402,22 +402,8 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'trotinete-scutere',
-        name: 'Trotinete electrice & Scutere',
-        interactionMode: 'vehicle',
-        priceMode: 'sale',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'moto_type', label: 'Tip', type: 'chips', options: ['Trotinetă electrică', 'Scuter 49 cmc', 'Scuter electric', 'Moped'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. Xiaomi, Segway, Vespa, Aprilia', required: true, filterable: true, showOnCard: true },
-          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2023', filterable: true, filterType: 'range', showOnCard: true },
-          { key: 'range_km', label: 'Autonomie', type: 'number', unit: 'km', placeholder: '45', filterable: true, filterType: 'range' },
-          { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect' },
-        ],
-      },
-      {
         slug: 'remorci-rulote',
-        name: 'Remorci & Rulote',
+        name: 'Rulote, Autorulote & Remorci',
         interactionMode: 'vehicle',
         priceMode: 'sale',
         conditionRequired: false,
@@ -444,6 +430,109 @@ export const CATEGORIES: Category[] = [
           { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true, filterType: 'multiselect' },
         ],
       },
+      {
+        slug: 'inchirieri-auto',
+        name: 'Închirieri auto',
+        interactionMode: 'service',
+        priceMode: 'stay',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'vehicle_type', label: 'Tip vehicul', type: 'select', options: ['Autoturism', 'SUV / 4x4', 'Autoutilitară / Dubă', 'Microbuz 8+1'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'fuel', label: 'Combustibil', type: 'select', options: ['Benzină', 'Diesel', 'Hibrid', 'Electric'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'gearbox', label: 'Cutie de viteze', type: 'chips', options: ['Manuală', 'Automată'], filterable: true, filterType: 'multiselect' },
+          { key: 'deposit_required', label: 'Garanție solicitată', type: 'chips', options: ['Cu garanție', 'Fără garanție'] },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'cat-piese',
+    parent_id: null,
+    slug: 'piese-accesorii',
+    name: 'Piese & Accesorii',
+    shortName: 'Piese auto',
+    icon: 'Wrench',
+    defaultInteractionMode: 'product',
+    description: 'Piese auto și moto, jante, anvelope, uleiuri și accesorii pe Zoona.',
+    subcategories: [
+      {
+        slug: 'piese-auto',
+        name: 'Piese auto & Dezmembrări',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'part_type', label: 'Tip piesă', type: 'select', options: ['Caroserie', 'Motor & Transmisie', 'Sistem frânare / Suspensie', 'Iluminat', 'Interior', 'Electrică & Senzori', 'Altele'], required: true, filterable: true, showOnCard: true },
+          { key: 'brand', label: 'Marcă vehicul compatibil', type: 'select', options: POPULAR_AUTO_BRANDS, required: true, filterable: true, showOnCard: true },
+          { key: 'compatibility', label: 'Model & Generație', type: 'text', placeholder: 'ex. VW Golf 7 2013-2019' },
+          { key: 'position', label: 'Poziție piesă', type: 'chips', options: ['Față', 'Spate', 'Stânga', 'Dreapta', 'Nu se aplică'] },
+          { key: 'oem_type', label: 'Tip producător', type: 'chips', options: ['OEM / Original', 'Aftermarket'], required: true, filterable: true },
+          { key: 'part_code', label: 'Cod piesă (opțional)', type: 'text', placeholder: 'ex. 5G0941005' },
+          { key: 'installation_available', label: 'Posibilitate montaj', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Second-hand / Dezmembrări'], required: true, filterable: true },
+          { key: 'warranty_months', label: 'Garanție (opțional)', type: 'number', unit: 'luni', placeholder: '12' },
+        ],
+      },
+      {
+        slug: 'jante-anvelope',
+        name: 'Jante & Anvelope',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'wheel_type', label: 'Tip', type: 'chips', options: ['Anvelope', 'Jante', 'Set complet jante + anvelope'], required: true, filterable: true, showOnCard: true },
+          { key: 'season', label: 'Sezon', type: 'chips', options: ['Vară', 'Iarnă', 'All-Season'], filterable: true, showOnCard: true },
+          { key: 'size_inch', label: 'Dimensiune', type: 'text', placeholder: 'ex. 225/45 R17', required: true, filterable: true, showOnCard: true },
+          { key: 'bolt_pattern', label: 'Prindere prezoane (opțional)', type: 'text', placeholder: 'ex. 5x112' },
+          { key: 'dot_year', label: 'DOT / An fabricație', type: 'text', placeholder: 'ex. 2023' },
+          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Michelin, Continental, OEM' },
+          { key: 'installation_available', label: 'Posibilitate montaj', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true },
+        ],
+      },
+      {
+        slug: 'accesorii-auto',
+        name: 'Accesorii auto & Moto',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'acc_type', label: 'Tip', type: 'select', options: ['Navigație / Audio', 'Portbagaj / Bare', 'Covorașe / Huse', 'Scaune', 'Chimicale / Întreținere', 'Echipament moto'], required: true, filterable: true, showOnCard: true },
+          { key: 'compatibility', label: 'Compatibilitate', type: 'text', placeholder: 'ex. Universal, VW Golf 7' },
+          { key: 'installation_available', label: 'Posibilitate montaj', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'piese-moto-atv',
+        name: 'Piese moto, ATV & Scutere',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'part_type', label: 'Tip piesă', type: 'text', placeholder: 'ex. Tobă, Carene, Baterie, Lanț', required: true },
+          { key: 'compatibility', label: 'Compatibilitate', type: 'text', placeholder: 'ex. Yamaha, Honda, CFMOTO' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Din dezmembrări'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'uleiuri-chimicale',
+        name: 'Uleiuri, Chimicale & Întreținere',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'product_type', label: 'Tip produs', type: 'select', options: ['Ulei motor', 'Ulei cutie / transmisie', 'Antigel & Lichide', 'Cosmetică & Detailing', 'Aditivi'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. Castrol, Motul, Liqui Moly' },
+          { key: 'quantity', label: 'Cantitate', type: 'text', placeholder: 'ex. 5L, 1L' },
+        ],
+      },
+      {
+        slug: 'piese-utilaje-comerciale',
+        name: 'Piese pentru utilaje & Vehicule comerciale',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'part_name', label: 'Denumire piesă', type: 'text', placeholder: 'ex. Pompă hidraulică, Filtru, Injector', required: true },
+          { key: 'compatibility', label: 'Marcă / Model compatibil', type: 'text', placeholder: 'ex. Mercedes Sprinter, Iveco, MAN' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat / Recondiționat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
     ],
   },
   {
@@ -454,7 +543,7 @@ export const CATEGORIES: Category[] = [
     shortName: 'Imobiliare',
     icon: 'Home',
     defaultInteractionMode: 'property_sale',
-    description: 'Apartamente, garsoniere, case, terenuri și spații comerciale direct de la proprietari sau agenții.',
+    description: 'Apartamente, case, camere, terenuri, spații comerciale și hale direct de la proprietar sau agenție.',
     subcategories: [
       {
         slug: 'apartamente-vanzare',
@@ -541,6 +630,18 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
+        slug: 'camere-inchiriat',
+        name: 'Camere de închiriat & Colegi',
+        interactionMode: 'property_rent',
+        priceMode: 'rent',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'room_type', label: 'Tip cameră', type: 'chips', options: ['Cameră separată', 'Loc în cameră', 'Garsonieră împărțită'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'furnished', label: 'Mobilat', type: 'chips', options: ['Mobilat complet', 'Parțial', 'Nemobilat'], filterable: true, filterType: 'multiselect' },
+          { key: 'utilities_included', label: 'Utilități incluse', type: 'chips', options: ['Da', 'Nu / Separat'] },
+        ],
+      },
+      {
         slug: 'terenuri',
         name: 'Terenuri',
         interactionMode: 'property_sale',
@@ -571,18 +672,16 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'cazare-regim-hotelier',
-        name: 'Cazare / Regim hotelier',
-        interactionMode: 'stay',
-        priceMode: 'stay',
+        slug: 'depozite-hale',
+        name: 'Depozite & Hale',
+        interactionMode: 'property_mixed',
+        priceMode: 'property_mixed',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'accommodation_type', label: 'Tip cazare', type: 'select', options: ['Apartament / Garsonieră', 'Cameră pensiune', 'Vilă / Cabană', 'Casa de vacanță'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'guests', label: 'Capacitate persoane', type: 'number', placeholder: '4', filterable: true, filterType: 'range' },
-          { key: 'checkin_checkout', label: 'Check-in / Check-out', type: 'text', placeholder: 'ex. 14:00 / 11:00' },
-          { key: 'facilities', label: 'Facilități', type: 'multiselect', options: ['Wi-Fi', 'Parcare', 'Aer condiționat', 'Bucătărie utilată', 'Terasă / Grătar', 'Acceptă animale'], filterable: true, filterType: 'multiselect' },
-          { key: 'parking', label: 'Loc de parcare', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
+          { key: 'transaction_type', label: 'Tip ofertă', type: 'chips', options: ['Închiriere', 'Vânzare'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '250', required: true, filterable: true, filterType: 'range', showOnCard: true },
+          { key: 'height_m', label: 'Înălțime utilă (m)', type: 'number', unit: 'm', placeholder: '6' },
+          { key: 'three_phase', label: 'Curent trifazic', type: 'chips', options: ['Da', 'Nu'] },
         ],
       },
       {
@@ -603,11 +702,11 @@ export const CATEGORIES: Category[] = [
     id: 'cat-electronice',
     parent_id: null,
     slug: 'electronice-telefoane',
-    name: 'Electronice & Telefoane',
+    name: 'Electronice & Electrocasnice',
     shortName: 'Electronice',
     icon: 'Smartphone',
     defaultInteractionMode: 'product',
-    description: 'Telefoane, laptopuri, tablete, console, componente PC, TV și audio testate local.',
+    description: 'Telefoane, laptopuri, componente PC, TV, audio, foto și electrocasnice testate pe loc.',
     subcategories: [
       {
         slug: 'telefoane',
@@ -700,7 +799,7 @@ export const CATEGORIES: Category[] = [
       },
       {
         slug: 'tv-audio-foto',
-        name: 'TV & Foto-Video',
+        name: 'TV, Audio & Foto-Video',
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
@@ -709,55 +808,6 @@ export const CATEGORIES: Category[] = [
           { key: 'key_spec', label: 'Diagonală / Specificație cheie', type: 'text', placeholder: 'ex. 139 cm 4K OLED, 24 MP' },
           { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
-        ],
-      },
-      {
-        slug: 'audio-hifi',
-        name: 'Audio, Boxe & Căști',
-        priceMode: 'sale',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'audio_type', label: 'Tip produs', type: 'select', options: ['Căști wireless / Over-ear', 'Boxă portabilă', 'Soundbar', 'Sistem Hi-Fi / Amplificator', 'Microfon'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Sony', 'JBL', 'Bose', 'Sennheiser', 'Marshall', 'Bang & Olufsen', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
-        ],
-      },
-      {
-        slug: 'accesorii-telefoane',
-        name: 'Accesorii & Periferice',
-        priceMode: 'sale_or_free',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'accessory_type', label: 'Tip accesoriu', type: 'select', options: ['Husă / Folie', 'Încărcător / Cablu', 'Monitor', 'Tastatură / Mouse', 'Rețelistică', 'Baterie externă'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'compatibility', label: 'Compatibilitate', type: 'text', placeholder: 'ex. iPhone 14 Pro, USB-C, Universal' },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'cat-casa',
-    parent_id: null,
-    slug: 'casa-gradina',
-    name: 'Casă & Grădină',
-    shortName: 'Casă & Grădină',
-    icon: 'Sofa',
-    defaultInteractionMode: 'product',
-    description: 'Mobilier, electrocasnice, textile, materiale și unelte pentru casa și grădina ta.',
-    subcategories: [
-      {
-        slug: 'mobilier',
-        name: 'Mobilier & Decorațiuni',
-        priceMode: 'sale_or_free',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'room', label: 'Cameră', type: 'select', options: ['Living', 'Dormitor', 'Bucătărie', 'Baie', 'Birou', 'Hol', 'Grădină/Terasă'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'piece_type', label: 'Tip piesă', type: 'text', placeholder: 'ex. Canapea extensibilă, Dulap' },
-          { key: 'material', label: 'Material', type: 'text', placeholder: 'ex. Catifea, Lemn masiv, PAL' },
-          { key: 'dimensions', label: 'Dimensiuni L×l×H', type: 'text', placeholder: 'ex. 220×90×85 cm' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'disassembly', label: 'Necesită demontare', type: 'chips', options: ['Da', 'Nu'] },
-          { key: 'pickup_help', label: 'Ridicare de la adresă / ajutor la încărcare', type: 'chips', options: ['Ajut la încărcare', 'Ridicare de către cumpărător'] },
         ],
       },
       {
@@ -775,8 +825,57 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
+        slug: 'accesorii-telefoane',
+        name: 'Accesorii & Periferice',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'accessory_type', label: 'Tip accesoriu', type: 'select', options: ['Husă / Folie', 'Încărcător / Cablu', 'Monitor', 'Tastatură / Mouse', 'Rețelistică', 'Baterie externă'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'compatibility', label: 'Compatibilitate', type: 'text', placeholder: 'ex. iPhone 14 Pro, USB-C, Universal' },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'drone-casa-inteligenta',
+        name: 'Drone & Casă inteligentă',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'device_type', label: 'Tip dispozitiv', type: 'select', options: ['Dronă', 'Cameră supraveghere / Smart', 'Termostat / Prize smart', 'Boxă inteligentă / Hub', 'Aspirator robot'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. DJI, Xiaomi, Google, Tapo' },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou / Sigilat', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'cat-casa',
+    parent_id: null,
+    slug: 'casa-gradina',
+    name: 'Casă & Grădină',
+    shortName: 'Casă & Grădină',
+    icon: 'Sofa',
+    defaultInteractionMode: 'product',
+    description: 'Mobilier, decorațiuni, bucătărie, grădină, bricolaj, scule și materiale de construcții.',
+    subcategories: [
+      {
+        slug: 'mobilier',
+        name: 'Mobilier',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'room', label: 'Cameră', type: 'select', options: ['Living', 'Dormitor', 'Bucătărie', 'Baie', 'Birou', 'Hol', 'Grădină/Terasă'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'piece_type', label: 'Tip piesă', type: 'text', placeholder: 'ex. Canapea extensibilă, Dulap' },
+          { key: 'material', label: 'Material', type: 'text', placeholder: 'ex. Catifea, Lemn masiv, PAL' },
+          { key: 'dimensions', label: 'Dimensiuni L×l×H', type: 'text', placeholder: 'ex. 220×90×85 cm' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'disassembly', label: 'Necesită demontare', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'pickup_help', label: 'Ridicare de la adresă / ajutor la încărcare', type: 'chips', options: ['Ajut la încărcare', 'Ridicare de către cumpărător'] },
+        ],
+      },
+      {
         slug: 'textile-decoratiuni',
-        name: 'Textile & Decorațiuni',
+        name: 'Decorațiuni, Iluminat & Textile',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
@@ -785,8 +884,41 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
+        slug: 'bucatarie-vesela',
+        name: 'Bucătărie & Veselă',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'item_type', label: 'Tip produs', type: 'select', options: ['Oale & Tigăi', 'Seturi veselă / Tacâmuri', 'Pahare & Căni', 'Accesorii bucătărie', 'Cuțite / Ustensile'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'gradina',
+        name: 'Grădină & Exterior',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'garden_type', label: 'Tip', type: 'select', options: ['Mobilier grădină', 'Unelte & Scule', 'Mașini de tuns iarba', 'Instalații electrice/sanitare', 'Plante & Semințe'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Karcher, Bosch, IKEA' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'scule',
+        name: 'Bricolaj, Scule & Unelte',
+        interactionMode: 'product',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Makita, Bosch Pro, DeWalt, Stihl', showOnCard: true },
+          { key: 'power_source', label: 'Alimentare', type: 'chips', options: ['Acumulator', 'Electric 220V', 'Benzină', 'Diesel', 'Pneumatic', 'Manual'], required: true, filterable: true, showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true },
+        ],
+      },
+      {
         slug: 'materiale-constructii',
-        name: 'Materiale de construcții',
+        name: 'Materiale de construcții & Instalații',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
@@ -796,34 +928,16 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'gradina',
-        name: 'Grădină, Bricolaj & Unelte',
+        slug: 'incalzire-aer-conditionat',
+        name: 'Încălzire & Aer condiționat',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'garden_type', label: 'Tip', type: 'select', options: ['Mobilier grădină', 'Unelte & Scule', 'Mașini de tuns iarba', 'Instalații electrice/sanitare', 'Plante & Semințe'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Karcher, Bosch, IKEA' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'equipment_type', label: 'Tip echipament', type: 'select', options: ['Centrală termică', 'Aer condiționat', 'Calorifer / Convectoare', 'Sobă / Șemineu', 'Boiler'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'power', label: 'Putere (kW / BTU)', type: 'text', placeholder: 'ex. 24 kW sau 12000 BTU' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
-    ],
-  },
-  {
-    id: 'cat-munca',
-    parent_id: null,
-    slug: 'locuri-de-munca',
-    name: 'Locuri de muncă',
-    shortName: 'Joburi',
-    icon: 'Briefcase',
-    defaultInteractionMode: 'job',
-    description: 'Oferte de angajare locale și remote pe domenii clare.',
-    subcategories: [
-      { slug: 'meseriasi-constructori', name: 'Meseriași, Electricieni & Constructori', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
-      { slug: 'soferi-curierat', name: 'Șoferi, Curierat & Logistică', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
-      { slug: 'vanzari-comercial', name: 'Vânzări, Casieri & Retail', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
-      { slug: 'horeca', name: 'HoReCa & Turism', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
-      { slug: 'it-birou', name: 'IT, Birou & Administrativ', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
-      { slug: 'alte-joburi', name: 'Alte locuri de muncă', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
     ],
   },
   {
@@ -834,7 +948,7 @@ export const CATEGORIES: Category[] = [
     shortName: 'Modă',
     icon: 'Shirt',
     defaultInteractionMode: 'product',
-    description: 'Haine și încălțăminte pentru femei, bărbați și copii, genți, ceasuri, bijuterii și parfumuri.',
+    description: 'Haine, încălțăminte, genți, ceasuri, bijuterii, parfumuri și cosmetice.',
     subcategories: [
       {
         slug: 'haine-femei',
@@ -900,24 +1014,8 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'haine-incaltaminte-copii',
-        name: 'Haine & Încălțăminte Copii',
-        priceMode: 'sale_or_free',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'gender', label: 'Pentru', type: 'select', options: ['Fete', 'Băieți', 'Unisex', 'Bebeluși (0–2 ani)'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'clothing_type', label: 'Tip', type: 'select', options: ['Body & Salopete', 'Tricouri & Bluze', 'Hanorace & Pulovere', 'Pantaloni & Blugi', 'Rochii & Fuste', 'Geci & Combinezoane', 'Încălțăminte copii', 'Costumașe / Serbare', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'size', label: 'Mărime haine (înălțime / vârstă)', type: 'select', options: KIDS_CLOTHING_SIZES, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'shoe_size', label: 'Mărime încălțăminte copii (opțional)', type: 'select', options: KIDS_SHOE_SIZES, filterable: true, filterType: 'multiselect', conditionalOn: { key: 'clothing_type', values: ['Încălțăminte copii'] } },
-          { key: 'season', label: 'Sezon', type: 'select', options: CLOTHING_SEASONS, filterable: true, filterType: 'multiselect' },
-          { key: 'brand', label: 'Brand', type: 'select', options: KIDS_BRANDS, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
-          { key: 'brand_custom', label: 'Alt brand (specifică)', type: 'text', placeholder: 'Scrie numele brandului', conditionalOn: { key: 'brand', values: ['Alt brand'] } },
-          { key: 'item_state', label: 'Stare', type: 'select', options: FASHION_STATES, required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-        ],
-      },
-      {
         slug: 'genti-rucsacuri',
-        name: 'Genți & Rucsacuri',
+        name: 'Genți, Rucsacuri & Trolere',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
@@ -961,63 +1059,6 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    id: 'cat-piese',
-    parent_id: null,
-    slug: 'piese-accesorii',
-    name: 'Piese & Accesorii',
-    shortName: 'Piese & Accesorii',
-    icon: 'Wrench',
-    defaultInteractionMode: 'product',
-    description: 'Piese auto, dezmembrări, jante, anvelope și accesorii auto-moto.',
-    subcategories: [
-      {
-        slug: 'piese-auto',
-        name: 'Piese auto & Dezmembrări',
-        priceMode: 'sale',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'part_type', label: 'Tip piesă', type: 'select', options: ['Caroserie', 'Motor & Transmisie', 'Sistem frânare / Suspensie', 'Iluminat', 'Interior', 'Electrică & Senzori', 'Altele'], required: true, filterable: true, showOnCard: true },
-          { key: 'brand', label: 'Marcă vehicul compatibil', type: 'select', options: POPULAR_AUTO_BRANDS, required: true, filterable: true, showOnCard: true },
-          { key: 'compatibility', label: 'Model & Generație', type: 'text', placeholder: 'ex. VW Golf 7 2013-2019' },
-          { key: 'position', label: 'Poziție piesă', type: 'chips', options: ['Față', 'Spate', 'Stânga', 'Dreapta', 'Nu se aplică'] },
-          { key: 'oem_type', label: 'Tip producător', type: 'chips', options: ['OEM / Original', 'Aftermarket'], required: true, filterable: true },
-          { key: 'part_code', label: 'Cod piesă (opțional)', type: 'text', placeholder: 'ex. 5G0941005' },
-          { key: 'installation_available', label: 'Posibilitate montaj', type: 'chips', options: ['Da', 'Nu'] },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Second-hand / Dezmembrări'], required: true, filterable: true },
-          { key: 'warranty_months', label: 'Garanție (opțional)', type: 'number', unit: 'luni', placeholder: '12' },
-        ],
-      },
-      {
-        slug: 'jante-anvelope',
-        name: 'Jante & Anvelope',
-        priceMode: 'sale',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'wheel_type', label: 'Tip', type: 'chips', options: ['Anvelope', 'Jante', 'Set complet jante + anvelope'], required: true, filterable: true, showOnCard: true },
-          { key: 'season', label: 'Sezon', type: 'chips', options: ['Vară', 'Iarnă', 'All-Season'], filterable: true, showOnCard: true },
-          { key: 'size_inch', label: 'Dimensiune', type: 'text', placeholder: 'ex. 225/45 R17', required: true, filterable: true, showOnCard: true },
-          { key: 'bolt_pattern', label: 'Prindere prezoane (opțional)', type: 'text', placeholder: 'ex. 5x112' },
-          { key: 'dot_year', label: 'DOT / An fabricație', type: 'text', placeholder: 'ex. 2023' },
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Michelin, Continental, OEM' },
-          { key: 'installation_available', label: 'Posibilitate montaj', type: 'chips', options: ['Da', 'Nu'] },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true },
-        ],
-      },
-      {
-        slug: 'accesorii-auto',
-        name: 'Accesorii auto & Moto',
-        priceMode: 'sale',
-        conditionRequired: false,
-        attributes_schema: [
-          { key: 'acc_type', label: 'Tip', type: 'select', options: ['Navigație / Audio', 'Portbagaj / Bare', 'Covorașe / Huse', 'Scaune', 'Chimicale / Întreținere', 'Echipament moto'], required: true, filterable: true, showOnCard: true },
-          { key: 'compatibility', label: 'Compatibilitate', type: 'text', placeholder: 'ex. Universal, VW Golf 7' },
-          { key: 'installation_available', label: 'Posibilitate montaj', type: 'chips', options: ['Da', 'Nu'] },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
-        ],
-      },
-    ],
-  },
-  {
     id: 'cat-mama-copil',
     parent_id: null,
     slug: 'mama-copil',
@@ -1025,7 +1066,7 @@ export const CATEGORIES: Category[] = [
     shortName: 'Mamă & Copil',
     icon: 'Baby',
     defaultInteractionMode: 'product',
-    description: 'Cărucioare, scaune auto, hăinuțe și jucării bine îngrijite.',
+    description: 'Cărucioare, scaune auto, hăinuțe copii, jucării, camera copilului și articole școlare.',
     subcategories: [
       {
         slug: 'carucioare',
@@ -1044,7 +1085,7 @@ export const CATEGORIES: Category[] = [
       },
       {
         slug: 'hainute',
-        name: 'Haine & Încălțăminte bebeluși & copii',
+        name: 'Haine & Încălțăminte copii',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
@@ -1059,13 +1100,53 @@ export const CATEGORIES: Category[] = [
       },
       {
         slug: 'jucarii',
-        name: 'Jucării & Articole școlare',
+        name: 'Jucării & Jocuri',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
           { key: 'age_group', label: 'Vârstă recomandată', type: 'select', options: ['0–1 an', '1–3 ani', '3–6 ani', '6–10 ani', '10+ ani'], filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. LEGO, Playmobil' },
           { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'camera-copilului',
+        name: 'Camera copilului & Mobilier',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'furniture_type', label: 'Tip produs', type: 'select', options: ['Pătuț bebe', 'Saltea', 'Comodă / Masă înfășat', 'Birou / Scaun copil', 'Țarc / Decorațiuni'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'articole-scolare',
+        name: 'Articole școlare & Papetărie',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'school_type', label: 'Tip articol', type: 'select', options: ['Ghiozdan / Rucsac', 'Rechizite & Papetărie', 'Cărți / Culegeri școlare', 'Instrumente geometrie / Desen'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'hranire-ingrijire-siguranta',
+        name: 'Hrănire, Îngrijire & Siguranță',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'care_type', label: 'Tip produs', type: 'select', options: ['Scaun de masă', 'Pompă de sân / Sterilizator', 'Interfon / Monitor bebe', 'Protecții siguranță'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou / Sigilat', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'haine-gravide',
+        name: 'Haine pentru gravide',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'size', label: 'Mărime', type: 'chips', options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou cu etichetă', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
     ],
@@ -1075,14 +1156,14 @@ export const CATEGORIES: Category[] = [
     parent_id: null,
     slug: 'sport-timp-liber',
     name: 'Sport & Timp liber',
-    shortName: 'Sport & Timp liber',
+    shortName: 'Sport',
     icon: 'Bike',
     defaultInteractionMode: 'product',
-    description: 'Biciclete, trotinete, fitness, camping, pescuit, bilete, cărți și instrumente muzicale.',
+    description: 'Biciclete, trotinete, fitness, camping, sporturi de iarnă, pescuit și vânătoare.',
     subcategories: [
       {
         slug: 'biciclete',
-        name: 'Biciclete & Trotinete',
+        name: 'Biciclete',
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
@@ -1094,14 +1175,56 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
+        slug: 'trotinete-role-skateboard',
+        name: 'Trotinete, Role & Skateboard',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'mobility_type', label: 'Tip produs', type: 'select', options: ['Trotinetă electrică', 'Trotinetă clasică / Freestyle', 'Role', 'Skateboard / Longboard', 'Hoverboard'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. Xiaomi, Segway, Oxelo' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
         slug: 'fitness',
-        name: 'Fitness, Camping & Sporturi',
+        name: 'Fitness & Sală',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
           { key: 'sport_domain', label: 'Sport / Domeniu', type: 'select', options: ['Fitness & Haltere', 'Camping & Drumeții', 'Ski & Snowboard', 'Fotbal / Tenis', 'Sporturi de apă'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Decathlon, Salomon, Quechua' },
           { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'camping-drumetie',
+        name: 'Camping & Drumeție',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'gear_type', label: 'Tip echipament', type: 'select', options: ['Cort', 'Sac de dormit / Saltea', 'Rucsac munte', 'Încălțăminte / Îmbrăcăminte drumeție', 'Accesorii camping'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'sporturi-iarna',
+        name: 'Sporturi de iarnă',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'winter_type', label: 'Tip echipament', type: 'select', options: ['Schiuri & Clăpari', 'Snowboard & Boots', 'Patine', 'Sanie', 'Costum schi / Cască'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'size', label: 'Mărime / Lungime', type: 'text', placeholder: 'ex. 165 cm, 42' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'sporturi-echipa',
+        name: 'Sporturi de echipă & Alte sporturi',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'sport_type', label: 'Sport', type: 'select', options: ['Fotbal / Baschet', 'Tenis / Padel / Badminton', 'Înot / Sporturi de apă', 'Arte marțiale / Box', 'Alte sporturi'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
       {
@@ -1115,14 +1238,69 @@ export const CATEGORIES: Category[] = [
           { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
+    ],
+  },
+  {
+    id: 'cat-carti-arta',
+    parent_id: null,
+    slug: 'carti-muzica-arta',
+    name: 'Cărți, Muzică & Artă',
+    shortName: 'Cărți & Artă',
+    icon: 'BookOpen',
+    defaultInteractionMode: 'product',
+    description: 'Cărți, manuale, discuri, jocuri de societate, instrumente muzicale, artă, handmade și bilete.',
+    subcategories: [
       {
-        slug: 'carti-muzica-arta',
-        name: 'Cărți, Muzică & Obiecte de colecție',
+        slug: 'carti-reviste-manuale',
+        name: 'Cărți, Reviste & Manuale',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'book_type', label: 'Tip', type: 'select', options: ['Beletristică / Literatură', 'Manuale & Culegeri', 'Cărți pentru copii', 'Dezvoltare personală / Business', 'Reviste & Benzi desenate'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'author', label: 'Autor (opțional)', type: 'text', placeholder: 'ex. Mircea Eliade' },
+          { key: 'year', label: 'An apariție (opțional)', type: 'number', placeholder: '2021' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'muzica-filme-boardgames',
+        name: 'Muzică, Filme & Jocuri de societate',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'media_type', label: 'Tip', type: 'select', options: ['Viniluri / CD / Casete', 'Filme DVD / Blu-ray', 'Jocuri de societate (Board games)', 'Puzzle'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou / Sigilat', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'instrumente-muzicale',
+        name: 'Instrumente muzicale',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'instrument_type', label: 'Tip instrument', type: 'select', options: ['Chitară / Bass', 'Pian / Orgă / Clape', 'Tobe / Percuție', 'Vioară / Suflători', 'Echipament studio / DJ'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. Fender, Yamaha, Roland' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'arta-antichitati',
+        name: 'Artă, Antichități & Colecții',
         priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
           { key: 'media_type', label: 'Tip', type: 'chips', options: ['Cărți', 'Instrumente muzicale', 'Viniluri / CD', 'Artă & Colecții'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+        ],
+      },
+      {
+        slug: 'hobby-handmade',
+        name: 'Hobby & Handmade',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'craft_type', label: 'Tip', type: 'select', options: ['Obiecte handmade', 'Pictură & Materiale artă', 'Croitorie / Tricotat', 'Modelism / RC'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou / Lucrat manual', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
       {
@@ -1144,6 +1322,28 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
+    id: 'cat-munca',
+    parent_id: null,
+    slug: 'locuri-de-munca',
+    name: 'Locuri de muncă',
+    shortName: 'Joburi',
+    icon: 'Briefcase',
+    defaultInteractionMode: 'job',
+    description: 'Locuri de muncă de la angajatori verificați CUI, cu aplicare rapidă prin CV sau chat.',
+    subcategories: [
+      { slug: 'meseriasi-constructori', name: 'Meseriași, Electricieni & Constructori', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'soferi-curierat', name: 'Șoferi, Curierat & Logistică', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'productie-depozit', name: 'Producție, Depozit & Muncă necalificată', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'vanzari-comercial', name: 'Vânzări, Casieri & Retail', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'horeca', name: 'HoReCa & Turism', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'it-birou', name: 'IT, Birou & Administrativ', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'ingrijire-menaj-bona', name: 'Îngrijire, Menaj & Bonă', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'paza-protectie', name: 'Pază & Protecție', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'educatie-sanatate', name: 'Educație & Sănătate', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'alte-joburi', name: 'Alte locuri de muncă', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+    ],
+  },
+  {
     id: 'cat-servicii',
     parent_id: null,
     slug: 'servicii',
@@ -1151,7 +1351,7 @@ export const CATEGORIES: Category[] = [
     shortName: 'Servicii',
     icon: 'Sparkles',
     defaultInteractionMode: 'service',
-    description: 'Meseriași, reparații, transport, IT, beauty, evenimente, meditații și servicii locale.',
+    description: 'Meseriași, reparații, transport, mutări, curățenie, beauty, evenimente, meditații și IT.',
     subcategories: [
       {
         slug: 'reparatii',
@@ -1172,6 +1372,18 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
+        slug: 'reparatii-electronice',
+        name: 'Reparații electronice & Electrocasnice',
+        interactionMode: 'service',
+        priceMode: 'service',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'repair_scope', label: 'Tip reparație', type: 'select', options: ['Telefoane & Tablete', 'Laptopuri & PC', 'Televizoare', 'Mașini de spălat / Frigidere', 'Centrale termice / AC'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'home_service', label: 'Deplasare la domiciliu', type: 'chips', options: ['Da', 'La atelier', 'Ambele'], filterable: true, filterType: 'multiselect' },
+          { key: 'warranty_offered', label: 'Garanție lucrare', type: 'chips', options: ['Da', 'Nu'] },
+        ],
+      },
+      {
         slug: 'auto-transport',
         name: 'Auto, Tractări & Transport marfă',
         interactionMode: 'service',
@@ -1188,18 +1400,28 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'it-web-design',
-        name: 'IT, Web & Design',
+        slug: 'mutari-mobila-comanda',
+        name: 'Mutări & Mobilă la comandă',
         interactionMode: 'service',
         priceMode: 'service',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'it_service', label: 'Specializare', type: 'select', options: ['Creare site / Magazin online', 'Aplicații mobile / Software', 'Design grafic & Branding', 'Reparații laptop / PC', 'Marketing online / SEO'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rate_unit', label: 'Unitate tarif', type: 'chips', options: ['Pe oră', 'Pe proiect', 'La cerere'], filterable: true },
-          { key: 'service_mode', label: 'Mod prestare', type: 'chips', options: ['Online / Remote', 'La sediu', 'La domiciliu'], filterable: true },
-          { key: 'travel_radius_km', label: 'Rază deplasare (km, dacă e local)', type: 'number', unit: 'km', placeholder: '25' },
-          { key: 'certifications', label: 'Certificări / Portofoliu (opțional)', type: 'text', placeholder: 'ex. Google Ads, AWS, 5+ ani exp.' },
-          { key: 'format', label: 'Format', type: 'chips', options: ['Remote / Online', 'La sediu / Local', 'Ambele'], filterable: true, filterType: 'multiselect' },
+          { key: 'service_kind', label: 'Tip serviciu', type: 'select', options: ['Mutări locuințe / birouri', 'Montaj mobilier', 'Mobilă la comandă', 'Debarasare'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'availability', label: 'Disponibilitate', type: 'chips', options: ['Luni–Vineri', 'Inclusiv weekend', 'Non-stop'] },
+        ],
+      },
+      {
+        slug: 'curatenie',
+        name: 'Curățenie & Menaj',
+        interactionMode: 'service',
+        priceMode: 'service',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'service_type', label: 'Tip serviciu', type: 'select', options: ['Curățenie locuințe/birouri', 'Curățare canapele / covoare', 'Contabilitate / Juridic', 'Îngrijire persoane / Bone', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'rate_unit', label: 'Unitate tarif', type: 'chips', options: ['Pe oră', 'Pe m²', 'Pe proiect', 'Pe ședință', 'La cerere'], filterable: true },
+          { key: 'service_mode', label: 'Mod prestare', type: 'chips', options: ['La domiciliu', 'La sediu', 'Online'], filterable: true },
+          { key: 'travel_radius_km', label: 'Rază deplasare (km)', type: 'number', unit: 'km', placeholder: '30' },
+          { key: 'certifications', label: 'Autorizații / Certificări (opțional)', type: 'text', placeholder: 'ex. Expert contabil CECCAR' },
           { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
@@ -1253,18 +1475,30 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'curatenie',
-        name: 'Curățenie & Alte servicii',
+        slug: 'it-web-design',
+        name: 'IT, Web & Design',
         interactionMode: 'service',
         priceMode: 'service',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'service_type', label: 'Tip serviciu', type: 'select', options: ['Curățenie locuințe/birouri', 'Curățare canapele / covoare', 'Contabilitate / Juridic', 'Îngrijire persoane / Bone', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rate_unit', label: 'Unitate tarif', type: 'chips', options: ['Pe oră', 'Pe m²', 'Pe proiect', 'Pe ședință', 'La cerere'], filterable: true },
-          { key: 'service_mode', label: 'Mod prestare', type: 'chips', options: ['La domiciliu', 'La sediu', 'Online'], filterable: true },
-          { key: 'travel_radius_km', label: 'Rază deplasare (km)', type: 'number', unit: 'km', placeholder: '30' },
-          { key: 'certifications', label: 'Autorizații / Certificări (opțional)', type: 'text', placeholder: 'ex. Expert contabil CECCAR' },
+          { key: 'it_service', label: 'Specializare', type: 'select', options: ['Creare site / Magazin online', 'Aplicații mobile / Software', 'Design grafic & Branding', 'Reparații laptop / PC', 'Marketing online / SEO'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'rate_unit', label: 'Unitate tarif', type: 'chips', options: ['Pe oră', 'Pe proiect', 'La cerere'], filterable: true },
+          { key: 'service_mode', label: 'Mod prestare', type: 'chips', options: ['Online / Remote', 'La sediu', 'La domiciliu'], filterable: true },
+          { key: 'travel_radius_km', label: 'Rază deplasare (km, dacă e local)', type: 'number', unit: 'km', placeholder: '25' },
+          { key: 'certifications', label: 'Certificări / Portofoliu (opțional)', type: 'text', placeholder: 'ex. Google Ads, AWS, 5+ ani exp.' },
+          { key: 'format', label: 'Format', type: 'chips', options: ['Remote / Online', 'La sediu / Local', 'Ambele'], filterable: true, filterType: 'multiselect' },
           { key: 'invoice', label: 'Emite factură', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'ingrijire-animale-alte-servicii',
+        name: 'Îngrijire persoane & Animale, Alte servicii',
+        interactionMode: 'service',
+        priceMode: 'service',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'service_kind', label: 'Domeniu', type: 'select', options: ['Bonă / Îngrijire copii', 'Îngrijire vârstnici', 'Îngrijire animale / Pet sitting', 'Contabilitate / Consultanță', 'Alte servicii'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'experience', label: 'Experiență', type: 'chips', options: ['Sub 1 an', '1-3 ani', '3-5 ani', '5+ ani'] },
         ],
       },
     ],
@@ -1277,8 +1511,32 @@ export const CATEGORIES: Category[] = [
     shortName: 'Animale',
     icon: 'PawPrint',
     defaultInteractionMode: 'pet',
-    description: 'Adopții responsabile, animale de companie și accesorii.',
+    description: 'Câini, pisici, adopții responsabile, păsări, pești, hrană și servicii pentru animale.',
     subcategories: [
+      {
+        slug: 'caini',
+        name: 'Câini',
+        interactionMode: 'pet',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'breed', label: 'Rasă', type: 'text', placeholder: 'ex. Labrador, Bichon, Metis', required: true, showOnCard: true },
+          { key: 'age', label: 'Vârstă', type: 'text', placeholder: 'ex. 3 luni, 1 an' },
+          { key: 'vaccinated', label: 'Carnet sănătate / Vaccinat', type: 'chips', options: ['Da', 'În curs'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'pisici',
+        name: 'Pisici',
+        interactionMode: 'pet',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'breed', label: 'Rasă', type: 'text', placeholder: 'ex. British Shorthair, Europeană', required: true, showOnCard: true },
+          { key: 'age', label: 'Vârstă', type: 'text', placeholder: 'ex. 2 luni, 1 an' },
+          { key: 'vaccinated', label: 'Carnet sănătate / Vaccinat', type: 'chips', options: ['Da', 'În curs'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
       {
         slug: 'adoptii',
         name: 'Adopții responsabile',
@@ -1296,20 +1554,14 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'animale-companie',
-        name: 'Animale de companie',
+        slug: 'pasari-pesti-alte',
+        name: 'Păsări, Pești & Alte animale',
         interactionMode: 'pet',
-        priceMode: 'sale',
+        priceMode: 'sale_or_free',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'species', label: 'Specie', type: 'chips', options: ['Câine', 'Pisică', 'Pasăre', 'Rozător', 'Pești/Acvaristică'], required: true, filterable: true, showOnCard: true },
-          { key: 'breed', label: 'Rasă', type: 'text', placeholder: 'ex. Bichon, British Shorthair', required: true },
-          { key: 'age', label: 'Vârstă', type: 'select', options: ['Pui < 6 luni', 'Tânăr 6–18 luni', 'Adult'], filterable: true },
-          { key: 'gender', label: 'Gen', type: 'chips', options: ['Mascul', 'Femelă'], required: true },
-          { key: 'vaccinated', label: 'Vaccinat & deparazitat', type: 'chips', options: ['Da', 'Nu'], filterable: true },
-          { key: 'microchip', label: 'Microcip / Carnet sănătate', type: 'chips', options: ['Da', 'Nu'], required: true, showOnCard: true },
-          { key: 'registered_breeder', label: 'Crescătorie înregistrată', type: 'chips', options: ['Da', 'Nu'] },
-          { key: 'pedigree', label: 'Pedigree', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'animal_kind', label: 'Specie', type: 'select', options: ['Păsări exotice / Papagali', 'Pești & Acvaristică', 'Rozătoare / Iepuri', 'Reptile / Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'age', label: 'Vârstă / Detalii', type: 'text', placeholder: 'ex. 6 luni' },
         ],
       },
       {
@@ -1324,6 +1576,17 @@ export const CATEGORIES: Category[] = [
           { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, showOnCard: true },
         ],
       },
+      {
+        slug: 'servicii-animale',
+        name: 'Servicii pentru animale',
+        interactionMode: 'service',
+        priceMode: 'service',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'pet_service_type', label: 'Tip serviciu', type: 'select', options: ['Toaletaj / Frizerie canină', 'Dresaj', 'Pensiune / Cazare animale', 'Pet sitting / Plimbare', 'Transport animale'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'availability', label: 'Program', type: 'chips', options: ['Cu programare', 'Inclusiv weekend'] },
+        ],
+      },
     ],
   },
   {
@@ -1331,10 +1594,10 @@ export const CATEGORIES: Category[] = [
     parent_id: null,
     slug: 'agro-industrie',
     name: 'Agro & Industrie',
-    shortName: 'Agro & Industrie',
+    shortName: 'Agro',
     icon: 'Tractor',
     defaultInteractionMode: 'product',
-    description: 'Utilaje agricole, scule profesionale și produse locale.',
+    description: 'Utilaje agricole, tractoare, piese, animale de fermă, cereale, produse locale și echipamente HoReCa.',
     subcategories: [
       {
         slug: 'utilaje',
@@ -1352,20 +1615,54 @@ export const CATEGORIES: Category[] = [
         ],
       },
       {
-        slug: 'scule',
-        name: 'Scule, Unelte & Echipamente profesionale',
-        interactionMode: 'product',
+        slug: 'tractoare-combine',
+        name: 'Tractoare & Combine',
+        interactionMode: 'vehicle',
         priceMode: 'sale',
         conditionRequired: false,
         attributes_schema: [
-          { key: 'brand', label: 'Brand', type: 'text', placeholder: 'ex. Makita, Bosch Pro, DeWalt, Stihl', showOnCard: true },
-          { key: 'power_source', label: 'Alimentare', type: 'chips', options: ['Acumulator', 'Electric 220V', 'Benzină', 'Diesel', 'Pneumatic', 'Manual'], required: true, filterable: true, showOnCard: true },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true },
+          { key: 'machine_type', label: 'Tip utilaj', type: 'select', options: ['Tractor agricol', 'Combină', 'Încărcător frontal', 'Miniexcavator'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. John Deere, Case, New Holland, UTB', required: true },
+          { key: 'year', label: 'An fabricație', type: 'number', placeholder: '2016', filterable: true, filterType: 'range' },
+          { key: 'hours', label: 'Ore funcționare', type: 'number', placeholder: '3200' },
+        ],
+      },
+      {
+        slug: 'piese-accesorii-utilaje',
+        name: 'Piese & Accesorii utilaje',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'part_name', label: 'Denumire piesă', type: 'text', placeholder: 'ex. Anvelopă tractor, Disc, Priză de putere', required: true },
+          { key: 'compatibility', label: 'Compatibilitate', type: 'text', placeholder: 'ex. UTB 650, John Deere' },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+      {
+        slug: 'animale-ferma',
+        name: 'Animale de fermă & Păsări',
+        interactionMode: 'pet',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'farm_animal', label: 'Categorie', type: 'select', options: ['Vaci / Viței', 'Oi / Capre', 'Porci / Purcei', 'Cai / Mânji', 'Găini / Rațe / Curcani', 'Albine / Stupi'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'quantity', label: 'Număr / Cantitate', type: 'text', placeholder: 'ex. 10 bucăți' },
+        ],
+      },
+      {
+        slug: 'cereale-seminte-plante',
+        name: 'Cereale, Semințe & Plante',
+        interactionMode: 'local_food',
+        priceMode: 'sale',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'crop_type', label: 'Tip produs', type: 'select', options: ['Porumb / Grâu / Orz', 'Fân / Lucernă / Paie', 'Semințe & Material săditor', 'Pomi fructiferi & Flori'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'quantity', label: 'Cantitate disponibilă', type: 'text', placeholder: 'ex. 5 tone, 100 baloți' },
         ],
       },
       {
         slug: 'produse-locale',
-        name: 'Produse locale & Zootehnie',
+        name: 'Produse locale & Alimente',
         interactionMode: 'local_food',
         priceMode: 'sale',
         conditionRequired: false,
@@ -1375,6 +1672,79 @@ export const CATEGORIES: Category[] = [
           { key: 'available_quantity', label: 'Cantitate disponibilă', type: 'text', placeholder: 'ex. 50 kg, 20 borcane' },
           { key: 'organic_bio', label: 'Produs bio / natural', type: 'chips', options: ['Da, bio/natural', 'Tradițional / Gospodărie'] },
           { key: 'local_delivery', label: 'Ridicare / Livrare locală', type: 'chips', options: ['Ridicare personală', 'Livrare locală', 'Ambele'] },
+        ],
+      },
+      {
+        slug: 'echipamente-horeca',
+        name: 'Echipamente profesionale & HoReCa',
+        priceMode: 'sale_or_free',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'horeca_type', label: 'Tip echipament', type: 'select', options: ['Cuptor profesional / Plită', 'Vitrină frigorifică', 'Espressor profesional', 'Mobilier inox', 'Alte utilaje industriale'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Second-hand / Recondiționat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'cat-cazare',
+    parent_id: null,
+    slug: 'cazare-turism',
+    name: 'Cazare & Turism',
+    shortName: 'Cazare',
+    icon: 'Compass',
+    defaultInteractionMode: 'stay',
+    description: 'Cazare în regim hotelier, cazare muncitori, cabane, vile de vacanță și sejururi.',
+    subcategories: [
+      {
+        slug: 'cazare-regim-hotelier',
+        name: 'Cazare / Regim hotelier',
+        interactionMode: 'stay',
+        priceMode: 'stay',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'accommodation_type', label: 'Tip cazare', type: 'select', options: ['Apartament / Garsonieră', 'Cameră pensiune', 'Vilă / Cabană', 'Casa de vacanță'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'guests', label: 'Capacitate persoane', type: 'number', placeholder: '4', filterable: true, filterType: 'range' },
+          { key: 'checkin_checkout', label: 'Check-in / Check-out', type: 'text', placeholder: 'ex. 14:00 / 11:00' },
+          { key: 'facilities', label: 'Facilități', type: 'multiselect', options: ['Wi-Fi', 'Parcare', 'Aer condiționat', 'Bucătărie utilată', 'Terasă / Grătar', 'Acceptă animale'], filterable: true, filterType: 'multiselect' },
+          { key: 'parking', label: 'Loc de parcare', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'cazare-muncitori',
+        name: 'Cazare muncitori',
+        interactionMode: 'stay',
+        priceMode: 'stay',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'capacity', label: 'Capacitate persoane', type: 'number', placeholder: '6', required: true, filterable: true, filterType: 'range', showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['1 cameră', '2 camere', '3 camere', '4+ camere'], filterable: true, filterType: 'multiselect' },
+          { key: 'facilities', label: 'Facilități', type: 'multiselect', options: ['Bucătărie', 'Mașină de spălat', 'Wi-Fi', 'Parcare dube', 'Factură fiscală'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'cabane-vile-vacanta',
+        name: 'Cabane, Vile & Case de vacanță',
+        interactionMode: 'stay',
+        priceMode: 'stay',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'unit_type', label: 'Tip unitate', type: 'select', options: ['Cabană la munte', 'Vilă / Casă de vacanță', 'Pensiune', 'Glamping / Tiny house'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'guests', label: 'Capacitate persoane', type: 'number', placeholder: '8', required: true, filterable: true, filterType: 'range' },
+          { key: 'facilities', label: 'Facilități', type: 'multiselect', options: ['Ciubăr / Jacuzzi', 'Saună', 'Grătar / Foișor', 'Wi-Fi', 'Parcare', 'Acceptă animale'], filterable: true, filterType: 'multiselect' },
+        ],
+      },
+      {
+        slug: 'sejururi-pachete',
+        name: 'Sejururi & Pachete turistice',
+        interactionMode: 'stay',
+        priceMode: 'stay',
+        conditionRequired: false,
+        attributes_schema: [
+          { key: 'package_type', label: 'Tip pachet', type: 'select', options: ['Sejur litoral', 'Sejur munte', 'City break', 'Bilete / Vouchere vacanță'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
+          { key: 'duration_nights', label: 'Durată (nopți)', type: 'number', placeholder: '3' },
+          { key: 'board_type', label: 'Masă inclusă', type: 'chips', options: ['Fără masă', 'Mic dejun', 'Demipensiune', 'All inclusive'], filterable: true, filterType: 'multiselect' },
         ],
       },
     ],
@@ -1396,9 +1766,98 @@ export const LEGACY_SUBCATEGORY_ALIASES: Record<string, string> = {
   'ceasuri-bijuterii': 'ceasuri-bijuterii-accesorii',
 };
 
+export interface LegacyCategoryRemapTarget {
+  categorySlug: string;
+  subcategorySlug: string;
+}
+
+export const LEGACY_SUBCATEGORY_REMAP: Record<string, LegacyCategoryRemapTarget> = {
+  'casa-gradina::electrocasnice': {
+    categorySlug: 'electronice-telefoane',
+    subcategorySlug: 'electrocasnice',
+  },
+  'imobiliare::cazare-regim-hotelier': {
+    categorySlug: 'cazare-turism',
+    subcategorySlug: 'cazare-regim-hotelier',
+  },
+  'imobiliare::cazare': {
+    categorySlug: 'cazare-turism',
+    subcategorySlug: 'cazare-regim-hotelier',
+  },
+  'imobiliare::regim-hotelier': {
+    categorySlug: 'cazare-turism',
+    subcategorySlug: 'cazare-regim-hotelier',
+  },
+  'auto-moto::trotinete-scutere': {
+    categorySlug: 'sport-timp-liber',
+    subcategorySlug: 'trotinete-role-skateboard',
+  },
+  'moda-frumusete::haine-incaltaminte-copii': {
+    categorySlug: 'mama-copil',
+    subcategorySlug: 'hainute',
+  },
+  'sport-timp-liber::carti-muzica-arta': {
+    categorySlug: 'carti-muzica-arta',
+    subcategorySlug: 'arta-antichitati',
+  },
+  'sport-timp-liber::bilete-vouchere': {
+    categorySlug: 'carti-muzica-arta',
+    subcategorySlug: 'bilete-vouchere',
+  },
+  'electronice-telefoane::audio-hifi': {
+    categorySlug: 'electronice-telefoane',
+    subcategorySlug: 'tv-audio-foto',
+  },
+  'agro-industrie::scule': {
+    categorySlug: 'casa-gradina',
+    subcategorySlug: 'scule',
+  },
+};
+
 export function normalizeSubcategorySlug(subcategorySlug?: string | null): string {
   if (!subcategorySlug) return '';
   return LEGACY_SUBCATEGORY_ALIASES[subcategorySlug] || subcategorySlug;
+}
+
+export function resolveListingCategory(
+  categoryIdOrSlug?: string | null,
+  subcategorySlug?: string | null
+): {
+  category?: Category;
+  categoryId: string;
+  categorySlug: string;
+  subcategorySlug: string;
+  redirected: boolean;
+} {
+  const normalizedCatInput =
+    categoryIdOrSlug === 'servicii-meseriasi' ? 'servicii' : categoryIdOrSlug || '';
+  const initialCat = CATEGORIES.find(
+    (c) => c.slug === normalizedCatInput || c.id === normalizedCatInput
+  );
+  const rawCatSlug = initialCat?.slug || normalizedCatInput;
+  const rawSub = normalizeSubcategorySlug(subcategorySlug);
+
+  if (rawCatSlug && rawSub) {
+    const remap = LEGACY_SUBCATEGORY_REMAP[`${rawCatSlug}::${rawSub}`];
+    if (remap) {
+      const targetCat = CATEGORIES.find((c) => c.slug === remap.categorySlug);
+      return {
+        category: targetCat,
+        categoryId: targetCat?.id || remap.categorySlug,
+        categorySlug: remap.categorySlug,
+        subcategorySlug: remap.subcategorySlug,
+        redirected: true,
+      };
+    }
+  }
+
+  return {
+    category: initialCat,
+    categoryId: initialCat?.id || rawCatSlug,
+    categorySlug: initialCat?.slug || rawCatSlug,
+    subcategorySlug: rawSub,
+    redirected: false,
+  };
 }
 
 export function getSubcategoryBySlug(
@@ -1530,7 +1989,9 @@ const KEYWORD_SUGGESTIONS: {
   { pattern: /\b(carucior|scaun auto|patut)\b/, categorySlug: 'mama-copil', subcategorySlug: 'carucioare' },
   { pattern: /\b(adoptie|adopta|pisicuta|catel)\b/, categorySlug: 'animale', subcategorySlug: 'adoptii' },
   { pattern: /\b(tractor|motocultor|combina)\b/, categorySlug: 'agro-industrie', subcategorySlug: 'utilaje' },
-  { pattern: /\b(bormasina|flex|makita|stihl|dewalt|drujba)\b/, categorySlug: 'agro-industrie', subcategorySlug: 'scule' },
+  { pattern: /\b(bormasina|flex|makita|stihl|dewalt|drujba)\b/, categorySlug: 'casa-gradina', subcategorySlug: 'scule' },
+  { pattern: /\b(chitara|pian|vioara|vinil|carte|manual|roman)\b/, categorySlug: 'carti-muzica-arta', subcategorySlug: 'carti-reviste-manuale' },
+  { pattern: /\b(cazare|regim hotelier|cabana|pensiune|sejur)\b/, categorySlug: 'cazare-turism', subcategorySlug: 'cazare-regim-hotelier' },
 ];
 
 export function suggestCategoryFromTitle(title: string): CategorySuggestion | null {

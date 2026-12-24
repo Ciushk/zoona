@@ -43,6 +43,7 @@ const CATEGORY_PRICE_TIERS: Record<string, CategoryPriceTier> = {
   'moda-frumusete': 'standard',
   'mama-copil': 'standard',
   'sport-timp-liber': 'standard',
+  'carti-muzica-arta': 'standard',
   animale: 'standard',
   'casa-gradina': 'standard',
   'agro-industrie': 'standard',
@@ -50,6 +51,7 @@ const CATEGORY_PRICE_TIERS: Record<string, CategoryPriceTier> = {
   'electronice-telefoane': 'medium',
   'piese-accesorii': 'medium',
   servicii: 'medium',
+  'cazare-turism': 'medium',
   // Premium
   'auto-moto': 'premium',
   imobiliare: 'premium',

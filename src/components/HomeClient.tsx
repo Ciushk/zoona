@@ -4,16 +4,22 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
   ArrowRight,
   Briefcase,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  LayoutGrid,
   LocateFixed,
   MapPin,
   Search,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
+import { normalizeRo } from '@/lib/diacritics';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { distanceKm, findCityByNameOrSlug, RADIUS_OPTIONS } from '@/lib/locations';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
@@ -464,10 +470,54 @@ export function HomeClient({
         return 'bg-[#FFEDD5] text-[#C2410C] dark:bg-[rgba(249,115,22,0.22)] dark:text-[#FDBA74]';
       case 'agro-industrie':
         return 'bg-[#ECFCCB] text-[#4D7C0F] dark:bg-[rgba(132,204,22,0.22)] dark:text-[#BEF264]';
+      case 'carti-muzica-arta':
+        return 'bg-[#FAE8FF] text-[#A21CAF] dark:bg-[rgba(217,70,239,0.22)] dark:text-[#F0ABFC]';
+      case 'cazare-turism':
+        return 'bg-[#CFFAFE] text-[#0E7490] dark:bg-[rgba(6,182,212,0.22)] dark:text-[#67E8F9]';
       default:
         return 'bg-[#E2E8F0] text-[#334155] dark:bg-[rgba(148,163,184,0.22)] dark:text-[#CBD5E1]';
     }
   };
+
+  const [openDesktopCatSlug, setOpenDesktopCatSlug] = useState<string | null>(null);
+  const [allCatsModalOpen, setAllCatsModalOpen] = useState(false);
+  const [allCatsQuery, setAllCatsQuery] = useState('');
+  const [mobileSheetCatSlug, setMobileSheetCatSlug] = useState<string | null>(null);
+  const [mobileAllCatsOpen, setMobileAllCatsOpen] = useState(false);
+  const [mobileExpandedCatSlug, setMobileExpandedCatSlug] = useState<string | null>(null);
+
+  const openDesktopCat = useMemo(
+    () => (openDesktopCatSlug ? CATEGORIES.find((c) => c.slug === openDesktopCatSlug) || null : null),
+    [openDesktopCatSlug]
+  );
+  const mobileSheetCat = useMemo(
+    () => (mobileSheetCatSlug ? CATEGORIES.find((c) => c.slug === mobileSheetCatSlug) || null : null),
+    [mobileSheetCatSlug]
+  );
+
+  const filteredDirectoryCategories = useMemo(() => {
+    const qNorm = normalizeRo(allCatsQuery.trim());
+    if (!qNorm) return CATEGORIES;
+    return CATEGORIES.filter((cat) => {
+      if (normalizeRo(cat.name).includes(qNorm) || normalizeRo(cat.shortName).includes(qNorm)) {
+        return true;
+      }
+      return cat.subcategories.some((sub) => normalizeRo(sub.name).includes(qNorm));
+    });
+  }, [allCatsQuery]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDesktopCatSlug(null);
+        setAllCatsModalOpen(false);
+        setMobileSheetCatSlug(null);
+        setMobileAllCatsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Active jobs in user's zone (for "Joburi noi în zona ta" banner)
   const jobsBannerInfo = useMemo(() => {
@@ -839,46 +889,452 @@ export function HomeClient({
 
       <SavedSearchStories />
 
-      {/* 12 Circular Categories */}
-      <section className="mt-5 lg:mt-6">
-        <div
-          id="home-categories-grid"
-          className={
-            largeText
-              ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-3 lg:gap-y-1'
-              : 'no-scrollbar -mx-1 grid snap-x snap-proximity auto-cols-[minmax(78px,23.5%)] grid-flow-col grid-rows-2 gap-x-1.5 gap-y-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:grid-flow-row lg:grid-cols-6 lg:grid-rows-none lg:gap-x-3 lg:gap-y-1 lg:overflow-visible lg:px-0 lg:pb-0'
-          }
-        >
+      {/* Compact 14-Category Band (Desktop 2x7 + Inline Panel / Mobile 1-row strip + Bottom Sheets) */}
+      <section aria-label="Categorii" className="mt-4 lg:mt-5">
+        {/* Desktop >= 1024px: 2 rows x 7 pills + "Toate categoriile" card (~104px) */}
+        <div id="home-categories-grid" className="hidden lg:block">
+          <div className="flex items-stretch gap-2.5">
+            <div className="grid flex-1 grid-cols-7 gap-2">
+              {CATEGORIES.map((cat) => {
+                const isOpen = openDesktopCatSlug === cat.slug;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-label={cat.name}
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenDesktopCatSlug((prev) => (prev === cat.slug ? null : cat.slug))}
+                    className={`group flex h-[48px] min-w-0 items-center gap-2 rounded-full border px-2 text-left transition duration-200 motion-reduce:transition-none ${
+                      isOpen
+                        ? 'border-[#2563EB] bg-[var(--primary-soft)] ring-2 ring-[#2563EB]/20'
+                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[#2563EB]/50 hover:shadow-xs'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-transform duration-200 motion-reduce:transition-none group-hover:scale-105 ${categoryTintClass(
+                        cat.slug
+                      )}`}
+                    >
+                      <CategoryIcon name={cat.icon} className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-[var(--text)]">
+                      {cat.shortName}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAllCatsQuery('');
+                setAllCatsModalOpen(true);
+              }}
+              className="flex w-[124px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] px-2 text-center text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB] hover:text-[#2563EB]"
+            >
+              <LayoutGrid className="h-5 w-5" />
+              <span>Toate categoriile</span>
+            </button>
+          </div>
+
+          {/* Desktop Inline Subcategory Panel */}
+          {openDesktopCat && (
+            <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm transition-all duration-200 motion-reduce:transition-none">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${categoryTintClass(
+                      openDesktopCat.slug
+                    )}`}
+                  >
+                    <CategoryIcon name={openDesktopCat.icon} className="h-[18px] w-[18px]" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate font-heading text-base font-extrabold text-[var(--text)]">
+                      {openDesktopCat.name}
+                    </h2>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {openDesktopCat.subcategories.length} subcategorii
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenDesktopCatSlug(null)}
+                  aria-label="Închide subcategoriile"
+                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] transition hover:border-[#2563EB]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  href={`/anunturi/${openDesktopCat.slug}`}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
+                >
+                  <span>Toate din {openDesktopCat.name}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                {openDesktopCat.subcategories.map((sub) => (
+                  <Link
+                    key={sub.slug}
+                    href={`/anunturi/${openDesktopCat.slug}?sub=${sub.slug}`}
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-[#2563EB] hover:text-[#2563EB]"
+                  >
+                    {sub.name}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile < 1024px: 1-row horizontal scrollable strip (~51px) */}
+        <div className="no-scrollbar -mx-3 flex snap-x snap-proximity items-center gap-2 overflow-x-auto px-3 py-1 lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setAllCatsQuery('');
+              setMobileExpandedCatSlug(null);
+              setMobileAllCatsOpen(true);
+            }}
+            className="inline-flex min-h-[44px] shrink-0 snap-start items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--text)] shadow-2xs active:scale-95"
+          >
+            <LayoutGrid className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
+            <span>Toate</span>
+          </button>
+
           {CATEGORIES.map((cat) => (
-            <Link
+            <button
               key={cat.id}
-              href={`/anunturi/${cat.slug}`}
-              className={`group flex snap-start flex-col items-center justify-start rounded-2xl text-center transition duration-200 motion-reduce:transition-none lg:hover:-translate-y-0.5 lg:hover:bg-[var(--surface)] lg:hover:shadow-xs lg:motion-reduce:hover:translate-y-0 ${
-                largeText ? 'gap-2 px-2 py-2.5' : 'gap-1.5 px-1.5 py-2'
-              }`}
+              type="button"
+              aria-label={cat.name}
+              onClick={() => setMobileSheetCatSlug(cat.slug)}
+              className="inline-flex min-h-[44px] shrink-0 snap-start items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] pl-1.5 pr-2.5 text-xs font-semibold text-[var(--text)] shadow-2xs active:scale-95"
             >
               <span
-                className={`flex shrink-0 items-center justify-center rounded-full transition-transform duration-200 motion-reduce:transition-none group-hover:scale-[1.06] motion-reduce:group-hover:scale-100 ${categoryTintClass(
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${categoryTintClass(
                   cat.slug
-                )} ${largeText ? 'h-12 w-12 lg:h-[54px] lg:w-[54px]' : 'h-11 w-11 lg:h-[50px] lg:w-[50px]'}`}
+                )}`}
               >
-                <CategoryIcon
-                  name={cat.icon}
-                  className={largeText ? 'h-6 w-6' : 'h-[22px] w-[22px] lg:h-6 lg:w-6'}
-                />
+                <CategoryIcon name={cat.icon} className="h-4 w-4" />
               </span>
-              <span
-                className={`line-clamp-2 text-[var(--text)] ${
-                  largeText
-                    ? 'text-xs font-bold leading-snug'
-                    : 'text-[11px] font-semibold leading-tight lg:text-xs'
-                }`}
-              >
-                {cat.name}
-              </span>
-            </Link>
+              <span className="whitespace-nowrap">{cat.shortName}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+            </button>
           ))}
         </div>
+
+        {/* Desktop 3-Column "Toate categoriile" Directory Modal */}
+        {allCatsModalOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Toate categoriile"
+            onClick={() => setAllCatsModalOpen(false)}
+            className="fixed inset-0 z-[90] hidden items-center justify-center bg-black/55 p-6 backdrop-blur-xs lg:flex"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[84vh] w-full max-w-[1080px] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] px-6 py-4">
+                <div className="flex items-center gap-2.5">
+                  <LayoutGrid className="h-5 w-5 text-[#2563EB] dark:text-[#60A5FA]" />
+                  <h2 className="font-heading text-lg font-extrabold text-[var(--text)]">
+                    Toate categoriile ({CATEGORIES.length})
+                  </h2>
+                </div>
+                <div className="flex flex-1 max-w-md items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3">
+                  <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  <input
+                    type="text"
+                    value={allCatsQuery}
+                    onChange={(e) => setAllCatsQuery(e.target.value)}
+                    placeholder="Caută o categorie"
+                    autoFocus
+                    className="h-11 w-full bg-transparent text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
+                  />
+                  {allCatsQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setAllCatsQuery('')}
+                      aria-label="Șterge căutarea"
+                      className="p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAllCatsModalOpen(false)}
+                  aria-label="Închide"
+                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[#2563EB]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6">
+                {filteredDirectoryCategories.length === 0 ? (
+                  <p className="py-12 text-center text-sm font-medium text-[var(--text-muted)]">
+                    Nicio categorie găsită.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    {filteredDirectoryCategories.map((cat) => (
+                      <div
+                        key={cat.id}
+                        className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-4"
+                      >
+                        <Link
+                          href={`/anunturi/${cat.slug}`}
+                          onClick={() => setAllCatsModalOpen(false)}
+                          className="flex items-center gap-2.5 font-heading text-sm font-extrabold text-[var(--text)] hover:text-[#2563EB]"
+                        >
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${categoryTintClass(
+                              cat.slug
+                            )}`}
+                          >
+                            <CategoryIcon name={cat.icon} className="h-[18px] w-[18px]" />
+                          </span>
+                          <span>{cat.name}</span>
+                        </Link>
+                        <ul className="mt-3 space-y-1">
+                          {cat.subcategories.map((sub) => (
+                            <li key={sub.slug}>
+                              <Link
+                                href={`/anunturi/${cat.slug}?sub=${sub.slug}`}
+                                onClick={() => setAllCatsModalOpen(false)}
+                                className="block rounded-lg px-2 py-1 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface)] hover:text-[#2563EB]"
+                              >
+                                {sub.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                        <Link
+                          href={`/anunturi/${cat.slug}`}
+                          onClick={() => setAllCatsModalOpen(false)}
+                          className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+                        >
+                          <span>Vezi toate din {cat.shortName}</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile Single-Category Bottom-Sheet */}
+        {mobileSheetCat && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={mobileSheetCat.name}
+            onClick={() => setMobileSheetCatSlug(null)}
+            className="fixed inset-0 z-[95] flex items-end bg-black/55 backdrop-blur-xs lg:hidden"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[88dvh] w-full flex-col rounded-t-[22px] border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl"
+            >
+              <div className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-[var(--border)]" />
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetCatSlug(null)}
+                  aria-label="Înapoi"
+                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${categoryTintClass(
+                      mobileSheetCat.slug
+                    )}`}
+                  >
+                    <CategoryIcon name={mobileSheetCat.icon} className="h-4 w-4" />
+                  </span>
+                  <h2 className="truncate font-heading text-base font-extrabold text-[var(--text)]">
+                    {mobileSheetCat.name}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetCatSlug(null)}
+                  aria-label="Închide"
+                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4">
+                <Link
+                  href={`/anunturi/${mobileSheetCat.slug}`}
+                  onClick={() => setMobileSheetCatSlug(null)}
+                  className="mb-3 flex min-h-[48px] items-center justify-between rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-bold text-white"
+                >
+                  <span>Toate din {mobileSheetCat.name}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+                  {mobileSheetCat.subcategories.map((sub) => (
+                    <Link
+                      key={sub.slug}
+                      href={`/anunturi/${mobileSheetCat.slug}?sub=${sub.slug}`}
+                      onClick={() => setMobileSheetCatSlug(null)}
+                      className="flex min-h-[48px] items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-[var(--text)] active:bg-[var(--surface-muted)]"
+                    >
+                      <span>{sub.name}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-subtle)]" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile "Toate categoriile" Bottom-Sheet */}
+        {mobileAllCatsOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Toate categoriile"
+            onClick={() => setMobileAllCatsOpen(false)}
+            className="fixed inset-0 z-[95] flex items-end bg-black/55 backdrop-blur-xs lg:hidden"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[88dvh] w-full flex-col rounded-t-[22px] border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl"
+            >
+              <div className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-[var(--border)]" />
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
+                  Toate categoriile
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setMobileAllCatsOpen(false)}
+                  aria-label="Închide"
+                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5 border-b border-[var(--border)] px-4 py-3">
+                <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3">
+                  <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  <input
+                    type="text"
+                    value={allCatsQuery}
+                    onChange={(e) => setAllCatsQuery(e.target.value)}
+                    placeholder="Caută o categorie"
+                    className="h-11 w-full bg-transparent text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
+                  />
+                </div>
+                <Link
+                  href="/anunturi?oferta=gratuit"
+                  onClick={() => setMobileAllCatsOpen(false)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                >
+                  <span>Doar anunțuri gratuite</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4">
+                {filteredDirectoryCategories.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-[var(--text-muted)]">
+                    Nicio categorie găsită.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)]">
+                    {filteredDirectoryCategories.map((cat) => {
+                      const expanded = mobileExpandedCatSlug === cat.slug;
+                      return (
+                        <div key={cat.id}>
+                          <div className="flex min-h-[56px] items-center justify-between gap-2 px-3.5 py-2">
+                            <Link
+                              href={`/anunturi/${cat.slug}`}
+                              onClick={() => setMobileAllCatsOpen(false)}
+                              className="flex min-w-0 flex-1 items-center gap-3"
+                            >
+                              <span
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${categoryTintClass(
+                                  cat.slug
+                                )}`}
+                              >
+                                <CategoryIcon name={cat.icon} className="h-[18px] w-[18px]" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate font-heading text-sm font-bold text-[var(--text)]">
+                                  {cat.name}
+                                </p>
+                                <p className="text-[11px] text-[var(--text-muted)]">
+                                  {cat.subcategories.length} subcategorii
+                                </p>
+                              </div>
+                            </Link>
+                            <button
+                              type="button"
+                              aria-label={`Extinde ${cat.name}`}
+                              aria-expanded={expanded}
+                              onClick={() =>
+                                setMobileExpandedCatSlug((prev) =>
+                                  prev === cat.slug ? null : cat.slug
+                                )
+                              }
+                              className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+                            >
+                              <ChevronDown
+                                className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+                              />
+                            </button>
+                          </div>
+                          {expanded && (
+                            <div className="border-t border-[var(--border)] bg-[var(--surface-muted)]/40 px-4 py-2.5 space-y-1">
+                              <Link
+                                href={`/anunturi/${cat.slug}`}
+                                onClick={() => setMobileAllCatsOpen(false)}
+                                className="flex min-h-[40px] items-center justify-between text-xs font-bold text-[#2563EB] dark:text-[#60A5FA]"
+                              >
+                                <span>Toate din {cat.name}</span>
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </Link>
+                              {cat.subcategories.map((sub) => (
+                                <Link
+                                  key={sub.slug}
+                                  href={`/anunturi/${cat.slug}?sub=${sub.slug}`}
+                                  onClick={() => setMobileAllCatsOpen(false)}
+                                  className="flex min-h-[40px] items-center text-xs font-medium text-[var(--text)]"
+                                >
+                                  {sub.name}
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Banner Joburi noi în zona ta */}

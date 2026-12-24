@@ -453,7 +453,7 @@ export function SearchCatalogClient({
       setQ(intent?.mode === 'exact_category' ? '' : spQ);
       setSearchInDescription(sp.get('desc') !== '0');
       setCategorySlug(spCat || intent?.categorySlug || '');
-      setSubcategorySlug(sp.get('subcategorie') || '');
+      setSubcategorySlug(sp.get('subcategorie') || sp.get('sub') || '');
 
       const spCityParam = initialCitySlug || sp.get('oras');
       const spCityObj = findCityByNameOrSlug(spCityParam);

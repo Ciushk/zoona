@@ -20,6 +20,7 @@ import {
   getCategoryById,
   getCategoryBySlug,
   getSubcategoryBySlug,
+  resolveListingCategory,
 } from '@/lib/categories';
 import { slugifyRo } from '@/lib/diacritics';
 import {
@@ -187,12 +188,15 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      const cat = getCategoryById(listing.category_id);
+      const resolvedCat = resolveListingCategory(
+        listing.category_id,
+        listing.subcategorySlug || listing.subcategory
+      );
       setInitializedId(listing.id);
       setTitle(listing.title || '');
       setDescription(listing.description || '');
-      setCategorySlug(cat?.slug || listing.category_id || '');
-      setSubcategorySlug(listing.subcategorySlug || '');
+      setCategorySlug(resolvedCat.categorySlug || listing.category_id || '');
+      setSubcategorySlug(resolvedCat.subcategorySlug || listing.subcategorySlug || '');
       setCondition(listing.condition || 'folosit');
       setPrice(listing.price !== null && listing.price !== undefined ? String(listing.price) : '');
       setSalaryFrom(listing.salaryFrom !== undefined ? String(listing.salaryFrom) : '');

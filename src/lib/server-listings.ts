@@ -1,3 +1,4 @@
+import { resolveListingCategory } from './categories';
 import { getAdminDb } from './firebase-admin';
 import { computeActiveListingSeoCounts, type ListingSeoCounts } from './seo-config';
 import type { Listing } from './types';
@@ -15,9 +16,22 @@ export function invalidateServerListingsCache(): void {
 }
 
 export function sanitizePublicListing(listing: Listing): Listing {
-  if (!listing.hideSellerProfile) return listing;
+  const resolvedCat = resolveListingCategory(
+    listing.category_id,
+    listing.subcategorySlug || listing.subcategory
+  );
+  const baseListing: Listing =
+    resolvedCat.redirected || resolvedCat.categoryId !== listing.category_id
+      ? {
+          ...listing,
+          category_id: resolvedCat.categoryId,
+          ...(resolvedCat.subcategorySlug ? { subcategorySlug: resolvedCat.subcategorySlug } : {}),
+        }
+      : listing;
+
+  if (!baseListing.hideSellerProfile) return baseListing;
   const sanitized: Listing = {
-    ...listing,
+    ...baseListing,
     user_id: 'private-seller',
   };
   delete sanitized.contact_name;

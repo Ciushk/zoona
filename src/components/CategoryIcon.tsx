@@ -2,10 +2,14 @@
 
 import {
   Baby,
+  BedDouble,
   Bike,
+  BookOpen,
   Briefcase,
   Car,
+  Compass,
   Home,
+  Palette,
   PawPrint,
   Shirt,
   Smartphone,
@@ -36,6 +40,14 @@ export function CategoryIcon({ name, className = 'h-5 w-5' }: { name: string; cl
       return <Baby className={className} />;
     case 'Bike':
       return <Bike className={className} />;
+    case 'BookOpen':
+      return <BookOpen className={className} />;
+    case 'Palette':
+      return <Palette className={className} />;
+    case 'Compass':
+      return <Compass className={className} />;
+    case 'BedDouble':
+      return <BedDouble className={className} />;
     case 'Sparkles':
       return <Sparkles className={className} />;
     case 'PawPrint':

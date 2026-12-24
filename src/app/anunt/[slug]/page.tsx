@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getCategoryById } from '@/lib/categories';
+import { getCategoryById, resolveListingCategory } from '@/lib/categories';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { findCityByNameOrSlug } from '@/lib/locations';
 import { SEED_LISTINGS } from '@/lib/seed-data';
@@ -86,7 +86,11 @@ export default async function ListingDetailPage({
   if (!listing || (listing.status as string) === 'deleted') {
     notFound();
   }
-  const category = getCategoryById(listing.category_id);
+  const resolvedCat = resolveListingCategory(
+    listing.category_id,
+    listing.subcategorySlug || listing.subcategory
+  );
+  const category = resolvedCat.category;
 
   const publicImageUrls = listing.images
     .map((i) => i.url)
@@ -131,11 +135,12 @@ export default async function ListingDetailPage({
   const isVehicle = catSlug === 'auto-moto';
   const isRealEstate = catSlug === 'imobiliare';
   const isJob = catSlug === 'locuri-de-munca';
-  const isService = catSlug === 'servicii-meseriasi';
+  const isService = catSlug === 'servicii' || catSlug === 'servicii-meseriasi';
+  const isStay = catSlug === 'cazare-turism';
   const isRental =
     Boolean(listing.subcategorySlug?.includes('inchirier')) ||
     Boolean(listing.subcategorySlug?.includes('chiri'));
-  const omitItemCondition = isRealEstate || isRental || isService || isJob;
+  const omitItemCondition = isRealEstate || isRental || isService || isJob || isStay;
 
   const mainEntityJsonLd = isJob
     ? {
@@ -159,6 +164,8 @@ export default async function ListingDetailPage({
           ? 'Vehicle'
           : isRealEstate
           ? 'RealEstateListing'
+          : isStay
+          ? 'LodgingBusiness'
           : isService
           ? 'Service'
           : 'Product',

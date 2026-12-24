@@ -40,6 +40,7 @@ import {
   getDisplayFieldLabel,
   getSubcategoryBySlug,
   getSubcategorySchema,
+  resolveListingCategory,
 } from '@/lib/categories';
 import { getCategoryUx } from '@/lib/category-ux';
 import { trackContactSeller } from '@/lib/analytics';
@@ -401,11 +402,15 @@ export function ListingDetailClient({
     );
   }
 
-  const category = getCategoryById(listing.category_id);
-  const subSlug = listing.subcategorySlug || listing.subcategory;
+  const resolvedListingCat = resolveListingCategory(
+    listing.category_id,
+    listing.subcategorySlug || listing.subcategory
+  );
+  const category = resolvedListingCat.category;
+  const subSlug = resolvedListingCat.subcategorySlug;
   const subcategory = getSubcategoryBySlug(category?.slug, subSlug);
   const subSchema = getSubcategorySchema(category?.slug, subSlug);
-  const categoryUx = getCategoryUx(listing.category_id, subSlug);
+  const categoryUx = getCategoryUx(resolvedListingCat.categoryId, subSlug);
   const seller = getUserById(listing.user_id) || fetchedSeller || undefined;
   const sellerReviews = fetchedSellerReviews ?? reviews;
   const fav = isFavorite(listing.id);

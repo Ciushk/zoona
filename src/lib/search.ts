@@ -1,5 +1,5 @@
 import { convertPrice, normalizeRo } from './diacritics';
-import { getCategoryBySlug, normalizeSubcategorySlug } from './categories';
+import { getCategoryBySlug, normalizeSubcategorySlug, resolveListingCategory } from './categories';
 import {
   getEffectiveListingStatus,
   isListingPromoted,
@@ -54,13 +54,19 @@ export function filterAndSortListings(
   const baseMatched = allListings.filter((item) => {
     if (getEffectiveListingStatus(item) !== 'active') return false;
 
-    if (targetCategory && item.category_id !== targetCategory.id) return false;
-    if (!targetCategory && tokens.length === 0 && item.category_id === 'cat-munca') {
+    const resolvedCat = resolveListingCategory(
+      item.category_id,
+      item.subcategorySlug || item.subcategory
+    );
+    const effectiveCategoryId = resolvedCat.categoryId;
+
+    if (targetCategory && effectiveCategoryId !== targetCategory.id) return false;
+    if (!targetCategory && tokens.length === 0 && effectiveCategoryId === 'cat-munca') {
       return false;
     }
 
     if (filters.subcategory) {
-      const itemSub = item.subcategorySlug || item.subcategory || '';
+      const itemSub = resolvedCat.subcategorySlug || item.subcategorySlug || item.subcategory || '';
       const normItemSub = normalizeSubcategorySlug(itemSub);
       const normFilterSub = normalizeSubcategorySlug(filters.subcategory);
       if (itemSub !== filters.subcategory && normItemSub !== normFilterSub) return false;
