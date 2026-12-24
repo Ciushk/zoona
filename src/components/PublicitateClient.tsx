@@ -14,13 +14,16 @@ import {
   Smartphone,
   Sparkles,
   Tag,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AD_CTA_COLOR_PRESETS,
   AD_CTA_OPTIONS,
+  AD_NATIVE_BG_STYLES,
   AD_SLOTS_META,
   DEFAULT_TRAFFIC_ESTIMATES,
   MIN_BUDGET_EUR,
@@ -28,6 +31,7 @@ import {
   type AdBillingModel,
   type AdCtaType,
   type AdDisplayMode,
+  type AdNativeBgStyle,
   type AdPaymentMethod,
   type AdPromoCode,
   type AdSlotId,
@@ -86,12 +90,15 @@ export default function PublicitateClient() {
   const [brandName, setBrandName] = useState('');
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
+  const [bgStyle, setBgStyle] = useState<AdNativeBgStyle>('light');
+  const [ctaColor, setCtaColor] = useState('#1668F3');
+  const [logoUrl, setLogoUrl] = useState('');
   const [ctaType, setCtaType] = useState<AdCtaType>('site');
   const [ctaValue, setCtaValue] = useState('');
   const [ctaButtonText, setCtaButtonText] = useState('');
   const [desktopImageUrl, setDesktopImageUrl] = useState('');
   const [mobileImageUrl, setMobileImageUrl] = useState('');
-  const [uploadingField, setUploadingField] = useState<'desktop' | 'mobile' | null>(null);
+  const [uploadingField, setUploadingField] = useState<'desktop' | 'mobile' | 'logo' | null>(null);
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
 
   // Step 3: Billing
@@ -173,6 +180,8 @@ export default function PublicitateClient() {
       title: 'Finanțare 0% avans pentru mașini rulate verificate',
       subtitle: 'Garanție 24 luni · Livrare oriunde în țară · Istoric complet',
       badgeText: 'Sponsorizat',
+      bgStyle: 'accent',
+      ctaColor: '#1668F3',
       ctaType: 'whatsapp',
       ctaValue: '0722123456',
       ctaButtonText: 'Cere ofertă pe WhatsApp',
@@ -194,6 +203,9 @@ export default function PublicitateClient() {
       subtitle:
         subtitle.trim() || 'Descriere scurtă, clară și atractivă pentru clienții Zoona.ro.',
       badgeText: 'Sponsorizat',
+      bgStyle,
+      ctaColor,
+      logoUrl: logoUrl || undefined,
       ctaType,
       ctaValue: ctaValue.trim() || 'https://zoona.ro',
       ctaButtonText: ctaButtonText.trim() || undefined,
@@ -206,6 +218,9 @@ export default function PublicitateClient() {
       brandName,
       title,
       subtitle,
+      bgStyle,
+      ctaColor,
+      logoUrl,
       ctaType,
       ctaValue,
       ctaButtonText,
@@ -276,7 +291,7 @@ export default function PublicitateClient() {
   }
 
   async function handleImageUpload(
-    field: 'desktop' | 'mobile',
+    field: 'desktop' | 'mobile' | 'logo',
     file: File | undefined
   ) {
     if (!file) return;
@@ -294,6 +309,9 @@ export default function PublicitateClient() {
       const token = await auth.currentUser.getIdToken();
       const form = new FormData();
       form.append('file', file);
+      if (field === 'logo') {
+        form.append('variant', 'logo');
+      }
       const res = await fetch('/api/ads/upload', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -306,10 +324,12 @@ export default function PublicitateClient() {
       }
       if (field === 'desktop') {
         setDesktopImageUrl(data.url);
-      } else {
+      } else if (field === 'mobile') {
         setMobileImageUrl(data.url);
+      } else {
+        setLogoUrl(data.url);
       }
-      showToast('Imagine încărcată cu succes.');
+      showToast(field === 'logo' ? 'Logo încărcat cu succes.' : 'Imagine încărcată cu succes.');
     } catch {
       showToast('Nu am putut încărca imaginea.');
     } finally {
@@ -395,6 +415,9 @@ export default function PublicitateClient() {
           brandName: brandName.trim(),
           desktopImageUrl,
           mobileImageUrl,
+          logoUrl,
+          bgStyle,
+          ctaColor,
           ctaType,
           ctaValue: ctaValue.trim(),
           ctaButtonText: ctaButtonText.trim(),
@@ -968,6 +991,116 @@ export default function PublicitateClient() {
                   />
                 </div>
               </div>
+
+              {displayMode === 'native' && (
+                <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                      Stil card nativ (Mod B)
+                    </h3>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {AD_NATIVE_BG_STYLES.map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setBgStyle(st.id)}
+                          className={`min-h-[44px] rounded-xl border p-2.5 text-left transition ${
+                            bgStyle === st.id
+                              ? 'border-[#2563EB] bg-[var(--surface)] ring-2 ring-[#2563EB]/20'
+                              : 'border-[var(--border)] bg-[var(--surface)]/70'
+                          }`}
+                        >
+                          <p className="text-xs font-bold text-[var(--text)]">{st.label}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {st.description}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                      Culoare buton CTA (contrast automat AA)
+                    </h3>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {AD_CTA_COLOR_PRESETS.map((preset) => {
+                        const active = ctaColor.toUpperCase() === preset.hex;
+                        return (
+                          <button
+                            key={preset.hex}
+                            type="button"
+                            onClick={() => setCtaColor(preset.hex)}
+                            title={preset.label}
+                            aria-label={preset.label}
+                            className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                              active
+                                ? 'border-[#2563EB] bg-[var(--surface)] ring-2 ring-[#2563EB]/25'
+                                : 'border-[var(--border)] bg-[var(--surface)]'
+                            }`}
+                          >
+                            <span
+                              className="h-4 w-4 shrink-0 rounded-full border border-black/15"
+                              style={{ backgroundColor: preset.hex }}
+                            />
+                            <span className="text-[var(--text)]">{preset.label}</span>
+                          </button>
+                        );
+                      })}
+                      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text)]">
+                        <input
+                          type="color"
+                          value={ctaColor}
+                          onChange={(e) => setCtaColor(e.target.value.toUpperCase())}
+                          className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                        />
+                        <span className="font-mono">{ctaColor.toUpperCase()}</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                      Logo firmă (opțional · JPG/PNG/WebP, max 300 KB)
+                    </h3>
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      {logoUrl ? (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5">
+                          <img
+                            src={logoUrl}
+                            alt="Logo firmă"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                      ) : null}
+                      <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text)]">
+                        {uploadingField === 'logo' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Upload className="h-4 w-4" />
+                        )}
+                        <span>{logoUrl ? 'Schimbă logo' : 'Încarcă logo'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={(e) => void handleImageUpload('logo', e.target.files?.[0])}
+                        />
+                      </label>
+                      {logoUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setLogoUrl('')}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-red-300 bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Șterge logo
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Image Uploads (max 300 KB) */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

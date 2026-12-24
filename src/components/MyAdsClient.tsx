@@ -21,8 +21,10 @@ import {
   type AdCampaign,
   type AdCampaignStatus,
   type AdDailyStat,
+  type SingleAdSlotId,
 } from '@/lib/ads';
 import { auth } from '@/lib/firebase';
+import { AdCreativeRenderer } from './AdSlot';
 import { useMarketplace } from './MarketplaceProvider';
 
 function getStatusBadgeClasses(status: AdCampaignStatus): string {
@@ -436,6 +438,13 @@ export default function MyAdsClient() {
                       Duplică
                     </button>
                   </div>
+                </div>
+
+                <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+                  <AdCreativeRenderer
+                    campaign={c}
+                    slot={(c.slot === 'combo' ? 'in_feed' : c.slot) as SingleAdSlotId}
+                  />
                 </div>
 
                 {c.status === 'rejected' && (

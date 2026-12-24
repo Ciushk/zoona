@@ -63,6 +63,9 @@ export async function POST(req: Request) {
     ctaType?: unknown;
     ctaValue?: unknown;
     ctaButtonText?: unknown;
+    bgStyle?: unknown;
+    ctaColor?: unknown;
+    logoUrl?: unknown;
     companyName?: unknown;
     cui?: unknown;
     startsAt?: unknown;
@@ -99,6 +102,11 @@ export async function POST(req: Request) {
   const campaignId = `adc-man-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
   const nowIso = now.toISOString();
 
+  const bgStyle =
+    body.bgStyle === 'accent' || body.bgStyle === 'dark' ? body.bgStyle : 'light';
+  const rawCtaColor = typeof body.ctaColor === 'string' ? body.ctaColor.trim().toUpperCase() : '';
+  const ctaColor = /^#[0-9A-F]{6}$/.test(rawCtaColor) ? rawCtaColor : '#1668F3';
+
   const campaign: AdCampaign = {
     id: campaignId,
     userId: admin.uid || 'admin',
@@ -121,6 +129,9 @@ export async function POST(req: Request) {
     badgeText: 'Sponsorizat',
     desktopImageUrl: String(body.desktopImageUrl || '').trim(),
     mobileImageUrl: String(body.mobileImageUrl || '').trim(),
+    logoUrl: String(body.logoUrl || '').trim(),
+    bgStyle,
+    ctaColor,
     ctaType: (body.ctaType as AdCtaType) || 'site',
     ctaValue,
     ctaButtonText: String(body.ctaButtonText || '').trim(),

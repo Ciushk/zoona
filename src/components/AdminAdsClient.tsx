@@ -14,19 +14,23 @@ import {
   Smartphone,
   Tag,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AD_CTA_COLOR_PRESETS,
   AD_CTA_OPTIONS,
   AD_MODERATION_REASONS,
+  AD_NATIVE_BG_STYLES,
   AD_SLOTS_META,
   DEFAULT_ADS_CONFIG,
   getCampaignStatusLabel,
   type AdCampaign,
   type AdCtaType,
   type AdDisplayMode,
+  type AdNativeBgStyle,
   type AdPromoCode,
   type AdSlotId,
   type AdTrafficEstimateRange,
@@ -65,6 +69,10 @@ export default function AdminAdsClient() {
   const [mBrand, setMBrand] = useState('');
   const [mTitle, setMTitle] = useState('');
   const [mSubtitle, setMSubtitle] = useState('');
+  const [mBgStyle, setMBgStyle] = useState<AdNativeBgStyle>('light');
+  const [mCtaColor, setMCtaColor] = useState('#1668F3');
+  const [mLogoUrl, setMLogoUrl] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [mCtaType, setMCtaType] = useState<AdCtaType>('site');
   const [mCtaValue, setMCtaValue] = useState('');
   const [mDuration, setMDuration] = useState(30);
@@ -188,6 +196,35 @@ export default function AdminAdsClient() {
     }
   }
 
+  async function handleManualLogoUpload(file: File | undefined) {
+    if (!file || !auth?.currentUser) return;
+    if (file.size > 300 * 1024) {
+      showToast('Logo-ul trebuie să aibă maxim 300 KB.');
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const form = new FormData();
+      form.append('file', file);
+      form.append('variant', 'logo');
+      const res = await fetch('/api/ads/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (res.ok && data.url) {
+        setMLogoUrl(data.url);
+        showToast('Logo încărcat!');
+      } else {
+        showToast(data.error || 'Eroare la încărcare logo.');
+      }
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
   async function handleCreateManual() {
     if (!auth?.currentUser) return;
     setCreatingManual(true);
@@ -205,6 +242,9 @@ export default function AdminAdsClient() {
           brandName: mBrand,
           title: mTitle,
           subtitle: mSubtitle,
+          bgStyle: mBgStyle,
+          ctaColor: mCtaColor,
+          logoUrl: mLogoUrl,
           ctaType: mCtaType,
           ctaValue: mCtaValue,
           durationDays: mDuration,
@@ -218,6 +258,7 @@ export default function AdminAdsClient() {
         setMBrand('');
         setMTitle('');
         setMSubtitle('');
+        setMLogoUrl('');
         setMCtaValue('');
         setTab('moderation');
         setStatusFilter('active');
@@ -734,6 +775,128 @@ export default function AdminAdsClient() {
                   />
                 </div>
               </div>
+
+              {mDisplayMode === 'native' && (
+                <div className="mt-5 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                      Stil fundal (Mod Nativ)
+                    </label>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {AD_NATIVE_BG_STYLES.map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setMBgStyle(st.id)}
+                          className={`min-h-[44px] rounded-xl border p-2.5 text-left transition ${
+                            mBgStyle === st.id
+                              ? 'border-[#2563EB] bg-[var(--surface)] ring-2 ring-[#2563EB]/20'
+                              : 'border-[var(--border)] bg-[var(--surface)]/70'
+                          }`}
+                        >
+                          <p className="text-xs font-bold text-[var(--text)]">{st.label}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {st.description}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                      Culoare buton CTA
+                    </label>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {AD_CTA_COLOR_PRESETS.map((preset) => (
+                        <button
+                          key={preset.hex}
+                          type="button"
+                          onClick={() => setMCtaColor(preset.hex)}
+                          className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                            mCtaColor.toUpperCase() === preset.hex
+                              ? 'border-[#2563EB] bg-[var(--surface)] ring-2 ring-[#2563EB]/25'
+                              : 'border-[var(--border)] bg-[var(--surface)]'
+                          }`}
+                        >
+                          <span
+                            className="h-4 w-4 shrink-0 rounded-full border border-black/15"
+                            style={{ backgroundColor: preset.hex }}
+                          />
+                          <span className="text-[var(--text)]">{preset.label}</span>
+                        </button>
+                      ))}
+                      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text)]">
+                        <input
+                          type="color"
+                          value={mCtaColor}
+                          onChange={(e) => setMCtaColor(e.target.value.toUpperCase())}
+                          className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                        />
+                        <span className="font-mono">{mCtaColor.toUpperCase()}</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                      Logo firmă (opțional · max 300 KB)
+                    </label>
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      {mLogoUrl ? (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5">
+                          <img src={mLogoUrl} alt="Logo" className="h-full w-full object-contain" />
+                        </div>
+                      ) : null}
+                      <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text)]">
+                        {uploadingLogo ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Upload className="h-4 w-4" />
+                        )}
+                        <span>{mLogoUrl ? 'Schimbă logo' : 'Încarcă logo'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={(e) => void handleManualLogoUpload(e.target.files?.[0])}
+                        />
+                      </label>
+                      {mLogoUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setMLogoUrl('')}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-red-300 bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Șterge logo
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-xs font-bold text-[var(--text)]">Previzualizare</p>
+                    <AdCreativeRenderer
+                      campaign={{
+                        id: 'admin-manual-preview',
+                        slot: mSlot === 'combo' ? 'in_feed' : mSlot,
+                        displayMode: mDisplayMode,
+                        brandName: mBrand.trim() || 'Brand Partener',
+                        title: mTitle.trim() || 'Titlu campanie manuală',
+                        subtitle: mSubtitle.trim() || 'Subtitlu scurt al ofertei',
+                        bgStyle: mBgStyle,
+                        ctaColor: mCtaColor,
+                        logoUrl: mLogoUrl || undefined,
+                        ctaType: mCtaType,
+                        ctaValue: mCtaValue.trim() || 'https://zoona.ro',
+                      }}
+                      slot={(mSlot === 'combo' ? 'in_feed' : mSlot) as SingleAdSlotId}
+                    />
+                  </div>
+                </div>
+              )}
+
               <button
                 type="button"
                 disabled={creatingManual}

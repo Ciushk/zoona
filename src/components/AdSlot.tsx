@@ -1,12 +1,16 @@
 'use client';
 
 import { ExternalLink, MessageCircle, Phone, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   AD_CTA_OPTIONS,
   buildAdCtaHref,
+  getReadableCtaTextColor,
+  hexToRgba,
+  sanitizeHexColor,
   type AdCtaType,
   type AdDisplayMode,
+  type AdNativeBgStyle,
   type SingleAdSlotId,
 } from '@/lib/ads';
 import { auth } from '@/lib/firebase';
@@ -21,6 +25,9 @@ export interface ServedAdCampaign {
   badgeText?: string;
   desktopImageUrl?: string;
   mobileImageUrl?: string;
+  logoUrl?: string;
+  bgStyle?: AdNativeBgStyle;
+  ctaColor?: string;
   ctaType: AdCtaType;
   ctaValue: string;
   ctaButtonText?: string;
@@ -58,6 +65,108 @@ function getCtaMeta(ctaType: AdCtaType, customText?: string) {
   };
 }
 
+function getBrandInitials(brandName: string): string {
+  const words = (brandName || 'Z')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return (words[0] || 'Z').slice(0, 2).toUpperCase();
+}
+
+function getNativeContainerStyle(
+  bgStyle: AdNativeBgStyle,
+  ctaColor: string
+): {
+  style: CSSProperties;
+  isDarkSurface: boolean;
+  className: string;
+} {
+  if (bgStyle === 'dark') {
+    return {
+      isDarkSurface: true,
+      className: 'shadow-md hover:shadow-lg',
+      style: {
+        background: `radial-gradient(circle at 92% 14%, ${hexToRgba(ctaColor, 0.22)}, transparent 52%), linear-gradient(135deg, #0F172A 0%, #1E293B 100%)`,
+        borderColor: 'rgba(148, 163, 184, 0.24)',
+      },
+    };
+  }
+
+  if (bgStyle === 'accent') {
+    return {
+      isDarkSurface: false,
+      className: 'shadow-sm hover:shadow-md',
+      style: {
+        background: `linear-gradient(135deg, ${hexToRgba(ctaColor, 0.11)} 0%, ${hexToRgba(ctaColor, 0.04)} 100%)`,
+        borderColor: hexToRgba(ctaColor, 0.32),
+      },
+    };
+  }
+
+  // 'light' default
+  return {
+    isDarkSurface: false,
+    className: 'bg-[var(--surface)] border-[var(--border)] shadow-sm hover:shadow-md',
+    style: {
+      backgroundImage: `radial-gradient(circle at 96% 12%, ${hexToRgba(ctaColor, 0.08)}, transparent 45%)`,
+    },
+  };
+}
+
+function BrandLogoBox({
+  logoUrl,
+  brandName,
+  ctaColor,
+  ctaTextColor,
+  sizeClass = 'h-12 w-12',
+}: {
+  logoUrl?: string;
+  brandName: string;
+  ctaColor: string;
+  ctaTextColor: string;
+  sizeClass?: string;
+}) {
+  if (logoUrl) {
+    return (
+      <div
+        className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xs ${sizeClass}`}
+      >
+        <img
+          src={logoUrl}
+          alt={`Logo ${brandName}`}
+          loading="lazy"
+          className="h-full w-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center rounded-xl font-heading text-sm font-extrabold tracking-tight shadow-xs ${sizeClass}`}
+      style={{
+        backgroundColor: hexToRgba(ctaColor, 0.14),
+        color: ctaColor,
+        border: `1px solid ${hexToRgba(ctaColor, 0.28)}`,
+      }}
+      aria-hidden="true"
+    >
+      <span
+        className="flex h-full w-full items-center justify-center rounded-xl"
+        style={{
+          background: `linear-gradient(135deg, ${ctaColor} 0%, ${hexToRgba(ctaColor, 0.85)} 100%)`,
+          color: ctaTextColor,
+        }}
+      >
+        {getBrandInitials(brandName)}
+      </span>
+    </div>
+  );
+}
+
 export function AdCreativeRenderer({
   campaign,
   slot,
@@ -78,10 +187,13 @@ export function AdCreativeRenderer({
   const desktopImg = campaign.desktopImageUrl || campaign.mobileImageUrl || '';
   const mobileImg = campaign.mobileImageUrl || campaign.desktopImageUrl || '';
 
-  const ctaBtnClass = ctaMeta.isWhatsapp
-    ? 'bg-[#15803D] text-white hover:bg-[#166534]'
-    : 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]';
+  const defaultColor = ctaMeta.isWhatsapp ? '#15803D' : '#1668F3';
+  const ctaColor = sanitizeHexColor(campaign.ctaColor, defaultColor);
+  const ctaTextColor = getReadableCtaTextColor(ctaColor);
+  const bgStyle: AdNativeBgStyle =
+    campaign.bgStyle === 'accent' || campaign.bgStyle === 'dark' ? campaign.bgStyle : 'light';
 
+  // Mode A: Image Banner
   if (campaign.displayMode === 'banner' && (desktopImg || mobileImg)) {
     const aspectClass =
       viewportOverride === 'mobile'
@@ -146,21 +258,55 @@ export function AdCreativeRenderer({
     );
   }
 
-  // Mode B: Native Zoona card / banner
-  const isCardFeed = slot === 'in_feed';
+  // Mode B: Premium Native Banner
+  const surface = getNativeContainerStyle(bgStyle, ctaColor);
   const nativeThumb = mobileImg || desktopImg;
 
-  if (isCardFeed) {
+  const titleColorClass = surface.isDarkSurface ? 'text-[#F8FAFC]' : 'text-[var(--text)]';
+  const subtitleColorClass = surface.isDarkSurface
+    ? 'text-[#CBD5E1]'
+    : 'text-[var(--text-muted)]';
+  const brandColorClass = surface.isDarkSurface
+    ? 'text-[#E2E8F0]'
+    : 'text-[var(--text-muted)]';
+  const badgeClasses = surface.isDarkSurface
+    ? 'bg-white/15 text-[#F8FAFC] border border-white/15'
+    : 'bg-slate-900/85 text-white dark:bg-slate-700';
+
+  const ctaButton = (fullWidth = false) => (
+    <span
+      className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold shadow-xs transition duration-150 group-hover:brightness-95 group-active:scale-[0.99] ${
+        fullWidth ? 'w-full' : 'sm:px-5'
+      }`}
+      style={{
+        backgroundColor: ctaColor,
+        color: ctaTextColor,
+      }}
+    >
+      {ctaMeta.isWhatsapp ? (
+        <MessageCircle className="h-4 w-4 shrink-0" />
+      ) : ctaMeta.isPhone ? (
+        <Phone className="h-4 w-4 shrink-0" />
+      ) : (
+        <ExternalLink className="h-4 w-4 shrink-0" />
+      )}
+      <span className="truncate">{ctaMeta.label}</span>
+    </span>
+  );
+
+  // In-Feed Native Card
+  if (slot === 'in_feed') {
     return (
       <article
-        className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border border-blue-200/80 bg-[var(--surface)] shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-blue-900/60 ${className}`}
+        className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border transition ${surface.className} ${className}`}
+        style={surface.style}
       >
         <a
           href={href}
           target={isExternal ? '_blank' : undefined}
           rel={isExternal ? 'sponsored noopener noreferrer' : 'sponsored'}
           onClick={onClickTrack}
-          className="flex h-full flex-col"
+          className="flex h-full min-w-0 flex-col"
         >
           {nativeThumb ? (
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
@@ -170,50 +316,63 @@ export function AdCreativeRenderer({
                 loading="lazy"
                 className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
               />
-              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
                 <Sparkles className="h-3 w-3" />
                 {campaign.badgeText || 'Sponsorizat'}
               </span>
             </div>
           ) : (
-            <div className="flex items-center justify-between border-b border-[var(--border)] bg-blue-50/70 px-3.5 py-2.5 dark:bg-blue-950/30">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                <Sparkles className="h-3 w-3" />
-                {campaign.badgeText || 'Sponsorizat'}
-              </span>
-              <span className="text-xs font-semibold text-[var(--text-muted)]">
-                {campaign.brandName}
-              </span>
-            </div>
+            <div
+              className="h-1.5 w-full shrink-0"
+              style={{ backgroundColor: ctaColor }}
+              aria-hidden="true"
+            />
           )}
 
-          <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
+          <div className="flex flex-1 min-w-0 flex-col justify-between gap-3.5 p-3.5 sm:p-4">
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
-                {campaign.brandName}
-              </p>
-              <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug text-[var(--text)]">
+              <div className="flex items-center gap-2.5">
+                <BrandLogoBox
+                  logoUrl={campaign.logoUrl}
+                  brandName={campaign.brandName}
+                  ctaColor={ctaColor}
+                  ctaTextColor={ctaTextColor}
+                  sizeClass="h-11 w-11"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`truncate text-[11px] font-bold uppercase tracking-wider ${brandColorClass}`}
+                    >
+                      {campaign.brandName}
+                    </span>
+                  </div>
+                  {!nativeThumb ? (
+                    <span
+                      className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeClasses}`}
+                    >
+                      <Sparkles className="h-2.5 w-2.5" />
+                      {campaign.badgeText || 'Sponsorizat'}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <h3
+                className={`mt-2.5 line-clamp-2 break-words text-[15px] font-extrabold leading-snug ${titleColorClass}`}
+              >
                 {campaign.title}
               </h3>
               {campaign.subtitle ? (
-                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                <p
+                  className={`mt-1 line-clamp-2 break-words text-xs leading-relaxed ${subtitleColorClass}`}
+                >
                   {campaign.subtitle}
                 </p>
               ) : null}
             </div>
 
-            <span
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${ctaBtnClass}`}
-            >
-              {ctaMeta.isWhatsapp ? (
-                <MessageCircle className="h-4 w-4 shrink-0" />
-              ) : ctaMeta.isPhone ? (
-                <Phone className="h-4 w-4 shrink-0" />
-              ) : (
-                <ExternalLink className="h-4 w-4 shrink-0" />
-              )}
-              <span className="truncate">{ctaMeta.label}</span>
-            </span>
+            {ctaButton(true)}
           </div>
         </a>
       </article>
@@ -221,59 +380,66 @@ export function AdCreativeRenderer({
   }
 
   // Horizontal Native Banner for homepage_spotlight, category_top, listing_detail
+  const isCompactTop = slot === 'category_top';
+
   return (
     <a
       href={href}
       target={isExternal ? '_blank' : undefined}
       rel={isExternal ? 'sponsored noopener noreferrer' : 'sponsored'}
       onClick={onClickTrack}
-      className={`group flex flex-col gap-3 rounded-2xl border border-blue-200/80 bg-[var(--surface)] p-3.5 shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-blue-900/60 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4 ${className}`}
+      style={surface.style}
+      className={`group relative flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-2xl border p-4 transition sm:flex-row sm:items-center sm:justify-between sm:gap-5 ${
+        isCompactTop ? 'sm:py-3.5 sm:px-5' : 'sm:p-5'
+      } ${surface.className} ${className}`}
     >
-      <div className="flex min-w-0 items-center gap-3.5">
-        {nativeThumb ? (
-          <img
-            src={nativeThumb}
-            alt={campaign.title}
-            loading="lazy"
-            className="h-16 w-24 shrink-0 rounded-xl object-cover bg-[var(--surface-muted)] sm:h-20 sm:w-32"
-          />
-        ) : (
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
-            <Sparkles className="h-6 w-6" />
-          </div>
-        )}
+      {/* Subtle left accent bar */}
+      <span
+        className="absolute bottom-0 left-0 top-0 w-1"
+        style={{ backgroundColor: ctaColor }}
+        aria-hidden="true"
+      />
+
+      <div className="flex min-w-0 flex-1 items-start gap-3.5 pl-1 sm:items-center">
+        <BrandLogoBox
+          logoUrl={campaign.logoUrl}
+          brandName={campaign.brandName}
+          ctaColor={ctaColor}
+          ctaTextColor={ctaTextColor}
+          sizeClass={isCompactTop ? 'h-11 w-11 sm:h-12 sm:w-12' : 'h-12 w-12 sm:h-14 sm:w-14'}
+        />
+
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-slate-900/85 px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-slate-700">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeClasses}`}
+            >
+              <Sparkles className="h-2.5 w-2.5" />
               {campaign.badgeText || 'Sponsorizat'}
             </span>
-            <span className="truncate text-xs font-semibold text-[var(--text-muted)]">
+            <span
+              className={`truncate text-[11px] font-bold uppercase tracking-wider ${brandColorClass}`}
+            >
               {campaign.brandName}
             </span>
           </div>
-          <p className="mt-1 line-clamp-1 text-[15px] font-bold text-[var(--text)] sm:text-base">
+
+          <p
+            className={`mt-1 line-clamp-2 break-words font-heading text-[15px] font-extrabold leading-snug sm:text-base ${titleColorClass}`}
+          >
             {campaign.title}
           </p>
           {campaign.subtitle ? (
-            <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-muted)] sm:text-sm">
+            <p
+              className={`mt-0.5 line-clamp-2 break-words text-xs leading-relaxed sm:text-sm ${subtitleColorClass}`}
+            >
               {campaign.subtitle}
             </p>
           ) : null}
         </div>
       </div>
 
-      <span
-        className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition sm:px-5 ${ctaBtnClass}`}
-      >
-        {ctaMeta.isWhatsapp ? (
-          <MessageCircle className="h-4 w-4 shrink-0" />
-        ) : ctaMeta.isPhone ? (
-          <Phone className="h-4 w-4 shrink-0" />
-        ) : (
-          <ExternalLink className="h-4 w-4 shrink-0" />
-        )}
-        <span className="whitespace-nowrap">{ctaMeta.label}</span>
-      </span>
+      <div className="flex w-full shrink-0 items-center sm:w-auto">{ctaButton(false)}</div>
     </a>
   );
 }

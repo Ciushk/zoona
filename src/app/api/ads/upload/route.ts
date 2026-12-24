@@ -57,7 +57,8 @@ export async function POST(req: Request) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const ownerPrefix = getR2OwnerPrefix(user.uid);
     const id = crypto.randomBytes(6).toString('hex');
-    const key = `ads/${ownerPrefix}/${Date.now()}-${id}.${ext}`;
+    const variant = formData.get('variant') === 'logo' ? 'logo-' : '';
+    const key = `ads/${ownerPrefix}/${variant}${Date.now()}-${id}.${ext}`;
 
     const client = createR2Client();
     await client.send(

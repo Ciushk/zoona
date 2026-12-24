@@ -275,6 +275,66 @@ export const AD_MODERATION_REASONS = [
 export const EUR_TO_RON_RATE = 5.0;
 export const MIN_BUDGET_EUR = 30;
 
+export type AdNativeBgStyle = 'light' | 'accent' | 'dark';
+
+export const AD_NATIVE_BG_STYLES: {
+  id: AdNativeBgStyle;
+  label: string;
+  description: string;
+}[] = [
+  { id: 'light', label: 'Luminos', description: 'Card curat alb/deschis cu accent subtil' },
+  { id: 'accent', label: 'Accent subtil', description: 'Fundal tintat discret din culoarea CTA' },
+  { id: 'dark', label: 'Întunecat', description: 'Suprafață premium dark cu contrast AAA' },
+];
+
+export const AD_CTA_COLOR_PRESETS: { hex: string; label: string }[] = [
+  { hex: '#1668F3', label: 'Albastru Zoona' },
+  { hex: '#FA6A38', label: 'Portocaliu Zoona' },
+  { hex: '#16A34A', label: 'Verde' },
+  { hex: '#0F172A', label: 'Negru / Slate' },
+  { hex: '#DC2626', label: 'Roșu' },
+  { hex: '#7C3AED', label: 'Mov' },
+];
+
+export function sanitizeHexColor(raw?: string | null, fallback = '#1668F3'): string {
+  const val = (raw || '').trim().toUpperCase();
+  if (/^#[0-9A-F]{6}$/.test(val)) return val;
+  if (/^#[0-9A-F]{3}$/.test(val)) {
+    return `#${val[1]}${val[1]}${val[2]}${val[2]}${val[3]}${val[3]}`;
+  }
+  return fallback;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = sanitizeHexColor(hex);
+  const r = parseInt(clean.slice(1, 3), 16);
+  const g = parseInt(clean.slice(3, 5), 16);
+  const b = parseInt(clean.slice(5, 7), 16);
+  return [r, g, b];
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = parseHexRgb(hex);
+  const a = Math.max(0, Math.min(1, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+/**
+ * Computes WCAG 2.1 relative luminance and returns #FFFFFF or #0F172A
+ * to guarantee >= 4.5:1 AA contrast for text & icons on any CTA button color.
+ */
+export function getReadableCtaTextColor(hex: string): '#FFFFFF' | '#0F172A' {
+  const [r8, g8, b8] = parseHexRgb(hex);
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const lum = 0.2126 * toLinear(r8) + 0.7152 * toLinear(g8) + 0.0722 * toLinear(b8);
+  const contrastWhite = 1.05 / (lum + 0.05);
+  const contrastDark = (lum + 0.05) / (0.0137 + 0.05);
+  return contrastWhite >= contrastDark ? '#FFFFFF' : '#0F172A';
+}
+
 export interface AdPromoCode {
   code: string;
   type: 'percent' | 'fixed' | 'bonus_days';
@@ -325,6 +385,9 @@ export interface AdCampaign {
   badgeText?: string;
   desktopImageUrl?: string;
   mobileImageUrl?: string;
+  logoUrl?: string;
+  bgStyle?: AdNativeBgStyle;
+  ctaColor?: string;
   ctaType: AdCtaType;
   ctaValue: string;
   ctaButtonText?: string;

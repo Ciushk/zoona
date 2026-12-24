@@ -40,6 +40,9 @@ export async function POST(
     ctaType?: unknown;
     ctaValue?: unknown;
     ctaButtonText?: unknown;
+    bgStyle?: unknown;
+    ctaColor?: unknown;
+    logoUrl?: unknown;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -69,6 +72,16 @@ export async function POST(
       );
     }
 
+    const bgStyle =
+      body.bgStyle === 'accent' || body.bgStyle === 'dark' || body.bgStyle === 'light'
+        ? body.bgStyle
+        : existing.bgStyle || 'light';
+
+    const rawCtaColor = typeof body.ctaColor === 'string' ? body.ctaColor.trim().toUpperCase() : '';
+    const ctaColor = /^#[0-9A-F]{6}$/.test(rawCtaColor)
+      ? rawCtaColor
+      : existing.ctaColor || '#1668F3';
+
     const updated: Partial<AdCampaign> = {
       title,
       subtitle,
@@ -81,6 +94,12 @@ export async function POST(
         typeof body.mobileImageUrl === 'string'
           ? body.mobileImageUrl.trim()
           : existing.mobileImageUrl,
+      logoUrl:
+        typeof body.logoUrl === 'string'
+          ? body.logoUrl.trim()
+          : existing.logoUrl,
+      bgStyle,
+      ctaColor,
       ctaType: (body.ctaType as AdCtaType) || existing.ctaType,
       ctaValue,
       ctaButtonText:

@@ -71,6 +71,9 @@ export async function POST(req: Request) {
     ctaType?: unknown;
     ctaValue?: unknown;
     ctaButtonText?: unknown;
+    bgStyle?: unknown;
+    ctaColor?: unknown;
+    logoUrl?: unknown;
     promoCode?: unknown;
     paymentMethod?: unknown;
     billing?: Partial<AdCampaignBilling>;
@@ -115,6 +118,11 @@ export async function POST(req: Request) {
   const ctaButtonText = String(body.ctaButtonText || '').trim();
   const desktopImageUrl = String(body.desktopImageUrl || '').trim();
   const mobileImageUrl = String(body.mobileImageUrl || '').trim();
+  const logoUrl = String(body.logoUrl || '').trim();
+  const bgStyle =
+    body.bgStyle === 'accent' || body.bgStyle === 'dark' ? body.bgStyle : 'light';
+  const rawCtaColor = typeof body.ctaColor === 'string' ? body.ctaColor.trim().toUpperCase() : '';
+  const ctaColor = /^#[0-9A-F]{6}$/.test(rawCtaColor) ? rawCtaColor : '#1668F3';
 
   if (!title || title.length < 3 || title.length > 90) {
     return NextResponse.json(
@@ -217,6 +225,9 @@ export async function POST(req: Request) {
     badgeText: 'Sponsorizat',
     desktopImageUrl,
     mobileImageUrl,
+    logoUrl,
+    bgStyle,
+    ctaColor,
     ctaType,
     ctaValue,
     ctaButtonText,
