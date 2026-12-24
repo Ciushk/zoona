@@ -877,6 +877,8 @@ export function MarketplaceProvider({
       // Hydrate any missing interlocutor profile or listing asynchronously (once per ID)
       const missingOtherIds: string[] = [];
       for (const conv of merged) {
+        const isHiddenSellerForBuyer =
+          conv.sellerProfileRevealed === false && conv.seller_id !== uid;
         const rawParticipants = (conv as Conversation & { participant_ids?: string[] }).participant_ids;
         const participantIds = new Set<string>([
           ...(Array.isArray(rawParticipants) ? rawParticipants : []),
@@ -884,6 +886,7 @@ export function MarketplaceProvider({
           conv.seller_id,
         ]);
         for (const pid of participantIds) {
+          if (isHiddenSellerForBuyer && pid === conv.seller_id) continue;
           if (pid && pid !== uid && !fetchedConvUsersRef.current.has(pid)) {
             fetchedConvUsersRef.current.add(pid);
             missingOtherIds.push(pid);
@@ -894,9 +897,20 @@ export function MarketplaceProvider({
           fetchFirestoreListingById(conv.listing_id)
             .then((item) => {
               if (!item) return;
+              let safeItem = item;
+              if (item.hideSellerProfile && item.user_id !== uid) {
+                safeItem = { ...item, user_id: 'private-seller' };
+                delete safeItem.contact_name;
+                delete safeItem.contact_email;
+                delete safeItem.contact_phone;
+                delete safeItem.whatsapp_phone;
+                delete safeItem.company_name;
+                delete safeItem.company_cui;
+                delete safeItem.sellerSummary;
+              }
               setFirestoreListings((prev) => {
-                if (prev.some((l) => l.id === item.id)) return prev;
-                return [...prev, item];
+                if (prev.some((l) => l.id === safeItem.id)) return prev;
+                return [...prev, safeItem];
               });
             })
             .catch(() => {});

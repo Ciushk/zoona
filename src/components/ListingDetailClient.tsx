@@ -272,7 +272,9 @@ export function ListingDetailClient({
   useEffect(() => {
     if (!listing?.id || !listing?.user_id) return;
     let active = true;
-    const isMaskedSeller = listing.user_id === 'private-seller';
+    const isMaskedSeller =
+      listing.user_id === 'private-seller' ||
+      Boolean(listing.hideSellerProfile && listing.user_id !== currentUser?.id);
     const cachedSeller = !isMaskedSeller ? getUserById(listing.user_id) : undefined;
     if (!isMaskedSeller && !cachedSeller) {
       fetchUsersByIds([listing.user_id])

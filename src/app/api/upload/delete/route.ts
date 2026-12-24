@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { DeleteObjectsCommand } from '@aws-sdk/client-s3';
 import { getAdminAuth } from '@/lib/firebase-admin';
-import { createR2Client, extractR2KeyFromUrl, getR2Config, isR2Configured } from '@/lib/r2';
+import {
+  createR2Client,
+  extractR2KeyFromUrl,
+  getR2Config,
+  getR2OwnerPrefix,
+  isR2Configured,
+} from '@/lib/r2';
 
 interface DeletePayload {
   urls?: unknown;
@@ -54,7 +60,8 @@ export async function POST(req: Request) {
     ? body.urls.filter((u): u is string => typeof u === 'string' && u.length > 0)
     : [];
 
-  const allowedListingPrefix = `listings/${uid}/`;
+  const allowedListingPrefix = `listings/${getR2OwnerPrefix(uid)}/`;
+  const allowedLegacyListingPrefix = `listings/${uid}/`;
   const allowedAvatarPrefix = `avatars/${uid}/`;
 
   const ownedKeys = Array.from(
@@ -64,7 +71,9 @@ export async function POST(req: Request) {
         .filter(
           (key): key is string =>
             Boolean(key) &&
-            (key!.startsWith(allowedListingPrefix) || key!.startsWith(allowedAvatarPrefix))
+            (key!.startsWith(allowedListingPrefix) ||
+              key!.startsWith(allowedLegacyListingPrefix) ||
+              key!.startsWith(allowedAvatarPrefix))
         )
     )
   );

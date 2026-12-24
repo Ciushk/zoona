@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getAdminAuth } from '@/lib/firebase-admin';
-import { createR2Client, getR2Config, isR2Configured } from '@/lib/r2';
+import { createR2Client, getR2Config, getR2OwnerPrefix, isR2Configured } from '@/lib/r2';
 
 const PRESIGN_EXPIRES_SECONDS = 300; // 5 minute
 const CACHE_CONTROL_IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -103,10 +103,11 @@ export async function POST(req: Request) {
   const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
   const ext = contentType === 'image/jpeg' ? 'jpg' : 'webp';
   const folder = kind === 'avatar' ? 'avatars' : 'listings';
+  const ownerSegment = kind === 'listing' ? getR2OwnerPrefix(uid) : uid;
   const id = randomUUID();
 
-  const fullKey = `${folder}/${uid}/${yyyy}/${mm}/${id}.${ext}`;
-  const thumbKey = hasThumb ? `${folder}/${uid}/${yyyy}/${mm}/${id}_thumb.${ext}` : null;
+  const fullKey = `${folder}/${ownerSegment}/${yyyy}/${mm}/${id}.${ext}`;
+  const thumbKey = hasThumb ? `${folder}/${ownerSegment}/${yyyy}/${mm}/${id}_thumb.${ext}` : null;
 
   try {
     const r2 = createR2Client();

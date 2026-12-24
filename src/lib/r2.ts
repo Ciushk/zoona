@@ -1,4 +1,14 @@
+import crypto from 'node:crypto';
 import { S3Client } from '@aws-sdk/client-s3';
+
+export function getR2OwnerPrefix(uid: string): string {
+  const secret =
+    process.env.R2_SECRET_ACCESS_KEY ||
+    process.env.ZOONA_R2_SECRET_ACCESS_KEY ||
+    'zoona-r2-owner-salt';
+  const hash = crypto.createHmac('sha256', secret).update(uid).digest('hex').slice(0, 16);
+  return `u-${hash}`;
+}
 
 export interface R2Config {
   accountId: string;
