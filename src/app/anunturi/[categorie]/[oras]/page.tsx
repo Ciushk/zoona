@@ -1,10 +1,14 @@
-import React, { Suspense } from 'react';
+import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCategoryBySlug } from '@/lib/categories';
 import { getCategorySeoDescription } from '@/lib/category-ux';
 import { findCityByNameOrSlug } from '@/lib/locations';
+import { MIN_INDEXABLE_LISTINGS } from '@/lib/seo-config';
+import { getActiveListingSeoCounts, getServerInitialListings } from '@/lib/server-listings';
 import { SearchCatalogClient } from '@/components/SearchCatalogClient';
+
+export const revalidate = 60;
 
 export async function generateMetadata({
   params,
@@ -17,11 +21,19 @@ export async function generateMetadata({
   if (!cat || !city) {
     return { title: 'Pagină negăsită' };
   }
+  const counts = await getActiveListingSeoCounts();
+  const activeCount = counts.byCategoryCitySlug.get(`${categorie}::${city.slug}`) || 0;
+  const isIndexable = activeCount >= MIN_INDEXABLE_LISTINGS;
+
   return {
     title: `${cat.name} în ${city.name}`,
     description: getCategorySeoDescription(categorie, cat.name, city.name),
+    robots: {
+      index: isIndexable,
+      follow: true,
+    },
     alternates: {
-      canonical: `https://zoona.ro/anunturi/${categorie}/${oras}`,
+      canonical: `https://zoona.ro/anunturi/${categorie}/${city.slug}`,
     },
   };
 }
@@ -37,9 +49,12 @@ export default async function CategoryCityListingsPage({
   if (!cat || !city) {
     notFound();
   }
+  const initialListings = await getServerInitialListings();
   return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-12 text-sm text-[var(--text-muted)]">Se încarcă anunțurile...</div>}>
-      <SearchCatalogClient initialCategorySlug={categorie} initialCitySlug={oras} />
-    </Suspense>
+    <SearchCatalogClient
+      initialCategorySlug={categorie}
+      initialCitySlug={city.slug}
+      initialListings={initialListings}
+    />
   );
 }

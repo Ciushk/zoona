@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -70,6 +70,17 @@ const CONDITION_LABELS: Record<ListingCondition, string> = {
   defect: 'Pentru piese',
 };
 
+function SearchParamsSync({ onSync }: { onSync: (qs: string) => void }) {
+  const searchParams = useSearchParams();
+  const qs = searchParams.toString();
+  useEffect(() => {
+    onSync(qs);
+  }, [qs, onSync]);
+  return null;
+}
+
+const EMPTY_SEARCH_PARAMS = new URLSearchParams();
+
 export function SearchCatalogClient({
   initialCategorySlug,
   initialCitySlug,
@@ -77,7 +88,7 @@ export function SearchCatalogClient({
 }: SearchCatalogClientProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const searchParams = EMPTY_SEARCH_PARAMS;
   const {
     ready,
     currentUser,
@@ -375,10 +386,12 @@ export function SearchCatalogClient({
     const basePath = categorySlug ? `/anunturi/${categorySlug}` : '/anunturi';
     const qs = params.toString();
     const targetUrl = qs ? `${basePath}?${qs}` : basePath;
-    const currentQs = searchParams.toString();
+    const currentQs = lastSyncedQsRef.current;
     const currentUrl = currentQs ? `${pathname}?${currentQs}` : pathname;
 
+    if (!paramsSyncedRef.current) return;
     if (targetUrl !== currentUrl) {
+      lastSyncedQsRef.current = qs;
       router.replace(targetUrl, { scroll: false });
     }
   }, [
@@ -406,8 +419,112 @@ export function SearchCatalogClient({
     dynamicRangeAttrs,
     pathname,
     router,
-    searchParams,
   ]);
+
+  const paramsSyncedRef = useRef(false);
+  const lastSyncedQsRef = useRef('');
+
+  const handleSearchParamsSync = useCallback(
+    (qs: string) => {
+      if (paramsSyncedRef.current && qs === lastSyncedQsRef.current) return;
+      lastSyncedQsRef.current = qs;
+      paramsSyncedRef.current = true;
+      if (!qs) return;
+
+      const sp = new URLSearchParams(qs);
+      const spQ = sp.get('q') || '';
+      const spAllCats = sp.get('all_cats') === '1';
+      const spCat = initialCategorySlug || sp.get('categorie') || '';
+      const intent = !spCat && !spAllCats && spQ ? detectSearchCategoryIntent(spQ) : null;
+
+      setAllCatsOverride(spAllCats);
+      setAutoCategoryApplied(sp.get('auto_cat') === '1' || intent?.mode === 'auto_category');
+      setQ(intent?.mode === 'exact_category' ? '' : spQ);
+      setSearchInDescription(sp.get('desc') !== '0');
+      setCategorySlug(spCat || intent?.categorySlug || '');
+      setSubcategorySlug(sp.get('subcategorie') || '');
+
+      const spCityParam = initialCitySlug || sp.get('oras');
+      const spCityObj = findCityByNameOrSlug(spCityParam);
+      if (spCityParam || sp.get('judet')) {
+        headerLocationSynced.current = true;
+        setCounty(sp.get('judet') || spCityObj?.county || '');
+        setCity(spCityObj?.name || spCityParam || 'Toată țara');
+        setRadiusKm(sp.get('raza') ? Number(sp.get('raza')) : spCityObj ? 25 : -1);
+      }
+
+      setMinPrice(sp.get('min') || '');
+      setMaxPrice(sp.get('max') || '');
+      setIncludeFreeOrNegotiable(sp.get('neg_gratuit') === '1');
+      setWithPriceOnly(sp.get('cu_pret') === '1');
+
+      const rawOffer = (sp.get('oferta') || sp.get('tip_pret') || '').toLowerCase();
+      setOfferType(
+        rawOffer === 'schimb' || rawOffer === 'exchange'
+          ? 'exchange'
+          : rawOffer === 'gratuit' || rawOffer === 'free'
+          ? 'free'
+          : rawOffer === 'cu_pret' || rawOffer === 'priced'
+          ? 'priced'
+          : 'all'
+      );
+
+      const multiCond = sp.get('stari');
+      const singleCond = sp.get('stare');
+      setConditions(
+        multiCond
+          ? (multiCond.split(',').filter(Boolean) as ListingCondition[])
+          : singleCond
+          ? [singleCond as ListingCondition]
+          : []
+      );
+      setSellerType((sp.get('vanzator') as SellerType | '') || '');
+      setProductScope((sp.get('tip') as 'all' | 'main' | 'accessory') || 'all');
+      setShipsByCourier(sp.get('curier') === '1');
+      setWithPhotosOnly(sp.get('poze') === '1');
+      setSort((sp.get('sort') as SortOption) || 'relevanta');
+
+      const nextMulti: Record<string, string[]> = {};
+      const nextRange: Record<string, { min?: string; max?: string }> = {};
+      sp.forEach((v, k) => {
+        if (!v) return;
+        if (k.startsWith('attr_') && k.endsWith('_min')) {
+          const key = k.slice(5, -4);
+          nextRange[key] = { ...nextRange[key], min: v };
+        } else if (k.startsWith('attr_') && k.endsWith('_max')) {
+          const key = k.slice(5, -4);
+          nextRange[key] = { ...nextRange[key], max: v };
+        } else if (k.startsWith('attr_')) {
+          nextMulti[k.slice(5)] = v.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+      });
+      const legacyBrand = sp.get('brand');
+      if (legacyBrand && !nextMulti.brand) nextMulti.brand = [legacyBrand];
+      const legacyStorage = sp.get('stocare');
+      if (legacyStorage && !nextMulti.storage) nextMulti.storage = [legacyStorage];
+      const legacyWarranty = sp.get('garantie');
+      if (legacyWarranty && !nextMulti.warranty) nextMulti.warranty = [legacyWarranty];
+      const legacyFuel = sp.get('combustibil');
+      if (legacyFuel && !nextMulti.fuel) nextMulti.fuel = [legacyFuel];
+      const legacyGearbox = sp.get('cutie');
+      if (legacyGearbox && !nextMulti.gearbox) nextMulti.gearbox = [legacyGearbox];
+      const legacyBat = sp.get('baterie');
+      if (legacyBat && !nextRange.battery_health?.min) {
+        nextRange.battery_health = { ...nextRange.battery_health, min: legacyBat };
+      }
+      const legacyYearMin = sp.get('an_min');
+      if (legacyYearMin && !nextRange.year?.min) {
+        nextRange.year = { ...nextRange.year, min: legacyYearMin };
+      }
+      const legacyKmMax = sp.get('km_max');
+      if (legacyKmMax && !nextRange.km?.max) {
+        nextRange.km = { ...nextRange.km, max: legacyKmMax };
+      }
+      setDynamicMultiAttrs(nextMulti);
+      setDynamicRangeAttrs(nextRange);
+    },
+    [initialCategorySlug, initialCitySlug]
+  );
 
   const activeCategory = getCategoryBySlug(categorySlug);
   const activeSubcategory = getSubcategoryBySlug(categorySlug, subcategorySlug);
@@ -1373,6 +1490,9 @@ export function SearchCatalogClient({
 
   return (
     <div className="mx-auto max-w-[1240px] px-3 pt-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-5">
+      <Suspense fallback={null}>
+        <SearchParamsSync onSync={handleSearchParamsSync} />
+      </Suspense>
       {/* Breadcrumbs */}
       <nav
         aria-label="Breadcrumb"

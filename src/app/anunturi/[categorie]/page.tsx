@@ -1,8 +1,12 @@
-import React, { Suspense } from 'react';
+import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCategoryBySlug } from '@/lib/categories';
+import { MIN_INDEXABLE_LISTINGS } from '@/lib/seo-config';
+import { getActiveListingSeoCounts, getServerInitialListings } from '@/lib/server-listings';
 import { SearchCatalogClient } from '@/components/SearchCatalogClient';
+
+export const revalidate = 60;
 
 export async function generateMetadata({
   params,
@@ -16,9 +20,17 @@ export async function generateMetadata({
       title: 'Categorie negăsită',
     };
   }
+  const counts = await getActiveListingSeoCounts();
+  const activeCount = counts.byCategorySlug.get(categorie) || 0;
+  const isIndexable = activeCount >= MIN_INDEXABLE_LISTINGS;
+
   return {
     title: `${cat.name} — Anunțuri locale`,
     description: cat.description,
+    robots: {
+      index: isIndexable,
+      follow: true,
+    },
     alternates: {
       canonical: `https://zoona.ro/anunturi/${categorie}`,
     },
@@ -35,9 +47,6 @@ export default async function CategoryListingsPage({
   if (!cat) {
     notFound();
   }
-  return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-12 text-sm text-[var(--text-muted)]">Se încarcă categoria...</div>}>
-      <SearchCatalogClient initialCategorySlug={categorie} />
-    </Suspense>
-  );
+  const initialListings = await getServerInitialListings();
+  return <SearchCatalogClient initialCategorySlug={categorie} initialListings={initialListings} />;
 }

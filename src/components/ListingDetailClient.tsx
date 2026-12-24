@@ -815,15 +815,31 @@ export function ListingDetailClient({
               </Link>
             </>
           )}
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
-          <Link
-            href={`/anunturi/${category?.slug || 'toate'}/${slugifyRo(listing.county)}`}
-            className="px-1 py-1 hover:text-[var(--primary)]"
-          >
-            {listing.county}
-          </Link>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
-          <span className="px-1 py-1 font-medium text-[var(--text)]">{listing.city}</span>
+          {(() => {
+            const resolvedBreadcrumbCity = findCityByNameOrSlug(listing.city);
+            if (resolvedBreadcrumbCity && category) {
+              return (
+                <>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+                  <Link
+                    href={`/anunturi/${category.slug}/${resolvedBreadcrumbCity.slug}`}
+                    className="px-1 py-1 font-medium text-[var(--text)] hover:text-[var(--primary)]"
+                  >
+                    {resolvedBreadcrumbCity.name}
+                  </Link>
+                </>
+              );
+            }
+            if (listing.city) {
+              return (
+                <>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
+                  <span className="px-1 py-1 font-medium text-[var(--text)]">{listing.city}</span>
+                </>
+              );
+            }
+            return null;
+          })()}
         </nav>
       </div>
 

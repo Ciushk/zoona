@@ -2,6 +2,8 @@ import type { MetadataRoute } from 'next';
 import { CATEGORIES } from '@/lib/categories';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { SEED_LISTINGS } from '@/lib/seed-data';
+import { MIN_INDEXABLE_LISTINGS } from '@/lib/seo-config';
+import { getActiveListingSeoCounts } from '@/lib/server-listings';
 import type { Listing } from '@/lib/types';
 
 const SITEMAP_PAGE_SIZE = 1000;
@@ -33,7 +35,6 @@ export async function getSitemapEntries(pageId: number): Promise<MetadataRoute.S
       ? [
           { url: `${baseUrl}/`, changeFrequency: 'daily', priority: 1 },
           { url: `${baseUrl}/anunturi`, changeFrequency: 'hourly', priority: 0.9 },
-          { url: `${baseUrl}/publica`, changeFrequency: 'monthly', priority: 0.8 },
           { url: `${baseUrl}/angajatori`, changeFrequency: 'weekly', priority: 0.85 },
           { url: `${baseUrl}/termeni`, changeFrequency: 'monthly', priority: 0.5 },
           { url: `${baseUrl}/confidentialitate`, changeFrequency: 'monthly', priority: 0.5 },
@@ -45,14 +46,29 @@ export async function getSitemapEntries(pageId: number): Promise<MetadataRoute.S
         ]
       : [];
 
-  const categoryRoutes: MetadataRoute.Sitemap =
-    pageId === 0
-      ? CATEGORIES.map((cat) => ({
-          url: `${baseUrl}/anunturi/${cat.slug}`,
-          changeFrequency: 'daily',
-          priority: 0.8,
-        }))
-      : [];
+  let categoryRoutes: MetadataRoute.Sitemap = [];
+  let categoryCityRoutes: MetadataRoute.Sitemap = [];
+  if (pageId === 0) {
+    const counts = await getActiveListingSeoCounts();
+    categoryRoutes = CATEGORIES.filter(
+      (cat) => (counts.byCategorySlug.get(cat.slug) || 0) >= MIN_INDEXABLE_LISTINGS
+    ).map((cat) => ({
+      url: `${baseUrl}/anunturi/${cat.slug}`,
+      changeFrequency: 'daily',
+      priority: 0.8,
+    }));
+
+    categoryCityRoutes = Array.from(counts.byCategoryCitySlug.entries())
+      .filter(([, count]) => count >= MIN_INDEXABLE_LISTINGS)
+      .map(([key]) => {
+        const [catSlug, citySlug] = key.split('::');
+        return {
+          url: `${baseUrl}/anunturi/${catSlug}/${citySlug}`,
+          changeFrequency: 'daily' as const,
+          priority: 0.75,
+        };
+      });
+  }
 
   let activeListings: Listing[] = [];
   const adminDb = getAdminDb();
@@ -65,15 +81,17 @@ export async function getSitemapEntries(pageId: number): Promise<MetadataRoute.S
         .offset(pageId * SITEMAP_PAGE_SIZE)
         .limit(SITEMAP_PAGE_SIZE)
         .get();
-      activeListings = snap.docs.map((d) => ({
-        ...(d.data() as Listing),
-        id: d.id,
-      }));
+      activeListings = snap.docs
+        .map((d) => ({
+          ...(d.data() as Listing),
+          id: d.id,
+        }))
+        .filter((l) => l.status === 'active');
     } catch {
-      activeListings = pageId === 0 ? SEED_LISTINGS : [];
+      activeListings = pageId === 0 ? SEED_LISTINGS.filter((l) => l.status === 'active') : [];
     }
   } else {
-    activeListings = pageId === 0 ? SEED_LISTINGS : [];
+    activeListings = pageId === 0 ? SEED_LISTINGS.filter((l) => l.status === 'active') : [];
   }
 
   const listingRoutes: MetadataRoute.Sitemap = activeListings.map((l) => ({
@@ -83,5 +101,5 @@ export async function getSitemapEntries(pageId: number): Promise<MetadataRoute.S
     priority: 0.7,
   }));
 
-  return [...staticRoutes, ...categoryRoutes, ...listingRoutes];
+  return [...staticRoutes, ...categoryRoutes, ...categoryCityRoutes, ...listingRoutes];
 }

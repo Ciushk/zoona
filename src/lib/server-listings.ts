@@ -1,4 +1,5 @@
 import { getAdminDb } from './firebase-admin';
+import { computeActiveListingSeoCounts, type ListingSeoCounts } from './seo-config';
 import type { Listing } from './types';
 
 const CACHE_TTL_MS = 10_000;
@@ -31,22 +32,32 @@ export function sanitizePublicListing(listing: Listing): Listing {
 
 export function toFeedListing(listing: Listing): Listing {
   const safeListing = sanitizePublicListing(listing);
-  const rawImages = Array.isArray(safeListing.images) ? safeListing.images : [];
-  const rawThumbs = Array.isArray(safeListing.imageThumbs) ? safeListing.imageThumbs : [];
+  const feedBase: Listing = { ...safeListing };
+  delete feedBase.contact_phone;
+  delete feedBase.contact_email;
+  delete feedBase.whatsapp_phone;
+
+  const rawImages = Array.isArray(feedBase.images) ? feedBase.images : [];
+  const rawThumbs = Array.isArray(feedBase.imageThumbs) ? feedBase.imageThumbs : [];
   const firstThumb =
-    safeListing.thumbnailUrl ||
+    feedBase.thumbnailUrl ||
     rawThumbs[0] ||
     rawImages[0]?.thumbUrl ||
     rawImages[0]?.url ||
     '';
 
   return {
-    ...safeListing,
+    ...feedBase,
     ...(firstThumb ? { thumbnailUrl: firstThumb } : {}),
     ...(rawThumbs.length > 0 ? { imageThumbs: [rawThumbs[0]] } : {}),
     imagesCount: rawImages.length,
     images: firstThumb ? [] : rawImages.slice(0, 1),
   };
+}
+
+export async function getActiveListingSeoCounts(): Promise<ListingSeoCounts> {
+  const items = await getServerInitialListings();
+  return computeActiveListingSeoCounts(items);
 }
 
 export async function getServerInitialListings(options?: {

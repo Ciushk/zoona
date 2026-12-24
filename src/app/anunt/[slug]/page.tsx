@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCategoryById } from '@/lib/categories';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { findCityByNameOrSlug } from '@/lib/locations';
 import { SEED_LISTINGS } from '@/lib/seed-data';
 import { sanitizePublicListing } from '@/lib/server-listings';
 import type { Listing } from '@/lib/types';
@@ -84,6 +85,38 @@ export default async function ListingDetailPage({
     listing.priceType !== 'on_request' &&
     !(listing.priceType === 'exchange' && (!listing.price || listing.price <= 0));
 
+  const publicListing = sanitizePublicListing(listing);
+  const resolvedCity = findCityByNameOrSlug(listing.city);
+  const breadcrumbItems = [
+    { '@type': 'ListItem', position: 1, name: 'Acasă', item: 'https://zoona.ro/' },
+    ...(category
+      ? [
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: category.name,
+            item: `https://zoona.ro/anunturi/${category.slug}`,
+          },
+        ]
+      : []),
+    ...(resolvedCity && category
+      ? [
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: resolvedCity.name,
+            item: `https://zoona.ro/anunturi/${category.slug}/${resolvedCity.slug}`,
+          },
+        ]
+      : []),
+    {
+      '@type': 'ListItem',
+      position: (category ? 2 : 1) + (resolvedCity && category ? 1 : 0) + 1,
+      name: listing.title,
+      item: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
+    },
+  ];
+
   // Schema.org JSON-LD (Product, Offer, BreadcrumbList)
   const jsonLd = listing
     ? [
@@ -115,25 +148,7 @@ export default async function ListingDetailPage({
         {
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Acasă', item: 'https://zoona.ro/' },
-            ...(category
-              ? [
-                  {
-                    '@type': 'ListItem',
-                    position: 2,
-                    name: category.name,
-                    item: `https://zoona.ro/anunturi/${category.slug}`,
-                  },
-                ]
-              : []),
-            {
-              '@type': 'ListItem',
-              position: category ? 3 : 2,
-              name: listing.city,
-              item: `https://zoona.ro/anunt/${listing.slug}-${listing.id}`,
-            },
-          ],
+          itemListElement: breadcrumbItems,
         },
       ]
     : null;
