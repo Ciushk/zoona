@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   orderBy,
   query,
@@ -309,6 +310,27 @@ export async function revealFirestoreConversationProfile(
   await setDoc(
     doc(db, 'conversations', convId, 'messages', systemMsg.id),
     stripUndefined(systemMsg as unknown as Record<string, unknown>)
+  );
+}
+
+export async function sendSaleCompletedSystemMessage(
+  convId: string,
+  systemMsg: Message
+): Promise<void> {
+  if (!db) return;
+  await setDoc(
+    doc(db, 'conversations', convId, 'messages', systemMsg.id),
+    stripUndefined(systemMsg as unknown as Record<string, unknown>)
+  );
+  await updateDoc(
+    doc(db, 'conversations', convId),
+    stripUndefined({
+      last_message_at: systemMsg.created_at,
+      last_message_text: systemMsg.text.slice(0, 140),
+      last_message_sender_id: 'system',
+      unread_by_buyer: increment(1),
+      updated_at: systemMsg.created_at,
+    })
   );
 }
 

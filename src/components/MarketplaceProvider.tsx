@@ -57,11 +57,13 @@ import {
   fetchUserTransactions,
   revealFirestoreConversationProfile,
   saveUserPreferences,
+  sendSaleCompletedSystemMessage,
   updateFirestoreListing,
   updateFirestoreReview,
   upsertFirestoreTransaction,
   upsertUserProfile,
 } from '@/lib/firestore-service';
+import { formatListingPriceText } from '@/lib/diacritics';
 import {
   DEMO_CURRENT_USER_ID,
   SEED_CONVERSATIONS,
@@ -171,13 +173,23 @@ interface MarketplaceState {
   republishListing: (id: string) => void;
   deleteListing: (id: string) => Promise<void>;
   promoteListing: (listingId: string, tier: Exclude<PromotionTier, 'none'>) => void;
-  markListingAsSold: (listingId: string, buyerId: string | null) => Transaction | null;
+  markListingAsSold: (
+    listingId: string,
+    buyerId: string | null,
+    options?: { soldOnZoona?: boolean; skipToast?: boolean }
+  ) => Transaction | null;
   assignTransactionBuyer: (transactionId: string, buyerId: string) => void;
   submitReview: (
     transactionId: string,
     scores: ReviewScores,
-    comment: string
-  ) => { ok: boolean; error?: string; publishedNow?: boolean };
+    comment: string,
+    options?: {
+      stars?: number;
+      tags?: string[];
+      skipToast?: boolean;
+      fallbackTransaction?: Transaction;
+    }
+  ) => { ok: boolean; error?: string; publishedNow?: boolean; review?: Review };
   replyToReview: (reviewId: string, replyText: string) => { ok: boolean; error?: string };
   deleteReview: (reviewId: string) => void;
   reportReview: (reviewId: string, reason: string, details?: string) => void;
@@ -2418,7 +2430,11 @@ export function MarketplaceProvider({
   );
 
   const markListingAsSold = useCallback(
-    (listingId: string, buyerId: string | null): Transaction | null => {
+    (
+      listingId: string,
+      buyerId: string | null,
+      options?: { soldOnZoona?: boolean; skipToast?: boolean }
+    ): Transaction | null => {
       if (deletedListingIds.includes(listingId) || deletingListingIdsRef.current.has(listingId)) {
         return null;
       }
@@ -2431,6 +2447,7 @@ export function MarketplaceProvider({
 
       const updatedPatch: Partial<Listing> = {
         status: 'sold',
+        ...(options?.soldOnZoona !== undefined ? { sold_on_zoona: options.soldOnZoona } : {}),
         updated_at: now.toISOString(),
       };
       setListingPatches((prev) => ({
@@ -2457,12 +2474,24 @@ export function MarketplaceProvider({
       }
 
       if (buyerId) {
-        const buyerUser = SEED_USERS.find((u) => u.id === buyerId);
+        const buyerUser =
+          firestoreUsers.find((u) => u.id === buyerId) ||
+          SEED_USERS.find((u) => u.id === buyerId);
         const sellerUser =
           (currentUser && currentUser.id === listing.user_id ? currentUser : null) ||
+          firestoreUsers.find((u) => u.id === listing.user_id) ||
           SEED_USERS.find((u) => u.id === listing.user_id);
 
-        // Send automatic invitation in chat conversation if one exists
+        const sellerName =
+          sellerUser?.accountType === 'business' && sellerUser.businessProfile?.companyName
+            ? sellerUser.businessProfile.companyName
+            : sellerUser?.name || listing.company_name || listing.contact_name || 'Vânzător Zoona';
+        const buyerName =
+          buyerUser?.accountType === 'business' && buyerUser.businessProfile?.companyName
+            ? buyerUser.businessProfile.companyName
+            : buyerUser?.name || 'Cumpărător Zoona';
+
+        // Send automatic sale_completed card in chat conversation if one exists
         const conv = conversations.find(
           (c) =>
             c.listing_id === listingId &&
@@ -2470,20 +2499,50 @@ export function MarketplaceProvider({
             c.seller_id === listing.user_id
         );
         if (conv) {
+          const listingThumb =
+            listing.thumbnailUrl ||
+            listing.imageThumbs?.[0] ||
+            listing.images?.[0]?.thumbUrl ||
+            listing.images?.[0]?.url ||
+            undefined;
           const inviteMsg: Message = {
-            id: `msg-invite-${Date.now()}`,
+            id: `msg-sold-${Date.now()}`,
             conversation_id: conv.id,
-            sender_id: listing.user_id,
-            text: `Anunțul „${listing.title}” a fost marcat ca vândut! Acum vă puteți evalua reciproc în termen de 21 de zile din Contul meu → Evaluările mele.`,
+            sender_id: 'system',
+            is_system: true,
+            type: 'sale_completed',
+            text: `${sellerName} a marcat produsul „${listing.title}” ca vândut.`,
+            meta: {
+              transactionId: tx.id,
+              listingId,
+              listingTitle: listing.title,
+              listingPrice: formatListingPriceText(listing),
+              listingCity: listing.city || 'România',
+              ...(listingThumb ? { listingThumb } : {}),
+              sellerId: listing.user_id,
+              sellerName,
+              buyerId,
+              buyerName,
+            },
             created_at: now.toISOString(),
             read: false,
           };
           setMessages((prev) => [...prev, inviteMsg]);
           setConversations((prev) =>
             prev.map((c) =>
-              c.id === conv.id ? { ...c, last_message_at: now.toISOString() } : c
+              c.id === conv.id
+                ? {
+                    ...c,
+                    last_message_at: now.toISOString(),
+                    last_message_text: inviteMsg.text.slice(0, 140),
+                    last_message_sender_id: 'system',
+                  }
+                : c
             )
           );
+          if (isFirebaseConfigured && currentUser) {
+            sendSaleCompletedSystemMessage(conv.id, inviteMsg).catch(() => {});
+          }
         }
 
         // Create review invite notifications for both seller and buyer
@@ -2494,7 +2553,7 @@ export function MarketplaceProvider({
           transaction_id: tx.id,
           listing_id: listingId,
           title: 'Evaluează cumpărătorul',
-          body: `Ai marcat „${listing.title}” ca vândut către ${buyerUser?.name || 'cumpărător'}. Lasă o evaluare în 21 de zile.`,
+          body: `Ai marcat „${listing.title}” ca vândut către ${buyerName}. Lasă o evaluare în 21 de zile.`,
           href: '/cont/evaluari',
           read: false,
           created_at: now.toISOString(),
@@ -2506,20 +2565,21 @@ export function MarketplaceProvider({
           transaction_id: tx.id,
           listing_id: listingId,
           title: 'Evaluează vânzătorul',
-          body: `${sellerUser?.name || 'Vânzătorul'} a marcat „${listing.title}” ca vândut către tine. Lasă o evaluare în 21 de zile.`,
-          href: '/cont/evaluari',
+          body: `${sellerName} a marcat „${listing.title}” ca vândut către tine. Lasă o evaluare în 21 de zile.`,
+          href: '/mesaje',
           read: false,
           created_at: now.toISOString(),
         };
         setNotifications((prev) => [sellerNotif, buyerNotif, ...prev]);
-        showToast('Anunț marcat ca vândut! Invitația de evaluare a fost trimisă.');
-      } else {
-        showToast('Anunț marcat ca vândut. Poți alege cumpărătorul mai târziu din Evaluările mele.');
+      }
+
+      if (!options?.skipToast) {
+        showToast('Anunțul a fost marcat ca vândut ✓');
       }
 
       return tx;
     },
-    [conversations, currentUser, deletedListingIds, listings, showToast]
+    [conversations, currentUser, deletedListingIds, firestoreUsers, listings, showToast]
   );
 
   const assignTransactionBuyer = useCallback(
@@ -2591,12 +2651,18 @@ export function MarketplaceProvider({
     (
       transactionId: string,
       scores: ReviewScores,
-      comment: string
-    ): { ok: boolean; error?: string; publishedNow?: boolean } => {
+      comment: string,
+      options?: {
+        stars?: number;
+        tags?: string[];
+        skipToast?: boolean;
+        fallbackTransaction?: Transaction;
+      }
+    ): { ok: boolean; error?: string; publishedNow?: boolean; review?: Review } => {
       if (!currentUser) {
         return { ok: false, error: 'Trebuie să fii autentificat.' };
       }
-      const tx = transactions.find((t) => t.id === transactionId);
+      const tx = transactions.find((t) => t.id === transactionId) || options?.fallbackTransaction;
       if (!tx || !tx.buyer_id) {
         return { ok: false, error: 'Tranzacția nu este validă.' };
       }
@@ -2620,8 +2686,10 @@ export function MarketplaceProvider({
 
       const reviewerRole = currentUser.id === tx.buyer_id ? 'buyer' : 'seller';
       const revieweeId = reviewerRole === 'buyer' ? tx.seller_id : tx.buyer_id;
-      const overallScore = computeOverallScore(scores, reviewerRole);
-      const cleanComment = comment.trim().slice(0, 400);
+      const overallScore = options?.stars
+        ? Math.round(options.stars * 2 * 10) / 10
+        : computeOverallScore(scores, reviewerRole);
+      const cleanComment = comment.trim().slice(0, 280);
 
       const counterpart = reviews.find(
         (r) =>
@@ -2646,6 +2714,8 @@ export function MarketplaceProvider({
         reviewee_id: revieweeId,
         reviewer_role: reviewerRole,
         scores,
+        ...(options?.stars ? { stars: options.stars } : {}),
+        ...(options?.tags && options.tags.length > 0 ? { tags: options.tags } : {}),
         overall_score: overallScore,
         comment: cleanComment,
         reply_text: null,
@@ -2689,12 +2759,14 @@ export function MarketplaceProvider({
           created_at: new Date().toISOString(),
         };
         setNotifications((prev) => [pubNotif, ...prev]);
-        showToast('Evaluarea a fost publicată! Ambele părți au evaluat tranzacția.');
-      } else {
+        if (!options?.skipToast) {
+          showToast('Evaluarea a fost publicată! Ambele părți au evaluat tranzacția.');
+        }
+      } else if (!options?.skipToast) {
         showToast('Evaluarea a fost trimisă! Devine vizibilă când evaluează și cealaltă parte.');
       }
 
-      return { ok: true, publishedNow };
+      return { ok: true, publishedNow, review: newReview };
     },
     [currentUser, listings, reviews, showToast, transactions]
   );

@@ -250,6 +250,7 @@ export interface Listing {
   hideSellerProfile?: boolean;
   moderationNote?: string;
   status: ListingStatus;
+  sold_on_zoona?: boolean;
   expires_at?: string;
   expiryReminderSentAt?: string | null;
   expiredNotificationSentAt?: string | null;
@@ -314,6 +315,19 @@ export interface Conversation {
   last_message_sender_id?: string;
 }
 
+export interface SaleCompletedMeta {
+  transactionId: string;
+  listingId: string;
+  listingTitle: string;
+  listingPrice: string;
+  listingCity: string;
+  listingThumb?: string;
+  sellerId: string;
+  sellerName: string;
+  buyerId: string;
+  buyerName?: string;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;
@@ -322,6 +336,9 @@ export interface Message {
   created_at: string;
   read: boolean;
   safetyWarning?: boolean;
+  is_system?: boolean;
+  type?: 'sale_completed';
+  meta?: SaleCompletedMeta;
 }
 
 export interface SpamIncident {
@@ -387,6 +404,8 @@ export interface Review {
   reviewee_id: string;
   reviewer_role: ReviewerRole;
   scores: ReviewScores;
+  stars?: number;
+  tags?: string[];
   overall_score: number;
   comment: string;
   reply_text?: string | null;

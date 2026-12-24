@@ -33,9 +33,10 @@ import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { isTransactionWindowOpen } from '@/lib/ratings';
 import { DEMO_CURRENT_USER_ID } from '@/lib/seed-data';
-import type { Conversation, Listing, Message } from '@/lib/types';
+import type { Conversation, Listing, Message, Transaction } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
+import { RatingModal } from '@/components/RatingModal';
 
 interface ListingThreadGroup {
   listingId: string;
@@ -101,6 +102,7 @@ function MessagesContent() {
     conversations,
     messages,
     transactions,
+    reviews,
     getListingById,
     getUserById,
     currentUser,
@@ -130,6 +132,10 @@ function MessagesContent() {
 
   const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
   const [markSoldBuyerId, setMarkSoldBuyerId] = useState<string | null>(null);
+  const [ratingTarget, setRatingTarget] = useState<{
+    transaction: Transaction;
+    partnerName?: string;
+  } | null>(null);
 
   const [safetyMenuOpen, setSafetyMenuOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -1328,8 +1334,146 @@ function MessagesContent() {
                   </div>
                 )}
 
-                {isSystem ? (
-                  msg.text.startsWith('Atenție:') ? (
+                {isSystem || msg.is_system ? (
+                  msg.type === 'sale_completed' && msg.meta ? (
+                    (() => {
+                      const meta = msg.meta;
+                      const isBuyerView = currentUser.id === meta.buyerId;
+                      const existingBuyerReview = reviews.find(
+                        (r) =>
+                          r.transaction_id === meta.transactionId &&
+                          r.reviewer_id === currentUser.id
+                      );
+                      const fallbackTx: Transaction =
+                        transactions.find((t) => t.id === meta.transactionId) || {
+                          id: meta.transactionId,
+                          listing_id: meta.listingId,
+                          listing_title: meta.listingTitle,
+                          seller_id: meta.sellerId,
+                          buyer_id: meta.buyerId,
+                          marked_sold_at: msg.created_at,
+                          review_window_ends_at: new Date(
+                            new Date(msg.created_at).getTime() + 21 * 86400 * 1000
+                          ).toISOString(),
+                          status: 'completed',
+                        };
+
+                      return (
+                        <div className="my-2 flex justify-center">
+                          <div className="w-full max-w-[440px] rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-bold text-[#047857] dark:text-[var(--success)]">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Vânzare finalizată
+                            </span>
+
+                            <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-2.5">
+                              {meta.listingThumb ? (
+                                <img
+                                  src={meta.listingThumb}
+                                  alt={meta.listingTitle}
+                                  className="h-10 w-10 shrink-0 rounded-lg border border-[var(--border)] object-cover"
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
+                                  <Package className="h-4 w-4" />
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-bold text-[var(--text)]">
+                                  {meta.listingTitle} · {meta.listingPrice}
+                                </p>
+                                <p className="truncate text-[11px] text-[var(--text-muted)]">
+                                  Predare personală · {meta.listingCity}
+                                </p>
+                              </div>
+                            </div>
+
+                            {isBuyerView ? (
+                              existingBuyerReview ? (
+                                <div className="mt-3 rounded-xl bg-[var(--success-bg)] p-3 text-[#047857] dark:text-[var(--success)]">
+                                  <div className="flex items-center gap-1.5 text-xs font-bold">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                    <span>Evaluarea ta a fost trimisă — mulțumim!</span>
+                                  </div>
+                                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+                                    <span>
+                                      Ai evaluat vânzătorul ·{' '}
+                                      {formatMessageTime(existingBuyerReview.created_at)}
+                                    </span>
+                                    <span className="inline-flex items-center gap-0.5">
+                                      {Array.from({
+                                        length:
+                                          existingBuyerReview.stars ||
+                                          Math.max(
+                                            1,
+                                            Math.min(5, Math.round(existingBuyerReview.overall_score / 2))
+                                          ),
+                                      }).map((_, i) => (
+                                        <Star
+                                          key={i}
+                                          className="h-3.5 w-3.5 fill-[#B45309] text-[#B45309] dark:fill-[#FBBF24] dark:text-[#FBBF24]"
+                                        />
+                                      ))}
+                                    </span>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="mt-3">
+                                  <p className="text-sm font-bold text-[var(--text)]">
+                                    {meta.sellerName} a marcat produsul ca vândut către tine.
+                                  </p>
+                                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                                    Ai 60 de secunde să lași o evaluare? Ajută alți utilizatori Zoona
+                                    să cumpere cu încredere.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRatingTarget({
+                                        transaction: fallbackTx,
+                                        partnerName: meta.sellerName,
+                                      })
+                                    }
+                                    className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+                                  >
+                                    <span>Lasă o evaluare</span>
+                                    <Star className="h-4 w-4 fill-current" />
+                                  </button>
+                                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        showToast('Poți lăsa evaluarea oricând din acest card.')
+                                      }
+                                      className="inline-flex min-h-[44px] items-center py-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                                    >
+                                      Mai târziu
+                                    </button>
+                                    <span className="text-[11px] text-[var(--text-muted)]">
+                                      Mesaj automat Zoona · {formatMessageTime(msg.created_at)}
+                                    </span>
+                                  </div>
+                                </div>
+                              )
+                            ) : (
+                              <div className="mt-3">
+                                <p className="text-xs font-semibold text-[var(--text)]">
+                                  Ai marcat produsul ca vândut către{' '}
+                                  {meta.buyerName || 'cumpărător'} · Invitația de evaluare a fost
+                                  trimisă.
+                                </p>
+                                <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+                                  Mesaj automat Zoona · {formatMessageTime(msg.created_at)}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : msg.text.startsWith('Atenție:') ? (
                     <div className="mx-auto flex max-w-md items-start gap-2 rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs font-medium text-[#92400E] shadow-xs dark:text-amber-200">
                       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
                       <span className="leading-relaxed">{msg.text}</span>
@@ -1667,6 +1811,12 @@ function MessagesContent() {
           setMarkSoldListingId(null);
           setMarkSoldBuyerId(null);
         }}
+      />
+
+      <RatingModal
+        transaction={ratingTarget?.transaction ?? null}
+        partnerNameOverride={ratingTarget?.partnerName}
+        onClose={() => setRatingTarget(null)}
       />
     </div>
   );
