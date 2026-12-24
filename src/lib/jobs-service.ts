@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   setDoc,
   updateDoc,
@@ -80,7 +81,7 @@ export async function fetchMyJobApplications(uid: string): Promise<JobApplicatio
   if (!db) return [];
   try {
     const snap = await getDocs(
-      query(collection(db, 'jobApplications'), where('applicantId', '==', uid))
+      query(collection(db, 'jobApplications'), where('applicantId', '==', uid), limit(100))
     );
     return snap.docs
       .map((d) => d.data() as JobApplication)
@@ -96,7 +97,7 @@ export async function fetchEmployerJobApplications(
   if (!db) return [];
   try {
     const snap = await getDocs(
-      query(collection(db, 'jobApplications'), where('employerId', '==', employerId))
+      query(collection(db, 'jobApplications'), where('employerId', '==', employerId), limit(100))
     );
     return snap.docs
       .map((d) => d.data() as JobApplication)

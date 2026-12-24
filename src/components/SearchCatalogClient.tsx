@@ -91,6 +91,16 @@ export function SearchCatalogClient({
     requestGpsLocation,
   } = useMarketplace();
 
+  const [serverCursor, setServerCursor] = useState<string | null>(() =>
+    initialListings && initialListings.length >= 250
+      ? initialListings[initialListings.length - 1].id
+      : null
+  );
+  const [serverHasMore, setServerHasMore] = useState<boolean>(
+    Boolean(initialListings && initialListings.length >= 250)
+  );
+  const [loadingMoreServer, setLoadingMoreServer] = useState(false);
+
   useEffect(() => {
     if (initialListings && initialListings.length > 0) {
       hydrateInitialListings(initialListings);
@@ -98,6 +108,38 @@ export function SearchCatalogClient({
   }, [initialListings, hydrateInitialListings]);
 
   const listings = contextListings.length > 0 ? contextListings : initialListings ?? [];
+
+  const loadMoreFromServer = async () => {
+    if (loadingMoreServer || !serverHasMore || !serverCursor) return;
+    setLoadingMoreServer(true);
+    try {
+      const params = new URLSearchParams({
+        limit: '24',
+        cursor: serverCursor,
+      });
+      const res = await fetch(`/api/listings?${params.toString()}`);
+      if (res.ok) {
+        const data = (await res.json()) as {
+          ok?: boolean;
+          listings?: Listing[];
+          nextCursor?: string | null;
+          hasMore?: boolean;
+        };
+        if (data.ok && Array.isArray(data.listings) && data.listings.length > 0) {
+          hydrateInitialListings(data.listings);
+          setServerCursor(data.nextCursor ?? null);
+          setServerHasMore(Boolean(data.hasMore && data.nextCursor));
+        } else {
+          setServerHasMore(false);
+          setServerCursor(null);
+        }
+      }
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setLoadingMoreServer(false);
+    }
+  };
 
   const hasExplicitLocationInUrl = Boolean(
     initialCitySlug || searchParams.get('oras') || searchParams.get('judet')
@@ -2066,6 +2108,19 @@ export function SearchCatalogClient({
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {serverHasMore && serverCursor && (
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                onClick={loadMoreFromServer}
+                disabled={loadingMoreServer}
+                className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--text)] transition hover:border-[#2563EB] hover:text-[#2563EB] disabled:opacity-60"
+              >
+                {loadingMoreServer ? 'Se încarcă...' : 'Încarcă mai multe anunțuri'}
+              </button>
             </div>
           )}
         </div>

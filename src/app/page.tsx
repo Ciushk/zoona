@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { HomeClient } from '@/components/HomeClient';
 import { getServerInitialListings } from '@/lib/server-listings';
 
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   alternates: {
     canonical: 'https://zoona.ro',

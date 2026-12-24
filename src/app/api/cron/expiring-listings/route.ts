@@ -7,6 +7,8 @@ import type { Listing } from '@/lib/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const THREE_DAYS_MS = 3 * DAY_MS;
+const THIRTY_DAYS_MS = 30 * DAY_MS;
+const BATCH_LIMIT = 500;
 
 export async function POST(req: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
@@ -24,17 +26,46 @@ export async function POST(req: Request) {
 
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
+  const in3DaysIso = new Date(nowMs + THREE_DAYS_MS).toISOString();
+  const deleteThresholdIso = new Date(nowMs - THIRTY_DAYS_MS).toISOString();
 
-  const [activeSnap, expiredSnap] = await Promise.all([
-    adminDb.collection('listings').where('status', '==', 'active').get(),
-    adminDb.collection('listings').where('status', '==', 'expired').get(),
+  const [expiringSnap, autoBumpSnap, expiredSnap] = await Promise.all([
+    adminDb
+      .collection('listings')
+      .where('status', '==', 'active')
+      .where('expires_at', '<=', in3DaysIso)
+      .limit(BATCH_LIMIT)
+      .get(),
+    adminDb
+      .collection('listings')
+      .where('status', '==', 'active')
+      .where('next_bump_at', '<=', nowIso)
+      .limit(BATCH_LIMIT)
+      .get()
+      .catch(() => null),
+    adminDb
+      .collection('listings')
+      .where('status', '==', 'expired')
+      .where('expires_at', '<=', deleteThresholdIso)
+      .limit(BATCH_LIMIT)
+      .get(),
   ]);
 
   let expiringNotifiedCount = 0;
   let expiredNotifiedCount = 0;
   let autoBumpedCount = 0;
 
-  for (const docSnap of activeSnap.docs) {
+  let batch = adminDb.batch();
+  let batchOps = 0;
+  const flushBatchIfNeeded = async (force = false) => {
+    if (batchOps > 0 && (force || batchOps >= 400)) {
+      await batch.commit().catch(() => {});
+      batch = adminDb.batch();
+      batchOps = 0;
+    }
+  };
+
+  for (const docSnap of expiringSnap.docs) {
     const data = docSnap.data() as Listing;
     const expiresAtMs = getListingExpiresAtMs(data);
     const remainingMs = expiresAtMs - nowMs;
@@ -60,7 +91,9 @@ export async function POST(req: Request) {
         expiredNotifiedCount += 1;
       }
 
-      await docSnap.ref.update(updates).catch(() => {});
+      batch.update(docSnap.ref, updates);
+      batchOps += 1;
+      await flushBatchIfNeeded();
       continue;
     }
 
@@ -77,49 +110,54 @@ export async function POST(req: Request) {
         ctaLabel: 'Gestionează anunțul',
       });
 
-      await docSnap.ref
-        .update({ expiryReminderSentAt: nowIso })
-        .catch(() => {});
+      batch.update(docSnap.ref, { expiryReminderSentAt: nowIso });
+      batchOps += 1;
       expiringNotifiedCount += 1;
+      await flushBatchIfNeeded();
     }
+  }
 
-    // 3. Reactualizări automate (auto-bumps) pentru pachetele Standard (7 zile) și Pro (30 zile)
-    const remainingBumps = Number(data.auto_bumps_remaining ?? 0);
-    if (
-      remainingBumps > 0 &&
-      data.next_bump_at &&
-      isListingPromoted(data, nowMs)
-    ) {
-      const nextBumpMs = new Date(data.next_bump_at).getTime();
-      if (!Number.isNaN(nextBumpMs) && nextBumpMs <= nowMs) {
-        const pkg = getPromotionPackage(data.promotion_tier, data.category_id);
-        const nextRemaining = remainingBumps - 1;
-        const intervalMs = (pkg?.bumpIntervalDays || 0) * DAY_MS;
-        const promotedUntilMs = data.promoted_until
-          ? new Date(data.promoted_until).getTime()
-          : 0;
-        const candidateNextMs = nowMs + intervalMs;
-        const nextBumpAt =
-          nextRemaining > 0 &&
-          intervalMs > 0 &&
-          (promotedUntilMs === 0 || candidateNextMs < promotedUntilMs)
-            ? new Date(candidateNextMs).toISOString()
-            : null;
+  // 3. Reactualizări automate (auto-bumps) pentru pachetele Standard (7 zile) și Pro (30 zile)
+  if (autoBumpSnap) {
+    for (const docSnap of autoBumpSnap.docs) {
+      const data = docSnap.data() as Listing;
+      const remainingBumps = Number(data.auto_bumps_remaining ?? 0);
+      if (
+        remainingBumps > 0 &&
+        data.next_bump_at &&
+        isListingPromoted(data, nowMs)
+      ) {
+        const nextBumpMs = new Date(data.next_bump_at).getTime();
+        if (!Number.isNaN(nextBumpMs) && nextBumpMs <= nowMs) {
+          const pkg = getPromotionPackage(data.promotion_tier, data.category_id);
+          const nextRemaining = remainingBumps - 1;
+          const intervalMs = (pkg?.bumpIntervalDays || 0) * DAY_MS;
+          const promotedUntilMs = data.promoted_until
+            ? new Date(data.promoted_until).getTime()
+            : 0;
+          const candidateNextMs = nowMs + intervalMs;
+          const nextBumpAt =
+            nextRemaining > 0 &&
+            intervalMs > 0 &&
+            (promotedUntilMs === 0 || candidateNextMs < promotedUntilMs)
+              ? new Date(candidateNextMs).toISOString()
+              : null;
 
-        await docSnap.ref
-          .update({
+          batch.update(docSnap.ref, {
             bumped_at: nowIso,
             updated_at: nowIso,
             auto_bumps_remaining: nextRemaining,
             next_bump_at: nextBumpAt,
-          })
-          .catch(() => {});
-        autoBumpedCount += 1;
+          });
+          batchOps += 1;
+          autoBumpedCount += 1;
+          await flushBatchIfNeeded();
+        }
       }
     }
   }
 
-  // Fallback: anunțuri deja marcate 'expired' care nu au primit încă notificarea de expirare
+  // 4. Fallback pe anunțuri expirate din fereastra veche (batch-uri limitate la 500)
   for (const docSnap of expiredSnap.docs) {
     const data = docSnap.data() as Listing;
     if (data.expiredNotificationSentAt) continue;
@@ -134,11 +172,13 @@ export async function POST(req: Request) {
       ctaLabel: 'Reactivează anunțul',
     });
 
-    await docSnap.ref
-      .update({ expiredNotificationSentAt: nowIso })
-      .catch(() => {});
+    batch.update(docSnap.ref, { expiredNotificationSentAt: nowIso });
+    batchOps += 1;
     expiredNotifiedCount += 1;
+    await flushBatchIfNeeded();
   }
+
+  await flushBatchIfNeeded(true);
 
   return NextResponse.json({
     ok: true,

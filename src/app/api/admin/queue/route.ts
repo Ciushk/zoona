@@ -30,18 +30,22 @@ export async function GET(req: Request) {
     adminDb
       .collection('users')
       .where('businessProfile.verificationStatus', '==', 'pending')
+      .limit(100)
       .get(),
     adminDb
       .collection('listings')
       .where('status', '==', 'pending_review')
+      .limit(100)
       .get(),
     adminDb
       .collection('users')
       .where('chatSuspended', '==', true)
+      .limit(100)
       .get(),
     adminDb
       .collection('userReports')
       .where('status', '==', 'open')
+      .limit(100)
       .get(),
     adminDb
       .collection('spamIncidents')

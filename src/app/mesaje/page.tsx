@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import {
   AlertTriangle,
   Archive,
@@ -226,23 +226,30 @@ function MessagesContent() {
     [sortedConvs, activeConvId]
   );
 
+  const [messagesLimitByConv, setMessagesLimitByConv] = useState<Record<string, number>>({});
+  const activeMessagesLimit = activeConvId ? messagesLimitByConv[activeConvId] || 50 : 50;
+
   // Live Firestore onSnapshot for messages in the open conversation (Level 3)
   useEffect(() => {
     if (!activeConvId || !isFirebaseConfigured || !db || !currentUser) return;
 
     const msgsQuery = query(
       collection(db, 'conversations', activeConvId, 'messages'),
-      orderBy('created_at', 'asc')
+      orderBy('created_at', 'desc'),
+      limit(activeMessagesLimit)
     );
 
     const unsubscribe = onSnapshot(
       msgsQuery,
       (snap) => {
-        const list: Message[] = snap.docs.map((d) => ({
-          ...(d.data() as Message),
-          id: d.id,
-          conversation_id: activeConvId,
-        }));
+        const list: Message[] = snap.docs
+          .slice()
+          .reverse()
+          .map((d) => ({
+            ...(d.data() as Message),
+            id: d.id,
+            conversation_id: activeConvId,
+          }));
         setLiveMessagesByConv((prev) => ({ ...prev, [activeConvId]: list }));
       },
       () => {
@@ -251,7 +258,7 @@ function MessagesContent() {
     );
 
     return () => unsubscribe();
-  }, [activeConvId, currentUser]);
+  }, [activeConvId, currentUser, activeMessagesLimit]);
 
   // Mark open conversation as read automatically when opened or when new unread arrives while open
   useEffect(() => {
@@ -745,6 +752,8 @@ function MessagesContent() {
                       src={thumb}
                       alt={group.listing?.title || 'Anunț'}
                       className="h-14 w-14 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] object-cover"
+                      loading="lazy"
+                      decoding="async"
                     />
                   ) : (
                     <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-subtle)]">
@@ -766,6 +775,8 @@ function MessagesContent() {
                                   src={party.avatarUrl}
                                   alt={party.name}
                                   className="h-full w-full object-cover"
+                                  loading="lazy"
+                                  decoding="async"
                                 />
                               ) : (
                                 getInitials(party.name)
@@ -781,6 +792,8 @@ function MessagesContent() {
                             src={firstParty.avatarUrl}
                             alt={firstParty.name}
                             className="h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
                           />
                         ) : (
                           getInitials(firstParty.name)
@@ -1279,6 +1292,22 @@ function MessagesContent() {
           ref={messagesContainerRef}
           className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3.5 pb-[calc(112px+env(safe-area-inset-bottom,0px))] sm:p-4 lg:pb-4"
         >
+          {activeMessages.length >= activeMessagesLimit && activeConv && (
+            <div className="flex justify-center pb-1">
+              <button
+                type="button"
+                onClick={() =>
+                  setMessagesLimitByConv((prev) => ({
+                    ...prev,
+                    [activeConv.id]: (prev[activeConv.id] || 50) + 50,
+                  }))
+                }
+                className="rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[#2563EB] hover:text-[#2563EB]"
+              >
+                Încarcă mesaje mai vechi
+              </button>
+            </div>
+          )}
           {displayedMessages.map((msg, idx) => {
             const prev = displayedMessages[idx - 1];
             const currentDay = formatDayLabel(msg.created_at);

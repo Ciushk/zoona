@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import { SearchCatalogClient } from '@/components/SearchCatalogClient';
 import { getServerInitialListings } from '@/lib/server-listings';
 
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: 'Toate anunțurile locale din România',
   description:

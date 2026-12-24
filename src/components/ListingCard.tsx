@@ -84,6 +84,8 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                   src={companyLogo}
                   alt={companyName}
                   className="h-12 w-12 rounded-xl border border-[var(--border)] bg-[var(--surface)] object-cover"
+                  loading="lazy"
+                  decoding="async"
                 />
               ) : (
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary)] font-heading text-sm font-extrabold text-white">
@@ -109,6 +111,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
               alt={listing.title}
               className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
               loading="lazy"
+              decoding="async"
             />
           )}
           {promoted && (
@@ -232,6 +235,8 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
                 src={companyLogo}
                 alt={companyName}
                 className="h-14 w-14 rounded-2xl border border-[var(--border)] bg-[var(--surface)] object-cover shadow-sm"
+                loading="lazy"
+                decoding="async"
               />
             ) : (
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary)] font-heading text-lg font-extrabold text-white shadow-sm">
@@ -258,6 +263,7 @@ export function ListingCard({ listing, layout = 'grid', distance }: ListingCardP
             alt={listing.title}
             className="h-full w-full object-cover transition-transform duration-[240ms] ease-out motion-reduce:transition-none group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
             loading="lazy"
+            decoding="async"
           />
         )}
         {promoted && (

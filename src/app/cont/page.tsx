@@ -977,6 +977,8 @@ export default function AccountPage() {
                           }
                           alt={item.title}
                           className="h-[78px] w-[96px] shrink-0 rounded-xl object-cover sm:h-[96px] sm:w-[128px]"
+                          loading="lazy"
+                          decoding="async"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">

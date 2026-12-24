@@ -1,14 +1,95 @@
 import { NextResponse } from 'next/server';
-import { getServerInitialListings } from '@/lib/server-listings';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { getServerInitialListings, toFeedListing } from '@/lib/server-listings';
+import type { Listing } from '@/lib/types';
 
-export async function GET() {
-  const items = await getServerInitialListings();
-  return NextResponse.json(
-    { ok: true, items },
-    {
-      headers: {
-        'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30',
+const CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+};
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const limitParam = searchParams.get('limit');
+  const cursor = searchParams.get('cursor')?.trim() || '';
+  const category = searchParams.get('category')?.trim() || '';
+  const city = searchParams.get('city')?.trim() || '';
+  const sort = searchParams.get('sort')?.trim() || '';
+
+  // Backward-compatible fast path for callers without pagination/filter params
+  if (!limitParam && !cursor && !category && !city && !sort) {
+    const items = await getServerInitialListings();
+    const lastId = items.length > 0 ? items[items.length - 1].id : null;
+    return NextResponse.json(
+      {
+        ok: true,
+        items,
+        listings: items,
+        nextCursor: items.length >= 250 ? lastId : null,
+        hasMore: items.length >= 250,
       },
+      { headers: CACHE_HEADERS }
+    );
+  }
+
+  const adminDb = getAdminDb();
+  if (!adminDb) {
+    return NextResponse.json(
+      { ok: true, items: [], listings: [], nextCursor: null, hasMore: false },
+      { headers: CACHE_HEADERS }
+    );
+  }
+
+  const parsedLimit = parseInt(limitParam || '24', 10);
+  const limitNum = Number.isFinite(parsedLimit)
+    ? Math.min(Math.max(parsedLimit, 1), 100)
+    : 24;
+
+  try {
+    let queryRef: FirebaseFirestore.Query = adminDb
+      .collection('listings')
+      .where('status', '==', 'active');
+
+    if (category) {
+      queryRef = queryRef.where('category_id', '==', category);
     }
-  );
+    if (city && city !== 'Toată țara') {
+      queryRef = queryRef.where('city', '==', city);
+    }
+
+    if (sort === 'price_asc') {
+      queryRef = queryRef.orderBy('price', 'asc');
+    } else if (sort === 'price_desc') {
+      queryRef = queryRef.orderBy('price', 'desc');
+    } else {
+      queryRef = queryRef.orderBy('created_at', 'desc');
+    }
+
+    if (cursor) {
+      const cursorSnap = await adminDb.collection('listings').doc(cursor).get();
+      if (cursorSnap.exists) {
+        queryRef = queryRef.startAfter(cursorSnap);
+      }
+    }
+
+    const snap = await queryRef.limit(limitNum + 1).get();
+    const hasMore = snap.docs.length > limitNum;
+    const pageDocs = hasMore ? snap.docs.slice(0, limitNum) : snap.docs;
+    const listings = pageDocs.map((d) =>
+      toFeedListing({
+        ...(d.data() as Listing),
+        id: d.id,
+      })
+    );
+    const nextCursor = hasMore && listings.length > 0 ? listings[listings.length - 1].id : null;
+
+    return NextResponse.json(
+      { ok: true, items: listings, listings, nextCursor, hasMore },
+      { headers: CACHE_HEADERS }
+    );
+  } catch {
+    return NextResponse.json(
+      { ok: true, items: [], listings: [], nextCursor: null, hasMore: false },
+      { headers: CACHE_HEADERS }
+    );
+  }
 }

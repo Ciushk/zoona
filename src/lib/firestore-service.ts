@@ -230,10 +230,10 @@ export async function fetchUserConversations(
   if (!db) return { conversations: [], messages: [] };
 
   const buyerSnap = await getDocs(
-    query(collection(db, 'conversations'), where('buyer_id', '==', uid))
+    query(collection(db, 'conversations'), where('buyer_id', '==', uid), limit(50))
   );
   const sellerSnap = await getDocs(
-    query(collection(db, 'conversations'), where('seller_id', '==', uid))
+    query(collection(db, 'conversations'), where('seller_id', '==', uid), limit(50))
   );
 
   const convMap = new Map<string, Conversation>();
@@ -245,14 +245,21 @@ export async function fetchUserConversations(
   const messageSnaps = await Promise.all(
     conversations.map((conv) =>
       getDocs(
-        query(collection(db!, 'conversations', conv.id, 'messages'), orderBy('created_at', 'asc'))
+        query(
+          collection(db!, 'conversations', conv.id, 'messages'),
+          orderBy('created_at', 'desc'),
+          limit(50)
+        )
       ).catch(() => null)
     )
   );
   const messages: Message[] = [];
   for (const msgsSnap of messageSnaps) {
     if (!msgsSnap) continue;
-    msgsSnap.forEach((m) => messages.push(m.data() as Message));
+    msgsSnap.docs
+      .slice()
+      .reverse()
+      .forEach((m) => messages.push(m.data() as Message));
   }
 
   return { conversations, messages };
@@ -308,10 +315,10 @@ export async function revealFirestoreConversationProfile(
 export async function fetchUserTransactions(uid: string): Promise<Transaction[]> {
   if (!db) return [];
   const sellerSnap = await getDocs(
-    query(collection(db, 'transactions'), where('seller_id', '==', uid))
+    query(collection(db, 'transactions'), where('seller_id', '==', uid), limit(100))
   );
   const buyerSnap = await getDocs(
-    query(collection(db, 'transactions'), where('buyer_id', '==', uid))
+    query(collection(db, 'transactions'), where('buyer_id', '==', uid), limit(100))
   );
   const map = new Map<string, Transaction>();
   for (const d of [...sellerSnap.docs, ...buyerSnap.docs]) {
@@ -384,7 +391,11 @@ export async function updateFirestoreReview(id: string, patch: Partial<Review>):
 export async function fetchUserPromotionOrders(uid: string): Promise<PromotionOrder[]> {
   if (!db) return [];
   try {
-    const q = query(collection(db, 'promotion_orders'), where('user_id', '==', uid));
+    const q = query(
+      collection(db, 'promotion_orders'),
+      where('user_id', '==', uid),
+      limit(100)
+    );
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => d.data() as PromotionOrder)

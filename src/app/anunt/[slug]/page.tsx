@@ -1,14 +1,38 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCategoryById } from '@/lib/categories';
-import { fetchFirestoreListingById } from '@/lib/firestore-service';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { SEED_LISTINGS } from '@/lib/seed-data';
+import type { Listing } from '@/lib/types';
 import { ListingDetailClient } from '@/components/ListingDetailClient';
+
+export const revalidate = 60;
 
 function extractListingId(slugParam: string): string {
   const match = slugParam.match(/(lst-[a-zA-Z0-9-]+)$/);
   return match ? match[1] : slugParam;
 }
+
+const getCachedListing = cache(async (id: string): Promise<Listing | null> => {
+  const seed = SEED_LISTINGS.find((l) => l.id === id);
+  if (seed) return seed;
+
+  const adminDb = getAdminDb();
+  if (!adminDb) return null;
+
+  try {
+    const snap = await adminDb.collection('listings').doc(id).get();
+    if (!snap.exists) return null;
+    const data = snap.data() as Listing;
+    return {
+      ...data,
+      id: snap.id,
+    };
+  } catch {
+    return null;
+  }
+});
 
 export async function generateMetadata({
   params,
@@ -17,8 +41,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const id = extractListingId(slug);
-  const listing =
-    SEED_LISTINGS.find((l) => l.id === id) || (await fetchFirestoreListingById(id));
+  const listing = await getCachedListing(id);
   if (!listing) {
     return { title: 'Anunț negăsit' };
   }
@@ -46,8 +69,7 @@ export default async function ListingDetailPage({
 }) {
   const { slug } = await params;
   const id = extractListingId(slug);
-  const listing =
-    SEED_LISTINGS.find((l) => l.id === id) || (await fetchFirestoreListingById(id));
+  const listing = await getCachedListing(id);
   if (!listing || (listing.status as string) === 'deleted') {
     notFound();
   }

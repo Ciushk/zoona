@@ -51,16 +51,26 @@ export async function GET(req: Request) {
     })
     .slice(0, limit);
 
-  // Fetch open report counts for returned listings
+  // Fetch open report counts only for returned listings (chunks of 30)
   const listingIds = rawItems.map((l) => l.id);
   const reportCounts = new Map<string, number>();
   if (listingIds.length > 0) {
-    const reportsSnap = await adminDb
-      .collection('reports')
-      .where('status', '==', 'open')
-      .get()
-      .catch(() => null);
-    if (reportsSnap) {
+    const chunks: string[][] = [];
+    for (let i = 0; i < listingIds.length; i += 30) {
+      chunks.push(listingIds.slice(i, i + 30));
+    }
+    const chunkSnaps = await Promise.all(
+      chunks.map((chunk) =>
+        adminDb
+          .collection('reports')
+          .where('status', '==', 'open')
+          .where('listingId', 'in', chunk)
+          .get()
+          .catch(() => null)
+      )
+    );
+    for (const reportsSnap of chunkSnaps) {
+      if (!reportsSnap) continue;
       reportsSnap.docs.forEach((d) => {
         const data = d.data() as { listing_id?: string; listingId?: string };
         const lid = data.listingId || data.listing_id;

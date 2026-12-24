@@ -901,11 +901,15 @@ export function MarketplaceProvider({
 
     const qBuyer = query(
       collection(db, 'conversations'),
-      where('buyer_id', '==', uid)
+      where('buyer_id', '==', uid),
+      orderBy('updated_at', 'desc'),
+      limit(50)
     );
     const qSeller = query(
       collection(db, 'conversations'),
-      where('seller_id', '==', uid)
+      where('seller_id', '==', uid),
+      orderBy('updated_at', 'desc'),
+      limit(50)
     );
 
     const unsubBuyer = onSnapshot(
