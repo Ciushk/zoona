@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck,
@@ -16,15 +16,24 @@ import {
   formatResponseTimeRo,
   getInitials,
 } from '@/lib/diacritics';
+import { fetchReviewsForUser, fetchUsersByIds } from '@/lib/firestore-service';
+import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import {
   computeUserRatingStats,
   formatScore10,
   isReviewVisible,
 } from '@/lib/ratings';
+import type { Review, UserProfile } from '@/lib/types';
 import { ListingCard } from '@/components/ListingCard';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 
-export function SellerProfileClient({ sellerId }: { sellerId: string }) {
+export function SellerProfileClient({
+  sellerId,
+  initialSeller,
+}: {
+  sellerId: string;
+  initialSeller?: UserProfile | null;
+}) {
   const {
     currentUser,
     getUserById,
@@ -34,9 +43,65 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
     replyToReview,
     reportReview,
   } = useMarketplace();
-  const seller = getUserById(sellerId);
+  const cachedSeller = getUserById(sellerId) || initialSeller || null;
+  const [fetchedSeller, setFetchedSeller] = useState<UserProfile | null>(null);
+  const [fetchedReviews, setFetchedReviews] = useState<Review[] | null>(null);
+  const [loadingSeller, setLoadingSeller] = useState<boolean>(!cachedSeller);
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!sellerId) {
+      setLoadingSeller(false);
+      return;
+    }
+    let active = true;
+
+    if (!cachedSeller) {
+      setLoadingSeller(true);
+      fetchUsersByIds([sellerId])
+        .then((users) => {
+          if (active && users[0]) {
+            setFetchedSeller(users[0]);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoadingSeller(false);
+        });
+    } else {
+      setLoadingSeller(false);
+    }
+
+    fetchReviewsForUser(sellerId)
+      .then((revs) => {
+        if (active) setFetchedReviews(revs);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [sellerId, cachedSeller]);
+
+  const seller = cachedSeller || fetchedSeller;
+
+  if (!seller && loadingSeller) {
+    return (
+      <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-8">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <div className="h-20 w-20 shrink-0 animate-pulse rounded-3xl bg-[var(--surface-muted)]" />
+            <div className="w-full flex-1 space-y-2.5">
+              <div className="h-6 w-48 animate-pulse rounded-lg bg-[var(--surface-muted)]" />
+              <div className="h-4 w-36 animate-pulse rounded-lg bg-[var(--surface-muted)]" />
+              <div className="h-6 w-64 animate-pulse rounded-full bg-[var(--surface-muted)]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!seller) {
     return (
@@ -67,11 +132,17 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
     );
   }
 
-  const sellerListings = listings.filter((l) => l.user_id === seller.id && l.status === 'active');
-  const sellerReviews = reviews.filter(
-    (r) => r.reviewee_id === seller.id && isReviewVisible(r, reviews, transactions)
+  const sellerListings = listings.filter(
+    (l) =>
+      l.user_id === seller.id &&
+      getEffectiveListingStatus(l) === 'active' &&
+      !l.hideSellerProfile
   );
-  const stats = computeUserRatingStats(seller, reviews, transactions);
+  const effectiveReviews = fetchedReviews ?? reviews;
+  const sellerReviews = effectiveReviews.filter(
+    (r) => r.reviewee_id === seller.id && isReviewVisible(r, effectiveReviews, transactions)
+  );
+  const stats = computeUserRatingStats(seller, effectiveReviews, transactions);
   const isOwnProfile = Boolean(currentUser && currentUser.id === seller.id);
 
   const handleReplySubmit = (reviewId: string) => {

@@ -30,5 +30,5 @@ export default async function SellerProfilePage({
     notFound();
   }
 
-  return <SellerProfileClient sellerId={id} />;
+  return <SellerProfileClient sellerId={id} initialSeller={seller} />;
 }
