@@ -115,7 +115,7 @@ export function CookieConsentBanner() {
                 type="button"
                 id="cookie-btn-necessary"
                 onClick={() => savePreferences(false, false, false)}
-                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] sm:flex-none"
+                className="min-h-[44px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] sm:flex-none"
               >
                 Doar necesare
               </button>
@@ -123,7 +123,7 @@ export function CookieConsentBanner() {
                 type="button"
                 id="cookie-btn-customize"
                 onClick={() => setShowModal(true)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] sm:flex-none"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] sm:flex-none"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Personalizează</span>
@@ -132,7 +132,7 @@ export function CookieConsentBanner() {
                 type="button"
                 id="cookie-btn-accept-all"
                 onClick={() => savePreferences(true, true, true)}
-                className="flex-1 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] sm:flex-none"
+                className="min-h-[44px] flex-1 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] sm:flex-none"
               >
                 Acceptă toate
               </button>
@@ -165,7 +165,7 @@ export function CookieConsentBanner() {
                 type="button"
                 onClick={() => setShowModal(false)}
                 aria-label="Închide"
-                className="rounded-full p-1.5 text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>

@@ -40,11 +40,29 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
 
   if (!seller) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="font-heading text-2xl font-bold">Profil negăsit</h1>
-        <Link href="/anunturi" className="mt-4 inline-block text-sm font-bold text-[var(--primary)]">
-          ← Înapoi la anunțuri
-        </Link>
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center sm:py-16">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-10">
+          <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
+            Profilul nu a fost găsit
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            Acest profil nu mai există sau nu mai este disponibil.
+          </p>
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              href="/anunturi"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#2563EB] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] sm:w-auto"
+            >
+              Vezi toate anunțurile
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-6 py-2.5 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:w-auto"
+            >
+              Înapoi acasă
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -91,8 +109,8 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
                 )}
               </span>
               {seller.phone_verified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 font-semibold text-[#047857]">
-                  <BadgeCheck className="h-3.5 w-3.5 text-[var(--success)]" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2.5 py-1 font-semibold text-[#047857] dark:text-[var(--success)]">
+                  <BadgeCheck className="h-3.5 w-3.5 text-[#047857] dark:text-[var(--success)]" />
                   Telefon verificat
                 </span>
               )}
@@ -226,11 +244,11 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
                             {roleBadge}
                           </span>
                         </div>
-                        <p className="text-xs text-[var(--text-subtle)]">
+                        <p className="text-xs text-[var(--text-muted)]">
                           {rev.listing_title || 'Tranzacție Zoona'} · {formatRelativeTimeRo(rev.created_at)}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-xl bg-[var(--success-bg)] px-2.5 py-1 font-heading text-xs font-extrabold text-[#047857]">
+                      <span className="shrink-0 rounded-xl bg-[var(--success-bg)] px-2.5 py-1 font-heading text-xs font-extrabold text-[#047857] dark:text-[var(--success)]">
                         {formatScore10(rev.overall_score)} / 10
                       </span>
                     </div>
@@ -256,20 +274,20 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
                             setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
                           }
                           placeholder="Scrie un răspuns public..."
-                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-xs text-[var(--text)]"
+                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2.5 text-base text-[var(--text)]"
                         />
                         <div className="flex gap-2">
                           <button
                             type="button"
                             onClick={() => handleReplySubmit(rev.id)}
-                            className="rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-bold text-white"
+                            className="min-h-[44px] rounded-lg bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
                           >
                             Publică răspunsul
                           </button>
                           <button
                             type="button"
                             onClick={() => setReplyOpenId(null)}
-                            className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)]"
+                            className="min-h-[44px] rounded-lg border border-[var(--border)] px-3.5 py-2 text-xs text-[var(--text-muted)]"
                           >
                             Anulează
                           </button>
@@ -283,7 +301,7 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
                       <button
                         type="button"
                         onClick={() => setReplyOpenId(rev.id)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1 py-2 text-xs font-semibold text-[var(--primary)] hover:underline"
                       >
                         <MessageSquareReply className="h-3.5 w-3.5" />
                         Răspunde public
@@ -294,7 +312,7 @@ export function SellerProfileClient({ sellerId }: { sellerId: string }) {
                     <button
                       type="button"
                       onClick={() => reportReview(rev.id, 'Conținut nepotrivit')}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-subtle)] hover:text-[var(--danger)]"
+                      className="inline-flex min-h-[44px] items-center gap-1 py-2 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--danger)]"
                     >
                       <Flag className="h-3 w-3" />
                       Raportează recenzia

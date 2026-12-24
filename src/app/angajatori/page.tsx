@@ -169,11 +169,11 @@ export default function AngajatoriPage() {
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
           <EmployerPrimaryCta
             label="Publică un job gratuit"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] sm:w-auto"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] sm:w-auto"
           />
           <Link
             href="/anunturi/locuri-de-munca"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:w-auto"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:w-auto"
           >
             <Users className="h-4 w-4 text-[var(--primary)]" />
             <span>Vezi joburile active</span>
@@ -256,7 +256,7 @@ export default function AngajatoriPage() {
               key={item.step}
               className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
             >
-              <div className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--primary)] font-heading text-xs font-extrabold text-white">
+              <div className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#2563EB] font-heading text-xs font-extrabold text-white">
                 {item.step}
               </div>
               <h3 className="mt-3 font-heading text-base font-bold text-[var(--text)]">
@@ -314,7 +314,7 @@ export default function AngajatoriPage() {
                     {pkg.name}
                   </span>
                   {pkg.highlight && (
-                    <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span className="rounded-full bg-[#FB923C] px-2 py-0.5 text-[10px] font-bold text-[#0B1120]">
                       Popular
                     </span>
                   )}
@@ -330,7 +330,7 @@ export default function AngajatoriPage() {
           ))}
         </div>
 
-        <p className="mt-4 text-xs text-[var(--text-subtle)]">
+        <p className="mt-4 text-xs text-[var(--text-muted)]">
           Plăți securizate prin Stripe · Prețuri finale în RON (fără TVA) · Fără abonament recurent.
         </p>
       </section>
@@ -373,7 +373,7 @@ export default function AngajatoriPage() {
         <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <EmployerPrimaryCta
             label="Creează cont de firmă și publică gratuit"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] sm:w-auto"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] sm:w-auto"
           />
         </div>
       </section>

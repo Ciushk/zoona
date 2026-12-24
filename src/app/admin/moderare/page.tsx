@@ -211,7 +211,7 @@ export default function AdminModerationPage() {
           <button
             type="button"
             onClick={() => openAuthModal()}
-            className="mt-5 w-full rounded-xl bg-[var(--primary)] py-3 text-sm font-bold text-white"
+            className="mt-5 min-h-[44px] w-full rounded-xl bg-[#2563EB] py-3 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
           >
             Intră în cont
           </button>
@@ -233,7 +233,7 @@ export default function AdminModerationPage() {
           </p>
           <Link
             href="/"
-            className="mt-5 inline-flex rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white"
+            className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
           >
             Înapoi la prima pagină
           </Link>
@@ -262,7 +262,7 @@ export default function AdminModerationPage() {
           type="button"
           onClick={() => void loadQueue()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--text)] hover:border-[var(--primary)]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--text)] hover:border-[var(--primary)]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Reîmprospătează
@@ -274,9 +274,9 @@ export default function AdminModerationPage() {
         <button
           type="button"
           onClick={() => setTab('businesses')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'businesses'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
@@ -286,9 +286,9 @@ export default function AdminModerationPage() {
         <button
           type="button"
           onClick={() => setTab('listings')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'listings'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
@@ -299,9 +299,9 @@ export default function AdminModerationPage() {
           type="button"
           id="admin-tab-antispam"
           onClick={() => setTab('antispam')}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
             tab === 'antispam'
-              ? 'bg-[var(--primary)] text-white'
+              ? 'bg-[#2563EB] text-white'
               : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
           }`}
         >
@@ -311,7 +311,7 @@ export default function AdminModerationPage() {
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
                 tab === 'antispam'
-                  ? 'bg-white text-[var(--primary)]'
+                  ? 'bg-white text-[#2563EB]'
                   : 'bg-[var(--danger)] text-white'
               }`}
             >
@@ -363,7 +363,7 @@ export default function AdminModerationPage() {
                         </span>
                       </p>
                       <p className="mt-0.5 text-xs text-[var(--text-muted)]">{bp.address}</p>
-                      <p className="mt-0.5 text-xs text-[var(--text-subtle)]">
+                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                         Tel: {bp.phone || u.phone || '-'} · Email: {u.email || '-'}
                       </p>
                     </div>
@@ -578,7 +578,7 @@ export default function AdminModerationPage() {
                           <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-[11px] font-extrabold text-orange-900 dark:bg-orange-950/60 dark:text-orange-200">
                             {rep.reason}
                           </span>
-                          <span className="text-[11px] text-[var(--text-subtle)]">
+                          <span className="text-[11px] text-[var(--text-muted)]">
                             {formatRelativeTimeRo(rep.createdAt)}
                           </span>
                         </div>
@@ -588,7 +588,7 @@ export default function AdminModerationPage() {
                             ({rep.reportedUserEmail || rep.reportedUserId})
                           </span>
                         </p>
-                        <p className="text-[11px] text-[var(--text-subtle)]">
+                        <p className="text-[11px] text-[var(--text-muted)]">
                           De la: {rep.reporterName || rep.reporterId}
                         </p>
                         {rep.details && (
@@ -657,7 +657,7 @@ export default function AdminModerationPage() {
                               Rezolvat ({inc.resolution || 'ok'})
                             </span>
                           )}
-                          <span className="text-[11px] text-[var(--text-subtle)]">
+                          <span className="text-[11px] text-[var(--text-muted)]">
                             {formatRelativeTimeRo(inc.createdAt)}
                           </span>
                         </div>

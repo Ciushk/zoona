@@ -43,8 +43,8 @@ export function Footer() {
               Marketplace-ul local rapid și curat pentru România. Publicarea anunțurilor este
               100% gratuită, cu focus pe predare personală pe Zoona.
             </p>
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--success-bg)] px-3 py-1 text-xs font-medium text-[#047857]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--success-bg)] px-3 py-1 text-xs font-medium text-[#047857] dark:text-[var(--success)]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#047857] dark:text-[var(--success)]" />
               <span>Fără curier integrat · Fără comisioane</span>
             </div>
           </div>
@@ -115,14 +115,14 @@ export function Footer() {
               <li>
                 <OpenCookieSettingsButton
                   label="Preferințe cookies"
-                  className="inline-flex items-center gap-1.5 text-left text-sm font-medium text-[var(--primary)] transition hover:underline"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 py-2 text-left text-sm font-medium text-[var(--primary)] transition hover:underline"
                 />
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-subtle)] lg:flex-row lg:items-center">
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-muted)] lg:flex-row lg:items-center">
           <p className="leading-relaxed">
             © {year} {LEGAL_CONFIG.brandName} ({LEGAL_CONFIG.domain}) — operat de{' '}
             {LEGAL_CONFIG.companyName}, CUI {LEGAL_CONFIG.cui}, Nr. ORC {LEGAL_CONFIG.regCom},{' '}

@@ -30,10 +30,10 @@ export function LegalPageLayout({
         aria-label="Breadcrumb"
         className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]"
       >
-        <Link href="/" className="hover:text-[var(--primary)]">
+        <Link href="/" className="inline-flex min-h-[44px] items-center py-2 hover:text-[var(--primary)]">
           Acasă
         </Link>
-        <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+        <ChevronRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
         <span className="font-medium text-[var(--text)]">{title}</span>
       </nav>
 
@@ -57,25 +57,25 @@ export function LegalPageLayout({
 
       {/* Mobile collapsible navigation & TOC */}
       <details className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-bold text-[var(--text)]">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between py-1 text-sm font-bold text-[var(--text)]">
           <span className="inline-flex items-center gap-2">
             <FileText className="h-4 w-4 text-[var(--primary)]" />
             Cuprins și documente legale
           </span>
-          <ChevronDown className="h-4 w-4 text-[var(--text-subtle)]" />
+          <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
         </summary>
         <div className="mt-3 space-y-4 border-t border-[var(--border)] pt-3">
           {sections.length > 0 && (
             <div>
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                 În această pagină
               </p>
-              <ul className="space-y-1.5 text-sm">
+              <ul className="space-y-1 text-sm">
                 {sections.map((s) => (
                   <li key={s.id}>
                     <a
                       href={`#${s.id}`}
-                      className="block rounded-lg px-2 py-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--primary)]"
+                      className="flex min-h-[44px] items-center rounded-lg px-2 py-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--primary)]"
                     >
                       {s.title}
                     </a>
@@ -85,7 +85,7 @@ export function LegalPageLayout({
             </div>
           )}
           <div>
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
               Documente Zoona
             </p>
             <ul className="space-y-1 text-sm">
@@ -95,7 +95,7 @@ export function LegalPageLayout({
                   <li key={p.href}>
                     <Link
                       href={p.href}
-                      className={`block rounded-lg px-2 py-1.5 transition ${
+                      className={`flex min-h-[44px] items-center rounded-lg px-2 py-2 transition ${
                         active
                           ? 'bg-[var(--primary-soft)] font-semibold text-[var(--primary)]'
                           : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
@@ -117,15 +117,15 @@ export function LegalPageLayout({
           <div className="sticky top-20 space-y-5">
             {sections.length > 0 && (
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+                <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
                   Cuprins
                 </p>
-                <ul className="space-y-1.5 text-sm">
+                <ul className="space-y-1 text-sm">
                   {sections.map((s) => (
                     <li key={s.id}>
                       <a
                         href={`#${s.id}`}
-                        className="block rounded-lg px-2 py-1 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--primary)]"
+                        className="flex min-h-[44px] items-center rounded-lg px-2 py-2 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--primary)]"
                       >
                         {s.title}
                       </a>
@@ -136,7 +136,7 @@ export function LegalPageLayout({
             )}
 
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+              <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
                 Documente legale
               </p>
               <ul className="space-y-1 text-sm">
@@ -146,7 +146,7 @@ export function LegalPageLayout({
                     <li key={p.href}>
                       <Link
                         href={p.href}
-                        className={`block rounded-lg px-2.5 py-1.5 transition ${
+                        className={`flex min-h-[44px] items-center rounded-lg px-2.5 py-2 transition ${
                           active
                             ? 'bg-[var(--primary-soft)] font-semibold text-[var(--primary)]'
                             : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'

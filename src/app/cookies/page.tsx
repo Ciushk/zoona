@@ -57,7 +57,7 @@ export default function CookiesPage() {
                   pentru menținerea autentificării, tema Light/Dark, protecția anti-bot și
                   salvarea opțiunilor de consimțământ.
                 </td>
-                <td className="px-4 py-3 font-semibold text-[var(--success)]">
+                <td className="px-4 py-3 font-semibold text-[#047857] dark:text-[var(--success)]">
                   Întotdeauna active
                 </td>
               </tr>

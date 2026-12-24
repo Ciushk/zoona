@@ -253,7 +253,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
             type="button"
             onClick={closeAuthModal}
             aria-label="Închide"
-            className="rounded-full p-1.5 text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -265,7 +265,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
           </div>
         )}
         {info && (
-          <div className="mb-3 rounded-xl border border-[var(--success)]/30 bg-[var(--success-bg)] px-3.5 py-2.5 text-xs font-medium text-[#047857]">
+          <div className="mb-3 rounded-xl border border-[var(--success)]/30 bg-[var(--success-bg)] px-3.5 py-2.5 text-xs font-medium text-[#047857] dark:text-[var(--success)]">
             {info}
           </div>
         )}
@@ -314,7 +314,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
               Continuă cu Yahoo
             </button>
 
-            <p className="px-1 text-center text-[11px] leading-relaxed text-[var(--text-subtle)]">
+            <p className="px-1 text-center text-[13px] leading-relaxed text-[var(--text-muted)]">
               Prin continuare, confirmi că ai cel puțin 18 ani și că ai citit{' '}
               <Link
                 href="/termeni"
@@ -372,7 +372,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="ex. Cristian Marinescu"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+                  className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-base text-[var(--text)]"
                 />
               </div>
             )}
@@ -387,7 +387,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nume@exemplu.ro"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+                className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-base text-[var(--text)]"
               />
             </div>
 
@@ -404,7 +404,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                         resetFormState();
                         setMode('reset');
                       }}
-                      className="text-xs font-medium text-[var(--primary)] hover:underline"
+                      className="inline-flex min-h-[44px] items-center py-2 text-xs font-medium text-[var(--primary)] hover:underline"
                     >
                       Ai uitat parola?
                     </button>
@@ -417,7 +417,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minim 6 caractere"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+                  className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-base text-[var(--text)]"
                 />
               </div>
             )}
@@ -435,7 +435,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirmă parola"
-                    className={`w-full rounded-xl border bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)] ${
+                    className={`min-h-[48px] w-full rounded-xl border bg-[var(--surface-muted)] px-3.5 py-2.5 text-base text-[var(--text)] ${
                       confirmPassword && confirmPassword !== password
                         ? 'border-[var(--danger)]'
                         : 'border-[var(--border)]'
@@ -450,7 +450,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                   ) : (
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[var(--text)]">
+                        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 py-1 text-xs font-semibold text-[var(--text)]">
                           <button
                             type="button"
                             role="checkbox"
@@ -458,15 +458,15 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                             onClick={() => setHumanChecked((v) => !v)}
                             className={`flex h-5 w-5 items-center justify-center rounded border transition ${
                               humanChecked
-                                ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                                : 'border-[var(--text-subtle)] bg-[var(--surface)]'
+                                ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                                : 'border-[var(--text-muted)] bg-[var(--surface)]'
                             }`}
                           >
                             {humanChecked && <Check className="h-3.5 w-3.5" />}
                           </button>
                           <span>Nu sunt robot</span>
                         </label>
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                           reCAPTCHA
                         </span>
                       </div>
@@ -486,7 +486,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                             value={challengeAnswer}
                             onChange={(e) => setChallengeAnswer(e.target.value)}
                             placeholder="?"
-                            className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-center text-xs font-bold text-[var(--text)]"
+                            className="min-h-[44px] w-20 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-center text-base font-bold text-[var(--text)]"
                           />
                         </div>
                       )}
@@ -497,13 +497,13 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
             )}
 
             {mode === 'email-register' && (
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-xs leading-relaxed text-[var(--text)]">
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-xs leading-relaxed text-[var(--text)]">
                 <input
                   type="checkbox"
                   id="auth-accept-terms"
                   checked={acceptTerms}
                   onChange={(e) => setAcceptTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#2563EB]"
                 />
                 <span>
                   Am citit și sunt de acord cu{' '}
@@ -530,7 +530,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
             <button
               type="submit"
               disabled={loading || (mode === 'email-register' && !acceptTerms)}
-              className="w-full rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-[48px] w-full rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] disabled:text-[var(--text-muted)] disabled:hover:bg-[var(--surface-muted)]"
             >
               {loading
                 ? 'Se procesează...'
@@ -548,7 +548,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                   resetFormState();
                   setMode('options');
                 }}
-                className="font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                className="inline-flex min-h-[44px] items-center py-2 font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 ← Alte opțiuni
               </button>
@@ -560,7 +560,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                     resetFormState();
                     setMode('email-register');
                   }}
-                  className="font-semibold text-[var(--primary)] hover:underline"
+                  className="inline-flex min-h-[44px] items-center py-2 font-semibold text-[var(--primary)] hover:underline"
                 >
                   Nu ai cont? Creează unul
                 </button>
@@ -571,7 +571,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                     resetFormState();
                     setMode('email-login');
                   }}
-                  className="font-semibold text-[var(--primary)] hover:underline"
+                  className="inline-flex min-h-[44px] items-center py-2 font-semibold text-[var(--primary)] hover:underline"
                 >
                   Ai deja cont? Intră în cont
                 </button>
@@ -580,8 +580,8 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
           </form>
         )}
 
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-[var(--success-bg)] px-3 py-2 text-xs text-[#047857]">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--success)]" />
+        <div className="mt-4 flex items-center gap-2 rounded-xl bg-[var(--success-bg)] px-3 py-2 text-xs text-[#047857] dark:text-[var(--success)]">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-[#047857] dark:text-[var(--success)]" />
           <span>Autentificare rapidă și sigură în contul tău Zoona.</span>
         </div>
       </div>

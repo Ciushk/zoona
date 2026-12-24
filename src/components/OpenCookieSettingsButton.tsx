@@ -20,7 +20,7 @@ export function OpenCookieSettingsButton({
       }}
       className={
         className ||
-        'inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)]'
+        'inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8]'
       }
     >
       <SlidersHorizontal className="h-4 w-4" />

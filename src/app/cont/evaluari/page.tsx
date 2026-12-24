@@ -26,7 +26,7 @@ export default function UserRatingsPage() {
           <button
             type="button"
             onClick={() => openAuthModal()}
-            className="mt-6 w-full rounded-xl bg-[var(--primary)] py-3.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)]"
+            className="mt-6 min-h-[44px] w-full rounded-xl bg-[#2563EB] py-3.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
           >
             Intră în cont
           </button>
@@ -43,7 +43,7 @@ export default function UserRatingsPage() {
         <div>
           <Link
             href="/cont"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-1 py-2 text-xs font-semibold text-[var(--primary)] hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Înapoi la Contul meu

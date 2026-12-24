@@ -168,7 +168,7 @@ export function DsaReportForm() {
       <div>
         <label
           htmlFor="dsa-target"
-          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
         >
           Link sau ID anunț raportat *
         </label>
@@ -179,14 +179,14 @@ export function DsaReportForm() {
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           placeholder="ex. https://zoona.ro/anunt/... sau lst-..."
-          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+          className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
         />
       </div>
 
       <div>
         <label
           htmlFor="dsa-reason"
-          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
         >
           Motiv raportare *
         </label>
@@ -195,7 +195,7 @@ export function DsaReportForm() {
           required
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm text-[var(--text)]"
+          className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-base text-[var(--text)]"
         >
           <option value="">Alege motivul...</option>
           {REPORT_REASONS.map((r) => (
@@ -209,7 +209,7 @@ export function DsaReportForm() {
       <div>
         <label
           htmlFor="dsa-details"
-          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
         >
           Explicație detaliată * (minim 20 caractere)
         </label>
@@ -221,9 +221,9 @@ export function DsaReportForm() {
           value={details}
           onChange={(e) => setDetails(e.target.value)}
           placeholder="Descrie concret de ce consideri că anunțul sau conținutul este ilegal ori încalcă regulile Zoona..."
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-sm text-[var(--text)]"
+          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-base text-[var(--text)]"
         />
-        <p className="mt-1 text-right text-[11px] text-[var(--text-subtle)]">
+        <p className="mt-1 text-right text-xs text-[var(--text-muted)]">
           {details.trim().length} / 20+ caractere
         </p>
       </div>
@@ -231,7 +231,7 @@ export function DsaReportForm() {
       <div>
         <label
           htmlFor="dsa-name"
-          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
         >
           Nume / Denumire {isChildAbuse ? '(opțional pentru această categorie)' : '*'}
         </label>
@@ -242,14 +242,14 @@ export function DsaReportForm() {
           value={reporterName}
           onChange={(e) => setReporterName(e.target.value)}
           placeholder="Numele tău complet sau denumirea organizației"
-          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+          className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
         />
       </div>
 
       <div>
         <label
           htmlFor="dsa-email"
-          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]"
+          className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
         >
           Email de contact pentru confirmare *
         </label>
@@ -260,16 +260,16 @@ export function DsaReportForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="nume@exemplu.ro"
-          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-sm text-[var(--text)]"
+          className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)]"
         />
       </div>
 
-      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-xs leading-relaxed text-[var(--text)]">
+      <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-xs leading-relaxed text-[var(--text)]">
         <input
           type="checkbox"
           checked={goodFaith}
           onChange={(e) => setGoodFaith(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
+          className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#2563EB]"
         />
         <span>
           Declar cu bună-credință că informațiile și afirmațiile din prezenta notificare sunt
@@ -280,7 +280,7 @@ export function DsaReportForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] disabled:opacity-60 sm:w-auto"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] disabled:text-[var(--text-muted)] sm:w-auto"
       >
         <Flag className="h-4 w-4" />
         <span>{submitting ? 'Se trimite sesizarea...' : 'Trimite raportarea DSA'}</span>
