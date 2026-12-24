@@ -12,6 +12,7 @@ export function MobileBottomNav() {
   const [tapBurstKey, setTapBurstKey] = useState(0);
   const [isBursting, setIsBursting] = useState(false);
   const [overlayHidden, setOverlayHidden] = useState(false);
+  const [mesajeChatOpen, setMesajeChatOpen] = useState(false);
 
   const unreadCount = currentUser ? unreadMessagesCount : 0;
 
@@ -32,8 +33,16 @@ export function MobileBottomNav() {
       const open = Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open);
       setOverlayHidden(open);
     };
+    const onMesajeChatOpen = (event: Event) => {
+      const open = Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open);
+      setMesajeChatOpen(open);
+    };
     window.addEventListener('zoona:overlay-toggle', onOverlayToggle);
-    return () => window.removeEventListener('zoona:overlay-toggle', onOverlayToggle);
+    window.addEventListener('zoona:mesaje-chat-open', onMesajeChatOpen);
+    return () => {
+      window.removeEventListener('zoona:overlay-toggle', onOverlayToggle);
+      window.removeEventListener('zoona:mesaje-chat-open', onMesajeChatOpen);
+    };
   }, []);
 
   const triggerTapBurst = () => {
@@ -44,7 +53,9 @@ export function MobileBottomNav() {
   // Hide dock when auth modal or inline filters overlay are open
   const isDockHidden = authModalOpen || overlayHidden;
   const hideMobileDockOnListing =
-    pathname.startsWith('/anunt/') || pathname.startsWith('/publica');
+    pathname.startsWith('/anunt/') ||
+    pathname.startsWith('/publica') ||
+    (isMsg && mesajeChatOpen);
 
   const dockVisibilityClass = isDockHidden
     ? 'translate-y-24 opacity-0 pointer-events-none'

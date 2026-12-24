@@ -6,8 +6,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   Ban,
+  Check,
+  CheckCheck,
   CheckCircle2,
   ChevronRight,
   Flag,
@@ -15,6 +18,9 @@ import {
   MessageCircle,
   MoreVertical,
   Package,
+  Paperclip,
+  Phone,
+  Search,
   Send,
   Shield,
   ShieldAlert,
@@ -22,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { CHAT_REPORT_REASONS, CHAT_SAFETY_WARNING_TEXT } from '@/lib/anti-spam';
-import { formatListingPriceText, formatRelativeTimeRo, getInitials } from '@/lib/diacritics';
+import { formatListingPriceText, formatRelativeTimeRo, getInitials, normalizeRo } from '@/lib/diacritics';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { isTransactionWindowOpen } from '@/lib/ratings';
@@ -46,7 +52,7 @@ function formatDayLabel(isoDate: string): string {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const startOfMsg = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const diffDays = Math.round((startOfToday - startOfMsg) / 86400000);
-  if (diffDays === 0) return 'Astăzi';
+  if (diffDays === 0) return 'Azi';
   if (diffDays === 1) return 'Ieri';
   return date.toLocaleDateString('ro-RO', {
     day: 'numeric',
@@ -105,14 +111,20 @@ function MessagesContent() {
     reportChatUser,
     revealConversationProfile,
     markConversationRead,
+    showToast,
   } = useMarketplace();
 
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const [activeConvId, setActiveConvId] = useState<string>(initialConvId);
   const [draft, setDraft] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [inboxFilter, setInboxFilter] = useState<'all' | 'buy' | 'sell' | 'unread'>('all');
+  const [safetyTipDismissed, setSafetyTipDismissed] = useState(false);
+  const [archivedConvIds, setArchivedConvIds] = useState<string[]>([]);
 
   const [liveMessagesByConv, setLiveMessagesByConv] = useState<Record<string, Message[]>>({});
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
   const isDesktop = useSyncExternalStore(subscribeLg, getLgSnapshot, getLgServerSnapshot);
   const [vvStyle, setVvStyle] = useState<{ height: number; top: number } | null>(null);
 
@@ -127,6 +139,8 @@ function MessagesContent() {
   const [blockingBusy, setBlockingBusy] = useState(false);
 
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [optimisticMsg, setOptimisticMsg] = useState<{ convId: string; text: string; createdAt: string } | null>(null);
+  const [failedMsgText, setFailedMsgText] = useState<string | null>(null);
   const [sendError, setSendError] = useState<{ message: string; code?: string } | null>(null);
   const [profanityWarning, setProfanityWarning] = useState<string | null>(null);
 
@@ -394,25 +408,58 @@ function MessagesContent() {
   );
   const isMyChatRestricted = Boolean(currentUser?.banned || currentUser?.chatSuspended);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeConv || !draft.trim() || sendingMsg) return;
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('zoona:mesaje-chat-open', { detail: { open: Boolean(activeConv) } })
+    );
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('zoona:mesaje-chat-open', { detail: { open: false } })
+      );
+    };
+  }, [activeConv]);
+
+  const sendMessageText = async (rawText: string) => {
+    if (!activeConv || !rawText.trim() || sendingMsg) return;
+    const text = rawText.trim();
     setSendError(null);
+    setFailedMsgText(null);
     setProfanityWarning(null);
     setSendingMsg(true);
+    setOptimisticMsg({
+      convId: activeConv.id,
+      text,
+      createdAt: new Date().toISOString(),
+    });
+    setDraft('');
     try {
-      const res = await sendReplyInConversation(activeConv.id, draft);
+      const res = await sendReplyInConversation(activeConv.id, text);
       if (res.ok) {
-        setDraft('');
         if (res.profanityWarning) {
           setProfanityWarning(res.profanityWarning);
         }
       } else if (res.error) {
+        setFailedMsgText(text);
         setSendError({ message: res.error, code: res.code });
       }
     } finally {
+      setOptimisticMsg(null);
       setSendingMsg(false);
     }
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendMessageText(draft);
+  };
+
+  const handleArchiveActiveConv = () => {
+    if (!activeConv) return;
+    const convId = activeConv.id;
+    setArchivedConvIds((prev) => (prev.includes(convId) ? prev : [...prev, convId]));
+    setSafetyMenuOpen(false);
+    setActiveConvId('');
+    showToast('Conversația a fost arhivată.');
   };
 
   const handleSubmitReport = async (e: React.FormEvent) => {
@@ -450,21 +497,30 @@ function MessagesContent() {
 
   if (!authResolved) {
     return (
-      <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
-        <div className="mb-4 h-7 w-40 animate-pulse rounded-lg bg-[var(--surface-muted)]" />
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
-            >
-              <div className="h-14 w-14 shrink-0 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-48 animate-pulse rounded bg-[var(--surface-muted)]" />
-                <div className="h-3.5 w-32 animate-pulse rounded bg-[var(--surface-muted)]" />
-              </div>
+      <div className="mx-auto max-w-[1240px] px-4 py-5 pb-[104px] lg:px-6">
+        <div className="grid gap-4 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[500px] lg:grid-cols-[368px_minmax(0,1fr)]">
+          <div className="space-y-3 rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
+            <div className="h-7 w-40 animate-pulse rounded-lg bg-[var(--surface-muted)]" />
+            <div className="h-11 w-full animate-pulse rounded-xl bg-[var(--surface-muted)]" />
+            <div className="space-y-2.5 pt-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 rounded-xl p-2">
+                  <div className="h-14 w-14 shrink-0 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--surface-muted)]" />
+                    <div className="h-3.5 w-1/2 animate-pulse rounded bg-[var(--surface-muted)]" />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
+          <div className="hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm lg:flex lg:flex-col lg:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 animate-pulse rounded-full bg-[var(--surface-muted)]" />
+              <div className="h-4 w-44 animate-pulse rounded bg-[var(--surface-muted)]" />
+            </div>
+            <div className="h-12 w-full animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+          </div>
         </div>
       </div>
     );
@@ -472,62 +528,184 @@ function MessagesContent() {
 
   if (!currentUser) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
-          <MessageCircle className="h-7 w-7" />
+      <div className="mx-auto max-w-[560px] px-4 py-10 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:py-16 lg:pb-[104px]">
+        <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
+            <MessageCircle className="h-7 w-7" />
+          </div>
+          <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
+            Mesajele tale pe Zoona
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            Conectează-te pentru a vorbi direct cu vânzătorii și cumpărătorii.
+          </p>
+
+          <ul className="mt-6 space-y-3 text-left text-sm text-[var(--text)]">
+            <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>Răspunzi instant la întrebări și negociezi în siguranță</span>
+            </li>
+            <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
+              <Package className="h-5 w-5 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
+              <span>Toate discuțiile sunt grupate clar pe fiecare anunț</span>
+            </li>
+            <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
+              <Shield className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>Protecție anti-spam, blocare și raportare rapidă</span>
+            </li>
+          </ul>
+
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => openAuthModal()}
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[#2563EB] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8]"
+            >
+              Intră în cont
+            </button>
+            <Link
+              href="/anunturi"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-6 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[#2563EB]/50"
+            >
+              Explorează anunțuri
+            </Link>
+          </div>
         </div>
-        <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
-          Mesajele tale pe Zoona
-        </h1>
-        <p className="mt-2 text-sm text-[var(--text-muted)]">
-          Conectează-te pentru a vedea conversațiile cu vânzătorii și cumpărătorii.
-        </p>
-        <button
-          type="button"
-          onClick={() => openAuthModal()}
-          className="mt-5 min-h-[44px] rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--primary-hover)]"
-        >
-          Intră în cont
-        </button>
       </div>
     );
   }
 
+  const visibleListingGroups = listingGroups
+    .map((group) => {
+      const visibleConvs = group.conversations.filter((c) => !archivedConvIds.includes(c.id));
+      if (visibleConvs.length === 0) return null;
+      const totalUnreadForGroup = visibleConvs.reduce((sum, c) => sum + getConvUnread(c), 0);
+      return {
+        ...group,
+        conversations: visibleConvs,
+        totalUnread: totalUnreadForGroup,
+      };
+    })
+    .filter((g): g is ListingThreadGroup => Boolean(g));
+
+  const totalUnreadCount = visibleListingGroups.reduce((sum, g) => sum + g.totalUnread, 0);
+
+  const filteredListingGroups = visibleListingGroups.filter((group) => {
+    const hasBuy = group.conversations.some((c) => c.buyer_id === myId);
+    const hasSell = group.conversations.some((c) => c.seller_id === myId);
+    if (inboxFilter === 'buy' && !hasBuy) return false;
+    if (inboxFilter === 'sell' && !hasSell) return false;
+    if (inboxFilter === 'unread' && group.totalUnread === 0) return false;
+
+    const q = normalizeRo(searchQuery.trim());
+    if (!q) return true;
+    const titleMatch = normalizeRo(group.listing?.title || '').includes(q);
+    if (titleMatch) return true;
+    return group.conversations.some((c) => {
+      const party = getOtherParty(c);
+      const preview = getLastMessagePreview(c);
+      return normalizeRo(party.name).includes(q) || normalizeRo(preview).includes(q);
+    });
+  });
+
   // Render Level 1: Grouped by listing
   const renderLevel1 = () => (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="sticky top-0 z-10 flex min-h-[56px] shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3 lg:static">
-        <h1 className="font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl">
-          Mesaje
-        </h1>
-        {listingGroups.length > 0 && (
-          <span className="text-xs font-semibold text-[var(--text-subtle)]">
-            {listingGroups.length} {listingGroups.length === 1 ? 'anunț' : 'anunțuri'}
-          </span>
-        )}
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-xl font-extrabold text-[var(--text)]">
+              Mesaje
+            </h1>
+            {totalUnreadCount > 0 && (
+              <span className="inline-flex min-h-[26px] items-center rounded-full bg-[#2563EB] px-2.5 py-0.5 text-xs font-bold tabular-nums text-white">
+                {totalUnreadCount} necitite
+              </span>
+            )}
+          </div>
+          {visibleListingGroups.length > 0 && (
+            <span className="text-xs font-semibold text-[var(--text-subtle)]">
+              {visibleListingGroups.length} {visibleListingGroups.length === 1 ? 'anunț' : 'anunțuri'}
+            </span>
+          )}
+        </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Caută după anunț, nume sau mesaj..."
+            aria-label="Caută conversații"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-10 pr-3.5 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)]"
+          />
+        </div>
+
+        {/* Filter tabs */}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {[
+            { id: 'all' as const, label: 'Toate' },
+            { id: 'buy' as const, label: 'Cumpăr' },
+            { id: 'sell' as const, label: 'Vând' },
+            { id: 'unread' as const, label: `Necitite (${totalUnreadCount})` },
+          ].map((tab) => {
+            const active = inboxFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setInboxFilter(tab.id)}
+                className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                  active
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
+                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[#2563EB]/40 hover:text-[var(--text)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {listingGroups.length === 0 ? (
+      {filteredListingGroups.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--text-subtle)]">
             <MessageCircle className="h-6 w-6" />
           </div>
           <p className="font-heading text-sm font-bold text-[var(--text)]">
-            Nu ai încă mesaje
+            {visibleListingGroups.length === 0 ? 'Nu ai încă mesaje' : 'Nicio conversație găsită'}
           </p>
           <p className="mt-1 max-w-xs text-xs text-[var(--text-muted)]">
-            Când scrii unui vânzător sau primești o întrebare la un anunț, conversațiile apar aici.
+            {visibleListingGroups.length === 0
+              ? 'Când scrii unui vânzător sau primești o întrebare la un anunț, conversațiile apar aici.'
+              : 'Încearcă alt termen de căutare sau schimbă filtrul activ.'}
           </p>
-          <Link
-            href="/anunturi"
-            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white hover:bg-[var(--primary-hover)]"
-          >
-            Explorează anunțurile
-          </Link>
+          {visibleListingGroups.length === 0 ? (
+            <Link
+              href="/anunturi"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1D4ED8]"
+            >
+              Explorează anunțurile
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setInboxFilter('all');
+              }}
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-2.5 text-xs font-bold text-[var(--text)]"
+            >
+              Resetează filtrele
+            </button>
+          )}
         </div>
       ) : (
-        <div className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain">
-          {listingGroups.map((group) => {
+        <div className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain pb-[calc(96px+env(safe-area-inset-bottom,0px))] lg:pb-0">
+          {filteredListingGroups.map((group) => {
             const thumb = getListingThumb(group.listing);
             const isMulti = group.conversations.length >= 2;
             const singleConv = group.conversations[0];
@@ -541,17 +719,26 @@ function MessagesContent() {
             const isGroupSelected =
               (!isMulti && activeConvId === singleConv?.id) ||
               (isMulti && selectedListingId === group.listingId);
+            const isSellingGroup = group.conversations.some((c) => c.seller_id === myId);
+            const roleTag =
+              effectiveStatus === 'sold'
+                ? 'Vândut'
+                : isSellingGroup
+                ? 'Vând'
+                : 'Cumpăr';
 
             return (
               <button
                 key={group.listingId}
                 type="button"
                 onClick={() => handleClickGroup(group)}
-                className={`flex min-h-[76px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/70 ${
-                  isGroupSelected ? 'bg-[var(--primary-soft)]/50' : ''
+                className={`flex min-h-[84px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/70 ${
+                  isGroupSelected
+                    ? 'border-l-[3.5px] border-l-[#2563EB] bg-[var(--primary-soft)]'
+                    : 'border-l-[3.5px] border-l-transparent'
                 }`}
               >
-                {/* Left: 56x56 listing thumbnail + overlapping avatar(s) */}
+                {/* Left: 56x56 listing thumbnail + overlapping 24x24 avatar badge(s) */}
                 <div className="relative h-14 w-14 shrink-0">
                   {thumb ? (
                     <img
@@ -565,7 +752,6 @@ function MessagesContent() {
                     </div>
                   )}
 
-                  {/* Bottom-right avatar or 2 stacked avatars */}
                   <div className="absolute -bottom-1 -right-1 flex items-center">
                     {isMulti && secondParty ? (
                       <div className="flex -space-x-2">
@@ -573,7 +759,7 @@ function MessagesContent() {
                           party ? (
                             <span
                               key={idx}
-                              className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--surface)] bg-[var(--primary-soft)] text-[9px] font-bold text-[var(--primary)] shadow-sm"
+                              className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--surface)] bg-[var(--primary-soft)] text-[9px] font-bold text-[#2563EB] shadow-sm dark:text-[#60A5FA]"
                             >
                               {party.avatarUrl ? (
                                 <img
@@ -589,7 +775,7 @@ function MessagesContent() {
                         )}
                       </div>
                     ) : firstParty ? (
-                      <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--surface)] bg-[var(--primary-soft)] text-[9px] font-bold text-[var(--primary)] shadow-sm">
+                      <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--surface)] bg-[var(--primary-soft)] text-[9px] font-bold text-[#2563EB] shadow-sm dark:text-[#60A5FA]">
                         {firstParty.avatarUrl ? (
                           <img
                             src={firstParty.avatarUrl}
@@ -604,41 +790,67 @@ function MessagesContent() {
                   </div>
                 </div>
 
-                {/* Center: Listing title + subtitle (2+ convs count OR preview) */}
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 font-heading text-sm font-bold leading-snug text-[var(--text)]">
-                    {group.listing?.title || 'Anunț indisponibil'}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
-                    {isMulti
-                      ? `${group.conversations.length} conversații`
-                      : singleConv
-                      ? getLastMessagePreview(singleConv)
-                      : ''}
-                  </p>
-                  {effectiveStatus && effectiveStatus !== 'active' && (
-                    <span className="mt-1 inline-block rounded-full bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-bold text-[var(--text-subtle)]">
-                      {effectiveStatus === 'sold'
-                        ? 'Vândut'
-                        : effectiveStatus === 'expired'
-                        ? 'Expirat'
-                        : 'Inactiv'}
+                {/* Center: Name + tag + time / Price · Title / Preview */}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate font-heading text-sm font-bold text-[var(--text)]">
+                        {isMulti
+                          ? `${group.conversations.length} persoane`
+                          : firstParty?.name || 'Utilizator Zoona'}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          roleTag === 'Vândut'
+                            ? 'bg-[var(--surface-muted)] text-[var(--text-subtle)]'
+                            : roleTag === 'Vând'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]'
+                        }`}
+                      >
+                        {roleTag}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-[11px] font-medium text-[var(--text-subtle)]">
+                      {formatRelativeTimeRo(group.latestAt)}
                     </span>
-                  )}
-                </div>
+                  </div>
 
-                {/* Right: Relative time + unread badge */}
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <span className="text-[11px] font-medium text-[var(--text-subtle)]">
-                    {formatRelativeTimeRo(group.latestAt)}
-                  </span>
-                  {group.totalUnread > 0 ? (
-                    <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-extrabold tabular-nums text-white shadow-sm">
-                      {group.totalUnread}
+                  <p className="truncate text-xs text-[var(--text)]">
+                    {group.listing && (
+                      <>
+                        <span className="font-extrabold">{formatListingPriceText(group.listing)}</span>
+                        <span className="mx-1 text-[var(--text-subtle)]">·</span>
+                      </>
+                    )}
+                    <span className="text-[var(--text-muted)]">
+                      {group.listing?.title || 'Anunț indisponibil'}
                     </span>
-                  ) : (
-                    <ChevronRight className="h-4 w-4 text-[var(--text-subtle)]" />
-                  )}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <p
+                      className={`truncate text-xs ${
+                        group.totalUnread > 0
+                          ? 'font-bold text-[var(--text)]'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {isMulti
+                        ? `${group.conversations.length} conversații pe acest anunț`
+                        : singleConv
+                        ? getLastMessagePreview(singleConv)
+                        : ''}
+                    </p>
+                    {group.totalUnread > 0 ? (
+                      <span
+                        aria-label={`${group.totalUnread} mesaje necitite`}
+                        className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB]"
+                      />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-subtle)]" />
+                    )}
+                  </div>
                 </div>
               </button>
             );
@@ -659,7 +871,7 @@ function MessagesContent() {
             setActiveConvId('');
           }}
           aria-label="Înapoi la lista de anunțuri"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+          className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -673,7 +885,7 @@ function MessagesContent() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain">
+      <div className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain pb-[calc(96px+env(safe-area-inset-bottom,0px))] lg:pb-0">
         {group.conversations.map((conv) => {
           const party = getOtherParty(conv);
           const unread = getConvUnread(conv);
@@ -685,11 +897,13 @@ function MessagesContent() {
               key={conv.id}
               type="button"
               onClick={() => openConversation(conv)}
-              className={`flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/70 ${
-                isSelected ? 'bg-[var(--primary-soft)]/50' : ''
+              className={`flex min-h-[72px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/70 ${
+                isSelected
+                  ? 'border-l-[3.5px] border-l-[#2563EB] bg-[var(--primary-soft)]'
+                  : 'border-l-[3.5px] border-l-transparent'
               }`}
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--primary-soft)] font-heading text-sm font-bold text-[var(--primary)]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--primary-soft)] font-heading text-sm font-bold text-[#2563EB] dark:text-[#60A5FA]">
                 {party.avatarUrl ? (
                   <img
                     src={party.avatarUrl}
@@ -705,7 +919,7 @@ function MessagesContent() {
                 <p className="truncate font-heading text-sm font-bold text-[var(--text)]">
                   {party.name}
                 </p>
-                <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+                <p className={`mt-0.5 truncate text-xs ${unread > 0 ? 'font-bold text-[var(--text)]' : 'text-[var(--text-muted)]'}`}>
                   {preview}
                 </p>
               </div>
@@ -715,9 +929,7 @@ function MessagesContent() {
                   {formatRelativeTimeRo(conv.last_message_at)}
                 </span>
                 {unread > 0 && (
-                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-extrabold tabular-nums text-white shadow-sm">
-                    {unread}
-                  </span>
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#2563EB]" />
                 )}
               </div>
             </button>
@@ -732,10 +944,10 @@ function MessagesContent() {
     if (!activeConv) {
       return (
         <div className="hidden h-full flex-col items-center justify-center px-6 text-center lg:flex">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--text-subtle)]">
-            <MessageCircle className="h-6 w-6" />
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
+            <MessageCircle className="h-7 w-7" />
           </div>
-          <p className="font-heading text-sm font-bold text-[var(--text)]">
+          <p className="font-heading text-base font-extrabold text-[var(--text)]">
             Selectează o conversație
           </p>
           <p className="mt-1 max-w-xs text-xs text-[var(--text-muted)]">
@@ -747,6 +959,35 @@ function MessagesContent() {
 
     const listingThumb = getListingThumb(activeListing);
     const activeListingStatus = activeListing ? getEffectiveListingStatus(activeListing) : null;
+    const otherUser = activeOtherUserId ? getUserById(activeOtherUserId) : undefined;
+    const callablePhone =
+      activeConv.seller_id !== myId && activeListing && !activeListing.hidePhone
+        ? activeListing.contact_phone || otherUser?.phone || ''
+        : otherUser?.phone || '';
+    const isSellerRole = activeConv.seller_id === myId;
+    const partnerRoleLabel = isSellerRole ? 'Cumpărător' : 'Vânzător';
+
+    const quickReplies = [
+      'Mai este disponibil?',
+      'Ne putem întâlni azi?',
+      'Acceptați schimb?',
+      'Care e ultimul preț?',
+    ];
+
+    const displayedMessages: Message[] = [
+      ...activeMessages,
+      ...(optimisticMsg && optimisticMsg.convId === activeConv.id
+        ? [
+            {
+              id: '__optimistic__',
+              conversation_id: activeConv.id,
+              sender_id: myId,
+              text: optimisticMsg.text,
+              created_at: optimisticMsg.createdAt,
+            } as Message,
+          ]
+        : []),
+    ];
 
     return (
       <div
@@ -759,143 +1000,173 @@ function MessagesContent() {
             : undefined
         }
       >
-        {/* Fixed Top Header: Back + Interlocutor name + ... menu */}
-        <div className="z-20 flex min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:px-4">
-          <button
-            type="button"
-            onClick={handleBackFromThread}
-            aria-label="Înapoi"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
+        {/* 1. Partner Header (40px avatar, name, meta, Sună 44px + ⋮ 44x44px) */}
+        <div className="z-20 flex min-h-[60px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleBackFromThread}
+              aria-label="Înapoi"
+              className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-[var(--text)] transition hover:bg-[var(--surface-muted)] lg:hidden"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
 
-          <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
             {activeOther?.avatarUrl ? (
               <img
                 src={activeOther.avatarUrl}
                 alt={activeOtherLabel}
-                className="h-7 w-7 shrink-0 rounded-full object-cover"
+                className="h-10 w-10 shrink-0 rounded-full border border-[var(--border)] object-cover"
               />
             ) : (
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[11px] font-bold text-[var(--primary)]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] font-heading text-xs font-extrabold text-[#2563EB] dark:text-[#60A5FA]">
                 {getInitials(activeOtherLabel)}
               </span>
             )}
-            <span className="truncate font-heading text-sm font-extrabold text-[var(--text)]">
-              {activeOtherLabel}
-            </span>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-heading text-sm font-extrabold text-[var(--text)]">
+                {activeOtherLabel}
+              </p>
+              <p className="truncate text-[11px] font-medium text-[var(--text-muted)]">
+                {partnerRoleLabel}
+                {activeListing?.city ? ` · ${activeListing.city}` : ''}
+              </p>
+            </div>
           </div>
 
-          {activeOtherUserId ? (
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                id="chat-safety-menu-btn"
-                aria-label="Opțiuni conversație"
-                aria-expanded={safetyMenuOpen}
-                onClick={() => setSafetyMenuOpen((v) => !v)}
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+          <div className="flex shrink-0 items-center gap-1.5">
+            {callablePhone && !activeOther?.isHiddenSeller && (
+              <a
+                href={`tel:${callablePhone.replace(/\s+/g, '')}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB]"
               >
-                <MoreVertical className="h-5 w-5" />
-              </button>
+                <Phone className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                <span>Sună</span>
+              </a>
+            )}
 
-              {safetyMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-20"
-                    onClick={() => setSafetyMenuOpen(false)}
-                  />
-                  <div
-                    id="chat-safety-dropdown"
-                    className="absolute right-0 top-full z-30 mt-1.5 w-60 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xl"
-                  >
-                    {activeConv.sellerProfileRevealed === false &&
-                      activeConv.seller_id === myId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            revealConversationProfile(activeConv.id);
-                            setSafetyMenuOpen(false);
-                          }}
-                          className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
-                        >
-                          <Shield className="h-4 w-4 shrink-0" />
-                          <span>Revelează profilul meu</span>
-                        </button>
-                      )}
-                    <button
-                      type="button"
-                      id="chat-report-scam-btn"
-                      onClick={() => {
-                        setSafetyMenuOpen(false);
-                        setReportModalOpen(true);
-                      }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger-bg)]"
+            {activeOtherUserId && (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  id="chat-safety-menu-btn"
+                  aria-label="Opțiuni conversație"
+                  aria-expanded={safetyMenuOpen}
+                  onClick={() => setSafetyMenuOpen((v) => !v)}
+                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                >
+                  <MoreVertical className="h-5 w-5" />
+                </button>
+
+                {safetyMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-20"
+                      onClick={() => setSafetyMenuOpen(false)}
+                    />
+                    <div
+                      id="chat-safety-dropdown"
+                      className="absolute right-0 top-full z-30 mt-1.5 w-60 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xl"
                     >
-                      <Flag className="h-4 w-4 shrink-0" />
-                      <span>Raportează țeapă / spam</span>
-                    </button>
-                    <button
-                      type="button"
-                      id="chat-block-user-btn"
-                      disabled={blockingBusy}
-                      onClick={() => void handleToggleBlock()}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--text)] transition hover:bg-[var(--surface-muted)] disabled:opacity-60"
-                    >
-                      <Ban className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                      <span>
-                        {isOtherBlocked
-                          ? 'Deblochează utilizatorul'
-                          : 'Blochează utilizatorul'}
-                      </span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="w-11 shrink-0" />
-          )}
+                      {activeConv.sellerProfileRevealed === false &&
+                        activeConv.seller_id === myId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              revealConversationProfile(activeConv.id);
+                              setSafetyMenuOpen(false);
+                            }}
+                            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#2563EB] transition hover:bg-[var(--primary-soft)] dark:text-[#60A5FA]"
+                          >
+                            <Shield className="h-4 w-4 shrink-0" />
+                            <span>Revelează profilul meu</span>
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        onClick={handleArchiveActiveConv}
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+                      >
+                        <Archive className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                        <span>Arhivează conversația</span>
+                      </button>
+                      <button
+                        type="button"
+                        id="chat-block-user-btn"
+                        disabled={blockingBusy}
+                        onClick={() => void handleToggleBlock()}
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--text)] transition hover:bg-[var(--surface-muted)] disabled:opacity-60"
+                      >
+                        <Ban className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                        <span>
+                          {isOtherBlocked
+                            ? 'Deblochează utilizatorul'
+                            : 'Blochează utilizatorul'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        id="chat-report-scam-btn"
+                        onClick={() => {
+                          setSafetyMenuOpen(false);
+                          setReportModalOpen(true);
+                        }}
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger-bg)]"
+                      >
+                        <Flag className="h-4 w-4 shrink-0" />
+                        <span>Raportează țeapă / spam</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Compact listing card bar right below header */}
+        {/* 2. Pinned FINN-style Listing Bar (48x48 thumb, title, price + status, Vezi anunț →) */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-muted)]/40 px-3.5 py-2.5 sm:px-4">
           {activeListing ? (
-            <Link
-              href={`/anunt/${activeListing.slug}-${activeListing.id}`}
-              className="flex min-w-0 flex-1 items-center gap-2.5 group"
-            >
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               {listingThumb ? (
                 <img
                   src={listingThumb}
                   alt={activeListing.title}
-                  className="h-11 w-11 shrink-0 rounded-lg border border-[var(--border)] object-cover"
+                  className="h-12 w-12 shrink-0 rounded-xl border border-[var(--border)] object-cover"
                 />
               ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-subtle)]">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-subtle)]">
                   <Package className="h-5 w-5" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-bold text-[var(--text)] group-hover:text-[var(--primary)] sm:text-sm">
+                <p className="truncate text-xs font-bold text-[var(--text)] sm:text-sm">
                   {activeListing.title}
                 </p>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[var(--primary)]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-extrabold text-[var(--text)]">
                     {formatListingPriceText(activeListing)}
                   </span>
-                  {activeListingStatus === 'sold' && (
-                    <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--text-subtle)]">
-                      Vândut
-                    </span>
-                  )}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      activeListingStatus === 'active'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-[var(--surface)] text-[var(--text-subtle)]'
+                    }`}
+                  >
+                    {activeListingStatus === 'active'
+                      ? 'Activ'
+                      : activeListingStatus === 'sold'
+                      ? 'Vândut'
+                      : 'Inactiv'}
+                  </span>
                 </div>
               </div>
-            </Link>
+            </div>
           ) : (
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-subtle)]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-subtle)]">
                 <Package className="h-5 w-5" />
               </div>
               <p className="truncate text-xs font-bold text-[var(--text-muted)]">
@@ -904,21 +1175,32 @@ function MessagesContent() {
             </div>
           )}
 
-          {activeListing &&
-            currentUser.id === activeListing.user_id &&
-            activeListing.status === 'active' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMarkSoldListingId(activeListing.id);
-                  setMarkSoldBuyerId(activeConv.buyer_id);
-                }}
-                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[var(--primary-hover)]"
+          <div className="flex shrink-0 items-center gap-2">
+            {activeListing &&
+              currentUser.id === activeListing.user_id &&
+              activeListing.status === 'active' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMarkSoldListingId(activeListing.id);
+                    setMarkSoldBuyerId(activeConv.buyer_id);
+                  }}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Marchează vândut</span>
+                  <span className="sm:hidden">Vândut</span>
+                </button>
+              )}
+            {activeListing && (
+              <Link
+                href={`/anunt/${activeListing.slug}-${activeListing.id}`}
+                className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-bold text-[#2563EB] transition hover:border-[#2563EB] dark:text-[#60A5FA]"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Marchează vândut</span>
-              </button>
+                Vezi anunț →
+              </Link>
             )}
+          </div>
         </div>
 
         {/* Review invitation banner if transaction exists */}
@@ -933,19 +1215,30 @@ function MessagesContent() {
             if (!tx) return null;
             return (
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--primary-soft)] px-4 py-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary)]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#2563EB] dark:text-[#60A5FA]">
                   <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                   Tranzacție finalizată — acum vă puteți evalua reciproc (21 zile).
                 </span>
                 <Link
                   href="/cont/evaluari"
-                  className="font-bold text-[var(--primary)] underline"
+                  className="font-bold text-[#2563EB] underline dark:text-[#60A5FA]"
                 >
                   Evaluează acum →
                 </Link>
               </div>
             );
           })()}
+
+        {/* Sold / Inactive listing notice */}
+        {activeListingStatus && activeListingStatus !== 'active' && (
+          <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-medium text-[var(--text-muted)]">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
+            <span>
+              Acest anunț este marcat ca{' '}
+              <strong>{activeListingStatus === 'sold' ? 'Vândut' : 'Inactiv'}</strong>.
+            </span>
+          </div>
+        )}
 
         {/* Hidden seller profile banner */}
         {activeConv.sellerProfileRevealed === false && activeConv.seller_id === myId && (
@@ -956,38 +1249,51 @@ function MessagesContent() {
             <button
               type="button"
               onClick={() => revealConversationProfile(activeConv.id)}
-              className="shrink-0 rounded-lg bg-[var(--primary)] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[var(--primary-hover)]"
+              className="min-h-[36px] shrink-0 rounded-lg bg-[#2563EB] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-[#1D4ED8]"
             >
               Arată profilul meu
             </button>
           </div>
         )}
 
-        {/* Safety tip */}
-        <div className="flex shrink-0 items-center gap-2 bg-[var(--warning-bg)] px-4 py-2 text-[11px] text-[#92400E] dark:text-amber-200">
-          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
-          <span>Nu trimite datele cardului sau avans în chat. Preferă predarea personală.</span>
-        </div>
+        {/* 3. Dismissible discrete safety tip */}
+        {!safetyTipDismissed && (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--warning-bg)]/80 px-4 py-1.5 text-[11px] text-[#92400E] dark:text-amber-200">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
+              <span>Predare personală în locuri publice. Nu trimite datele cardului sau avans în chat.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSafetyTipDismissed(true)}
+              aria-label="Închide sfatul de siguranță"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
-        {/* Messages list (sole scrollable region inside Level 3) */}
+        {/* 4. Messages list (sole scrollable region inside Level 3) */}
         <div
           ref={messagesContainerRef}
-          className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3.5 sm:p-4"
+          className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3.5 pb-[calc(112px+env(safe-area-inset-bottom,0px))] sm:p-4 lg:pb-4"
         >
-          {activeMessages.map((msg, idx) => {
-            const prev = activeMessages[idx - 1];
+          {displayedMessages.map((msg, idx) => {
+            const prev = displayedMessages[idx - 1];
             const currentDay = formatDayLabel(msg.created_at);
             const prevDay = prev ? formatDayLabel(prev.created_at) : '';
             const showDayDivider = currentDay && currentDay !== prevDay;
 
             const isMine = msg.sender_id === myId;
             const isSystem = msg.sender_id === 'system';
+            const isPending = msg.id === '__optimistic__';
 
             return (
               <React.Fragment key={msg.id}>
                 {showDayDivider && (
                   <div className="my-2 flex justify-center">
-                    <span className="rounded-full bg-[var(--surface-muted)] px-3 py-0.5 text-[10px] font-semibold text-[var(--text-subtle)]">
+                    <span className="rounded-full bg-[var(--surface-muted)] px-3 py-0.5 text-[11px] font-semibold text-[var(--text-subtle)]">
                       {currentDay}
                     </span>
                   </div>
@@ -1009,26 +1315,47 @@ function MessagesContent() {
                 ) : (
                   <div className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
                     <div
-                      className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm shadow-xs sm:max-w-[72%] ${
+                      className={`max-w-[78%] rounded-[18px] px-3.5 py-2.5 text-sm shadow-xs ${
                         isMine
-                          ? 'rounded-br-md bg-[var(--primary)] text-white'
-                          : 'rounded-bl-md bg-[var(--surface-muted)] text-[var(--text)]'
-                      }`}
+                          ? 'rounded-br-[6px] bg-[#2563EB] text-white'
+                          : 'rounded-bl-[6px] bg-[#F1F5F9] text-[#0F172A] dark:bg-[#1E293B] dark:text-[#F8FAFC]'
+                      } ${isPending ? 'opacity-75' : ''}`}
                     >
                       <p className="whitespace-pre-wrap break-words leading-relaxed">{msg.text}</p>
-                      <p
-                        className={`mt-1 text-right text-[10px] tabular-nums ${
-                          isMine ? 'text-white/75' : 'text-[var(--text-subtle)]'
+                      <div
+                        className={`mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums ${
+                          isMine ? 'text-white/80' : 'text-[var(--text-subtle)]'
                         }`}
                       >
-                        {formatMessageTime(msg.created_at)}
-                      </p>
+                        <span>{formatMessageTime(msg.created_at)}</span>
+                        {isMine &&
+                          (isPending ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <CheckCheck className="h-3.5 w-3.5" />
+                          ))}
+                      </div>
                     </div>
                   </div>
                 )}
               </React.Fragment>
             );
           })}
+
+          {failedMsgText && (
+            <div className="flex justify-end">
+              <div className="max-w-[78%] rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs text-[var(--danger)]">
+                <p className="font-semibold">Mesajul nu s-a putut trimite: „{failedMsgText}”</p>
+                <button
+                  type="button"
+                  onClick={() => void sendMessageText(failedMsgText)}
+                  className="mt-1.5 inline-flex min-h-[36px] items-center rounded-lg bg-[var(--danger)] px-3 py-1 text-xs font-bold text-white"
+                >
+                  Reîncearcă
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Profanity warning banner */}
@@ -1051,13 +1378,24 @@ function MessagesContent() {
 
         {/* Anti-scam / block / error warning */}
         {sendError && (
-          <div className="mx-3 mb-2 flex shrink-0 items-start gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{sendError.message}</span>
+          <div className="mx-3 mb-2 flex shrink-0 items-start justify-between gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{sendError.message}</span>
+            </div>
+            {failedMsgText && (
+              <button
+                type="button"
+                onClick={() => void sendMessageText(failedMsgText)}
+                className="shrink-0 font-bold underline"
+              >
+                Reîncearcă
+              </button>
+            )}
           </div>
         )}
 
-        {/* Chat input / restrictions */}
+        {/* 5. Quick reply chips + Composer (Floating GLASS on mobile < 1024px, docked on desktop) */}
         {isMyChatRestricted ? (
           <div className="shrink-0 border-t border-[var(--border)] bg-[var(--danger-bg)]/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-xs font-semibold text-[var(--danger)] lg:pb-3">
             Contul tău are accesul la mesagerie restricționat momentan.
@@ -1069,42 +1407,90 @@ function MessagesContent() {
               type="button"
               disabled={blockingBusy}
               onClick={() => void handleToggleBlock()}
-              className="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--primary)] hover:border-[var(--primary)]"
+              className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[#2563EB] hover:border-[#2563EB] dark:text-[#60A5FA]"
             >
               Deblochează
             </button>
           </div>
         ) : (
-          <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-3">
-            <p className="px-3.5 pt-2 text-[10px] text-[var(--text-subtle)]">
-              {CHAT_SAFETY_WARNING_TEXT}
-            </p>
-            <form onSubmit={(e) => void handleSend(e)} className="flex gap-2 px-3 pt-1.5">
-              <input
-                type="text"
-                value={draft}
-                disabled={sendingMsg}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  if (sendError) setSendError(null);
-                }}
-                placeholder="Scrie un mesaj..."
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text)]"
-              />
-              <button
-                type="submit"
-                disabled={sendingMsg || !draft.trim()}
-                aria-label="Trimite mesaj"
-                className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
-              >
-                {sendingMsg ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                <span className="hidden sm:inline">Trimite</span>
-              </button>
-            </form>
+          <div className="shrink-0">
+            {/* Quick Reply Chips */}
+            <div className="no-scrollbar hidden items-center gap-1.5 overflow-x-auto border-t border-[var(--border)] bg-[var(--surface)] px-3.5 pt-2.5 lg:flex">
+              {quickReplies.map((qr) => (
+                <button
+                  key={qr}
+                  type="button"
+                  onClick={() => {
+                    setDraft(qr);
+                    composerInputRef.current?.focus();
+                  }}
+                  className="min-h-[36px] shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-xs font-semibold text-[var(--text)] transition hover:border-[#2563EB]/50 hover:text-[#2563EB] dark:hover:text-[#60A5FA]"
+                >
+                  {qr}
+                </button>
+              ))}
+            </div>
+
+            {/* Mobile Floating GLASS Composer (< 1024px) & Desktop Composer (>= 1024px) */}
+            <div className="zoona-glass-dock fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom,0px))] z-30 rounded-[24px] p-1.5 backdrop-blur-[18px] lg:static lg:inset-auto lg:rounded-none lg:border-0 lg:bg-[var(--surface)] lg:p-3 lg:shadow-none lg:backdrop-blur-none">
+              {/* Quick replies on mobile above input if draft empty */}
+              {!draft && (
+                <div className="no-scrollbar mb-1.5 flex items-center gap-1.5 overflow-x-auto px-1 lg:hidden">
+                  {quickReplies.map((qr) => (
+                    <button
+                      key={qr}
+                      type="button"
+                      onClick={() => {
+                        setDraft(qr);
+                        composerInputRef.current?.focus();
+                      }}
+                      className="min-h-[36px] shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--text)]"
+                    >
+                      {qr}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <form onSubmit={(e) => void handleSend(e)} className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Atașează fișier"
+                  onClick={() => showToast('Atașarea de poze în chat va fi disponibilă în curând.')}
+                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                >
+                  <Paperclip className="h-5 w-5" />
+                </button>
+                <input
+                  ref={composerInputRef}
+                  type="text"
+                  value={draft}
+                  disabled={sendingMsg}
+                  onChange={(e) => {
+                    setDraft(e.target.value);
+                    if (sendError) setSendError(null);
+                  }}
+                  placeholder="Scrie un mesaj..."
+                  className="min-h-[44px] min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] lg:bg-[var(--surface-muted)]"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingMsg || !draft.trim()}
+                  aria-label="Trimite mesaj"
+                  className="flex h-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#2563EB] px-3.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60 lg:px-4"
+                >
+                  {sendingMsg ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span className="hidden lg:inline">Trimite</span>
+                </button>
+              </form>
+              <p className="hidden px-2 pt-1.5 text-[10px] text-[var(--text-subtle)] lg:block">
+                {CHAT_SAFETY_WARNING_TEXT}
+              </p>
+            </div>
           </div>
         )}
       </div>
@@ -1114,11 +1500,11 @@ function MessagesContent() {
   const showLevel2InSidebar = Boolean(selectedGroup && selectedGroup.conversations.length >= 2);
 
   return (
-    <div className="mx-auto max-w-6xl px-0 py-0 lg:px-6 lg:py-0">
-      <div className="grid min-h-[calc(100dvh-8.5rem)] border-y border-[var(--border)] bg-[var(--surface)] lg:h-[calc(100dvh-4.5rem)] lg:min-h-[460px] lg:grid-cols-[360px_1fr] lg:overflow-hidden lg:rounded-3xl lg:border">
+    <div className="mx-auto max-w-[1240px] px-0 py-0 lg:px-6 lg:py-4 lg:pb-[104px]">
+      <div className="grid min-h-[calc(100dvh-4rem)] bg-[var(--surface)] lg:h-[calc(100dvh-11.5rem)] lg:min-h-[500px] lg:grid-cols-[368px_minmax(0,1fr)] lg:gap-4 lg:bg-transparent">
         {/* Left column on desktop; active screen on mobile when not in Level 3 */}
         <div
-          className={`flex min-h-0 flex-col border-[var(--border)] lg:border-r ${
+          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[22px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
             activeConv ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -1129,7 +1515,7 @@ function MessagesContent() {
 
         {/* Right column on desktop; active screen on mobile when in Level 3 */}
         <div
-          className={`flex min-h-0 flex-col ${
+          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[22px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
             activeConv ? 'flex' : 'hidden lg:flex'
           }`}
         >
