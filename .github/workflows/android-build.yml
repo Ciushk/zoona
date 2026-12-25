@@ -41,6 +41,9 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Generate Android icons & splash screens from mobile/assets
+        run: npm run cap:assets
+
       - name: Enforce COARSE-only location permission in AndroidManifest.xml
         run: |
           python3 - << 'EOF'
