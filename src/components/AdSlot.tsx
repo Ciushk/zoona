@@ -51,7 +51,7 @@ function getSlotAspectClasses(slot: SingleAdSlotId): string {
     case 'in_feed':
       return 'aspect-[3/5] md:aspect-[7/9]';
     case 'listing_detail':
-      return 'aspect-[5/2] md:aspect-[8/1]';
+      return 'aspect-[18/5] min-h-[92px] max-h-[116px] md:max-h-none';
     default:
       return 'aspect-[18/5]';
   }
@@ -185,7 +185,10 @@ export function AdCreativeRenderer({
   const ctaMeta = getCtaMeta(campaign.ctaType, campaign.ctaButtonText);
   const isExternal = href.startsWith('http');
 
-  const desktopImg = campaign.desktopImageUrl || campaign.mobileImageUrl || '';
+  const desktopImg =
+    slot === 'listing_detail'
+      ? campaign.mobileImageUrl || campaign.desktopImageUrl || ''
+      : campaign.desktopImageUrl || campaign.mobileImageUrl || '';
   const mobileImg = campaign.mobileImageUrl || campaign.desktopImageUrl || '';
 
   const defaultColor = ctaMeta.isWhatsapp ? '#15803D' : '#1668F3';
@@ -204,7 +207,7 @@ export function AdCreativeRenderer({
             ? 'aspect-[4/1]'
             : slot === 'in_feed'
               ? 'aspect-[3/5]'
-              : 'aspect-[5/2]'
+              : 'aspect-[18/5] min-h-[92px] max-h-[116px]'
         : viewportOverride === 'desktop'
           ? slot === 'homepage_spotlight'
             ? 'aspect-[8/1] max-h-[144px]'
@@ -212,7 +215,7 @@ export function AdCreativeRenderer({
               ? 'aspect-[9/1]'
               : slot === 'in_feed'
                 ? 'aspect-[7/9]'
-                : 'aspect-[8/1]'
+                : 'aspect-[18/5]'
           : getSlotAspectClasses(slot);
 
     return (
@@ -571,11 +574,6 @@ export default function AdSlot({
 
   return (
     <div ref={containerRef} className={className}>
-      {isPreview ? (
-        <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-          Previzualizare Admin (?adsPreview=1)
-        </div>
-      ) : null}
       <AdCreativeRenderer
         campaign={activeCampaign}
         slot={slot}

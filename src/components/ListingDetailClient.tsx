@@ -112,6 +112,11 @@ export function ListingDetailClient({
     if (contextListing && initialListing) {
       return {
         ...contextListing,
+        contact_phone: contextListing.contact_phone ?? initialListing.contact_phone,
+        whatsapp_phone: contextListing.whatsapp_phone ?? initialListing.whatsapp_phone,
+        hidePhone: contextListing.hidePhone ?? initialListing.hidePhone,
+        contact_email: contextListing.contact_email ?? initialListing.contact_email,
+        contact_name: contextListing.contact_name ?? initialListing.contact_name,
         images:
           contextListing.images.length > 0
             ? contextListing.images
@@ -131,6 +136,16 @@ export function ListingDetailClient({
   const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
   const [revealedWhatsapp, setRevealedWhatsapp] = useState<string | null>(null);
   const [revealingPhone, setRevealingPhone] = useState(false);
+  const [callMenuOpen, setCallMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!callMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCallMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [callMenuOpen]);
   const [phoneAuthPrompt, setPhoneAuthPrompt] = useState(false);
   const [phoneRevealError, setPhoneRevealError] = useState<{
     message: string;
@@ -1793,6 +1808,14 @@ export function ListingDetailClient({
                 <span>Raportează acest anunț</span>
               </button>
             </div>
+
+            <div className="hidden lg:block">
+              <AdSlot
+                slot="listing_detail"
+                category={category?.slug || ''}
+                county={listing.county || ''}
+              />
+            </div>
           </div>
         </aside>
       </div>
@@ -1801,7 +1824,7 @@ export function ListingDetailClient({
         slot="listing_detail"
         category={category?.slug || ''}
         county={listing.county || ''}
-        className="mt-8"
+        className="mt-8 lg:hidden"
       />
 
       {/* Full-width Similar Listings (Photo-first v2 cards) */}
@@ -1818,8 +1841,17 @@ export function ListingDetailClient({
         </section>
       )}
 
+      {/* Glass Blur Backdrop for Mobile Call/WhatsApp Bubbles */}
+      {callMenuOpen && (
+        <div
+          onClick={() => setCallMenuOpen(false)}
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-black/15 backdrop-blur-[4px] transition-opacity duration-[180ms] motion-reduce:transition-none dark:bg-black/35 lg:hidden"
+        />
+      )}
+
       {/* Single Mobile Floating GLASS Bottom Bar (< 1024px) */}
-      <div className="fixed left-3 right-3 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 lg:hidden">
+      <div className="fixed left-3 right-3 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-50 lg:hidden">
         {phoneAuthPrompt && !currentUser && (
           <div className="mx-auto mb-2 flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)]/95 px-3.5 py-2.5 text-xs text-[var(--text)] shadow-lg backdrop-blur-md">
             <span className="font-semibold">Autentifică-te pentru a vedea numărul de telefon</span>
@@ -1843,6 +1875,60 @@ export function ListingDetailClient({
           </div>
         )}
 
+        {callMenuOpen && callPhone && whatsappPhone && (
+          <div
+            role="menu"
+            aria-label="Opțiuni contact telefonic"
+            className="mx-auto mb-2.5 flex max-w-[460px] flex-col items-end gap-2 transition-all duration-[180ms] motion-reduce:transition-none"
+          >
+            <a
+              role="menuitem"
+              href={
+                isUnavailable
+                  ? undefined
+                  : formatWhatsAppUrl(revealedWhatsapp || whatsappPhone, listing.title)
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                setCallMenuOpen(false);
+                if (!isUnavailable && !phoneRevealed) {
+                  void handleRevealPhone();
+                }
+              }}
+              className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#16A34A] px-4 py-2.5 text-sm font-bold text-white shadow-lg transition duration-[180ms] hover:bg-[#15803D] active:scale-95 motion-reduce:transition-none"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-4 w-4 shrink-0 fill-current"
+              >
+                <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .16 5.33.16 11.9c0 2.1.55 4.15 1.59 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.57 0 11.9-5.33 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42Zm-8.46 18.3h-.01a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.86 9.86 0 0 1-1.51-5.24c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.89 7c0 5.45-4.44 9.87-9.88 9.87Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+              </svg>
+              <span>WhatsApp</span>
+            </a>
+
+            <a
+              role="menuitem"
+              href={
+                isUnavailable
+                  ? undefined
+                  : `tel:${(revealedPhone || callPhone).replace(/\s+/g, '')}`
+              }
+              onClick={() => {
+                setCallMenuOpen(false);
+                if (!isUnavailable && !phoneRevealed) {
+                  void handleRevealPhone();
+                }
+              }}
+              className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white shadow-lg transition duration-[180ms] hover:bg-[#1D4ED8] active:scale-95 motion-reduce:transition-none"
+            >
+              <Phone className="h-4 w-4 shrink-0" />
+              <span>Sună acum</span>
+            </a>
+          </div>
+        )}
+
         <div className="zoona-glass-dock mx-auto flex max-w-[460px] items-center gap-2 rounded-full p-[6px]">
           <Link
             href="/"
@@ -1863,67 +1949,11 @@ export function ListingDetailClient({
             <Heart className={`h-5 w-5 ${fav ? 'fill-[#EF4444] text-[#EF4444]' : ''}`} />
           </button>
 
-          {callPhone ? (
-            <a
-              href={
-                isUnavailable
-                  ? undefined
-                  : `tel:${(revealedPhone || callPhone).replace(/\s+/g, '')}`
-              }
-              onClick={() => {
-                if (!isUnavailable && !phoneRevealed) {
-                  void handleRevealPhone();
-                }
-              }}
-              aria-disabled={isUnavailable}
-              className={`flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] active:scale-95 dark:border-[#1F2937] ${
-                isUnavailable ? 'pointer-events-none opacity-50' : ''
-              }`}
-            >
-              <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-              <span className="truncate">Sună</span>
-            </a>
-          ) : (
-            whatsappPhone && (
-              phoneRevealed ? (
-                <a
-                  href={
-                    isUnavailable
-                      ? undefined
-                      : formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-disabled={isUnavailable}
-                  className={`flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--primary)] transition active:scale-95 dark:border-[#1F2937] ${
-                    isUnavailable ? 'pointer-events-none opacity-50' : ''
-                  }`}
-                >
-                  <Phone className="h-4 w-4 shrink-0" />
-                  <span className="truncate">WhatsApp</span>
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled={revealingPhone || isUnavailable}
-                  onClick={() => void handleRevealPhone()}
-                  className="flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1F2937]"
-                >
-                  {revealingPhone ? (
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
-                  ) : (
-                    <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-                  )}
-                  <span className="truncate">WhatsApp</span>
-                </button>
-              )
-            )
-          )}
-
           <button
             type="button"
             disabled={isUnavailable}
             onClick={() => {
+              setCallMenuOpen(false);
               if (isJob && !isOwner && !existingApplication) {
                 handleApplyClick();
                 return;
@@ -1947,6 +1977,68 @@ export function ListingDetailClient({
               </>
             )}
           </button>
+
+          {callPhone && whatsappPhone ? (
+            <button
+              type="button"
+              disabled={isUnavailable}
+              aria-expanded={callMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setCallMenuOpen((v) => !v)}
+              className={`flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-bold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${
+                callMenuOpen
+                  ? 'border-[#2563EB] bg-[#2563EB]/12 text-[#2563EB] dark:text-[#60A5FA]'
+                  : 'border-[#E5E7EB] bg-[var(--surface)]/85 text-[var(--text)] hover:border-[var(--primary)] dark:border-[#1F2937]'
+              }`}
+            >
+              <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+              <span className="truncate">Sună</span>
+            </button>
+          ) : callPhone ? (
+            <a
+              href={
+                isUnavailable
+                  ? undefined
+                  : `tel:${(revealedPhone || callPhone).replace(/\s+/g, '')}`
+              }
+              onClick={() => {
+                if (!isUnavailable && !phoneRevealed) {
+                  void handleRevealPhone();
+                }
+              }}
+              aria-disabled={isUnavailable}
+              className={`flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] active:scale-95 dark:border-[#1F2937] ${
+                isUnavailable ? 'pointer-events-none opacity-50' : ''
+              }`}
+            >
+              <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+              <span className="truncate">Sună</span>
+            </a>
+          ) : (
+            whatsappPhone && (
+              <a
+                href={
+                  isUnavailable
+                    ? undefined
+                    : formatWhatsAppUrl(revealedWhatsapp || whatsappPhone, listing.title)
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  if (!isUnavailable && !phoneRevealed) {
+                    void handleRevealPhone();
+                  }
+                }}
+                aria-disabled={isUnavailable}
+                className={`flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--primary)] transition active:scale-95 dark:border-[#1F2937] ${
+                  isUnavailable ? 'pointer-events-none opacity-50' : ''
+                }`}
+              >
+                <Phone className="h-4 w-4 shrink-0" />
+                <span className="truncate">WhatsApp</span>
+              </a>
+            )
+          )}
         </div>
       </div>
 

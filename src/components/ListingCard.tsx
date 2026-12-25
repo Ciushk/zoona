@@ -312,6 +312,21 @@ export function ListingCard({
                 if (t) {
                   touchStartRef.current = { x: t.clientX, y: t.clientY };
                   swipedRef.current = false;
+                  ensureExtraPhotos();
+                }
+              }
+            : undefined
+        }
+        onTouchMove={
+          hasRealImage && dotsCount >= 2
+            ? (e) => {
+                const start = touchStartRef.current;
+                const t = e.touches[0];
+                if (!start || !t) return;
+                const dx = t.clientX - start.x;
+                const dy = t.clientY - start.y;
+                if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+                  swipedRef.current = true;
                 }
               }
             : undefined
@@ -325,9 +340,12 @@ export function ListingCard({
                 if (!start || !t) return;
                 const dx = t.clientX - start.x;
                 const dy = t.clientY - start.y;
-                if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                if (Math.abs(dx) > 25 && Math.abs(dx) > Math.abs(dy)) {
                   swipedRef.current = true;
                   stepPhoto(dx < 0 ? 1 : -1);
+                  setTimeout(() => {
+                    swipedRef.current = false;
+                  }, 300);
                 }
               }
             : undefined
@@ -340,6 +358,8 @@ export function ListingCard({
           }
         }}
         className={`relative aspect-[4/3] w-full overflow-hidden rounded-[16px] border bg-[var(--surface-muted)] ${
+          hasRealImage && dotsCount >= 2 ? 'z-[15] touch-pan-y' : ''
+        } ${
           promoted
             ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30'
             : 'border-[var(--border)]'
@@ -374,6 +394,29 @@ export function ListingCard({
               {category?.name || 'Fără fotografii'}
             </span>
           </div>
+        ) : dotsCount >= 2 ? (
+          <Link
+            href={href}
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={(e) => {
+              if (swipedRef.current) {
+                e.preventDefault();
+                e.stopPropagation();
+                swipedRef.current = false;
+              }
+            }}
+            className="block h-full w-full"
+          >
+            <img
+              src={displayedImageUrl}
+              alt={listing.title}
+              draggable={false}
+              className="h-full w-full select-none object-cover transition-transform duration-[240ms] ease-out motion-reduce:transition-none group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
+              loading="lazy"
+              decoding="async"
+            />
+          </Link>
         ) : (
           <img
             src={displayedImageUrl}
@@ -412,13 +455,13 @@ export function ListingCard({
             </button>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/35 px-2 py-1 backdrop-blur-xs"
+              className="pointer-events-none absolute bottom-1.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/30 px-1.5 py-0.5 backdrop-blur-xs"
             >
               {Array.from({ length: dotsCount }).map((_, idx) => (
                 <span
                   key={idx}
-                  className={`h-1.5 rounded-full transition-all ${
-                    idx === activePhotoIdx ? 'w-3 bg-white' : 'w-1.5 bg-white/60'
+                  className={`h-1 rounded-full transition-all ${
+                    idx === activePhotoIdx ? 'w-2.5 bg-white' : 'w-1 bg-white/60'
                   }`}
                 />
               ))}
