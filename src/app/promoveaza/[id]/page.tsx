@@ -13,12 +13,21 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
+import {
+  getGooglePlayProducts,
+  isNativeAndroidApp,
+  purchaseGooglePlayProduct,
+  type PlayProductInfo,
+} from '@/lib/capacitor';
 import { formatListingPriceText } from '@/lib/diacritics';
 import { auth } from '@/lib/firebase';
 import { LEGAL_CONFIG } from '@/lib/legal';
 import {
   CATEGORY_TIER_LABELS,
+  GOOGLE_PLAY_SKU_PRICES_RON,
   getCategoryPriceTier,
+  getGooglePlayPriceRon,
+  getGooglePlaySku,
   getPromotionPackagesForCategory,
   normalizePromotionTier,
   type ActivePromotionTier,
@@ -71,6 +80,21 @@ export default function PromoteListingPage({
     })
   );
 
+  const [isNativeApp, setIsNativeApp] = useState(false);
+  const [playProducts, setPlayProducts] = useState<Record<string, PlayProductInfo>>({});
+
+  useEffect(() => {
+    const native = isNativeAndroidApp();
+    setIsNativeApp(native);
+    if (native && listing) {
+      const tier = getCategoryPriceTier(listing.category_id);
+      const skus = (['bump', 'start_3d', 'standard_7d', 'pro_30d'] as const).map((t) =>
+        getGooglePlaySku(t, tier)
+      );
+      void getGooglePlayProducts(skus).then(setPlayProducts);
+    }
+  }, [listing]);
+
   useEffect(() => {
     if (paymentStatus === 'succes') {
       refreshListings();
@@ -88,8 +112,9 @@ export default function PromoteListingPage({
             Plată confirmată · Promovare activată!
           </h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
-            Îți mulțumim! Promovarea pentru anunțul tău este în curs de activare prin Stripe și va
-            fi vizibilă imediat în listările Zoona.
+            {isNativeApp
+              ? 'Îți mulțumim! Promovarea pentru anunțul tău este activată prin Google Play și va fi vizibilă imediat în listările Zoona.'
+              : 'Îți mulțumim! Promovarea pentru anunțul tău este în curs de activare prin Stripe și va fi vizibilă imediat în listările Zoona.'}
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             {listing && (
@@ -152,6 +177,38 @@ export default function PromoteListingPage({
     setLoading(true);
     try {
       const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+
+      if (isNativeApp) {
+        const sku = getGooglePlaySku(selectedTier, categoryTier);
+        const playRes = await purchaseGooglePlayProduct(sku);
+        if (!playRes.ok || !playRes.purchaseToken) {
+          showToast(playRes.error || 'Plata prin Google Play a fost anulată.');
+          return;
+        }
+
+        const verifyRes = await fetch('/api/payments/google-play/verify', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+          },
+          body: JSON.stringify({
+            purchaseToken: playRes.purchaseToken,
+            productId: sku,
+            listingId: listing.id,
+            orderId: playRes.orderId,
+          }),
+        });
+        const verifyData = (await verifyRes.json()) as { ok?: boolean; error?: string };
+        if (!verifyRes.ok || !verifyData.ok) {
+          showToast(verifyData.error || 'Nu am putut confirma achiziția Google Play.');
+          return;
+        }
+        refreshListings();
+        window.location.assign(`/promoveaza/${listing.id}?plata=succes`);
+        return;
+      }
+
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: {
@@ -257,6 +314,9 @@ export default function PromoteListingPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {packages.map((pkg) => {
           const active = pkg.id === selectedTier;
+          const sku = getGooglePlaySku(pkg.id, categoryTier);
+          const storePrice = playProducts[sku]?.priceString;
+          const playPriceRon = GOOGLE_PLAY_SKU_PRICES_RON[sku] || getGooglePlayPriceRon(pkg.priceRon);
           return (
             <button
               key={pkg.id}
@@ -284,8 +344,19 @@ export default function PromoteListingPage({
               </div>
 
               <p className="mt-3 font-heading text-3xl font-extrabold text-[var(--text)]">
-                {pkg.priceRon}{' '}
-                <span className="text-sm font-medium text-[var(--text-muted)]">RON</span>
+                {isNativeApp ? (
+                  storePrice || (
+                    <>
+                      {playPriceRon}{' '}
+                      <span className="text-sm font-medium text-[var(--text-muted)]">RON</span>
+                    </>
+                  )
+                ) : (
+                  <>
+                    {pkg.priceRon}{' '}
+                    <span className="text-sm font-medium text-[var(--text-muted)]">RON</span>
+                  </>
+                )}
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{pkg.tagline}</p>
 
@@ -336,7 +407,9 @@ export default function PromoteListingPage({
             <div>
               <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
                 <ShieldCheck className="h-4 w-4 text-[var(--success)]" />
-                Plată securizată cu cardul prin Stripe · Fără abonament
+                {isNativeApp
+                  ? 'Plată securizată prin Google Play · Fără abonament'
+                  : 'Plată securizată cu cardul prin Stripe · Fără abonament'}
               </p>
               <p className="mt-0.5">
                 Preț final ({LEGAL_CONFIG.companyName} – {LEGAL_CONFIG.vatStatus}).
@@ -358,7 +431,17 @@ export default function PromoteListingPage({
               onClick={handleCheckout}
               className="flex-1 rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
             >
-              {loading ? 'Se deschide Stripe...' : `Plătește ${chosen.priceRon} RON`}
+              {(() => {
+                const chosenSku = getGooglePlaySku(chosen.id, categoryTier);
+                const chosenDisplay = isNativeApp
+                  ? playProducts[chosenSku]?.priceString ||
+                    `${GOOGLE_PLAY_SKU_PRICES_RON[chosenSku] || getGooglePlayPriceRon(chosen.priceRon)} RON`
+                  : `${chosen.priceRon} RON`;
+                if (loading) {
+                  return isNativeApp ? 'Se procesează plata...' : 'Se deschide Stripe...';
+                }
+                return `Plătește ${chosenDisplay}`;
+              })()}
             </button>
           </div>
         </div>

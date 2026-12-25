@@ -29,6 +29,10 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  isNativeAndroidApp,
+  registerNativePushNotifications,
+} from '@/lib/capacitor';
+import {
   auth,
   db,
   facebookProvider,
@@ -1216,6 +1220,11 @@ export function MarketplaceProvider({
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('google');
     }
+    if (isNativeAndroidApp()) {
+      saveOAuthRedirectMeta('google');
+      await signInWithRedirect(auth, googleProvider);
+      throw new Error('Se redirecționează către Google...');
+    }
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       return await syncFirebaseUser(cred.user);
@@ -1236,6 +1245,11 @@ export function MarketplaceProvider({
   const loginWithFacebook = useCallback(async (): Promise<UserProfile> => {
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('facebook');
+    }
+    if (isNativeAndroidApp()) {
+      saveOAuthRedirectMeta('facebook');
+      await signInWithRedirect(auth, facebookProvider);
+      throw new Error('Se redirecționează către Facebook...');
     }
     try {
       const cred = await signInWithPopup(auth, facebookProvider);
@@ -1258,6 +1272,11 @@ export function MarketplaceProvider({
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('yahoo');
     }
+    if (isNativeAndroidApp()) {
+      saveOAuthRedirectMeta('yahoo');
+      await signInWithRedirect(auth, yahooProvider);
+      throw new Error('Se redirecționează către Yahoo...');
+    }
     try {
       const cred = await signInWithPopup(auth, yahooProvider);
       return await syncFirebaseUser(cred.user);
@@ -1274,6 +1293,14 @@ export function MarketplaceProvider({
       throw new Error(mapFirebaseAuthError(err, 'yahoo'));
     }
   }, [loginDemo, syncFirebaseUser]);
+
+  useEffect(() => {
+    if (!currentUser || !isNativeAndroidApp()) return;
+    void registerNativePushNotifications(async () => {
+      if (!auth?.currentUser) return null;
+      return auth.currentUser.getIdToken().catch(() => null);
+    });
+  }, [currentUser]);
 
   const loginWithEmail = useCallback(
     async (email: string, password: string): Promise<UserProfile> => {

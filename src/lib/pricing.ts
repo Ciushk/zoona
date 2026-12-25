@@ -322,3 +322,67 @@ export function getContextualPromoRecommendation(
   }
 }
 
+// ============================================================================
+// GOOGLE PLAY BILLING — 12 CONSUMABLE SKUs (+20% peste prețul web)
+// ============================================================================
+
+export type GooglePlaySku =
+  | 'promo_bump_standard'
+  | 'promo_bump_medium'
+  | 'promo_bump_premium'
+  | 'promo_start_3d_standard'
+  | 'promo_start_3d_medium'
+  | 'promo_start_3d_premium'
+  | 'promo_standard_7d_standard'
+  | 'promo_standard_7d_medium'
+  | 'promo_standard_7d_premium'
+  | 'promo_pro_30d_standard'
+  | 'promo_pro_30d_medium'
+  | 'promo_pro_30d_premium';
+
+export const GOOGLE_PLAY_SKU_PRICES_RON: Record<GooglePlaySku, number> = {
+  promo_bump_standard: 5,
+  promo_bump_medium: 9,
+  promo_bump_premium: 15,
+  promo_start_3d_standard: 11,
+  promo_start_3d_medium: 18,
+  promo_start_3d_premium: 30,
+  promo_standard_7d_standard: 23,
+  promo_standard_7d_medium: 35,
+  promo_standard_7d_premium: 59,
+  promo_pro_30d_standard: 54,
+  promo_pro_30d_medium: 83,
+  promo_pro_30d_premium: 143,
+};
+
+export function getGooglePlayPriceRon(webPriceRon: number): number {
+  return Math.ceil(webPriceRon * 1.2);
+}
+
+export function getGooglePlaySku(
+  tier: ActivePromotionTier,
+  priceTier: CategoryPriceTier
+): GooglePlaySku {
+  return `promo_${tier}_${priceTier}` as GooglePlaySku;
+}
+
+export function parseGooglePlaySku(
+  sku: string
+): { tier: ActivePromotionTier; priceTier: CategoryPriceTier } | null {
+  const clean = (sku || '').trim() as GooglePlaySku;
+  if (!(clean in GOOGLE_PLAY_SKU_PRICES_RON)) return null;
+
+  const tiers: ActivePromotionTier[] = ['bump', 'start_3d', 'standard_7d', 'pro_30d'];
+  const priceTiers: CategoryPriceTier[] = ['standard', 'medium', 'premium'];
+
+  for (const t of tiers) {
+    for (const pt of priceTiers) {
+      if (`promo_${t}_${pt}` === clean) {
+        return { tier: t, priceTier: pt };
+      }
+    }
+  }
+  return null;
+}
+
+

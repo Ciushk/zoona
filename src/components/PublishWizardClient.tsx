@@ -56,7 +56,17 @@ import {
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import {
+  getGooglePlayProducts,
+  isNativeAndroidApp,
+  purchaseGooglePlayProduct,
+  type PlayProductInfo,
+} from '@/lib/capacitor';
+import {
+  GOOGLE_PLAY_SKU_PRICES_RON,
+  getCategoryPriceTier,
   getContextualPromoRecommendation,
+  getGooglePlayPriceRon,
+  getGooglePlaySku,
   getPromotionPackagesForCategory,
   type ActivePromotionTier,
 } from '@/lib/pricing';
@@ -1200,6 +1210,45 @@ export function PublishWizardClient() {
     try {
       const { id: listingId } = await ensureListingCreated(ownerId);
       const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+
+      if (isNativeApp) {
+        const priceTier = getCategoryPriceTier(draft.categorySlug);
+        const sku = getGooglePlaySku(selectedPromo, priceTier);
+        const playRes = await purchaseGooglePlayProduct(sku);
+        if (!playRes.ok || !playRes.purchaseToken) {
+          setCheckoutNotice(
+            playRes.error ||
+              'Plata prin Google Play a fost anulată. Anunțul tău a fost salvat gratuit — poți reîncerca sau continua fără promovare.'
+          );
+          return;
+        }
+
+        const verifyRes = await fetch('/api/payments/google-play/verify', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+          },
+          body: JSON.stringify({
+            purchaseToken: playRes.purchaseToken,
+            productId: sku,
+            listingId,
+            orderId: playRes.orderId,
+          }),
+        });
+        const verifyData = (await verifyRes.json()) as { ok?: boolean; error?: string };
+        if (!verifyRes.ok || !verifyData.ok) {
+          setCheckoutNotice(
+            verifyData.error ||
+              'Nu am putut confirma achiziția Google Play. Anunțul tău a fost salvat gratuit.'
+          );
+          return;
+        }
+        setPublishedDone(true);
+        showToast('Anunț publicat și promovat cu succes!');
+        return;
+      }
+
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: {
@@ -1541,6 +1590,30 @@ export function PublishWizardClient() {
   );
   const chosenPromoPkg = promoPackages.find((p) => p.id === selectedPromo);
   const isFreeOrDonation = draft.priceType === 'free' || priceMode === 'adoption';
+  const [isNativeApp, setIsNativeApp] = useState(false);
+  const [playProducts, setPlayProducts] = useState<Record<string, PlayProductInfo>>({});
+
+  useEffect(() => {
+    const native = isNativeAndroidApp();
+    setIsNativeApp(native);
+    if (native) {
+      const tier = getCategoryPriceTier(draft.categorySlug);
+      const skus = (['bump', 'start_3d', 'standard_7d', 'pro_30d'] as const).map((t) =>
+        getGooglePlaySku(t, tier)
+      );
+      void getGooglePlayProducts(skus).then(setPlayProducts);
+    }
+  }, [draft.categorySlug]);
+
+  const getPromoDisplayPrice = (pkg: { id: ActivePromotionTier; priceRon: number }) => {
+    if (!isNativeApp) return `${pkg.priceRon} lei`;
+    const priceTier = getCategoryPriceTier(draft.categorySlug);
+    const sku = getGooglePlaySku(pkg.id, priceTier);
+    return (
+      playProducts[sku]?.priceString ||
+      `${GOOGLE_PLAY_SKU_PRICES_RON[sku] || getGooglePlayPriceRon(pkg.priceRon)} lei`
+    );
+  };
 
   if (publishedDone && publishedId) {
     const packages = promoPackages;
@@ -3054,10 +3127,7 @@ export function PublishWizardClient() {
                               {pkg.shortName}
                             </span>
                             <span className="font-heading text-lg font-extrabold text-[var(--text)]">
-                              {pkg.priceRon}{' '}
-                              <span className="text-xs font-semibold text-[var(--text-muted)]">
-                                lei
-                              </span>
+                              {getPromoDisplayPrice(pkg)}
                             </span>
                           </div>
                           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
@@ -3177,7 +3247,10 @@ export function PublishWizardClient() {
                     </>
                   ) : selectedPromo !== 'none' ? (
                     <>
-                      <span>Publică și promovează · {chosenPromoPkg?.priceRon ?? 0} lei</span>
+                      <span>
+                        Publică și promovează ·{' '}
+                        {chosenPromoPkg ? getPromoDisplayPrice(chosenPromoPkg) : '0 lei'}
+                      </span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   ) : (
@@ -3332,7 +3405,10 @@ export function PublishWizardClient() {
             <span>Se încarcă...</span>
           ) : selectedPromo !== 'none' ? (
             <>
-              <span>Publică și promovează · {chosenPromoPkg?.priceRon ?? 0} lei</span>
+              <span>
+                Publică și promovează ·{' '}
+                {chosenPromoPkg ? getPromoDisplayPrice(chosenPromoPkg) : '0 lei'}
+              </span>
               <ArrowRight className="h-4 w-4" />
             </>
           ) : (
