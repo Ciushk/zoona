@@ -1,0 +1,138 @@
+'use client';
+
+import React, { useMemo, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { Clock, MapPin } from 'lucide-react';
+import { useMarketplace } from './MarketplaceProvider';
+import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
+import { getListingPriceDisplay } from '@/lib/diacritics';
+import { Listing } from '@/lib/types';
+
+interface RecentlyViewedStripProps {
+  title?: string;
+  className?: string;
+  excludeId?: string;
+}
+
+const subscribeNoop = () => () => {};
+const getRecentRawServer = () => '[]';
+const getRecentRawClient = () => {
+  try {
+    return window.localStorage.getItem('zoona_recently_viewed') || '[]';
+  } catch {
+    return '[]';
+  }
+};
+
+export function RecentlyViewedStrip({
+  title = 'Văzute recent',
+  className = '',
+  excludeId,
+}: RecentlyViewedStripProps) {
+  const { listings } = useMarketplace();
+  const recentRaw = useSyncExternalStore(
+    subscribeNoop,
+    getRecentRawClient,
+    getRecentRawServer
+  );
+  const recentIds = useMemo(() => {
+    try {
+      const parsed = JSON.parse(recentRaw);
+      return Array.isArray(parsed)
+        ? parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0).slice(0, 10)
+        : [];
+    } catch {
+      return [];
+    }
+  }, [recentRaw]);
+
+  const items = useMemo(() => {
+    if (recentIds.length === 0 || listings.length === 0) return [];
+    const byId = new Map<string, Listing>();
+    for (const item of listings) {
+      if (item.status === 'active' && getEffectiveListingStatus(item) === 'active') {
+        byId.set(item.id, item);
+      }
+    }
+    const ordered: Listing[] = [];
+    for (const id of recentIds) {
+      if (excludeId && id === excludeId) continue;
+      const found = byId.get(id);
+      if (found) ordered.push(found);
+      if (ordered.length >= 10) break;
+    }
+    return ordered;
+  }, [recentIds, listings, excludeId]);
+
+  if (items.length === 0) return null;
+
+  return (
+    <section
+      aria-label={title}
+      className={`w-full max-w-full overflow-hidden ${className}`}
+    >
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <Clock className="h-4 w-4 text-[var(--primary)]" />
+          <h2 className="font-heading text-sm font-bold text-[var(--text)] sm:text-base">
+            {title}
+          </h2>
+        </div>
+        <span className="text-xs font-medium text-[var(--text-subtle)]">
+          {items.length} {items.length === 1 ? 'anunț' : 'anunțuri'}
+        </span>
+      </div>
+
+      <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+        {items.map((item) => {
+          const thumb =
+            item.thumbnailUrl ||
+            item.imageThumbs?.[0] ||
+            item.images?.[0]?.thumbUrl ||
+            item.images?.[0]?.url ||
+            '';
+          const priceDisplay = getListingPriceDisplay(item);
+          return (
+            <Link
+              key={item.id}
+              href={`/anunt/${item.slug}-${item.id}`}
+              className="group flex w-[148px] shrink-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition hover:border-[var(--primary)]/50 sm:w-[164px]"
+            >
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--surface-muted)]">
+                {thumb ? (
+                  <img
+                    src={thumb}
+                    alt={item.title}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-xs text-[var(--text-subtle)]">
+                    Fără poză
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col justify-between p-2.5">
+                <p className="line-clamp-2 text-xs font-semibold leading-snug text-[var(--text)]">
+                  {item.title}
+                </p>
+                <div className="mt-1.5">
+                  <p className="truncate text-xs font-extrabold text-[var(--primary)]">
+                    {priceDisplay.primary}
+                  </p>
+                  {item.city && (
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-[var(--text-subtle)]">
+                      <MapPin className="h-2.5 w-2.5 shrink-0" />
+                      <span className="truncate">{item.city}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

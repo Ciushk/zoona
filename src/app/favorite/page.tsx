@@ -6,6 +6,7 @@ import { Bell, Bookmark, Heart, Search, Sparkles, Trash2 } from 'lucide-react';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { buildSavedSearchHref } from '@/lib/saved-search-utils';
 import { ListingCard } from '@/components/ListingCard';
+import { RecentlyViewedStrip } from '@/components/RecentlyViewedStrip';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 
 export default function FavoritesPage() {
@@ -195,6 +196,8 @@ export default function FavoritesPage() {
           ))}
         </div>
       )}
+
+      <RecentlyViewedStrip className="mt-8" />
     </div>
   );
 }

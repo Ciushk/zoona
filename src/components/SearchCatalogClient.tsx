@@ -37,6 +37,10 @@ import {
 } from '@/lib/ads';
 import AdSlot from './AdSlot';
 import { ListingCard } from './ListingCard';
+import {
+  SearchInputWithSuggestions,
+  saveRecentSearchQuery,
+} from './SearchInputWithSuggestions';
 import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
@@ -823,6 +827,17 @@ export function SearchCatalogClient({
     setOptionSearch({});
   };
 
+  const handleCatalogSuggestionSelect = (
+    selectedQuery: string,
+    forcedCategorySlug?: string
+  ) => {
+    setQ(selectedQuery);
+    if (selectedQuery.trim()) saveRecentSearchQuery(selectedQuery);
+    if (forcedCategorySlug) {
+      handleCategoryChange(forcedCategorySlug);
+    }
+  };
+
   const activeChips = useMemo(() => {
     const chips: { id: string; label: string; onRemove: () => void }[] = [];
     if (activeSubcategory) {
@@ -1518,17 +1533,15 @@ export function SearchCatalogClient({
           className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm transition focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20"
         >
           <div className="grid grid-cols-[1.45fr_1fr_140px_auto] items-center">
-            <div className="relative flex min-w-0 items-center pr-2">
-              <Search className="pointer-events-none absolute left-3 h-4 w-4 shrink-0 text-[var(--text-subtle)]" />
-              <input
-                type="text"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Ce cauți? (ex. iPhone 14, mașină, apartament...)"
-                aria-label="Caută anunțuri"
-                className="min-h-[44px] w-full min-w-0 rounded-xl bg-transparent pl-9 pr-2 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
-              />
-            </div>
+            <SearchInputWithSuggestions
+              value={q}
+              onChange={setQ}
+              onSelectQuery={handleCatalogSuggestionSelect}
+              placeholder="Ce cauți? (ex. iPhone 14, mașină, apartament...)"
+              ariaLabel="Caută anunțuri"
+              className="pr-2"
+              inputClassName="min-h-[44px] pl-9 pr-10 text-base"
+            />
 
             <div className="flex min-w-0 items-center border-l border-[var(--border)] px-2">
               <UnifiedLocationSearch
@@ -1659,13 +1672,15 @@ export function SearchCatalogClient({
           onSubmit={handleSearchSubmit}
           className="flex items-center gap-1.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xs"
         >
-          <input
-            type="text"
+          <SearchInputWithSuggestions
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
+            onSelectQuery={handleCatalogSuggestionSelect}
             placeholder="Ce cauți?"
-            aria-label="Caută anunțuri"
-            className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-transparent px-3 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
+            ariaLabel="Caută anunțuri"
+            showLeadingIcon={false}
+            className="flex-1"
+            inputClassName="min-h-[44px] px-3 pr-10 text-base"
           />
           <button
             type="submit"
@@ -1767,6 +1782,34 @@ export function SearchCatalogClient({
             </option>
           </select>
         </div>
+
+        {activeChips.length > 0 && (
+          <div
+            className="flex flex-wrap items-center gap-1.5 pt-0.5"
+            aria-label="Filtre active"
+          >
+            {activeChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={chip.onRemove}
+                className="inline-flex min-h-[34px] max-w-full items-center gap-1.5 rounded-full border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] transition hover:bg-[#2563EB] hover:text-white"
+              >
+                <span className="truncate">{chip.label}</span>
+                <X className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            ))}
+            {activeChips.length >= 2 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="min-h-[34px] shrink-0 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--text-muted)] underline hover:text-[var(--text)]"
+              >
+                Resetează
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {autoCategoryApplied && categorySlug && (

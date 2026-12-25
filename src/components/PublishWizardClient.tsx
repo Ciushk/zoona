@@ -244,6 +244,8 @@ export function PublishWizardClient() {
   const [profanityWarning, setProfanityWarning] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [manualCategoryChosen, setManualCategoryChosen] = useState(false);
+  const [autoAppliedCategory, setAutoAppliedCategory] = useState(false);
 
   const isAndroid = useSyncExternalStore(
     () => () => {},
@@ -568,7 +570,11 @@ export function PublishWizardClient() {
     setDraft((prev) => ({ ...prev, ...patch }));
   };
 
-  const selectCategoryAndSub = (categorySlug: string, subcategorySlug?: string) => {
+  const selectCategoryAndSub = (
+    categorySlug: string,
+    subcategorySlug?: string,
+    options?: { isAuto?: boolean }
+  ) => {
     const cat = getCategoryBySlug(categorySlug) || CATEGORIES[0];
     const sub =
       (subcategorySlug && cat.subcategories.find((s) => s.slug === subcategorySlug)) ||
@@ -590,8 +596,28 @@ export function PublishWizardClient() {
       ...(!nextUx.showCourierOption ? { shipsByCourier: false } : {}),
       attributes: {},
     });
+    if (options?.isAuto) {
+      setAutoAppliedCategory(true);
+    } else {
+      setManualCategoryChosen(true);
+      setAutoAppliedCategory(false);
+    }
     setStepError(null);
   };
+
+  useEffect(() => {
+    if (manualCategoryChosen) return;
+    const trimmed = draft.title.trim();
+    if (trimmed.length < 5) return;
+    const timer = setTimeout(() => {
+      const s = suggestCategoryFromTitle(trimmed);
+      if (s && (s.categorySlug !== draft.categorySlug || s.subcategorySlug !== activeSubcategorySlug)) {
+        selectCategoryAndSub(s.categorySlug, s.subcategorySlug, { isAuto: true });
+      }
+    }, 180);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.title, manualCategoryChosen]);
 
   const setAttribute = (key: string, value: AttributeValue) => {
     clearFieldError(`attr_${key}`);
@@ -2151,25 +2177,51 @@ export function PublishWizardClient() {
                 )}
               </div>
 
-              {/* Smart Category + Subcategory Suggestion */}
-              {titleSuggestion && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs">
+              {/* Smart Category + Subcategory Suggestion / Auto-Applied Chip */}
+              {autoAppliedCategory ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-3.5 py-2 text-xs">
                   <span className="text-[var(--text)]">
-                    Sugestie: <strong>{titleSuggestion.categoryName} › {titleSuggestion.subcategoryName}</strong>
+                    Categorie aleasă automat:{' '}
+                    <strong>
+                      {activeCategory.name} › {activeSubcategory.name}
+                    </strong>
                   </span>
                   <button
                     type="button"
-                    onClick={() =>
-                      selectCategoryAndSub(
-                        titleSuggestion.categorySlug,
-                        titleSuggestion.subcategorySlug
-                      )
-                    }
-                    className="min-h-[36px] rounded-lg bg-[#2563EB] px-3 py-1 font-bold text-white transition hover:bg-[#1D4ED8]"
+                    onClick={() => {
+                      setManualCategoryChosen(true);
+                      setAutoAppliedCategory(false);
+                      const el = document.getElementById('pub-category');
+                      if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        el.focus();
+                      }
+                    }}
+                    className="min-h-[32px] rounded-lg px-2.5 py-1 font-bold text-[var(--primary)] underline transition hover:bg-[var(--surface)]"
                   >
-                    Aplică
+                    Schimbă
                   </button>
                 </div>
+              ) : (
+                titleSuggestion && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs">
+                    <span className="text-[var(--text)]">
+                      Sugestie: <strong>{titleSuggestion.categoryName} › {titleSuggestion.subcategoryName}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selectCategoryAndSub(
+                          titleSuggestion.categorySlug,
+                          titleSuggestion.subcategorySlug
+                        )
+                      }
+                      className="min-h-[36px] rounded-lg bg-[#2563EB] px-3 py-1 font-bold text-white transition hover:bg-[#1D4ED8]"
+                    >
+                      Aplică
+                    </button>
+                  </div>
+                )
               )}
 
               {/* Popular Quick Category Pills */}

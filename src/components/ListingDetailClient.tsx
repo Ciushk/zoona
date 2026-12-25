@@ -36,6 +36,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { recordRecentlyViewed } from '@/lib/recently-viewed';
 import {
   getCategoryById,
   getDisplayFieldLabel,
@@ -198,6 +199,13 @@ export function ListingDetailClient({
   );
   const [sendingMsg, setSendingMsg] = useState(false);
   const [msgError, setMsgError] = useState<{ message: string; code?: string } | null>(null);
+  const msgTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (listing?.id && listing.status === 'active') {
+      recordRecentlyViewed(listing.id);
+    }
+  }, [listing?.id, listing?.status]);
 
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Preț sau descriere suspectă');
@@ -1835,7 +1843,7 @@ export function ListingDetailClient({
           </div>
         )}
 
-        <div className="zoona-glass-dock mx-auto flex max-w-[460px] items-center gap-1.5 rounded-full p-[6px]">
+        <div className="zoona-glass-dock mx-auto flex max-w-[460px] items-center gap-2 rounded-full p-[6px]">
           <Link
             href="/"
             aria-label="Acasă"
@@ -1855,40 +1863,60 @@ export function ListingDetailClient({
             <Heart className={`h-5 w-5 ${fav ? 'fill-[#EF4444] text-[#EF4444]' : ''}`} />
           </button>
 
-          {(callPhone || whatsappPhone) && (
-            phoneRevealed ? (
-              <a
-                href={
-                  isUnavailable
-                    ? undefined
-                    : revealedPhone || callPhone
-                    ? `tel:${(revealedPhone || callPhone || '').replace(/\s+/g, '')}`
-                    : formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)
+          {callPhone ? (
+            <a
+              href={
+                isUnavailable
+                  ? undefined
+                  : `tel:${(revealedPhone || callPhone).replace(/\s+/g, '')}`
+              }
+              onClick={() => {
+                if (!isUnavailable && !phoneRevealed) {
+                  void handleRevealPhone();
                 }
-                target={!(revealedPhone || callPhone) ? '_blank' : undefined}
-                rel={!(revealedPhone || callPhone) ? 'noopener noreferrer' : undefined}
-                aria-disabled={isUnavailable}
-                className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 text-xs font-bold text-[var(--primary)] transition active:scale-95 ${
-                  isUnavailable ? 'pointer-events-none opacity-50' : ''
-                }`}
-              >
-                <Phone className="h-4 w-4 shrink-0" />
-                <span className="truncate">{revealedPhone || callPhone || 'WhatsApp'}</span>
-              </a>
-            ) : (
-              <button
-                type="button"
-                disabled={revealingPhone || isUnavailable}
-                onClick={() => void handleRevealPhone()}
-                className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {revealingPhone ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
-                ) : (
-                  <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-                )}
-                <span className="truncate">Telefon</span>
-              </button>
+              }}
+              aria-disabled={isUnavailable}
+              className={`flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] active:scale-95 dark:border-[#1F2937] ${
+                isUnavailable ? 'pointer-events-none opacity-50' : ''
+              }`}
+            >
+              <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+              <span className="truncate">Sună</span>
+            </a>
+          ) : (
+            whatsappPhone && (
+              phoneRevealed ? (
+                <a
+                  href={
+                    isUnavailable
+                      ? undefined
+                      : formatWhatsAppUrl(revealedWhatsapp || whatsappPhone || '', listing.title)
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={isUnavailable}
+                  className={`flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--primary)] transition active:scale-95 dark:border-[#1F2937] ${
+                    isUnavailable ? 'pointer-events-none opacity-50' : ''
+                  }`}
+                >
+                  <Phone className="h-4 w-4 shrink-0" />
+                  <span className="truncate">WhatsApp</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled={revealingPhone || isUnavailable}
+                  onClick={() => void handleRevealPhone()}
+                  className="flex min-h-[44px] min-w-0 flex-[2] items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[var(--surface)]/85 px-3 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1F2937]"
+                >
+                  {revealingPhone ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--primary)]" />
+                  ) : (
+                    <Phone className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                  )}
+                  <span className="truncate">WhatsApp</span>
+                </button>
+              )
             )
           )}
 
@@ -1903,7 +1931,9 @@ export function ListingDetailClient({
               setMsgError(null);
               setMsgModalOpen(true);
             }}
-            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#2563EB] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className={`flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#2563EB] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${
+              callPhone || whatsappPhone ? 'flex-[3]' : 'flex-1'
+            }`}
           >
             {isJob && !isOwner && !existingApplication ? (
               <>
@@ -2063,7 +2093,29 @@ export function ListingDetailClient({
                 )}
               </div>
             )}
+            <div className="no-scrollbar mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {[
+                'Mai este disponibil?',
+                'Care e ultimul preț?',
+                'Putem face predare personală azi?',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={sendingMsg}
+                  onClick={() => {
+                    setMsgText(preset);
+                    if (msgError) setMsgError(null);
+                    msgTextareaRef.current?.focus();
+                  }}
+                  className="min-h-[36px] shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-95"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
             <textarea
+              ref={msgTextareaRef}
               rows={4}
               value={msgText}
               disabled={sendingMsg}
@@ -2071,7 +2123,7 @@ export function ListingDetailClient({
                 setMsgText(e.target.value);
                 if (msgError) setMsgError(null);
               }}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--text)]"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-base text-[var(--text)]"
             />
             <button
               type="submit"

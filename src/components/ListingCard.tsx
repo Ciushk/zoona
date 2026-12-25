@@ -1,7 +1,16 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeftRight, Building2, Heart, MapPin, Truck } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  MapPin,
+  Truck,
+} from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
 import { getCategoryUx } from '@/lib/category-ux';
 import {
@@ -9,6 +18,7 @@ import {
   getInitials,
   getListingPriceDisplay,
 } from '@/lib/diacritics';
+import { fetchFirestoreListingById } from '@/lib/firestore-service';
 import { isListingPromoted, isListingTopBadge } from '@/lib/listing-lifecycle';
 import type { Listing } from '@/lib/types';
 import { CategoryIcon } from './CategoryIcon';
@@ -75,6 +85,64 @@ export function ListingCard({
     listing.images[0]?.url ||
     '';
   const href = `/anunt/${listing.slug}-${listing.id}`;
+
+  const totalImagesCount = Math.max(
+    listing.imagesCount ?? 0,
+    listing.imageThumbs?.length ?? 0,
+    listing.images.length
+  );
+  const dotsCount = Math.min(totalImagesCount, 5);
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [extraPhotos, setExtraPhotos] = useState<string[] | null>(null);
+  const loadingExtraRef = useRef(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
+
+  const localPhotos = Array.from(
+    new Set(
+      [
+        imageUrl,
+        ...(listing.imageThumbs || []),
+        ...listing.images.map((img) => img.thumbUrl || img.url),
+      ].filter((u): u is string => Boolean(u))
+    )
+  ).slice(0, 5);
+
+  const availablePhotos = extraPhotos && extraPhotos.length > localPhotos.length ? extraPhotos : localPhotos;
+  const displayedImageUrl = availablePhotos[activePhotoIdx] || imageUrl;
+
+  const ensureExtraPhotos = () => {
+    if (dotsCount < 2 || localPhotos.length >= dotsCount || extraPhotos !== null || loadingExtraRef.current) {
+      return;
+    }
+    loadingExtraRef.current = true;
+    void fetchFirestoreListingById(listing.id)
+      .then((full) => {
+        if (!full) return;
+        const loaded = Array.from(
+          new Set(
+            [
+              imageUrl,
+              ...(full.imageThumbs || []),
+              ...(full.images || []).map((img) => img.thumbUrl || img.url),
+            ].filter((u): u is string => Boolean(u))
+          )
+        ).slice(0, 5);
+        if (loaded.length > 0) setExtraPhotos(loaded);
+      })
+      .catch(() => {
+        // ignore fetch error on card swipe
+      })
+      .finally(() => {
+        loadingExtraRef.current = false;
+      });
+  };
+
+  const stepPhoto = (delta: number) => {
+    if (dotsCount < 2) return;
+    ensureExtraPhotos();
+    setActivePhotoIdx((prev) => (prev + delta + dotsCount) % dotsCount);
+  };
 
   const handleFav = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -237,6 +305,40 @@ export function ListingCard({
       className={`group relative flex h-full cursor-pointer flex-col transition-transform duration-[240ms] ease-out motion-reduce:transition-none lg:hover:-translate-y-0.5 lg:motion-reduce:hover:translate-y-0 ${liveAnimClass}`}
     >
       <div
+        onTouchStart={
+          hasRealImage && dotsCount >= 2
+            ? (e) => {
+                const t = e.touches[0];
+                if (t) {
+                  touchStartRef.current = { x: t.clientX, y: t.clientY };
+                  swipedRef.current = false;
+                }
+              }
+            : undefined
+        }
+        onTouchEnd={
+          hasRealImage && dotsCount >= 2
+            ? (e) => {
+                const start = touchStartRef.current;
+                touchStartRef.current = null;
+                const t = e.changedTouches[0];
+                if (!start || !t) return;
+                const dx = t.clientX - start.x;
+                const dy = t.clientY - start.y;
+                if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                  swipedRef.current = true;
+                  stepPhoto(dx < 0 ? 1 : -1);
+                }
+              }
+            : undefined
+        }
+        onClickCapture={(e) => {
+          if (swipedRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            swipedRef.current = false;
+          }
+        }}
         className={`relative aspect-[4/3] w-full overflow-hidden rounded-[16px] border bg-[var(--surface-muted)] ${
           promoted
             ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30'
@@ -274,12 +376,54 @@ export function ListingCard({
           </div>
         ) : (
           <img
-            src={imageUrl}
+            src={displayedImageUrl}
             alt={listing.title}
             className="h-full w-full object-cover transition-transform duration-[240ms] ease-out motion-reduce:transition-none group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
             loading="lazy"
             decoding="async"
           />
+        )}
+
+        {hasRealImage && dotsCount >= 2 && (
+          <>
+            <button
+              type="button"
+              aria-label="Poză anterioară"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                stepPhoto(-1);
+              }}
+              className="absolute left-1.5 top-1/2 z-20 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-xs transition hover:bg-black/65 group-hover:opacity-100 lg:flex"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Poză următoare"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                stepPhoto(1);
+              }}
+              className="absolute right-1.5 top-1/2 z-20 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-xs transition hover:bg-black/65 group-hover:opacity-100 lg:flex"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/35 px-2 py-1 backdrop-blur-xs"
+            >
+              {Array.from({ length: dotsCount }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === activePhotoIdx ? 'w-3 bg-white' : 'w-1.5 bg-white/60'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
         )}
         {promoted && (
           <span className="absolute left-2.5 top-2.5 rounded-md bg-[var(--promo-bg)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--promo-fg)] shadow-sm">

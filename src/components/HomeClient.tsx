@@ -30,6 +30,11 @@ import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
 import { SavedSearchStories } from './SavedSearchStories';
+import { RecentlyViewedStrip } from './RecentlyViewedStrip';
+import {
+  SearchInputWithSuggestions,
+  saveRecentSearchQuery,
+} from './SearchInputWithSuggestions';
 import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 
 const HOME_SEARCH_SESSION_KEY = 'zoona_home_search_draft';
@@ -189,8 +194,7 @@ export function HomeClient({
       ? 'Toată țara'
       : cityChoice || '';
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+  const navigateWithQuery = (rawQuery: string, forcedCategorySlug?: string) => {
     const params = new URLSearchParams();
     if (isManualCounty) {
       params.set('judet', countyChoice);
@@ -204,7 +208,17 @@ export function HomeClient({
       if (radius && radius !== '-1') params.set('raza', radius);
     }
 
-    const trimmed = query.trim();
+    const trimmed = rawQuery.trim();
+    if (trimmed) saveRecentSearchQuery(trimmed);
+
+    if (forcedCategorySlug) {
+      if (trimmed) params.set('q', trimmed);
+      router.push(
+        `/anunturi/${forcedCategorySlug}${params.toString() ? `?${params.toString()}` : ''}`
+      );
+      return;
+    }
+
     const intent = trimmed ? detectSearchCategoryIntent(trimmed) : null;
     if (intent?.mode === 'exact_category') {
       router.push(
@@ -221,6 +235,16 @@ export function HomeClient({
 
     if (trimmed) params.set('q', trimmed);
     router.push(`/anunturi${params.toString() ? `?${params.toString()}` : ''}`);
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    navigateWithQuery(query);
+  };
+
+  const handleSuggestionSelect = (selectedQuery: string, categorySlug?: string) => {
+    setQuery(selectedQuery);
+    navigateWithQuery(selectedQuery, categorySlug);
   };
 
   // User coordinates: explicit GPS coords if active for selectedCity, else city centroid
@@ -672,17 +696,16 @@ export function HomeClient({
         <form onSubmit={handleSearch} className="mx-auto max-w-[980px]">
           <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm transition focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/20 lg:rounded-[18px]">
             <div className="flex items-center gap-1.5 lg:grid lg:grid-cols-[1.5fr_1fr_136px_auto] lg:gap-0">
-              <div className="relative flex min-w-0 flex-1 items-center lg:pr-2">
-                <Search className="pointer-events-none absolute left-3 h-4 w-4 shrink-0 text-[var(--text-subtle)]" />
-                <input
-                  type="text"
-                  id="home-search-input"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Ce cauți azi? iPhone, mașină..."
-                  className="min-h-[42px] w-full min-w-0 rounded-xl bg-transparent pl-9 pr-2 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none lg:min-h-[44px]"
-                />
-              </div>
+              <SearchInputWithSuggestions
+                id="home-search-input"
+                value={query}
+                onChange={setQuery}
+                onSelectQuery={handleSuggestionSelect}
+                placeholder="Ce cauți azi? iPhone, mașină..."
+                ariaLabel="Caută anunțuri"
+                className="flex-1 lg:pr-2"
+                inputClassName="min-h-[42px] pl-9 pr-10 text-base lg:min-h-[44px]"
+              />
 
               <div className="hidden lg:flex lg:min-w-0 lg:items-center lg:border-l lg:border-[var(--border)] lg:px-2">
                 <UnifiedLocationSearch
@@ -1622,6 +1645,8 @@ export function HomeClient({
           </>
         )}
       </section>
+
+      <RecentlyViewedStrip className="mt-8" />
 
       {activeCityLinks && activeCityLinks.length > 0 && (
         <section
