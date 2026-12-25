@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  AlertTriangle,
   ArrowRight,
   Building2,
   Check,
@@ -102,7 +103,19 @@ export default function PublicitateClient() {
   const [desktopImageUrl, setDesktopImageUrl] = useState('');
   const [mobileImageUrl, setMobileImageUrl] = useState('');
   const [uploadingField, setUploadingField] = useState<'desktop' | 'mobile' | 'logo' | null>(null);
+  const [singleImageAck, setSingleImageAck] = useState(false);
+  const [step2Error, setStep2Error] = useState('');
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+
+  const hasSingleBannerImage =
+    displayMode === 'banner' && Boolean(desktopImageUrl) !== Boolean(mobileImageUrl);
+
+  useEffect(() => {
+    if (!hasSingleBannerImage) {
+      setSingleImageAck(false);
+    }
+    setStep2Error('');
+  }, [hasSingleBannerImage, displayMode, desktopImageUrl, mobileImageUrl]);
 
   // Step 3: Billing
   const [cui, setCui] = useState('');
@@ -376,6 +389,21 @@ export default function PublicitateClient() {
     }
   }
 
+  function handleStep2Next() {
+    setStep2Error('');
+    if (displayMode === 'banner' && !desktopImageUrl && !mobileImageUrl) {
+      setStep2Error('Încarcă cel puțin o imagine pentru modul Banner (Mod A).');
+      return;
+    }
+    if (hasSingleBannerImage && !singleImageAck) {
+      setStep2Error(
+        'Încarcă și a doua variantă sau bifează acordul de mai sus pentru a merge mai departe.'
+      );
+      return;
+    }
+    setWizardStep(3);
+  }
+
   async function handleSubmitCampaign() {
     setSubmitError('');
     if (!currentUser || !auth?.currentUser) {
@@ -388,6 +416,12 @@ export default function PublicitateClient() {
     }
     if (displayMode === 'banner' && !desktopImageUrl && !mobileImageUrl) {
       setSubmitError('Încarcă cel puțin o imagine pentru modul Banner la pasul 2.');
+      return;
+    }
+    if (hasSingleBannerImage && !singleImageAck) {
+      setSubmitError(
+        'Încarcă și a doua variantă sau bifează acordul de la pasul 2 pentru a merge mai departe.'
+      );
       return;
     }
     if (!companyName.trim() || !cui.trim() || !contactEmail.trim()) {
@@ -1258,6 +1292,39 @@ export default function PublicitateClient() {
                 </div>
               </div>
 
+              {hasSingleBannerImage && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div className="space-y-2.5">
+                      <p className="leading-relaxed">
+                        Ai încărcat doar bannerul pentru{' '}
+                        <strong>{desktopImageUrl ? 'Desktop' : 'Mobil'}</strong>. Pe celălalt
+                        dispozitiv, imaginea va fi decupată automat din cauza diferenței de raport,
+                        iar textul sau marginile pot fi tăiate. Pentru aspect optim, recomandăm să
+                        încarci ambele variante — sau poți folosi Mod B (Banner Nativ), care se
+                        adaptează automat.
+                      </p>
+                      <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-amber-300/80 bg-white/80 px-3 py-2 font-semibold text-amber-950 dark:border-amber-800/80 dark:bg-slate-900/60 dark:text-amber-100">
+                        <input
+                          type="checkbox"
+                          checked={singleImageAck}
+                          onChange={(e) => {
+                            setSingleImageAck(e.target.checked);
+                            if (e.target.checked) setStep2Error('');
+                          }}
+                          className="h-4 w-4 shrink-0 rounded accent-amber-600"
+                        />
+                        <span>
+                          Am înțeles că bannerul poate fi decupat pe celălalt dispozitiv și sunt de
+                          acord să continui cu o singură imagine.
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Live Preview Box */}
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
                 <div className="mb-3 flex items-center justify-between">
@@ -1298,6 +1365,15 @@ export default function PublicitateClient() {
                 </div>
               </div>
 
+              {step2Error ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                >
+                  {step2Error}
+                </div>
+              ) : null}
+
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
@@ -1308,7 +1384,7 @@ export default function PublicitateClient() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setWizardStep(3)}
+                  onClick={handleStep2Next}
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white"
                 >
                   Continuă la Date Firmă
