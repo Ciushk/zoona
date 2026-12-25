@@ -120,15 +120,15 @@ export interface AdSlotMetadata {
 export const AD_SLOTS_META: Record<AdSlotId, AdSlotMetadata> = {
   homepage_spotlight: {
     id: 'homepage_spotlight',
-    name: 'Banner Prima Pagină (Spotlight)',
-    shortName: 'Prima Pagină',
+    name: 'Homepage Spotlight',
+    shortName: 'Homepage Spotlight',
     description:
       'Plasat direct sub banda de căutare și categorii pe prima pagină Zoona.ro — vizibilitate maximă de la primul ecran.',
     placementLabel: 'Sub categoriile de pe prima pagină',
-    desktopRatio: '4 / 1',
-    mobileRatio: '16 / 9',
-    desktopDimensions: '1200 × 300 px (2×: 2400 × 600 px)',
-    mobileDimensions: '800 × 450 px (2×: 1600 × 900 px)',
+    desktopRatio: '8 / 1',
+    mobileRatio: '18 / 5',
+    desktopDimensions: '2240×280 px (8:1)',
+    mobileDimensions: '720×200 px (18:5)',
     localPriceRon30d: 499,
     nationalPriceEur: 149,
     nationalBaseDays: 7,
@@ -144,10 +144,10 @@ export const AD_SLOTS_META: Record<AdSlotId, AdSlotMetadata> = {
     description:
       'Afișat deasupra rezultatelor în categoria și județul ales. Ideal pentru dealeri auto, agenții și magazine locale.',
     placementLabel: 'Deasupra rezultatelor în /anunturi',
-    desktopRatio: '6 / 1',
-    mobileRatio: '3 / 1',
-    desktopDimensions: '1200 × 200 px (2×: 2400 × 400 px)',
-    mobileDimensions: '900 × 300 px (2×: 1800 × 600 px)',
+    desktopRatio: '9 / 1',
+    mobileRatio: '4 / 1',
+    desktopDimensions: '1940×220 px (9:1)',
+    mobileDimensions: '720×180 px (4:1)',
     localPriceRon30d: 299,
     nationalPriceEur: 99,
     nationalBaseDays: 14,
@@ -162,10 +162,10 @@ export const AD_SLOTS_META: Record<AdSlotId, AdSlotMetadata> = {
     description:
       'Integrat natural printre anunțuri (maxim 1 la 8–10 anunțuri reale, niciodată în primele 4). Aspect nativ cu rată mare de click.',
     placementLabel: 'Intercalat natural în listele de anunțuri',
-    desktopRatio: '16 / 10',
-    mobileRatio: '16 / 10',
-    desktopDimensions: '800 × 500 px (2×: 1600 × 1000 px)',
-    mobileDimensions: '800 × 500 px (2×: 1600 × 1000 px)',
+    desktopRatio: '7 / 9',
+    mobileRatio: '3 / 5',
+    desktopDimensions: '572×732 px (7:9)',
+    mobileDimensions: '348×580 px (3:5)',
     localPriceRon30d: 349,
     nationalPriceEur: 149,
     nationalBaseDays: 14,
@@ -181,10 +181,10 @@ export const AD_SLOTS_META: Record<AdSlotId, AdSlotMetadata> = {
     description:
       'Afișat sub descrierea anunțului, înainte de „Anunțuri similare” — captează cumpărătorii activi în momentul deciziei.',
     placementLabel: 'Sub descriere, înainte de Anunțuri similare',
-    desktopRatio: '97 / 25',
-    mobileRatio: '16 / 9',
-    desktopDimensions: '970 × 250 px (2×: 1940 × 500 px)',
-    mobileDimensions: '800 × 450 px (2×: 1600 × 900 px)',
+    desktopRatio: '8 / 1',
+    mobileRatio: '5 / 2',
+    desktopDimensions: '2240×280 px (8:1)',
+    mobileDimensions: '720×288 px (5:2)',
     localPriceRon30d: 249,
     nationalPriceEur: 119,
     nationalBaseDays: 14,
@@ -199,10 +199,10 @@ export const AD_SLOTS_META: Record<AdSlotId, AdSlotMetadata> = {
     description:
       'Prezență completă în 3 zone cheie simultan: Top Categorie, Card în Feed și Pagina de Anunț, cu reducere integrată.',
     placementLabel: 'Top Categorie + În Feed + Pagină Anunț',
-    desktopRatio: '16 / 10',
-    mobileRatio: '16 / 10',
-    desktopDimensions: '800 × 500 px (adaptat automat pe toate 3)',
-    mobileDimensions: '800 × 500 px (adaptat automat pe toate 3)',
+    desktopRatio: '8 / 1',
+    mobileRatio: '5 / 2',
+    desktopDimensions: '2240×280 px (Top/Anunț) · 572×732 px (Feed)',
+    mobileDimensions: '720×288 px (Top/Anunț) · 348×580 px (Feed)',
     localPriceRon30d: 599,
     nationalPriceEur: 249,
     nationalBaseDays: 14,
@@ -212,6 +212,45 @@ export const AD_SLOTS_META: Record<AdSlotId, AdSlotMetadata> = {
     badge: 'Cel mai bun raport',
   },
 };
+
+export interface AdBannerDimensionRow {
+  slot: SingleAdSlotId;
+  label: string;
+  desktop: string;
+  mobile: string;
+  maxWeight: string;
+}
+
+export const AD_BANNER_DIMENSIONS_GUIDE: AdBannerDimensionRow[] = [
+  {
+    slot: 'homepage_spotlight',
+    label: 'Homepage Spotlight',
+    desktop: '2240×280 px (8:1)',
+    mobile: '720×200 px (18:5)',
+    maxWeight: 'Max 300 KB · WebP/PNG/JPG',
+  },
+  {
+    slot: 'category_top',
+    label: 'Top Categorie',
+    desktop: '1940×220 px (9:1)',
+    mobile: '720×180 px (4:1)',
+    maxWeight: 'Max 300 KB · WebP/PNG/JPG',
+  },
+  {
+    slot: 'in_feed',
+    label: 'Card în Feed',
+    desktop: '572×732 px (7:9)',
+    mobile: '348×580 px (3:5)',
+    maxWeight: 'Max 300 KB · WebP/PNG/JPG',
+  },
+  {
+    slot: 'listing_detail',
+    label: 'Pagină Anunț',
+    desktop: '2240×280 px (8:1)',
+    mobile: '720×288 px (5:2)',
+    maxWeight: 'Max 300 KB · WebP/PNG/JPG',
+  },
+];
 
 export interface AdCtaOption {
   id: AdCtaType;

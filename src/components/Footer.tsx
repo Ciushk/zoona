@@ -1,16 +1,61 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { ExternalLink, Megaphone, ShieldCheck } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
+import { auth } from '@/lib/firebase';
 import { LEGAL_CONFIG, LEGAL_PAGES } from '@/lib/legal';
 import { OpenCookieSettingsButton } from './OpenCookieSettingsButton';
 
 export function Footer() {
   const pathname = usePathname();
   const year = new Date().getFullYear();
+  const [showPromoLink, setShowPromoLink] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function checkPromoVisibility(fbUser: User | null) {
+      try {
+        const headers: Record<string, string> = {};
+        if (fbUser) {
+          const token = await fbUser.getIdToken().catch(() => '');
+          if (token) headers.Authorization = `Bearer ${token}`;
+        }
+        const res = await fetch('/api/ads/config', { headers });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          publicPageLinked?: boolean;
+          isAdminPreview?: boolean;
+        };
+        if (!cancelled) {
+          setShowPromoLink(Boolean(data.publicPageLinked || data.isAdminPreview));
+        }
+      } catch {
+        if (!cancelled) setShowPromoLink(false);
+      }
+    }
+
+    if (!auth) {
+      void checkPromoVisibility(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      void checkPromoVisibility(fbUser);
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
 
   if (pathname?.startsWith('/mesaje')) {
     return null;
@@ -121,6 +166,19 @@ export function Footer() {
             </ul>
           </div>
         </div>
+
+        {showPromoLink ? (
+          <div className="mt-8 flex justify-center lg:justify-start">
+            <Link
+              href="/publicitate"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-medium text-[#0F172A] transition-colors duration-200 hover:bg-[#F1F5F9] dark:border-[#1F2937] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:bg-[#1E293B]"
+            >
+              <Megaphone className="h-4 w-4 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
+              <span>Informații promovare pe Zoona.ro</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        ) : null}
 
         <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-muted)] lg:flex-row lg:items-center">
           <p className="leading-relaxed">

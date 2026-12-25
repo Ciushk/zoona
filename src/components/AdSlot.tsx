@@ -45,15 +45,15 @@ interface AdSlotProps {
 function getSlotAspectClasses(slot: SingleAdSlotId): string {
   switch (slot) {
     case 'homepage_spotlight':
-      return 'aspect-[16/9] md:aspect-[4/1]';
+      return 'aspect-[18/5] min-h-[92px] max-h-[116px] md:aspect-[8/1] md:max-h-[144px]';
     case 'category_top':
-      return 'aspect-[3/1] md:aspect-[6/1]';
+      return 'aspect-[4/1] md:aspect-[9/1]';
     case 'in_feed':
-      return 'aspect-[16/10]';
+      return 'aspect-[3/5] md:aspect-[7/9]';
     case 'listing_detail':
-      return 'aspect-[16/9] md:aspect-[97/25]';
+      return 'aspect-[5/2] md:aspect-[8/1]';
     default:
-      return 'aspect-[16/9]';
+      return 'aspect-[18/5]';
   }
 }
 
@@ -198,19 +198,21 @@ export function AdCreativeRenderer({
   if (campaign.displayMode === 'banner' && (desktopImg || mobileImg)) {
     const aspectClass =
       viewportOverride === 'mobile'
-        ? slot === 'category_top'
-          ? 'aspect-[3/1]'
-          : slot === 'in_feed'
-            ? 'aspect-[16/10]'
-            : 'aspect-[16/9]'
+        ? slot === 'homepage_spotlight'
+          ? 'aspect-[18/5] min-h-[92px] max-h-[116px]'
+          : slot === 'category_top'
+            ? 'aspect-[4/1]'
+            : slot === 'in_feed'
+              ? 'aspect-[3/5]'
+              : 'aspect-[5/2]'
         : viewportOverride === 'desktop'
           ? slot === 'homepage_spotlight'
-            ? 'aspect-[4/1]'
+            ? 'aspect-[8/1] max-h-[144px]'
             : slot === 'category_top'
-              ? 'aspect-[6/1]'
-              : slot === 'listing_detail'
-                ? 'aspect-[97/25]'
-                : 'aspect-[16/10]'
+              ? 'aspect-[9/1]'
+              : slot === 'in_feed'
+                ? 'aspect-[7/9]'
+                : 'aspect-[8/1]'
           : getSlotAspectClasses(slot);
 
     return (
@@ -220,21 +222,21 @@ export function AdCreativeRenderer({
         rel={isExternal ? 'sponsored noopener noreferrer' : 'sponsored'}
         onClick={onClickTrack}
         aria-label={`${campaign.brandName} — ${campaign.title} (Sponsorizat)`}
-        className={`group relative block w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm transition hover:shadow-md ${aspectClass} ${className}`}
+        className={`group relative block w-full overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[var(--surface)] shadow-sm transition hover:shadow-md dark:border-[#1F2937] ${aspectClass} ${className}`}
       >
         {viewportOverride === 'mobile' ? (
           <img
             src={mobileImg}
             alt={campaign.title}
             loading="lazy"
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.01]"
+            className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.01]"
           />
         ) : viewportOverride === 'desktop' ? (
           <img
             src={desktopImg}
             alt={campaign.title}
             loading="lazy"
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.01]"
+            className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.01]"
           />
         ) : (
           <>
@@ -242,17 +244,17 @@ export function AdCreativeRenderer({
               src={mobileImg}
               alt={campaign.title}
               loading="lazy"
-              className="h-full w-full object-cover md:hidden"
+              className="h-full w-full object-cover object-center md:hidden"
             />
             <img
               src={desktopImg}
               alt={campaign.title}
               loading="lazy"
-              className="hidden h-full w-full object-cover md:block transition duration-300 group-hover:scale-[1.01]"
+              className="hidden h-full w-full object-cover object-center md:block transition duration-300 group-hover:scale-[1.01]"
             />
           </>
         )}
-        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+        <span className="absolute right-2 top-2 inline-flex items-center rounded-full bg-[#0F172A]/75 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
           {campaign.badgeText || 'Sponsorizat'}
         </span>
       </a>

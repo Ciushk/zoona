@@ -9,6 +9,7 @@ import {
   FileText,
   Info,
   Loader2,
+  Maximize2,
   Monitor,
   ShieldCheck,
   Smartphone,
@@ -16,11 +17,13 @@ import {
   Tag,
   Trash2,
   Upload,
+  Zap,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AD_BANNER_DIMENSIONS_GUIDE,
   AD_CTA_COLOR_PRESETS,
   AD_CTA_OPTIONS,
   AD_NATIVE_BG_STYLES,
@@ -628,6 +631,96 @@ export default function PublicitateClient() {
         </div>
       </section>
 
+      {/* Ghid dimensiuni bannere proprii (Mod A) */}
+      <section className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-heading text-lg font-bold text-[var(--text)] sm:text-xl">
+              Dimensiuni recomandate pentru bannere grafice (Mod A)
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] sm:text-sm">
+              Dacă încarci propriul banner grafic (în loc de Mod B Nativ), folosește dimensiunile 2×
+              de mai jos pentru claritate maximă pe Retina.
+            </p>
+          </div>
+        </div>
+
+        {/* Desktop Table */}
+        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-[#E5E7EB] dark:border-[#1F2937] md:block">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E5E7EB] bg-[var(--surface-muted)] text-xs font-bold uppercase tracking-wide text-[var(--text-muted)] dark:border-[#1F2937]">
+                <th className="px-4 py-3">Poziționare</th>
+                <th className="px-4 py-3">Desktop 2× &amp; raport</th>
+                <th className="px-4 py-3">Mobil 2× &amp; raport</th>
+                <th className="px-4 py-3">Greutate max</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5E7EB] dark:divide-[#1F2937]">
+              {AD_BANNER_DIMENSIONS_GUIDE.map((row) => (
+                <tr key={row.slot} className="bg-[var(--surface)]">
+                  <td className="px-4 py-3 font-semibold text-[var(--text)]">{row.label}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-[var(--text)]">{row.desktop}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-[var(--text)]">{row.mobile}</td>
+                  <td className="px-4 py-3 text-xs text-[var(--text-muted)]">{row.maxWeight}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile Stacked Cards (< 768px) */}
+        <div className="mt-4 space-y-2.5 md:hidden">
+          {AD_BANNER_DIMENSIONS_GUIDE.map((row) => (
+            <div
+              key={row.slot}
+              className="rounded-2xl border border-[#E5E7EB] bg-[var(--surface-muted)] p-3.5 text-xs dark:border-[#1F2937]"
+            >
+              <p className="font-heading text-sm font-bold text-[var(--text)]">{row.label}</p>
+              <div className="mt-2 space-y-1">
+                <p className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-muted)]">Desktop 2×:</span>
+                  <span className="font-mono font-semibold text-[var(--text)]">{row.desktop}</span>
+                </p>
+                <p className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-muted)]">Mobil 2×:</span>
+                  <span className="font-mono font-semibold text-[var(--text)]">{row.mobile}</span>
+                </p>
+                <p className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-muted)]">Format:</span>
+                  <span className="font-medium text-[var(--text-muted)]">{row.maxWeight}</span>
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* 3 Sfaturi scurte */}
+        <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)]">
+          <p className="flex items-start gap-2">
+            <Maximize2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+            <span>
+              <strong className="text-[var(--text)]">Lasă liber colțul dreapta-sus</strong> (140×44
+              px desktop / 100×36 px mobil) pentru eticheta discretă <code>Sponsorizat</code>.
+            </span>
+          </p>
+          <p className="flex items-start gap-2">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+            <span>
+              <strong className="text-[var(--text)]">Text mare și contrast bun:</strong> max 1
+              titlu scurt + 1 apel la acțiune; evită fonturile mici pe varianta de mobil.
+            </span>
+          </p>
+          <p className="flex items-start gap-2">
+            <Zap className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+            <span>
+              <strong className="text-[var(--text)]">Format rapid:</strong> WebP, PNG sau JPG,
+              maxim <strong>300 KB</strong> per fișier (fără GIF-uri animate).
+            </span>
+          </p>
+        </div>
+      </section>
+
       {/* 4-Step Campaign Wizard + Live Calculator */}
       <section id="configurator" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7 lg:col-span-8">
@@ -1099,6 +1192,20 @@ export default function PublicitateClient() {
                       ) : null}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {displayMode === 'banner' && (
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F1F5F9] p-3.5 text-sm text-[#0F172A] dark:border-[#1F2937] dark:bg-[#1E293B] dark:text-[#F8FAFC]">
+                  <p className="flex items-start gap-2 leading-relaxed">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
+                    <span>
+                      Recomandat pentru <strong>{slotMeta.name}</strong>: Desktop{' '}
+                      <strong className="font-mono">{slotMeta.desktopDimensions}</strong> • Mobil{' '}
+                      <strong className="font-mono">{slotMeta.mobileDimensions}</strong> •
+                      WebP/PNG/JPG, max 300 KB.
+                    </span>
+                  </p>
                 </div>
               )}
 
