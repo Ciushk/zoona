@@ -307,7 +307,10 @@ export function filterAndSortListings(
       );
     }
     if (sort === 'aproape' && centerCity) {
-      return (distances[a.id] ?? 9999) - (distances[b.id] ?? 9999);
+      const distA = distances[a.id] ?? Number.POSITIVE_INFINITY;
+      const distB = distances[b.id] ?? Number.POSITIVE_INFINITY;
+      if (distA !== distB) return distA - distB;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     }
     if (sort === 'noi') {
       return new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime();

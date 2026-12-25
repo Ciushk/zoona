@@ -38,14 +38,6 @@ const MAX_AUTO_LOADS = 2; // 12 -> 24 -> 36
 
 type HomeSortMode = 'aproape' | 'noi' | 'pret_asc';
 
-function getProximityRing(dist: number | undefined): number {
-  if (dist === undefined || Number.isNaN(dist)) return 4;
-  if (dist <= 15) return 0;
-  if (dist <= 50) return 1;
-  if (dist <= 100) return 2;
-  return 3;
-}
-
 export interface ActiveCityLink {
   catSlug: string;
   catName: string;
@@ -291,9 +283,9 @@ export function HomeClient({
       }
 
       if (activeSort === 'aproape' && userCoords) {
-        const ringA = getProximityRing(distMap[a.id]);
-        const ringB = getProximityRing(distMap[b.id]);
-        if (ringA !== ringB) return ringA - ringB;
+        const distA = distMap[a.id] ?? Number.POSITIVE_INFINITY;
+        const distB = distMap[b.id] ?? Number.POSITIVE_INFINITY;
+        if (distA !== distB) return distA - distB;
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       }
 
