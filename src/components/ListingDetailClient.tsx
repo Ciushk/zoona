@@ -354,6 +354,39 @@ export function ListingDetailClient({
   }, [listings, listing]);
 
   useEffect(() => {
+    if (!fullscreen) return;
+    const scrollY = window.scrollY;
+    const htmlStyle = document.documentElement.style;
+    const bodyStyle = document.body.style;
+    const prevHtmlOverflow = htmlStyle.overflow;
+    const prevBodyOverflow = bodyStyle.overflow;
+    const prevBodyPosition = bodyStyle.position;
+    const prevBodyTop = bodyStyle.top;
+    const prevBodyLeft = bodyStyle.left;
+    const prevBodyRight = bodyStyle.right;
+    const prevBodyWidth = bodyStyle.width;
+
+    htmlStyle.overflow = 'hidden';
+    bodyStyle.overflow = 'hidden';
+    bodyStyle.position = 'fixed';
+    bodyStyle.top = `-${scrollY}px`;
+    bodyStyle.left = '0';
+    bodyStyle.right = '0';
+    bodyStyle.width = '100%';
+
+    return () => {
+      htmlStyle.overflow = prevHtmlOverflow;
+      bodyStyle.overflow = prevBodyOverflow;
+      bodyStyle.position = prevBodyPosition;
+      bodyStyle.top = prevBodyTop;
+      bodyStyle.left = prevBodyLeft;
+      bodyStyle.right = prevBodyRight;
+      bodyStyle.width = prevBodyWidth;
+      window.scrollTo(0, scrollY);
+    };
+  }, [fullscreen]);
+
+  useEffect(() => {
     if (!fullscreen || !listing) return;
     const imgCount = listing.images.length > 0 ? listing.images.length : 1;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1889,9 +1922,9 @@ export function ListingDetailClient({
 
       {/* Fullscreen Lightbox */}
       {fullscreen && currentImg && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[rgba(2,6,23,0.92)] select-none">
+        <div className="fixed inset-0 z-[100] flex flex-col bg-[#020617] overscroll-none select-none">
           {/* Top bar */}
-          <div className="flex shrink-0 items-center justify-between px-4 py-3">
+          <div className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
             <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
               {activeImageIdx + 1} / {images.length}
             </span>
@@ -1907,7 +1940,7 @@ export function ListingDetailClient({
 
           {/* Main swipable stage */}
           <div
-            className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-3 py-1"
+            className="relative flex min-h-0 flex-1 touch-none items-center justify-center px-3 py-1"
             onTouchStart={(e) => {
               if (images.length <= 1 || e.touches.length !== 1) return;
               touchStartRef.current = {
@@ -1963,9 +1996,9 @@ export function ListingDetailClient({
           </div>
 
           {/* Bottom thumbnails strip */}
-          {images.length > 1 && (
-            <div className="shrink-0 border-t border-white/10 bg-black/70 px-3 py-3">
-              <div className="no-scrollbar mx-auto flex max-w-3xl items-center justify-start gap-2 overflow-x-auto sm:justify-center">
+          {images.length > 1 ? (
+            <div className="shrink-0 border-t border-white/10 bg-[#020617] px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <div className="no-scrollbar mx-auto flex max-w-3xl touch-pan-x items-center justify-start gap-2 overflow-x-auto sm:justify-center">
                 {images.map((img, idx) => (
                   <button
                     key={img.id}
@@ -1990,6 +2023,8 @@ export function ListingDetailClient({
                 ))}
               </div>
             </div>
+          ) : (
+            <div className="shrink-0 pb-[env(safe-area-inset-bottom)]" />
           )}
         </div>
       )}
