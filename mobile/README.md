@@ -39,3 +39,7 @@ Pe server (Firebase App Hosting), setează `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (s
 
 ## 5. OAuth (Google / Facebook / Yahoo) în WebView
 `allowNavigation` din `capacitor.config.ts` permite domeniile de autentificare, iar `MarketplaceProvider` folosește `signInWithRedirect` nativ. Pentru compatibilitate deplină Google Sign-In fără `disallowed_useragent`, configurează în `mobile/android/app/src/main/AndroidManifest.xml` App Links pentru `https://zoona.ro` și `https://zoona-bf1c2.firebaseapp.com` sau Chrome Custom Tabs (`@capacitor/browser`) către `/cont`.
+
+## 6. Permisiune locație (doar `ACCESS_COARSE_LOCATION`)
+Workflow-ul `.github/workflows/android-build.yml` adaugă `xmlns:tools="http://schemas.android.com/tools"` pe `<manifest>`, declară `android.permission.ACCESS_COARSE_LOCATION` și elimină explicit `android.permission.ACCESS_FINE_LOCATION` cu `tools:node="remove"`, astfel încât aplicația să nu ceară locație GPS fină în Google Play Data Safety.
+

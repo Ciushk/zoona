@@ -72,10 +72,12 @@ export default function ConfidentialitatePage() {
             contractului (art. 6 alin. 1 lit. b).
           </li>
           <li>
-            <strong>Locația GPS a dispozitivului:</strong> este accesată exclusiv cu permisiunea
-            expresă acordată în browser, pentru a identifica orașul apropiat și a filtra anunțurile
-            pe rază. Coordonatele nu sunt vândute și nu sunt folosite pentru urmărire publicitară.
-            Temei: consimțământ (art. 6 alin. 1 lit. a).
+            <strong>Locația GPS și notificările Push ale dispozitivului:</strong> locația este
+            accesată exclusiv cu permisiunea expresă acordată în browser sau în aplicația mobilă
+            Android, pentru a identifica orașul apropiat și a filtra anunțurile pe rază.
+            Coordonatele nu sunt vândute și nu sunt folosite pentru urmărire publicitară. Pentru
+            notificările push utilizăm Web Push (browser/PWA) și aplicația mobilă Android (token
+            Firebase Cloud Messaging — FCM). Temei: consimțământ (art. 6 alin. 1 lit. a).
           </li>
           <li>
             <strong>Mesaje chat, filtru anti-phishing și evaluări:</strong> mesajele trimise între
@@ -130,7 +132,9 @@ export default function ConfidentialitatePage() {
         <ul>
           <li>
             <strong>Firebase / Google Cloud</strong> (găzduire App Hosting, autentificare Firebase
-            Auth și bază de date Cloud Firestore în regiunea <code>europe-west4</code> — Olanda);
+            Auth, bază de date Cloud Firestore în regiunea <code>europe-west4</code> — Olanda și{' '}
+            <strong>Firebase Cloud Messaging (FCM)</strong> pentru notificări push în aplicația
+            Android);
           </li>
           <li>
             <strong>Cloudflare R2</strong> (stocare securizată pentru fotografiile anunțurilor și
@@ -149,8 +153,10 @@ export default function ConfidentialitatePage() {
             inclusiv callback-ul Meta Data Deletion pentru ștergerea datelor asociate);
           </li>
           <li>
-            <strong>{LEGAL_CONFIG.paymentProcessor}</strong> (procesarea securizată a plăților
-            pentru pachetele de promovare);
+            <strong>{LEGAL_CONFIG.paymentProcessor}</strong> (procesarea securizată a plăților pe
+            website) și{' '}
+            <strong>Google Ireland Limited / Google Commerce Limited (Google Play Billing)</strong>{' '}
+            (procesarea și validarea achizițiilor in-app în aplicația Android);
           </li>
           <li>
             <strong>Web Push PWA (browser/dispozitiv)</strong> (livrarea notificărilor push
@@ -205,7 +211,14 @@ export default function ConfidentialitatePage() {
           <li>Dreptul de acces la datele tale și dreptul la rectificarea datelor inexacte;</li>
           <li>
             Dreptul la ștergerea datelor („dreptul de a fi uitat”) și închiderea definitivă a
-            contului;
+            contului — direct din <em>Contul meu</em> sau prin pagina publică{' '}
+            <Link
+              href="/stergere-cont"
+              className="font-semibold text-[var(--primary)] hover:underline"
+            >
+              https://zoona.ro/stergere-cont
+            </Link>
+            ;
           </li>
           <li>Dreptul la restricționarea prelucrării și dreptul la portabilitatea datelor;</li>
           <li>Dreptul la opoziție față de prelucrările bazate pe interes legitim;</li>

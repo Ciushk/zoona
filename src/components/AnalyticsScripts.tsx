@@ -12,9 +12,10 @@ import {
   readCookieConsent,
   updateGoogleConsent,
 } from '@/lib/analytics';
+import { isNativeAndroidApp } from '@/lib/capacitor';
 
 function ensureGtagInitialized(): void {
-  if (typeof window === 'undefined' || !HAS_GOOGLE_TAG) return;
+  if (typeof window === 'undefined' || !HAS_GOOGLE_TAG || isNativeAndroidApp()) return;
 
   if (!window.dataLayer) {
     window.dataLayer = [];
@@ -46,7 +47,7 @@ function ensureGtagInitialized(): void {
 }
 
 function ensureMetaPixelLoaded(): void {
-  if (typeof window === 'undefined' || !HAS_META_PIXEL) return;
+  if (typeof window === 'undefined' || !HAS_META_PIXEL || isNativeAndroidApp()) return;
 
   if (typeof window.fbq !== 'function') {
     type FbqFn = ((...args: unknown[]) => void) & {
@@ -89,9 +90,10 @@ export function AnalyticsScripts() {
   const lastTrackedPathRef = useRef<string>('');
 
   useEffect(() => {
-    if (!HAS_ANY_TRACKING) return;
+    if (!HAS_ANY_TRACKING || isNativeAndroidApp()) return;
 
     const applyConsent = () => {
+      if (isNativeAndroidApp()) return;
       const prefs = readCookieConsent();
 
       if (HAS_GOOGLE_TAG) {
@@ -123,7 +125,7 @@ export function AnalyticsScripts() {
   }, []);
 
   useEffect(() => {
-    if (!HAS_ANY_TRACKING || !pathname) return;
+    if (!HAS_ANY_TRACKING || !pathname || isNativeAndroidApp()) return;
     if (lastTrackedPathRef.current === pathname) return;
     lastTrackedPathRef.current = pathname;
 

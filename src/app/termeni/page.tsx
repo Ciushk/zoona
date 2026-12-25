@@ -32,7 +32,8 @@ export default function TermeniPage() {
         <h2>1. Identificarea operatorului (Legea nr. 365/2002)</h2>
         <p>
           Platforma online <strong>{LEGAL_CONFIG.brandName}</strong> (accesibilă la adresa{' '}
-          <strong>{LEGAL_CONFIG.domain}</strong>) este operată de{' '}
+          <strong>https://zoona.ro</strong>, ca aplicație web progresivă — PWA și prin aplicația
+          mobilă Android <strong>Zoona</strong>) este operată de{' '}
           <strong>{LEGAL_CONFIG.companyName}</strong>, persoană juridică română cu sediul social în{' '}
           {LEGAL_CONFIG.address}, înregistrată la Registrul Comerțului sub nr. ORC{' '}
           <strong>{LEGAL_CONFIG.regCom}</strong>, cod unic de înregistrare{' '}
@@ -180,29 +181,51 @@ export default function TermeniPage() {
       </section>
 
       <section id="promovari">
-        <h2>6. Servicii plătite de promovare (Stripe & OUG 34/2014)</h2>
+        <h2>6. Servicii plătite de promovare (Stripe, Google Play &amp; OUG 34/2014)</h2>
         <p>
           Utilizatorii pot opta, în mod complet voluntar, pentru pachete de promovare a anunțurilor
           (ex. poziționare evidențiată sau reactualizări automate):
         </p>
         <ul>
           <li>
-            <strong>Prețuri finale și facturare (RO e-Factura):</strong> Toate tarifele afișate în
-            lei (RON) sunt prețuri finale; <strong>{LEGAL_CONFIG.companyName}</strong> este{' '}
-            <strong>{LEGAL_CONFIG.vatStatus}</strong> (nu se adaugă TVA). Plățile sunt procesate
-            securizat prin <strong>{LEGAL_CONFIG.paymentProcessor}</strong>, iar factura electronică
-            (RO e-Factura) este emisă conform datelor de facturare furnizate (persoană fizică sau
-            persoană juridică).
+            <strong>Prețuri finale, plată și facturare (6.3):</strong> Toate tarifele afișate în
+            RON în interfața platformei utilizate (web sau aplicația mobilă) sunt{' '}
+            <strong>prețuri finale</strong> înainte de confirmarea plății.{' '}
+            <strong>{LEGAL_CONFIG.companyName}</strong> este{' '}
+            <strong>{LEGAL_CONFIG.vatStatus}</strong>, astfel încât nu se adaugă TVA. Plățile sunt
+            procesate securizat prin furnizorul integrat în platforma utilizată:{' '}
+            <strong>{LEGAL_CONFIG.paymentProcessor}</strong> pe website (<code>zoona.ro</code>),
+            respectiv <strong>Google Play Billing</strong> (Google Ireland Limited / Google
+            Commerce Limited) în aplicația mobilă Android. Zoona nu colectează și nu stochează
+            numere de card sau coduri CVV. Nu există abonamente recurente automate (plățile sunt
+            unice per pachet ales). Pentru achizițiile efectuate pe web se emite factură fiscală
+            transmisă în <strong>RO e-Factura</strong> (OUG nr. 120/2021). Pentru achizițiile
+            efectuate prin <strong>Google Play Billing</strong>, confirmarea plății / chitanța
+            fiscală este emisă conform mecanismului Google Play.
           </li>
           <li>
-            <strong>Activare imediată și dreptul de retragere (OUG nr. 34/2014 art. 14 alin. 3 și art. 16 lit. a):</strong>{' '}
+            <strong>
+              Dreptul de retragere și activare imediată (6.4 — OUG nr. 34/2014 art. 14 alin. 3 și
+              art. 16 lit. a):
+            </strong>{' '}
             Pentru serviciul de <em>Reactualizare instant</em> (prestat integral imediat), solicitarea
             începerii imediate duce la pierderea dreptului de retragere de 14 zile odată ce
             reactualizarea a fost executată complet (art. 16 lit. a). Pentru pachetele cu durată
             determinată (3, 7 sau 30 de zile), în cazul retragerii înainte de expirarea pachetului
             după începerea prestării la cererea expresă a consumatorului, se aplică plata
             proporțională pentru zilele deja prestate (art. 14 alin. 3), iar după prestarea
-            completă a pachetului dreptul de retragere se pierde (art. 16 lit. a).
+            completă a pachetului dreptul de retragere se pierde (art. 16 lit. a). Pentru pachetele
+            de promovare achiziționate în aplicația Android prin{' '}
+            <strong>Google Play Billing</strong>, solicitările de retragere sau rambursare (în
+            condițiile OUG nr. 34/2014 de mai sus și ale politicilor Google Play) pot fi inițiate
+            prin contul Google Play sau prin email la{' '}
+            <a
+              href={`mailto:${LEGAL_CONFIG.contactEmail}`}
+              className="font-semibold text-[var(--primary)] hover:underline"
+            >
+              {LEGAL_CONFIG.contactEmail}
+            </a>
+            , menționând numărul comenzii Google Play (<code>GPA.xxxx</code>).
           </li>
           <li>
             Dacă un anunț promovat este șters ulterior pentru încălcarea{' '}
