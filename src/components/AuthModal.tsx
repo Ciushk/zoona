@@ -28,14 +28,23 @@ export function AuthModal({ initialMode }: { initialMode?: AuthMode }) {
   const { authModalOpen, authModalMode } = useMarketplace();
   if (!authModalOpen) return null;
   return (
-    <AuthModalContent
+    <AuthPanel
       key={initialMode ?? authModalMode ?? 'options'}
       initialMode={initialMode}
+      variant="modal"
     />
   );
 }
 
-function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
+export function AuthPanel({
+  initialMode,
+  variant = 'modal',
+  subtitle = 'Datele anunțului tău rămân salvate. Publicarea este 100% gratuită.',
+}: {
+  initialMode?: AuthMode;
+  variant?: 'modal' | 'inline';
+  subtitle?: string;
+}) {
   const {
     currentUser,
     authModalOpen,
@@ -49,13 +58,17 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
     sendPasswordReset,
   } = useMarketplace();
 
+  const isModal = variant === 'modal';
+
   useEffect(() => {
-    if (authModalOpen && currentUser) {
+    if (isModal && authModalOpen && currentUser) {
       closeAuthModal();
     }
-  }, [authModalOpen, currentUser, closeAuthModal]);
+  }, [isModal, authModalOpen, currentUser, closeAuthModal]);
 
-  const [mode, setMode] = useState<AuthMode>(initialMode ?? authModalMode ?? 'options');
+  const [mode, setMode] = useState<AuthMode>(
+    initialMode ?? (isModal ? authModalMode : 'options') ?? 'options'
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -79,7 +92,7 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
   const [challengeAnswer, setChallengeAnswer] = useState('');
 
   useEffect(() => {
-    if (!authModalOpen || mode !== 'email-register') return;
+    if ((isModal && !authModalOpen) || mode !== 'email-register') return;
     if (!RECAPTCHA_SITE_KEY) return;
 
     const renderWidget = () => {
@@ -215,34 +228,35 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
     }
   };
 
-  return (
+  const cardContent = (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="auth-modal-title"
+      className={
+        isModal
+          ? 'max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:rounded-3xl'
+          : 'w-full rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-8'
+      }
     >
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:rounded-3xl">
-        <div className="mb-4 flex items-start justify-between">
-          <div>
-            <div className="mb-2.5">
-              <Image
-                src="/logo/zoona-logo-horizontal.png"
-                alt="Zoona"
-                width={132}
-                height={34}
-                priority
-                className="block h-7 w-auto object-contain sm:h-8 dark:hidden"
-              />
-              <Image
-                src="/logo/zoona-logo-horizontal-dark.png"
-                alt="Zoona"
-                width={132}
-                height={34}
-                priority
-                className="hidden h-7 w-auto object-contain sm:h-8 dark:block"
-              />
-            </div>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="mb-2.5">
+            <Image
+              src="/logo/zoona-logo-horizontal.png"
+              alt="Zoona"
+              width={132}
+              height={34}
+              priority
+              className="block h-7 w-auto object-contain sm:h-8 dark:hidden"
+            />
+            <Image
+              src="/logo/zoona-logo-horizontal-dark.png"
+              alt="Zoona"
+              width={132}
+              height={34}
+              priority
+              className="hidden h-7 w-auto object-contain sm:h-8 dark:block"
+            />
+          </div>
+          {isModal ? (
             <h2 id="auth-modal-title" className="font-heading text-xl font-bold text-[var(--text)]">
               {mode === 'email-register'
                 ? 'Creează cont pe Zoona'
@@ -250,10 +264,18 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
                 ? 'Resetează parola'
                 : 'Intră rapid în contul Zoona'}
             </h2>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Datele anunțului tău rămân salvate. Publicarea este 100% gratuită.
-            </p>
-          </div>
+          ) : (
+            <h1 className="font-heading text-xl font-extrabold text-[var(--text)] sm:text-2xl">
+              {mode === 'email-register'
+                ? 'Creează cont pe Zoona'
+                : mode === 'reset'
+                ? 'Resetează parola'
+                : 'Intră rapid în contul Zoona'}
+            </h1>
+          )}
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{subtitle}</p>
+        </div>
+        {isModal && (
           <button
             type="button"
             onClick={closeAuthModal}
@@ -262,7 +284,8 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
           >
             <X className="h-5 w-5" />
           </button>
-        </div>
+        )}
+      </div>
 
         {error && (
           <div className="mb-3 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--danger)]">
@@ -589,7 +612,21 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
           <ShieldCheck className="h-4 w-4 shrink-0 text-[#047857] dark:text-[var(--success)]" />
           <span>Autentificare rapidă și sigură în contul tău Zoona.</span>
         </div>
-      </div>
+    </div>
+  );
+
+  if (!isModal) {
+    return cardContent;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+    >
+      {cardContent}
     </div>
   );
 }

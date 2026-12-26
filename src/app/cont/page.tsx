@@ -51,6 +51,7 @@ import {
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import type { BusinessProfile, Listing } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
+import { AuthPanel } from '@/components/AuthModal';
 import { AdminAccountTab } from '@/components/AdminAccountTab';
 import { BusinessAccountTab } from '@/components/BusinessAccountTab';
 import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
@@ -310,49 +311,10 @@ export default function AccountPage() {
     return (
       <div className="mx-auto max-w-[1040px] px-4 py-8 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-12 lg:pb-[104px]">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]">
-          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
-              <User className="h-7 w-7" />
-            </span>
-            <h1 className="mt-4 font-heading text-2xl font-extrabold text-[var(--text)]">
-              Contul meu Zoona
-            </h1>
-            <p className="mt-2 text-sm text-[var(--text-muted)]">
-              Intră în cont pentru a gestiona anunțurile tale gratuite, mesajele și alertele salvate.
-            </p>
-
-            <ul className="mt-6 space-y-2.5 text-left text-sm text-[var(--text)]">
-              <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>Publici și administrezi anunțuri 100% gratuit</span>
-              </li>
-              <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
-                <Bell className="h-5 w-5 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
-                <span>Alerte instant pentru mesaje și scăderi de preț</span>
-              </li>
-              <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
-                <Shield className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>Evaluări reale și profil verificat</span>
-              </li>
-            </ul>
-
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => openAuthModal()}
-                className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8]"
-              >
-                Intră în cont
-              </button>
-              <button
-                type="button"
-                onClick={() => openAuthModal(undefined, 'email-register')}
-                className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[#2563EB]"
-              >
-                Creează cont gratuit
-              </button>
-            </div>
-          </div>
+          <AuthPanel
+            variant="inline"
+            subtitle="Gestionează anunțurile tale gratuite, mesajele și alertele salvate."
+          />
 
           {/* Preferințe rapide fără cont */}
           <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
