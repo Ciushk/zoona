@@ -22,6 +22,7 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
+    adjustMarginsForEdgeToEdge: 'force',
   },
   plugins: {
     SplashScreen: {
@@ -34,6 +35,7 @@ const config: CapacitorConfig = {
       presentationOptions: ['badge', 'sound', 'alert'],
     },
     StatusBar: {
+      overlaysWebView: false,
       style: 'DEFAULT',
       backgroundColor: '#FFFFFF',
     },

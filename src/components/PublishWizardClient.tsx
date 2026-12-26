@@ -1836,7 +1836,7 @@ export function PublishWizardClient() {
                       )}
                       <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                         <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                        <span>Plată securizată cu cardul prin Stripe</span>
+                        <span>{isNativeApp ? 'Plată securizată prin Google Play' : 'Plată securizată cu cardul prin Stripe'}</span>
                       </div>
                     </div>
 
@@ -3255,7 +3255,7 @@ export function PublishWizardClient() {
                     )}
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                       <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      <span>Plată securizată cu cardul prin Stripe</span>
+                      <span>{isNativeApp ? 'Plată securizată prin Google Play' : 'Plată securizată cu cardul prin Stripe'}</span>
                     </div>
                   </div>
                 </>
