@@ -414,6 +414,39 @@ export async function POST(req: Request) {
 
   let savedConv: Conversation;
   let systemMsg: Message | null = null;
+
+  const profileName = (profile: UserProfile | null, authName?: string | null): string => {
+    const business =
+      profile?.accountType === 'business' ? profile.businessProfile?.companyName?.trim() : '';
+    for (const candidate of [business, profile?.name, authName]) {
+      if (typeof candidate === 'string' && candidate.trim() && candidate.trim() !== 'Utilizator Zoona') {
+        return candidate.trim();
+      }
+    }
+    return '';
+  };
+  const senderChatName = profileName(senderProfile, senderAuth?.displayName);
+  let recipientChatName = profileName(recipientProfile);
+  if (!recipientChatName) {
+    const recipientAuth = await adminAuth.getUser(recipientId).catch(() => null);
+    recipientChatName = profileName(null, recipientAuth?.displayName);
+  }
+  const buildParticipantNames = (
+    buyerId: string,
+    sellerId: string,
+    revealed: boolean,
+    previous?: Record<string, string>
+  ): Record<string, string> => {
+    const names: Record<string, string> = { ...(previous || {}) };
+    for (const [id, name] of [
+      [uid, senderChatName],
+      [recipientId, recipientChatName],
+    ]) {
+      if ((id === buyerId || id === sellerId) && name) names[id] = name;
+    }
+    if (!revealed) delete names[sellerId];
+    return names;
+  };
   let phoneWarningSystemMessage: Message | null = null;
   let alreadyHasRecentPhoneWarning = false;
   const convRef = adminDb.collection('conversations').doc(convId);
@@ -433,6 +466,12 @@ export async function POST(req: Request) {
         : targetListing?.hideSellerProfile
         ? false
         : true,
+      participant_names: buildParticipantNames(
+        buyerId,
+        sellerId,
+        isOwnerInitiating || !targetListing?.hideSellerProfile
+      ),
+      updated_at: nowIso,
       last_message_at: nowIso,
       last_message_text: sanitizedText.slice(0, 140),
       last_message_sender_id: uid,
@@ -446,9 +485,17 @@ export async function POST(req: Request) {
     const shouldReveal =
       existingConv!.seller_id === uid && existingConv!.sellerProfileRevealed === false;
     const isSenderBuyer = existingConv!.buyer_id === uid;
+    const participantNames = buildParticipantNames(
+      existingConv!.buyer_id,
+      existingConv!.seller_id,
+      existingConv!.sellerProfileRevealed !== false || shouldReveal,
+      existingConv!.participant_names
+    );
 
     savedConv = {
       ...existingConv!,
+      participant_names: participantNames,
+      updated_at: nowIso,
       last_message_at: nowIso,
       last_message_text: sanitizedText.slice(0, 140),
       last_message_sender_id: uid,
@@ -505,6 +552,8 @@ export async function POST(req: Request) {
 
     await convRef.collection('messages').doc(msgId).set(newMsg);
     await convRef.update({
+      participant_names: participantNames,
+      updated_at: nowIso,
       last_message_at: nowIso,
       last_message_text: sanitizedText.slice(0, 140),
       last_message_sender_id: uid,
@@ -549,7 +598,7 @@ export async function POST(req: Request) {
         read: true,
       };
       await convRef.collection('messages').doc(systemMsg.id).set(systemMsg);
-      await convRef.update({ last_message_at: sysIso });
+      await convRef.update({ last_message_at: sysIso, updated_at: sysIso });
       savedConv.last_message_at = sysIso;
     }
   }
@@ -565,7 +614,7 @@ export async function POST(req: Request) {
       read: true,
     };
     await convRef.collection('messages').doc(phoneWarningSystemMessage.id).set(phoneWarningSystemMessage);
-    await convRef.update({ last_message_at: phoneWarnIso });
+    await convRef.update({ last_message_at: phoneWarnIso, updated_at: phoneWarnIso });
     savedConv.last_message_at = phoneWarnIso;
   }
 

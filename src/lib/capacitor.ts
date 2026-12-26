@@ -6,6 +6,11 @@
  * never depends on mobile/node_modules at build time.
  */
 
+interface NativeLocationPermissions {
+  location?: string;
+  coarseLocation?: string;
+}
+
 interface CapacitorPluginRegistry {
   PushNotifications?: {
     requestPermissions: () => Promise<{ receive: string }>;
@@ -52,9 +57,14 @@ interface CapacitorPluginRegistry {
     notification: (opts: { type: 'SUCCESS' | 'WARNING' | 'ERROR' }) => Promise<void>;
   };
   Geolocation?: {
+    checkPermissions?: () => Promise<NativeLocationPermissions>;
+    requestPermissions?: (opts?: {
+      permissions: ('coarseLocation' | 'location')[];
+    }) => Promise<NativeLocationPermissions>;
     getCurrentPosition: (opts?: {
       enableHighAccuracy?: boolean;
       timeout?: number;
+      maximumAge?: number;
     }) => Promise<{ coords: { latitude: number; longitude: number } }>;
   };
   Browser?: {
@@ -272,23 +282,95 @@ export async function triggerNativeHaptic(
   }
 }
 
+type PositionResult =
+  | { ok: true; lat: number; lng: number }
+  | { ok: false; denied: boolean };
+
+let nativePositionInFlight: Promise<PositionResult> | null = null;
+
+async function resolveNativePosition(): Promise<PositionResult> {
+  const geo = getCapacitor()?.Plugins?.Geolocation;
+  if (!isNativeAndroidApp() || !geo?.getCurrentPosition) {
+    return { ok: false, denied: false };
+  }
+  try {
+    let permission: NativeLocationPermissions | null = null;
+    if (geo.checkPermissions) {
+      try {
+        permission = await geo.checkPermissions();
+      } catch {
+        // Fall through to requesting permission.
+      }
+    }
+    const granted = (p: NativeLocationPermissions | null) =>
+      p?.coarseLocation === 'granted' || p?.location === 'granted';
+
+    if (!granted(permission) && geo.requestPermissions) {
+      try {
+        // The Android app declares only ACCESS_COARSE_LOCATION.
+        permission = await geo.requestPermissions({ permissions: ['coarseLocation'] });
+      } catch {
+        // Let getCurrentPosition report the final error.
+        permission = null;
+      }
+    }
+    if (permission?.coarseLocation === 'denied' && !granted(permission)) {
+      return { ok: false, denied: true };
+    }
+
+    const options = { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 };
+    let pos;
+    try {
+      pos = await geo.getCurrentPosition(options);
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      const message = err instanceof Error ? err.message : String(err);
+      if (code === 'OS-PLUG-GLOC-0003' || /denied|permission/i.test(message)) {
+        return { ok: false, denied: true };
+      }
+      // Retry once: the first coarse fix can fail right after granting permission.
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      pos = await geo.getCurrentPosition(options);
+    }
+    return { ok: true, lat: pos.coords.latitude, lng: pos.coords.longitude };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, denied: /denied|permission/i.test(message) };
+  }
+}
+
+function getNativePositionResult(): Promise<PositionResult> {
+  if (!nativePositionInFlight) {
+    nativePositionInFlight = resolveNativePosition().finally(() => {
+      nativePositionInFlight = null;
+    });
+  }
+  return nativePositionInFlight;
+}
+
 export async function getNativeCurrentPosition(): Promise<{
   lat: number;
   lng: number;
 } | null> {
-  const cap = getCapacitor();
-  if (isNativeAndroidApp() && cap?.Plugins?.Geolocation?.getCurrentPosition) {
-    try {
-      const pos = await cap.Plugins.Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 10_000,
-      });
-      return { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    } catch {
-      return null;
-    }
+  const result = await getNativePositionResult();
+  return result.ok ? { lat: result.lat, lng: result.lng } : null;
+}
+
+export async function getCurrentPositionWithFallback(): Promise<PositionResult> {
+  if (isNativeAndroidApp()) {
+    const native = await getNativePositionResult();
+    if (native.ok || native.denied) return native;
   }
-  return null;
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return { ok: false, denied: false };
+  }
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ ok: true, lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (err) => resolve({ ok: false, denied: err.code === 1 }),
+      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 }
+    );
+  });
 }
 
 export async function openExternalBrowser(url: string): Promise<void> {

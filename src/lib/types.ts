@@ -308,6 +308,10 @@ export interface Conversation {
   buyer_id: string;
   seller_id: string;
   sellerProfileRevealed?: boolean;
+  participant_names?: Record<string, string>;
+  buyerName?: string;
+  sellerName?: string;
+  updated_at?: string;
   last_message_at: string;
   unread_count: number;
   unread_by_buyer?: number;

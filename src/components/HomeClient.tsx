@@ -194,6 +194,45 @@ export function HomeClient({
       ? 'Toată țara'
       : cityChoice || '';
 
+  const previousSelectedCityRef = useRef(selectedCity);
+  useEffect(() => {
+    if (previousSelectedCityRef.current === selectedCity) return;
+    previousSelectedCityRef.current = selectedCity;
+    if (selectedCity === 'Toată țara') {
+      setCountyChoice('Toată țara');
+      setCityChoice('');
+      setRadius('-1');
+    } else {
+      const matched = findCityByNameOrSlug(selectedCity);
+      setCountyChoice(matched?.county || selectedCity);
+      setCityChoice(selectedCity);
+      setRadius((prev) => (prev === '-1' ? '25' : prev));
+    }
+  }, [selectedCity]);
+
+  const handleHomeUseGps = async () => {
+    const detected = await requestGpsLocation(false);
+    if (detected) {
+      setCountyChoice('__gps__');
+      setCityChoice('');
+      if (radius === '-1') setRadius('25');
+    }
+  };
+
+  const handleHomeSelectLocation = (item: { name: string; county: string }) => {
+    setCountyChoice(item.county || item.name);
+    setCityChoice(item.name);
+    if (radius === '-1') setRadius('25');
+    if (selectedCity !== item.name) setSelectedCity(item.name);
+  };
+
+  const handleHomeClearLocation = () => {
+    setCountyChoice('Toată țara');
+    setCityChoice('');
+    setRadius('-1');
+    if (selectedCity !== 'Toată țara') setSelectedCity('Toată țara');
+  };
+
   const navigateWithQuery = (rawQuery: string, forcedCategorySlug?: string) => {
     const params = new URLSearchParams();
     if (isManualCounty) {
@@ -723,22 +762,9 @@ export function HomeClient({
                   showGpsButton
                   gpsLoading={gpsLoading}
                   gpsCity={gpsCity}
-                  onUseGps={async () => {
-                    setCountyChoice('__gps__');
-                    setCityChoice('');
-                    if (radius === '-1') setRadius('25');
-                    await requestGpsLocation(false);
-                  }}
-                  onSelect={(item) => {
-                    setCountyChoice(item.county);
-                    setCityChoice(item.name);
-                    if (radius === '-1') setRadius('25');
-                  }}
-                  onClearToCountry={() => {
-                    setCountyChoice('Toată țara');
-                    setCityChoice('');
-                    setRadius('-1');
-                  }}
+                  onUseGps={handleHomeUseGps}
+                  onSelect={handleHomeSelectLocation}
+                  onClearToCountry={handleHomeClearLocation}
                   inputClassName="min-h-[44px] border-0 bg-transparent text-base shadow-none focus:ring-0"
                 />
               </div>
@@ -771,57 +797,45 @@ export function HomeClient({
             </div>
           </div>
 
-          <div className="mt-2 flex items-center gap-2 lg:hidden">
-            <div className="min-w-0 flex-1">
+          <div className="mt-2 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3 lg:hidden">
+            <label
+              htmlFor="home-location-search"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--text)]"
+            >
+              Zonă & Rază
+            </label>
+            <div className="w-full min-w-0">
               <UnifiedLocationSearch
                 id="home-location-search"
-                value={
-                  countyChoice === '__gps__'
-                    ? gpsCity || selectedCity
-                    : countyChoice === 'Toată țara'
-                    ? 'Toată țara'
-                    : cityChoice
-                }
+                value={resolvedCity}
                 county={isManualCounty ? countyChoice : ''}
-                placeholder="Localitate..."
+                placeholder="Caută oraș, comună sau sat..."
                 ariaLabel="Caută oraș, comună sau sat"
                 showGpsButton
                 gpsLoading={gpsLoading}
                 gpsCity={gpsCity}
-                onUseGps={async () => {
-                  setCountyChoice('__gps__');
-                  setCityChoice('');
-                  if (radius === '-1') setRadius('25');
-                  await requestGpsLocation(false);
-                }}
-                onSelect={(item) => {
-                  setCountyChoice(item.county);
-                  setCityChoice(item.name);
-                  if (radius === '-1') setRadius('25');
-                }}
-                onClearToCountry={() => {
-                  setCountyChoice('Toată țara');
-                  setCityChoice('');
-                  setRadius('-1');
-                }}
+                onUseGps={handleHomeUseGps}
+                onSelect={handleHomeSelectLocation}
+                onClearToCountry={handleHomeClearLocation}
                 inputClassName="min-h-[44px] text-base"
               />
             </div>
 
-            <select
-              id="home-radius-select"
-              value={radius}
-              onChange={(e) => setRadius(e.target.value)}
-              disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
-              aria-label="Rază kilometri"
-              className="min-h-[44px] min-w-[104px] shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-sm font-semibold text-[var(--text)] disabled:opacity-50"
-            >
-              {RADIUS_OPTIONS.map((r) => (
-                <option key={r.value} value={String(r.value)}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              <select
+                id="home-radius-select"
+                value={radius}
+                onChange={(e) => setRadius(e.target.value)}
+                disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
+                aria-label="Rază kilometri"
+                className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-medium text-[var(--text)] disabled:opacity-50"
+              >
+                {RADIUS_OPTIONS.map((r) => (
+                  <option key={r.value} value={String(r.value)}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
 
             <button
               type="button"
@@ -837,6 +851,7 @@ export function HomeClient({
             >
               <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
             </button>
+            </div>
           </div>
 
           <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-[var(--text-muted)] lg:hidden">

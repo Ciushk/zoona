@@ -342,7 +342,7 @@ function MessagesContent() {
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [activeConv, activeMessages.length, vvStyle?.height]);
+  }, [activeConv, activeMessages.length, vvStyle?.height, failedMsgText, sendError]);
 
   const getOtherParty = useCallback(
     (conv: Conversation) => {
@@ -362,9 +362,14 @@ function MessagesContent() {
       const saleMsgMeta = convMsgs.find((m) => m.type === 'sale_completed' && m.meta)?.meta;
       const metaName = isSellerOther ? saleMsgMeta?.sellerName : saleMsgMeta?.buyerName;
 
+      const storedName =
+        conv.participant_names?.[otherId] || (isSellerOther ? conv.sellerName : conv.buyerName);
       const name = isHiddenSeller
         ? 'Vânzător privat'
-        : userDisplayName || sellerSummaryName || metaName || 'Utilizator Zoona';
+        : [userDisplayName, storedName, sellerSummaryName, metaName]
+            .map((candidate) => (typeof candidate === 'string' ? candidate.trim() : ''))
+            .find((candidate) => candidate && candidate !== 'Utilizator Zoona') ||
+          'Utilizator Zoona';
       const avatarUrl = isHiddenSeller
         ? null
         : user?.avatar_url ||
@@ -1550,8 +1555,9 @@ function MessagesContent() {
 
           {failedMsgText && (
             <div className="flex justify-end">
-              <div className="max-w-[78%] rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs text-[var(--danger)]">
+              <div role="alert" className="max-w-[78%] break-words rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs text-[var(--danger)]">
                 <p className="font-semibold">Mesajul nu s-a putut trimite: „{failedMsgText}”</p>
+                {sendError && <p className="mt-1 leading-snug">{sendError.message}</p>}
                 <button
                   type="button"
                   onClick={() => void sendMessageText(failedMsgText)}
@@ -1583,8 +1589,8 @@ function MessagesContent() {
         )}
 
         {/* Anti-scam / block / error warning */}
-        {sendError && (
-          <div className="mx-3 mb-2 flex shrink-0 items-start justify-between gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]">
+        {sendError && !failedMsgText && (
+          <div role="alert" className="relative z-40 mx-3 mb-2 flex shrink-0 items-start justify-between gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]">
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{sendError.message}</span>

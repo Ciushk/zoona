@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { toPublicSellerProfile } from '@/lib/public-profile';
 import type { UserProfile } from '@/lib/types';
 
@@ -31,9 +31,18 @@ export async function GET(req: Request) {
   try {
     const refs = ids.map((id) => adminDb.collection('users').doc(id));
     const snaps = await adminDb.getAll(...refs);
-    const users = snaps
-      .filter((snap) => snap.exists)
-      .map((snap) => toPublicSellerProfile(snap.data() as UserProfile));
+    const users = await Promise.all(
+      snaps
+        .filter((snap) => snap.exists)
+        .map(async (snap) => {
+          const profile = { ...(snap.data() as UserProfile), id: snap.id };
+          if (!profile.name?.trim() || profile.name.trim() === 'Utilizator Zoona') {
+            const authUser = await getAdminAuth()?.getUser(snap.id).catch(() => null);
+            if (authUser?.displayName?.trim()) profile.name = authUser.displayName.trim();
+          }
+          return toPublicSellerProfile(profile);
+        })
+    );
 
     return NextResponse.json({ users }, { headers: CACHE_HEADERS });
   } catch (err) {

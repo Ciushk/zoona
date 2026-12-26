@@ -31,6 +31,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  getCurrentPositionWithFallback,
   isNativeAndroidApp,
   registerNativePushNotifications,
   signInWithNativeGoogle,
@@ -479,31 +480,36 @@ export function MarketplaceProvider({
 
   const requestGpsLocation = useCallback(
     async (silent = false): Promise<string | null> => {
-      if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      if (
+        typeof window === 'undefined' ||
+        (!isNativeAndroidApp() && !('geolocation' in navigator))
+      ) {
         if (!silent) showToast('Dispozitivul nu suportă localizarea GPS.');
         return null;
       }
       setGpsLoading(true);
-      return new Promise((resolve) => {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const nearest = findNearestCity(pos.coords.latitude, pos.coords.longitude);
-            setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-            setGpsCity(nearest.name);
-            setSelectedCityState(nearest.name);
-            setCityManuallySelected(false);
-            setGpsLoading(false);
-            if (!silent) showToast(`Locația detectată: ${nearest.name}`);
-            resolve(nearest.name);
-          },
-          () => {
-            setGpsLoading(false);
-            if (!silent) showToast('Permisiunea GPS a fost refuzată. Poți alege orașul manual.');
-            resolve(null);
-          },
-          { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
-        );
-      });
+      try {
+        const pos = await getCurrentPositionWithFallback();
+        if (!pos.ok) {
+          if (!silent) {
+            showToast(
+              pos.denied
+                ? 'Permisiunea GPS a fost refuzată. Poți alege orașul manual.'
+                : 'Nu am putut detecta locația. Poți alege orașul manual.'
+            );
+          }
+          return null;
+        }
+        const nearest = findNearestCity(pos.lat, pos.lng);
+        setGpsCoords({ lat: pos.lat, lng: pos.lng });
+        setGpsCity(nearest.name);
+        setSelectedCityState(nearest.name);
+        setCityManuallySelected(false);
+        if (!silent) showToast('Locația detectată: ' + nearest.name);
+        return nearest.name;
+      } finally {
+        setGpsLoading(false);
+      }
     },
     [showToast]
   );
@@ -1003,6 +1009,53 @@ export function MarketplaceProvider({
       unsubSeller();
     };
   }, [currentUser?.id]);
+
+  // Initial conversations are loaded separately from the realtime subscription.
+  // Hydrate interlocutor profiles from the conversation state regardless of its source.
+  const conversationProfileIdsKey = useMemo(() => {
+    const uid = currentUser?.id;
+    if (!uid) return '';
+    const ids = new Set<string>();
+    for (const conv of conversations) {
+      if (conv.buyer_id !== uid && conv.seller_id !== uid) continue;
+      const otherId: string = conv.seller_id === uid ? conv.buyer_id : conv.seller_id;
+      if (conv.sellerProfileRevealed === false && conv.seller_id !== uid) continue;
+      if (otherId && otherId !== uid && otherId !== 'private-seller') ids.add(otherId);
+    }
+    return Array.from(ids).sort().join(',');
+  }, [conversations, currentUser?.id]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !conversationProfileIdsKey) return;
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const ids = conversationProfileIdsKey.split(',');
+
+    const load = async (attempt: number) => {
+      const profiles = await fetchUsersByIds(ids);
+      if (cancelled) return;
+      if (profiles.length > 0) {
+        setFirestoreUsers((prev) => {
+          const map = new Map(prev.map((u) => [u.id, u]));
+          for (const p of profiles) {
+            // Preserve the full profile of the signed-in user.
+            if (p.id === auth?.currentUser?.uid && map.has(p.id)) continue;
+            map.set(p.id, p);
+          }
+          return Array.from(map.values());
+        });
+      }
+      if (profiles.length === 0 && attempt === 0) {
+        retryTimer = setTimeout(() => void load(1), 1500);
+      }
+    };
+    void load(0);
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [conversationProfileIdsKey]);
 
   // Realtime in-app notifications subscription for the authenticated user
   useEffect(() => {
@@ -3323,7 +3376,7 @@ export function MarketplaceProvider({
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 left-1/2 z-[100] -translate-x-1/2 rounded-full bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white shadow-lg transition-all"
+          className="fixed top-20 left-1/2 z-[100] w-max -translate-x-1/2 whitespace-normal break-words rounded-2xl max-w-[calc(100vw-2rem)] sm:max-w-md px-4 py-3 text-center leading-snug bg-[#0F172A] text-sm font-medium text-white shadow-lg transition-all"
         >
           {toastMessage}
         </div>

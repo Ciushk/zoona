@@ -156,7 +156,7 @@ export function Header() {
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-[14px]"
       >
-        <div className="mx-auto flex min-h-[56px] max-w-7xl items-center justify-between gap-1.5 px-3 py-1 sm:gap-2 sm:px-6 lg:min-h-[64px]">
+        <div className="mx-auto flex min-h-[56px] max-w-7xl flex-wrap items-center justify-between gap-x-1.5 gap-y-1 px-2 py-1 sm:flex-nowrap sm:gap-2 sm:px-6 lg:min-h-[64px]">
           {/* Left: Logo */}
           <div className="flex shrink-0 items-center">
             <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
@@ -166,7 +166,7 @@ export function Header() {
                 width={140}
                 height={36}
                 priority
-                className="block h-7 w-auto object-contain sm:h-9 dark:hidden"
+                className="block h-6 w-auto max-w-[96px] object-contain object-left sm:h-9 sm:max-w-none dark:hidden"
               />
               <Image
                 src="/logo/zoona-logo-horizontal-dark.png"
@@ -174,27 +174,28 @@ export function Header() {
                 width={140}
                 height={36}
                 priority
-                className="hidden h-7 w-auto object-contain sm:h-9 dark:block"
+                className="hidden h-6 w-auto max-w-[96px] object-contain object-left sm:h-9 sm:max-w-none dark:block"
               />
             </Link>
           </div>
 
           {/* Right: City selector (44px pill), [desktop: lei/€], A+, light/dark, notifications, [desktop: Publică gratuit] */}
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-2">
             {/* City Selector */}
-            <div className="relative min-w-0">
+            <div className="relative flex min-w-[84px] max-w-[145px] shrink items-center sm:max-w-[190px]">
               <button
                 type="button"
+                title={selectedCity}
                 id="header-city-selector"
                 onClick={() => {
                   updatePortalTop();
                   setNotifOpen(false);
                   setCityOpen((v) => !v);
                 }}
-                className="flex min-h-[44px] w-full min-w-0 max-w-[140px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[190px] sm:px-3.5"
+                className="flex min-h-[44px] w-full min-w-[84px] max-w-[145px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-xs font-semibold leading-tight sm:gap-1.5 text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[190px] sm:px-3.5"
               >
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-                <span className="min-w-0 truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
+                <span className="min-w-0 flex-1 whitespace-normal break-words text-left sm:truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
               </button>
             </div>
@@ -224,7 +225,7 @@ export function Header() {
               aria-label={largeText ? 'Revino la dimensiunea normală a textului' : 'Mărește textul și elementele site-ului'}
               aria-pressed={largeText}
               title={largeText ? 'Dimensiune normală' : 'Mărește textul (mod ușor de citit)'}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${
+              className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-full transition sm:w-10 ${
                 largeText
                   ? 'bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]/40'
                   : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
@@ -239,7 +240,7 @@ export function Header() {
               id="header-theme-toggle"
               onClick={toggleTheme}
               aria-label="Comută modul luminos / întunecat"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              className="flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)] sm:w-10"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -257,7 +258,7 @@ export function Header() {
                   }}
                   aria-label="Notificări"
                   aria-expanded={notifOpen}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                  className="relative flex h-10 w-8 items-center justify-center rounded-full sm:w-10 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
                 >
                   <Bell className="h-4 w-4" />
                   {unreadNotifCount > 0 && (

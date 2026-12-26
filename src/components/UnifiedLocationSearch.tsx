@@ -159,7 +159,7 @@ export function UnifiedLocationSearch({
   const hasSelectedCity = Boolean(value && value !== 'Toată țara');
 
   return (
-    <div ref={wrapperRef} className={`relative w-full ${className}`}>
+    <div ref={wrapperRef} className={`relative w-full min-w-0 ${className}`}>
       <div className="relative flex items-center">
         <MapPin className="pointer-events-none absolute left-3 h-4 w-4 shrink-0 text-[var(--primary)]" />
         <input
@@ -175,7 +175,7 @@ export function UnifiedLocationSearch({
           autoFocus={autoFocus}
           autoComplete="off"
           value={displayValue}
-          placeholder={effectivePlaceholder}
+          placeholder={open && (!value || value === 'Toată țara') ? placeholder : effectivePlaceholder}
           onFocus={() => {
             setQuery('');
             updatePosition();
@@ -188,22 +188,30 @@ export function UnifiedLocationSearch({
               setOpen(true);
             }
           }}
-          className={`min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-9 text-sm font-medium text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--surface)] ${inputClassName}`}
+          className={`min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-11 text-sm font-medium text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--surface)] ${inputClassName}`}
         />
         {(hasSelectedCity || (open && query)) && (
           <button
             type="button"
             tabIndex={-1}
             aria-label="Resetează la Toată țara"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
+              e.preventDefault();
               e.stopPropagation();
               setQuery('');
               onClearToCountry();
-              setOpen(false);
+              inputRef.current?.focus({ preventScroll: true });
+              updatePosition();
+              setOpen(true);
             }}
-            className="absolute right-2 flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            className="absolute right-1 z-10 flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-subtle)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         )}
       </div>

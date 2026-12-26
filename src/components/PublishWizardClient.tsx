@@ -56,6 +56,7 @@ import {
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
 import {
+  getCurrentPositionWithFallback,
   getGooglePlayProducts,
   isNativeAndroidApp,
   purchaseGooglePlayProduct,
@@ -1079,30 +1080,34 @@ export function PublishWizardClient() {
     return ref;
   };
 
-  const handleUseMyLocation = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+  const handleUseMyLocation = async () => {
+    if (
+      typeof navigator === 'undefined' ||
+      (!isNativeAndroidApp() && !navigator.geolocation)
+    ) {
       showToast('Browserul nu suportă localizarea automată.');
       return;
     }
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nearest = findNearestCity(pos.coords.latitude, pos.coords.longitude);
-        updateDraft({
-          county: nearest.county,
-          city: nearest.name,
-          customCity: '',
-        });
-        clearFieldError('customCity');
-        setIsLocating(false);
-        showToast(`Locație actualizată: ${nearest.name}, ${nearest.county}`);
-      },
-      () => {
-        setIsLocating(false);
+    try {
+      const pos = await getCurrentPositionWithFallback();
+      if (!pos.ok) {
         showToast('Nu am putut accesa locația. Alege manual județul și localitatea.');
-      },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
-    );
+        return;
+      }
+      const nearest = findNearestCity(pos.lat, pos.lng);
+      updateDraft({
+        county: nearest.county,
+        city: nearest.name,
+        customCity: '',
+      });
+      clearFieldError('customCity');
+      showToast('Locație actualizată: ' + nearest.name + ', ' + nearest.county);
+    } catch {
+      showToast('Nu am putut accesa locația. Alege manual județul și localitatea.');
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const handleSaveDraftManual = () => {
