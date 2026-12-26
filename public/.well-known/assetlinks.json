@@ -1,11 +1,14 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "ro.zoona.app",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256"
+        "F1:BA:F6:85:77:BD:19:88:5A:BC:76:71:75:E3:EC:6B:31:C6:37:DD:24:9A:33:D7:EA:24:43:8B:4D:35:A0:1F",
+        "D2:8D:7F:F7:57:F0:AD:05:2C:74:D4:B0:7B:D7:A1:5A:79:76:9C:40:A8:76:8D:1F:E9:CC:14:E2:CD:1C:44:D6"
       ]
     }
   }

@@ -74,6 +74,18 @@ jobs:
           manifest.write_text(xml, encoding="utf-8")
           EOF
 
+      - name: Set minSdkVersion to 24 in android/variables.gradle
+        run: |
+          python3 - << 'EOF'
+          from pathlib import Path
+          import re
+          gradle_vars = Path("android/variables.gradle")
+          text = gradle_vars.read_text(encoding="utf-8")
+          updated, count = re.subn(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 24', text)
+          assert count > 0, "minSdkVersion not found in android/variables.gradle"
+          gradle_vars.write_text(updated, encoding="utf-8")
+          EOF
+
       - name: Configure google-services.json
         env:
           ANDROID_GOOGLE_SERVICES_JSON_B64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 }}
