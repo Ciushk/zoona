@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Check, Mail, ShieldCheck, X } from 'lucide-react';
 import { useMarketplace, type AuthMode } from './MarketplaceProvider';
+import { FACEBOOK_LOGIN_PENDING_REVIEW } from '@/lib/auth-browser';
 
 declare global {
   interface Window {
@@ -323,6 +324,11 @@ export function AuthPanel({
               </span>
               Continuă cu Facebook
             </button>
+            {FACEBOOK_LOGIN_PENDING_REVIEW && (
+              <p className="px-1 text-center text-[11px] leading-snug text-[var(--text-muted)]">
+                Logarea cu Facebook este în curs de activare la Meta — până la aprobare, folosește Google, Yahoo sau Email.
+              </p>
+            )}
 
             <button
               type="button"

@@ -1,5 +1,8 @@
-export const IN_APP_GOOGLE_ERROR_MESSAGE =
-  'Din aplicația Facebook, Google nu permite conectarea directă. Folosește «Continuă cu Facebook», contul cu email sau deschide zoona.ro în Chrome/Safari.';
+export const FACEBOOK_LOGIN_PENDING_REVIEW = true;
+
+export const IN_APP_GOOGLE_ERROR_MESSAGE = FACEBOOK_LOGIN_PENDING_REVIEW
+  ? 'Din aplicația Facebook, Google nu permite conectarea directă. Folosește contul cu email sau deschide zoona.ro în Chrome/Safari.'
+  : 'Din aplicația Facebook, Google nu permite conectarea directă. Folosește «Continuă cu Facebook», contul cu email sau deschide zoona.ro în Chrome/Safari.';
 
 export function isInAppBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
