@@ -6,8 +6,10 @@ import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   getRedirectResult,
+  GoogleAuthProvider,
   onAuthStateChanged,
   reauthenticateWithCredential,
+  signInWithCredential,
   signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -31,6 +33,7 @@ import {
 import {
   isNativeAndroidApp,
   registerNativePushNotifications,
+  signInWithNativeGoogle,
 } from '@/lib/capacitor';
 import {
   auth,
@@ -1245,6 +1248,27 @@ export function MarketplaceProvider({
       throw new Error(IN_APP_GOOGLE_ERROR_MESSAGE);
     }
     if (isNativeAndroidApp()) {
+      const nativeRes = await signInWithNativeGoogle();
+      if (nativeRes.ok && nativeRes.idToken) {
+        try {
+          const credential = GoogleAuthProvider.credential(
+            nativeRes.idToken,
+            nativeRes.accessToken
+          );
+          const cred = await signInWithCredential(auth, credential);
+          return await syncFirebaseUser(cred.user);
+        } catch (err) {
+          throw new Error(mapFirebaseAuthError(err, 'google'));
+        }
+      }
+      if (nativeRes.cancelled) {
+        throw new Error('Autentificarea cu Google a fost anulată.');
+      }
+      if (!nativeRes.unavailable) {
+        throw new Error(
+          nativeRes.error || 'Nu am putut finaliza autentificarea cu Google. Încearcă din nou.'
+        );
+      }
       saveOAuthRedirectMeta('google');
       await signInWithRedirect(auth, googleProvider);
       throw new Error('Se redirecționează către Google...');

@@ -13,7 +13,6 @@ const config: CapacitorConfig = {
       '*.zoona.ro',
       '*.firebaseapp.com',
       '*.googleapis.com',
-      'accounts.google.com',
       '*.facebook.com',
       'api.login.yahoo.com',
     ],

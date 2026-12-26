@@ -67,6 +67,27 @@ interface CapacitorPluginRegistry {
       cb: (data: { url?: string }) => void
     ) => Promise<{ remove: () => Promise<void> }>;
   };
+  SocialLogin?: {
+    initialize: (opts: {
+      google?: {
+        webClientId: string;
+        mode?: 'online' | 'offline';
+      };
+    }) => Promise<void>;
+    login: (opts: {
+      provider: 'google';
+      options: {
+        scopes?: string[];
+      };
+    }) => Promise<{
+      provider: string;
+      result?: {
+        idToken?: string | null;
+        accessToken?: { token?: string } | null;
+      };
+    }>;
+    logout?: (opts: { provider: 'google' }) => Promise<void>;
+  };
 }
 
 interface CapacitorGlobal {
@@ -301,4 +322,66 @@ export function listenNativeAppUrlOpen(
   return () => {
     void handle?.remove();
   };
+}
+
+const GOOGLE_WEB_CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+  '749829067856-5si2meg1484hdgml02jpfd3i5a2n1k12.apps.googleusercontent.com';
+
+let socialLoginGoogleInitialized = false;
+
+export async function signInWithNativeGoogle(): Promise<{
+  ok: boolean;
+  idToken?: string;
+  accessToken?: string;
+  cancelled?: boolean;
+  unavailable?: boolean;
+  error?: string;
+}> {
+  const cap = getCapacitor();
+  const social = cap?.Plugins?.SocialLogin;
+  if (!isNativeAndroidApp() || !social?.initialize || !social?.login) {
+    return { ok: false, unavailable: true };
+  }
+
+  try {
+    if (!socialLoginGoogleInitialized) {
+      await social.initialize({
+        google: {
+          webClientId: GOOGLE_WEB_CLIENT_ID,
+          mode: 'online',
+        },
+      });
+      socialLoginGoogleInitialized = true;
+    }
+
+    const res = await social.login({
+      provider: 'google',
+      options: {
+        scopes: ['email', 'profile'],
+      },
+    });
+
+    const idToken = res?.result?.idToken || undefined;
+    const accessToken = res?.result?.accessToken?.token || undefined;
+    if (!idToken) {
+      return { ok: false, error: 'Google nu a returnat un token valid de autentificare.' };
+    }
+    return { ok: true, idToken, accessToken };
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err || '');
+    const lower = rawMsg.toLowerCase();
+    if (
+      lower.includes('cancel') ||
+      lower.includes('user_cancelled') ||
+      lower.includes('dismissed') ||
+      lower.includes('no credentials')
+    ) {
+      return { ok: false, cancelled: true };
+    }
+    return {
+      ok: false,
+      error: rawMsg || 'Nu am putut finaliza autentificarea nativă cu Google.',
+    };
+  }
 }
