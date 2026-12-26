@@ -357,9 +357,7 @@ export async function signInWithNativeGoogle(): Promise<{
 
     const res = await social.login({
       provider: 'google',
-      options: {
-        scopes: ['email', 'profile'],
-      },
+      options: {},
     });
 
     const idToken = res?.result?.idToken || undefined;
