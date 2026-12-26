@@ -10,22 +10,22 @@
     "cap:assets": "npx @capacitor/assets generate --android --iconBackgroundColor '#FFFFFF' --iconBackgroundColorDark '#0B1120' --splashBackgroundColor '#F7F8FA' --splashBackgroundColorDark '#0B1120'"
   },
   "dependencies": {
-    "@capacitor/android": "^6.2.0",
-    "@capacitor/app": "^6.0.2",
-    "@capacitor/browser": "^6.0.4",
-    "@capacitor/camera": "^6.1.0",
-    "@capacitor/core": "^6.2.0",
-    "@capacitor/geolocation": "^6.0.2",
-    "@capacitor/haptics": "^6.0.2",
-    "@capacitor/push-notifications": "^6.0.4",
-    "@capacitor/share": "^6.0.3",
-    "@capacitor/splash-screen": "^6.0.4",
-    "@capacitor/status-bar": "^6.0.2",
-    "@capgo/native-purchases": "^6.0.42"
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/browser": "^8.0.6",
+    "@capacitor/camera": "^8.2.10",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/geolocation": "^8.2.7",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/push-notifications": "^8.1.4",
+    "@capacitor/share": "^8.0.4",
+    "@capacitor/splash-screen": "^8.0.3",
+    "@capacitor/status-bar": "^8.0.5",
+    "@capgo/native-purchases": "^8.11.2"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0",
+    "@capacitor/cli": "^8.7.2",
     "typescript": "^5.7.0",
-    "@capacitor/assets": "^3.0.5"
+    "@capacitor/assets": "^4.0.0"
   }
 }
