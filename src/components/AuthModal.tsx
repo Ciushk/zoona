@@ -3,9 +3,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Check, Mail, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Check, Mail, ShieldCheck, X } from 'lucide-react';
 import { useMarketplace, type AuthMode } from './MarketplaceProvider';
-import { FACEBOOK_LOGIN_PENDING_REVIEW } from '@/lib/auth-browser';
+import {
+  FACEBOOK_LOGIN_PENDING_REVIEW,
+  isFacebookAdOrInAppTraffic,
+} from '@/lib/auth-browser';
 
 declare global {
   interface Window {
@@ -78,6 +81,19 @@ export function AuthPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [fromFbTraffic, setFromFbTraffic] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setFromFbTraffic(isFacebookAdOrInAppTraffic());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // reCAPTCHA state
   const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
@@ -313,21 +329,33 @@ export function AuthPanel({
               Continuă cu Google
             </button>
 
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleOAuth('facebook')}
-              className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#1877F2] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
-            >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-[#1877F2]">
-                f
-              </span>
-              Continuă cu Facebook
-            </button>
-            {FACEBOOK_LOGIN_PENDING_REVIEW && (
-              <p className="px-1 text-center text-[11px] leading-snug text-[var(--text-muted)]">
-                Logarea cu Facebook este în curs de activare la Meta — până la aprobare, folosește Google, Yahoo sau Email.
-              </p>
+            {!(FACEBOOK_LOGIN_PENDING_REVIEW && fromFbTraffic) && (
+              <>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleOAuth('facebook')}
+                  className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#1877F2] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
+                >
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-[#1877F2]">
+                    f
+                  </span>
+                  Continuă cu Facebook
+                </button>
+                {FACEBOOK_LOGIN_PENDING_REVIEW && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/12 px-3 py-2.5 text-left text-xs text-amber-800 dark:text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div className="min-w-0">
+                      <p className="font-bold">
+                        Logarea cu Facebook este temporar indisponibilă
+                      </p>
+                      <p className="mt-0.5 leading-snug">
+                        Este în curs de activare la Meta. Folosește Google, Yahoo sau Email.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             <button

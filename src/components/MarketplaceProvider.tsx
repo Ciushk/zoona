@@ -47,6 +47,7 @@ import {
   isDisallowedUserAgentError,
   isInAppBrowser,
   isMobileAuthBrowser,
+  recordFacebookTrafficIfPresent,
 } from '@/lib/auth-browser';
 import { deleteUploadedImages } from '@/lib/imageUpload';
 import { analyzeChatMessage } from '@/lib/anti-spam';
@@ -575,6 +576,7 @@ export function MarketplaceProvider({
 
     let cancelled = false;
     const timersRef = liveTimersRef;
+    recordFacebookTrafficIfPresent();
 
     if (!initialListings || initialListings.length === 0) {
       fetch('/api/listings')

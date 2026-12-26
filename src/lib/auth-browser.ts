@@ -35,3 +35,48 @@ export function isDisallowedUserAgentError(error: unknown): boolean {
       : String(error || '');
   return /disallowed_useragent/i.test(str);
 }
+
+const FB_TRAFFIC_STORAGE_KEY = 'zoona_from_fb_traffic';
+
+export function recordFacebookTrafficIfPresent(): boolean {
+  if (typeof window === 'undefined') return false;
+  let detected = isInAppBrowser();
+  if (!detected) {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.has('fbclid')) {
+        detected = true;
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+  }
+  if (!detected && typeof document !== 'undefined') {
+    const ref = (document.referrer || '').toLowerCase();
+    if (
+      ref.includes('facebook.com') ||
+      ref.includes('fb.com') ||
+      ref.includes('instagram.com')
+    ) {
+      detected = true;
+    }
+  }
+  if (detected) {
+    try {
+      window.sessionStorage.setItem(FB_TRAFFIC_STORAGE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    return true;
+  }
+  try {
+    return window.sessionStorage.getItem(FB_TRAFFIC_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function isFacebookAdOrInAppTraffic(): boolean {
+  if (typeof window === 'undefined') return false;
+  return recordFacebookTrafficIfPresent();
+}
