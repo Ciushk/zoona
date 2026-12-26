@@ -38,6 +38,20 @@ import { useMarketplace } from '@/components/MarketplaceProvider';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { RatingModal } from '@/components/RatingModal';
 
+const NON_RETRYABLE_CHAT_CODES = new Set([
+  'chat_suspended',
+  'spam_blocked',
+  'copy_paste_bot',
+  'rate_limit_conversations',
+  'rate_limit_messages',
+  'blocked_by_recipient',
+  'blocked_by_sender',
+  'email_unverified',
+  'shortened_url',
+  'phishing_link',
+  'scam_phrase',
+]);
+
 interface ListingThreadGroup {
   listingId: string;
   listing: Listing | undefined;
@@ -147,6 +161,8 @@ function MessagesContent() {
   const [sendingMsg, setSendingMsg] = useState(false);
   const [optimisticMsg, setOptimisticMsg] = useState<{ convId: string; text: string; createdAt: string } | null>(null);
   const [failedMsgText, setFailedMsgText] = useState<string | null>(null);
+  // Keep failure details independently: sendError is cleared when typing or changing conversations.
+  const [failedMsgDetails, setFailedMsgDetails] = useState<{ code?: string; retryable: boolean } | null>(null);
   const [sendError, setSendError] = useState<{ message: string; code?: string } | null>(null);
   const [profanityWarning, setProfanityWarning] = useState<string | null>(null);
 
@@ -475,13 +491,35 @@ function MessagesContent() {
           setProfanityWarning(res.profanityWarning);
         }
       } else if (res.error) {
+        const retryable =
+          !(res.code && NON_RETRYABLE_CHAT_CODES.has(res.code)) &&
+          (res.retryable ?? (!res.code || res.code === 'network_error'));
         setFailedMsgText(text);
+        setFailedMsgDetails({ code: res.code, retryable });
         setSendError({ message: res.error, code: res.code });
       }
+    } catch {
+      const message = 'Eroare de rețea la trimiterea mesajului.';
+      setFailedMsgText(text);
+      setFailedMsgDetails({ code: 'network_error', retryable: true });
+      setSendError({ message, code: 'network_error' });
     } finally {
       setOptimisticMsg(null);
       setSendingMsg(false);
     }
+  };
+
+  const canRetryFailedMsg = failedMsgDetails?.retryable === true;
+
+  const retryFailedMessage = () => {
+    if (!failedMsgText || !canRetryFailedMsg || sendingMsg) return;
+    void sendMessageText(failedMsgText);
+  };
+
+  const dismissFailedMessage = () => {
+    setFailedMsgText(null);
+    setFailedMsgDetails(null);
+    setSendError(null);
   };
 
   const handleSend = async (e: React.FormEvent) => {
@@ -1558,13 +1596,25 @@ function MessagesContent() {
               <div role="alert" className="max-w-[78%] break-words rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs text-[var(--danger)]">
                 <p className="font-semibold">Mesajul nu s-a putut trimite: „{failedMsgText}”</p>
                 {sendError && <p className="mt-1 leading-snug">{sendError.message}</p>}
-                <button
-                  type="button"
-                  onClick={() => void sendMessageText(failedMsgText)}
-                  className="mt-1.5 inline-flex min-h-[36px] items-center rounded-lg bg-[var(--danger)] px-3 py-1 text-xs font-bold text-white"
-                >
-                  Reîncearcă
-                </button>
+                {canRetryFailedMsg ? (
+                  <button
+                    type="button"
+                    onClick={retryFailedMessage}
+                    className="mt-1.5 inline-flex min-h-[36px] items-center rounded-lg bg-[var(--danger)] px-3 py-1 text-xs font-bold text-white"
+                  >
+                    Reîncearcă
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={dismissFailedMessage}
+                    aria-label="Șterge mesajul netrimis"
+                    className="mt-1.5 inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-current px-3 py-1 text-xs font-bold"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    Șterge
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1595,10 +1645,10 @@ function MessagesContent() {
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{sendError.message}</span>
             </div>
-            {failedMsgText && (
+            {failedMsgText && canRetryFailedMsg && (
               <button
                 type="button"
-                onClick={() => void sendMessageText(failedMsgText)}
+                onClick={retryFailedMessage}
                 className="shrink-0 font-bold underline"
               >
                 Reîncearcă

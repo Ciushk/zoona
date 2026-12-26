@@ -220,6 +220,7 @@ interface MarketplaceState {
     conversationId?: string;
     error?: string;
     code?: string;
+    retryable?: boolean;
     safetyWarning?: boolean;
     profanityWarning?: string;
   }>;
@@ -231,6 +232,7 @@ interface MarketplaceState {
     conversationId?: string;
     error?: string;
     code?: string;
+    retryable?: boolean;
     safetyWarning?: boolean;
     profanityWarning?: string;
   }>;
@@ -878,6 +880,51 @@ export function MarketplaceProvider({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Listen for restriction changes only while the current user is restricted.
+  const restrictedUserId = currentUser?.id;
+  const isCurrentUserRestricted = Boolean(currentUser?.chatSuspended || currentUser?.banned);
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !restrictedUserId || !isCurrentUserRestricted) return;
+    const firestore = db;
+    const uid = restrictedUserId;
+    let active = true;
+    const unsubscribe = onSnapshot(
+      doc(firestore, 'users', uid),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        // A cached document may predate the restriction reported by the chat API.
+        if (!active || snapshot.metadata.fromCache || !snapshot.exists()) return;
+        const data = snapshot.data();
+        const banned = Boolean(data.banned);
+        const chatSuspended = Boolean(data.chatSuspended);
+        setCurrentUser((prev) => {
+          if (!prev || prev.id !== uid) return prev;
+          if (Boolean(prev.banned) === banned && Boolean(prev.chatSuspended) === chatSuspended) {
+            return prev;
+          }
+          return {
+            ...prev,
+            banned,
+            chatSuspended,
+            spamStrikes: typeof data.spamStrikes === 'number' ? data.spamStrikes : 0,
+            bannedAt: data.bannedAt ?? null,
+            suspendedAt: data.suspendedAt ?? null,
+            suspendedUntil: data.suspendedUntil ?? null,
+            suspendedDays: data.suspendedDays ?? null,
+            suspendedReason: typeof data.suspendedReason === 'string' ? data.suspendedReason : '',
+          };
+        });
+      },
+      (error) => {
+        if (active) console.warn('Firestore chat restriction sync:', mapFirestoreError(error));
+      }
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [restrictedUserId, isCurrentUserRestricted]);
 
   const fetchedConvUsersRef = useRef<Set<string>>(new Set());
   const fetchedConvListingsRef = useRef<Set<string>>(new Set());
@@ -2333,6 +2380,7 @@ export function MarketplaceProvider({
       conversationId?: string;
       error?: string;
       code?: string;
+      retryable?: boolean;
       safetyWarning?: boolean;
       profanityWarning?: string;
     }> => {
@@ -2371,7 +2419,11 @@ export function MarketplaceProvider({
             }
             const errMsg = data.error || 'Nu am putut trimite mesajul.';
             showToast(errMsg);
-            return { ok: false, error: errMsg, code: data.code };
+            const retryable =
+              !data.code &&
+              !data.suspended &&
+              (res.status >= 500 || res.status === 408 || res.status === 401 || res.ok);
+            return { ok: false, error: errMsg, code: data.code, retryable };
           }
 
           setConversations((prev) => {
@@ -2397,7 +2449,7 @@ export function MarketplaceProvider({
         } catch {
           const errMsg = 'Eroare de rețea la trimiterea mesajului.';
           showToast(errMsg);
-          return { ok: false, error: errMsg };
+          return { ok: false, error: errMsg, code: 'network_error', retryable: true };
         }
       }
 
@@ -2406,7 +2458,7 @@ export function MarketplaceProvider({
         const errMsg =
           'Contul tău are trimiterea de mesaje restricționată pentru verificări de securitate.';
         showToast(errMsg);
-        return { ok: false, error: errMsg, code: 'chat_suspended' };
+        return { ok: false, error: errMsg, code: 'chat_suspended', retryable: false };
       }
 
       const analysis = analyzeChatMessage(cleanedText);
@@ -2414,7 +2466,7 @@ export function MarketplaceProvider({
         const errMsg =
           'Mesajul nu a fost trimis: Zoona nu permite linkuri scurtate, linkuri false de curierat/plată sau solicitări ale datelor cardului.';
         showToast(errMsg);
-        return { ok: false, error: errMsg, code: 'spam_blocked' };
+        return { ok: false, error: errMsg, code: 'spam_blocked', retryable: false };
       }
 
       const senderId = currentUser?.id || DEMO_CURRENT_USER_ID;
@@ -2468,6 +2520,7 @@ export function MarketplaceProvider({
       conversationId?: string;
       error?: string;
       code?: string;
+      retryable?: boolean;
       safetyWarning?: boolean;
       profanityWarning?: string;
     }> => {
@@ -2506,7 +2559,11 @@ export function MarketplaceProvider({
             }
             const errMsg = data.error || 'Nu am putut trimite mesajul.';
             showToast(errMsg);
-            return { ok: false, error: errMsg, code: data.code };
+            const retryable =
+              !data.code &&
+              !data.suspended &&
+              (res.status >= 500 || res.status === 408 || res.status === 401 || res.ok);
+            return { ok: false, error: errMsg, code: data.code, retryable };
           }
 
           setConversations((prev) =>
@@ -2531,7 +2588,7 @@ export function MarketplaceProvider({
         } catch {
           const errMsg = 'Eroare de rețea la trimiterea mesajului.';
           showToast(errMsg);
-          return { ok: false, error: errMsg };
+          return { ok: false, error: errMsg, code: 'network_error', retryable: true };
         }
       }
 
@@ -2540,7 +2597,7 @@ export function MarketplaceProvider({
         const errMsg =
           'Contul tău are trimiterea de mesaje restricționată pentru verificări de securitate.';
         showToast(errMsg);
-        return { ok: false, error: errMsg, code: 'chat_suspended' };
+        return { ok: false, error: errMsg, code: 'chat_suspended', retryable: false };
       }
 
       const analysis = analyzeChatMessage(cleanedText);
@@ -2548,7 +2605,7 @@ export function MarketplaceProvider({
         const errMsg =
           'Mesajul nu a fost trimis: Zoona nu permite linkuri scurtate, linkuri false de curierat/plată sau solicitări ale datelor cardului.';
         showToast(errMsg);
-        return { ok: false, error: errMsg, code: 'spam_blocked' };
+        return { ok: false, error: errMsg, code: 'spam_blocked', retryable: false };
       }
 
       const senderId = currentUser?.id || DEMO_CURRENT_USER_ID;
