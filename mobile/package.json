@@ -21,7 +21,7 @@
     "@capacitor/share": "^6.0.3",
     "@capacitor/splash-screen": "^6.0.4",
     "@capacitor/status-bar": "^6.0.2",
-    "@capgo/native-purchases": "^6.1.0"
+    "@capgo/native-purchases": "^6.0.42"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",
