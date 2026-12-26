@@ -73,14 +73,20 @@ jobs:
           EOF
 
       - name: Configure google-services.json
-        if: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 != '' }}
+        env:
+          ANDROID_GOOGLE_SERVICES_JSON_B64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 }}
         run: |
-          echo "${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 }}" | base64 -d > android/app/google-services.json
+          if [ -n "$ANDROID_GOOGLE_SERVICES_JSON_B64" ]; then
+            printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
+          fi
 
       - name: Decode Release Keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > android/app/release.keystore
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > android/app/release.keystore
+          fi
 
       - name: Build signed Android App Bundle (.aab)
         env:
