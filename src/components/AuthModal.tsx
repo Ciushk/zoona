@@ -133,7 +133,12 @@ function AuthModalContent({ initialMode }: { initialMode?: AuthMode }) {
       }
       setMode('options');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Autentificarea a eșuat.');
+      const msg = err instanceof Error ? err.message : 'Autentificarea a eșuat.';
+      if (msg.startsWith('Se redirecționează')) {
+        setInfo(msg);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }

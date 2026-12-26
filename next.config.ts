@@ -54,6 +54,19 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    const authProject = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'zoona-bf1c2';
+    return [
+      {
+        source: '/__/auth/:path*',
+        destination: `https://${authProject}.firebaseapp.com/__/auth/:path*`,
+      },
+      {
+        source: '/__/firebase/:path*',
+        destination: `https://${authProject}.firebaseapp.com/__/firebase/:path*`,
+      },
+    ];
+  },
   async redirects() {
     const moved: Array<{
       oldCat: string;

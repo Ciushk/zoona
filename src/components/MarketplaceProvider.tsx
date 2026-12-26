@@ -42,6 +42,12 @@ import {
   mapFirebaseAuthError,
   mapFirestoreError,
 } from '@/lib/firebase';
+import {
+  IN_APP_GOOGLE_ERROR_MESSAGE,
+  isDisallowedUserAgentError,
+  isInAppBrowser,
+  isMobileAuthBrowser,
+} from '@/lib/auth-browser';
 import { deleteUploadedImages } from '@/lib/imageUpload';
 import { analyzeChatMessage } from '@/lib/anti-spam';
 import { sanitizeProfanity } from '@/lib/content-safety';
@@ -607,8 +613,12 @@ export function MarketplaceProvider({
               savedNext = parsed.next || '';
             }
           }
+          if (!savedNext) {
+            savedNext = window.sessionStorage.getItem('zoona_auth_redirect_next') || '';
+          }
           window.sessionStorage.removeItem('zoona_auth_redirect');
           window.sessionStorage.removeItem('zoona_auth_redirect_provider');
+          window.sessionStorage.removeItem('zoona_auth_redirect_next');
         } catch {
           // Ignore storage errors
         }
@@ -645,6 +655,7 @@ export function MarketplaceProvider({
             savedProvider || window.sessionStorage.getItem('zoona_auth_redirect_provider') || '';
           window.sessionStorage.removeItem('zoona_auth_redirect');
           window.sessionStorage.removeItem('zoona_auth_redirect_provider');
+          window.sessionStorage.removeItem('zoona_auth_redirect_next');
         } catch {
           // Ignore storage errors
         }
@@ -660,6 +671,13 @@ export function MarketplaceProvider({
           : rawProviderId.includes('google')
             ? 'google'
             : undefined;
+        if (
+          detectedProvider === 'google' &&
+          (isInAppBrowser() || isDisallowedUserAgentError(err))
+        ) {
+          showToast(IN_APP_GOOGLE_ERROR_MESSAGE);
+          return;
+        }
         showToast(mapFirebaseAuthError(err, detectedProvider));
       });
     const authSafetyTimeout = setTimeout(() => {
@@ -1211,6 +1229,7 @@ export function MarketplaceProvider({
       );
       window.sessionStorage.setItem('zoona_auth_redirect', '1');
       window.sessionStorage.setItem('zoona_auth_redirect_provider', provider);
+      window.sessionStorage.setItem('zoona_auth_redirect_next', currentDest);
     } catch {
       // Ignore storage errors
     }
@@ -1219,6 +1238,9 @@ export function MarketplaceProvider({
   const loginWithGoogle = useCallback(async (): Promise<UserProfile> => {
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('google');
+    }
+    if (isInAppBrowser()) {
+      throw new Error(IN_APP_GOOGLE_ERROR_MESSAGE);
     }
     if (isNativeAndroidApp()) {
       saveOAuthRedirectMeta('google');
@@ -1233,6 +1255,9 @@ export function MarketplaceProvider({
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code: unknown }).code)
           : '';
+      if (isInAppBrowser() || isDisallowedUserAgentError(err)) {
+        throw new Error(IN_APP_GOOGLE_ERROR_MESSAGE);
+      }
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         saveOAuthRedirectMeta('google');
         await signInWithRedirect(auth, googleProvider);
@@ -1246,7 +1271,7 @@ export function MarketplaceProvider({
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('facebook');
     }
-    if (isNativeAndroidApp()) {
+    if (isNativeAndroidApp() || isMobileAuthBrowser()) {
       saveOAuthRedirectMeta('facebook');
       await signInWithRedirect(auth, facebookProvider);
       throw new Error('Se redirecționează către Facebook...');
