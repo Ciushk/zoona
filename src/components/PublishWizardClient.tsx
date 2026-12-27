@@ -50,11 +50,10 @@ import { trackListingPublished } from '@/lib/analytics';
 import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
 import {
   findCityByNameOrSlug,
-  findNearestCity,
   getCitiesByCounty,
-  resolveCityCoords,
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
+import { detectNearestLocality, resolveListingCoords, type ResolvedLocality } from '@/lib/localities-client';
 import {
   getCurrentPositionWithFallback,
   getGooglePlayProducts,
@@ -130,7 +129,8 @@ function isValidRomanianPhone(raw: string): boolean {
 function resolveDefaultsForMode(
   user: UserProfile | null,
   mode: AccountType,
-  fallbackCity: string
+  fallbackCity: string,
+  fallbackLocation?: ResolvedLocality | null
 ): {
   contactName: string;
   contactEmail: string;
@@ -141,7 +141,9 @@ function resolveDefaultsForMode(
 } {
   const headerCityObj =
     fallbackCity && fallbackCity !== 'Toată țara'
-      ? findCityByNameOrSlug(fallbackCity)
+      ? (fallbackLocation && fallbackLocation.name === fallbackCity
+          ? fallbackLocation
+          : findCityByNameOrSlug(fallbackCity))
       : undefined;
 
   if (mode === 'business' && user?.businessProfile) {
@@ -199,6 +201,7 @@ export function PublishWizardClient() {
     updateListing,
     updateUserProfile,
     selectedCity,
+    selectedLocation,
     showToast,
   } = useMarketplace();
   const router = useRouter();
@@ -298,7 +301,7 @@ export function PublishWizardClient() {
 
   const initialAccountMode: AccountType =
     currentUser?.accountType === 'business' ? 'business' : 'individual';
-  const initialDefaults = resolveDefaultsForMode(currentUser, initialAccountMode, selectedCity);
+  const initialDefaults = resolveDefaultsForMode(currentUser, initialAccountMode, selectedCity, selectedLocation);
 
   const [draft, setDraft] = useState<DraftData>({
     title: '',
@@ -378,7 +381,7 @@ export function PublishWizardClient() {
         if (!restored) {
           const mode: AccountType =
             currentUser?.accountType === 'business' ? 'business' : 'individual';
-          const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+          const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
           setDraft((prev) => ({
             ...prev,
             postAs: mode,
@@ -424,7 +427,7 @@ export function PublishWizardClient() {
       if (cancelled) return;
       const mode: AccountType =
         currentUser.accountType === 'business' ? 'business' : 'individual';
-      const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+      const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
       setDraft((prev) => ({
         ...prev,
         postAs: mode,
@@ -472,7 +475,7 @@ export function PublishWizardClient() {
   }, [draft, draftKey, hydrated, publishedId]);
 
   const handleSwitchPostAs = (mode: AccountType) => {
-    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
     setDraft((prev) => ({
       ...prev,
       postAs: mode,
@@ -497,7 +500,7 @@ export function PublishWizardClient() {
     }
     const mode: AccountType =
       currentUser?.accountType === 'business' ? 'business' : 'individual';
-    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity);
+    const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
     setDraft({
       title: '',
       categorySlug: 'electronice-telefoane',
@@ -850,7 +853,7 @@ export function PublishWizardClient() {
     const sanitizedDescription = sanitizeProfanity(
       draft.description.trim() || categoryUx.autoDescriptionFallback(sanitizedTitle, finalCity)
     ).sanitized;
-    const coords = resolveCityCoords(draft.county, finalCity);
+    const coords = await resolveListingCoords(draft.county, finalCity);
     const slug = slugifyRo(sanitizedTitle) || 'anunt-nou';
 
     const numericPrice =
@@ -1095,7 +1098,7 @@ export function PublishWizardClient() {
         showToast('Nu am putut accesa locația. Alege manual județul și localitatea.');
         return;
       }
-      const nearest = findNearestCity(pos.lat, pos.lng);
+      const nearest = await detectNearestLocality(pos.lat, pos.lng);
       updateDraft({
         county: nearest.county,
         city: nearest.name,

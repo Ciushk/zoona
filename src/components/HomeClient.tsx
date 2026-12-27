@@ -22,6 +22,7 @@ import { CATEGORIES } from '@/lib/categories';
 import { normalizeRo } from '@/lib/diacritics';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { distanceKm, findCityByNameOrSlug, RADIUS_OPTIONS } from '@/lib/locations';
+import { getLastGpsLocality, useLocality, type ResolvedLocality } from '@/lib/localities-client';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
 import type { Listing } from '@/lib/types';
 import AdSlot from './AdSlot';
@@ -65,6 +66,7 @@ export function HomeClient({
     hydrateInitialListings,
     selectedCity,
     setSelectedCity,
+    selectedLocation,
     gpsCity,
     gpsCoords,
     gpsLoading,
@@ -203,7 +205,7 @@ export function HomeClient({
       setCityChoice('');
       setRadius('-1');
     } else {
-      const matched = findCityByNameOrSlug(selectedCity);
+      const matched = selectedLocation || findCityByNameOrSlug(selectedCity);
       setCountyChoice(matched?.county || selectedCity);
       setCityChoice(selectedCity);
       setRadius((prev) => (prev === '-1' ? '25' : prev));
@@ -219,11 +221,13 @@ export function HomeClient({
     }
   };
 
-  const handleHomeSelectLocation = (item: { name: string; county: string }) => {
+  const handleHomeSelectLocation = (item: ResolvedLocality) => {
     setCountyChoice(item.county || item.name);
     setCityChoice(item.name);
     if (radius === '-1') setRadius('25');
-    if (selectedCity !== item.name) setSelectedCity(item.name);
+    if (selectedCity !== item.name || selectedLocation?.county !== item.county) {
+      setSelectedCity(item.name, item);
+    }
   };
 
   const handleHomeClearLocation = () => {
@@ -244,6 +248,9 @@ export function HomeClient({
       }
     } else if (resolvedCity && resolvedCity !== 'Toată țara') {
       params.set('oras', resolvedCity);
+      if (selectedLocation && selectedLocation.name === resolvedCity) {
+        params.set('judet', selectedLocation.county);
+      }
       if (radius && radius !== '-1') params.set('raza', radius);
     }
 
@@ -287,14 +294,18 @@ export function HomeClient({
   };
 
   // User coordinates: explicit GPS coords if active for selectedCity, else city centroid
+  const resolvedSelectedLocality = useLocality(selectedCity, selectedLocation?.county);
   const userCoords = useMemo<{ lat: number; lng: number } | null>(() => {
     if (selectedCity === 'Toată țara') return null;
     if (gpsCoords && gpsCity && gpsCity.toLowerCase() === selectedCity.toLowerCase()) {
-      return gpsCoords;
+      const detected = getLastGpsLocality();
+      if (!detected || !selectedLocation || detected.county === selectedLocation.county) {
+        return gpsCoords;
+      }
     }
-    const cityObj = findCityByNameOrSlug(selectedCity);
+    const cityObj = selectedLocation || resolvedSelectedLocality || findCityByNameOrSlug(selectedCity);
     return cityObj ? { lat: cityObj.lat, lng: cityObj.lng } : null;
-  }, [selectedCity, gpsCoords, gpsCity]);
+  }, [selectedCity, selectedLocation, resolvedSelectedLocality, gpsCoords, gpsCity]);
 
   const activeSort: HomeSortMode = useMemo(() => {
     if (userSortOverride) {
@@ -586,7 +597,10 @@ export function HomeClient({
     if (!zoneCity) {
       return { count: activeJobs.length, zoneCity: '' };
     }
-    const center = findCityByNameOrSlug(zoneCity);
+    const center =
+      (selectedLocation && selectedLocation.name === zoneCity ? selectedLocation : null) ||
+      (zoneCity === selectedCity ? resolvedSelectedLocality : undefined) ||
+      findCityByNameOrSlug(zoneCity);
     const localCount = activeJobs.filter((j) => {
       if (center && j.lat && j.lng) {
         return distanceKm(center.lat, center.lng, j.lat, j.lng) <= 50;
@@ -594,7 +608,7 @@ export function HomeClient({
       return j.city.toLowerCase() === zoneCity.toLowerCase();
     }).length;
     return { count: localCount, zoneCity };
-  }, [listings, selectedCity, gpsCity]);
+  }, [listings, selectedCity, gpsCity, selectedLocation, resolvedSelectedLocality]);
 
   const isGpsActive = Boolean(
     gpsCoords && gpsCity && gpsCity.toLowerCase() === selectedCity.toLowerCase()

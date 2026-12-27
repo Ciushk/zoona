@@ -2,6 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { checkListingModeration } from '@/lib/moderation';
+import { correctedListingCoords } from '@/lib/localities-server';
 import type { AccountType, Listing, ListingStatus, UserProfile } from '@/lib/types';
 
 export async function POST(req: Request) {
@@ -134,6 +135,12 @@ export async function POST(req: Request) {
     updated_at: new Date().toISOString(),
   };
 
+  const correctedCoords = correctedListingCoords(listingData);
+  if (correctedCoords) {
+    listingUpdate.lat = correctedCoords.lat;
+    listingUpdate.lng = correctedCoords.lng;
+  }
+
   if (isPostingAsBusiness) {
     if (companyName) listingUpdate.company_name = companyName;
     if (companyCui) listingUpdate.company_cui = companyCui;
@@ -226,6 +233,7 @@ export async function POST(req: Request) {
     const { notifySavedSearchMatchesForListing } = await import('@/lib/notification-triggers');
     const updatedListing = {
       ...(listingData as Record<string, unknown>),
+      ...(correctedCoords || {}),
       status: nextStatus,
       sellerType: effectiveSellerType,
       seller_type: isPostingAsBusiness ? 'firma' : 'persoana_fizica',

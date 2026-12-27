@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { rememberLocality } from '@/lib/localities-client';
 import { Globe, Loader2, LocateFixed, MapPin, X } from 'lucide-react';
 
 export interface UnifiedLocationItem {
@@ -298,6 +299,7 @@ export function UnifiedLocationSearch({
                         type="button"
                         onClick={() => {
                           setQuery('');
+                          rememberLocality(item);
                           onSelect(item);
                           setOpen(false);
                         }}

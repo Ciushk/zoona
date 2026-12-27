@@ -79,6 +79,7 @@ export function Header() {
     setCurrency,
     selectedCity,
     setSelectedCity,
+    selectedLocation,
     gpsCity,
     gpsLoading,
     requestGpsLocation,
@@ -324,10 +325,10 @@ export function Header() {
                 <UnifiedLocationSearch
                   id="header-unified-city-search"
                   value={selectedCity}
-                  county={findCityByNameOrSlug(selectedCity)?.county || ''}
+                  county={selectedLocation?.county || findCityByNameOrSlug(selectedCity)?.county || ''}
                   placeholder="Caută oraș, comună sau sat..."
                   onSelect={(item) => {
-                    setSelectedCity(item.name);
+                    setSelectedCity(item.name, item);
                     setCityOpen(false);
                   }}
                   onClearToCountry={() => {

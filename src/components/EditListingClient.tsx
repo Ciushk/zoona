@@ -34,9 +34,9 @@ import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import {
   getCitiesByCounty,
-  resolveCityCoords,
   ROMANIAN_COUNTIES,
 } from '@/lib/locations';
+import { resolveListingCoords } from '@/lib/localities-client';
 import type {
   AttributeField,
   Currency,
@@ -560,7 +560,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
 
     setSaving(true);
     try {
-      const coords = resolveCityCoords(city, county);
+      const coords = await resolveListingCoords(county, city);
       const nextSlug = slugifyRo(finalTitle) || listing.slug;
       const mergedAttributes: Listing['attributes'] = { ...attributes };
       if (priceMode === 'salary') {

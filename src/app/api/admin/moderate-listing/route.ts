@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { invalidateServerListingsCache } from '@/lib/server-listings';
+import { correctedListingCoords } from '@/lib/localities-server';
 
 export async function POST(req: Request) {
   const authResult = await verifyAdminRequest(req);
@@ -70,7 +71,9 @@ export async function POST(req: Request) {
   const { notifyUser } = await import('@/lib/notifications');
 
   if (action === 'approve') {
+    const correctedCoords = correctedListingCoords(listing);
     await listingRef.update({
+      ...(correctedCoords || {}),
       status: 'active',
       moderationNote: '',
       updated_at: nowIso,
@@ -90,7 +93,7 @@ export async function POST(req: Request) {
     }
     try {
       const { notifySavedSearchMatchesForListing } = await import('@/lib/notification-triggers');
-      await notifySavedSearchMatchesForListing({ ...listing, status: 'active' });
+      await notifySavedSearchMatchesForListing({ ...listing, ...(correctedCoords || {}), status: 'active' });
     } catch (err) {
       console.warn('[moderate-listing] notifySavedSearchMatchesForListing failed:', err);
     }

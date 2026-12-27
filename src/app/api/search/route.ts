@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { filterAndSortListings } from '@/lib/search';
+import { findLocality } from '@/lib/localities-server';
 import { SEED_LISTINGS } from '@/lib/seed-data';
 import type { Currency, Listing, SortOption } from '@/lib/types';
 
@@ -71,6 +72,10 @@ export async function GET(req: Request) {
     q: searchParams.get('q') || undefined,
     category: searchParams.get('categorie') || undefined,
     city: searchParams.get('oras') || undefined,
+    county: searchParams.get('judet') || undefined,
+    locationCenter: searchParams.get('oras')
+      ? findLocality(searchParams.get('oras'), searchParams.get('judet'), true)
+      : undefined,
     radiusKm: searchParams.get('raza') ? Number(searchParams.get('raza')) : -1,
     minPrice: searchParams.get('min') ? Number(searchParams.get('min')) : undefined,
     maxPrice: searchParams.get('max') ? Number(searchParams.get('max')) : undefined,

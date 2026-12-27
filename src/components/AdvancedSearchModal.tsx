@@ -14,6 +14,7 @@ import {
   RADIUS_OPTIONS,
 } from '@/lib/locations';
 import { filterAndSortListings } from '@/lib/search';
+import { useLocality } from '@/lib/localities-client';
 import type { Currency, ListingCondition, SearchFilters } from '@/lib/types';
 import { useMarketplace } from './MarketplaceProvider';
 import { MobileSelectField } from './MobileSelectField';
@@ -44,7 +45,7 @@ export function AdvancedSearchModal({
   externalQuery,
 }: AdvancedSearchModalProps) {
   const router = useRouter();
-  const { listings, selectedCity, currency: appCurrency } = useMarketplace();
+  const { listings, selectedCity, selectedLocation, currency: appCurrency } = useMarketplace();
 
   const [q, setQ] = useState(externalQuery ?? initialQuery);
   const [searchInDescription, setSearchInDescription] = useState(true);
@@ -87,7 +88,7 @@ export function AdvancedSearchModal({
       if (initialCategorySlug) setCategorySlug(initialCategorySlug);
       setCurrency(appCurrency);
       if (selectedCity && selectedCity !== 'Toată țara' && !county && !city) {
-        const matched = findCityByNameOrSlug(selectedCity);
+        const matched = selectedLocation || findCityByNameOrSlug(selectedCity);
         if (matched) {
           setCounty(matched.county);
           setCity(matched.name);
@@ -115,6 +116,8 @@ export function AdvancedSearchModal({
     [categorySlug, subcategorySlug]
   );
 
+  const resolvedAdvancedLocality = useLocality(city, county);
+
   const builtFilters: SearchFilters = useMemo(() => {
     const parsedRanges: Record<string, { min?: number; max?: number }> = {};
     for (const [k, r] of Object.entries(rangeAttrs)) {
@@ -136,6 +139,13 @@ export function AdvancedSearchModal({
       subcategory: subcategorySlug || undefined,
       county: county || undefined,
       city: city || undefined,
+      locationCenter: resolvedAdvancedLocality
+        ? {
+            name: resolvedAdvancedLocality.name,
+            lat: resolvedAdvancedLocality.lat,
+            lng: resolvedAdvancedLocality.lng,
+          }
+        : undefined,
       radiusKm: city ? radiusKm : -1,
       minPrice: minPrice ? Number(minPrice) : undefined,
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
@@ -155,6 +165,7 @@ export function AdvancedSearchModal({
     subcategorySlug,
     county,
     city,
+    resolvedAdvancedLocality,
     radiusKm,
     minPrice,
     maxPrice,

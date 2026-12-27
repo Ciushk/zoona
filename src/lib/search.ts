@@ -40,7 +40,13 @@ export function filterAndSortListings(
   const normalizedQuery = normalizeRo(filters.q || '');
   const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
   const targetCategory = getCategoryBySlug(filters.category);
-  const centerCity = findCityByNameOrSlug(filters.city);
+  const legacyCenter = findCityByNameOrSlug(filters.city);
+  const centerCity =
+    filters.locationCenter ||
+    (legacyCenter &&
+    (!filters.county || normalizeRo(legacyCenter.county) === normalizeRo(filters.county))
+      ? legacyCenter
+      : undefined);
   const radius =
     filters.radiusKm === undefined || filters.radiusKm === null
       ? -1
@@ -107,6 +113,8 @@ export function filterAndSortListings(
       } else if (radius > 0) {
         if (dist > radius) return false;
       }
+    } else if (filters.city && filters.city !== 'Toată țara' && radius >= 0) {
+      if (normalizeRo(item.city) !== normalizeRo(filters.city)) return false;
     }
 
     // Offer type filter (Toate / Cu preț / Schimb / Gratuit)

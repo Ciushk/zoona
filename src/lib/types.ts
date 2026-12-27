@@ -446,6 +446,7 @@ export interface Report {
 export type SortOption = 'relevanta' | 'noi' | 'pret_asc' | 'pret_desc' | 'aproape';
 
 export interface SearchFilters {
+  locationCenter?: { name: string; lat: number; lng: number };
   q?: string;
   searchInDescription?: boolean;
   category?: string;

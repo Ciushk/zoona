@@ -102,7 +102,8 @@ import {
   isTransactionWindowOpen,
   REVIEW_WINDOW_DAYS,
 } from '@/lib/ratings';
-import { findNearestCity } from '@/lib/locations';
+import { detectNearestLocality, lookupLocality, rememberLocality, type ResolvedLocality } from '@/lib/localities-client';
+import { distanceKm } from '@/lib/locations';
 import type {
   AppNotification,
   Conversation,
@@ -124,7 +125,8 @@ interface MarketplaceState {
   currency: Currency;
   setCurrency: (c: Currency) => void;
   selectedCity: string;
-  setSelectedCity: (city: string) => void;
+  setSelectedCity: (city: string, location?: ResolvedLocality) => void;
+  selectedLocation: ResolvedLocality | null;
   gpsCity: string | null;
   gpsCoords: { lat: number; lng: number } | null;
   gpsLoading: boolean;
@@ -270,6 +272,7 @@ const UI_PREFS_STORAGE_KEY = 'zoona_ui_prefs';
 interface PersistedSlice {
   currency?: Currency;
   selectedCity?: string;
+  selectedLocation?: ResolvedLocality | null;
   cityManuallySelected?: boolean;
   theme?: 'light' | 'dark';
   largeText?: boolean;
@@ -326,6 +329,9 @@ export function MarketplaceProvider({
   const [ready, setReady] = useState(false);
   const [currency, setCurrencyState] = useState<Currency>('RON');
   const [selectedCity, setSelectedCityState] = useState<string>('Toată țara');
+  const [selectedLocationState, setSelectedLocationState] = useState<ResolvedLocality | null>(null);
+  const selectedLocation =
+    selectedLocationState && selectedLocationState.name === selectedCity ? selectedLocationState : null;
   const [cityManuallySelected, setCityManuallySelected] = useState<boolean>(false);
   const [gpsCity, setGpsCity] = useState<string | null>(null);
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -522,10 +528,17 @@ export function MarketplaceProvider({
           }
           return null;
         }
-        const nearest = findNearestCity(pos.lat, pos.lng);
         setGpsCoords({ lat: pos.lat, lng: pos.lng });
+        const nearest = await detectNearestLocality(pos.lat, pos.lng);
         setGpsCity(nearest.name);
         setSelectedCityState(nearest.name);
+        setSelectedLocationState({
+          name: nearest.name,
+          slug: nearest.slug,
+          county: nearest.county,
+          lat: nearest.lat,
+          lng: nearest.lng,
+        });
         setCityManuallySelected(false);
         if (!silent) showToast('Locația detectată: ' + nearest.name);
         return nearest.name;
@@ -552,6 +565,17 @@ export function MarketplaceProvider({
           if (!savedCurr && parsed.currency) setCurrencyState(parsed.currency);
           if (parsed.selectedCity) {
             setSelectedCityState(parsed.selectedCity);
+            const savedLocation = parsed.selectedLocation;
+            if (
+              savedLocation &&
+              savedLocation.name === parsed.selectedCity &&
+              typeof savedLocation.county === 'string' &&
+              Number.isFinite(savedLocation.lat) &&
+              Number.isFinite(savedLocation.lng)
+            ) {
+              rememberLocality(savedLocation);
+              setSelectedLocationState(savedLocation);
+            }
           }
           if (parsed.cityManuallySelected) {
             setCityManuallySelected(true);
@@ -1236,6 +1260,7 @@ export function MarketplaceProvider({
         const payload: PersistedSlice = {
           currency,
           selectedCity,
+          selectedLocation,
           cityManuallySelected,
           theme,
           largeText,
@@ -1253,6 +1278,7 @@ export function MarketplaceProvider({
     ready,
     currency,
     selectedCity,
+    selectedLocation,
     cityManuallySelected,
     theme,
     largeText,
@@ -1278,13 +1304,32 @@ export function MarketplaceProvider({
   );
 
   const setSelectedCity = useCallback(
-    (city: string) => {
+    (city: string, location?: ResolvedLocality) => {
       setSelectedCityState(city);
+      if (location && location.name === city) {
+        rememberLocality(location);
+        setSelectedLocationState(location);
+      } else {
+        setSelectedLocationState((prev) => (prev && prev.name === city ? prev : null));
+      }
       setCityManuallySelected(true);
       showToast(`Locație Zoona: ${city}`);
     },
     [showToast]
   );
+
+  useEffect(() => {
+    if (!selectedCity || selectedCity === 'Toată țara' || selectedLocation) return;
+    let cancelled = false;
+    void lookupLocality(selectedCity, '', true).then((loc) => {
+      if (!cancelled && loc) {
+        setSelectedLocationState((prev) => (prev && prev.name === selectedCity ? prev : loc));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCity, selectedLocation]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -2301,8 +2346,25 @@ export function MarketplaceProvider({
               memberSince: currentUser.created_at,
             }
           : undefined);
+      const exactLocation = await lookupLocality(data.city, data.county);
+      let listingCoords: { lat: number; lng: number } | null = null;
+      if (exactLocation) {
+        const hasCoords =
+          typeof data.lat === 'number' &&
+          typeof data.lng === 'number' &&
+          Number.isFinite(data.lat) &&
+          Number.isFinite(data.lng) &&
+          !(data.lat === 0 && data.lng === 0);
+        if (
+          !hasCoords ||
+          distanceKm(data.lat, data.lng, exactLocation.lat, exactLocation.lng) > 5
+        ) {
+          listingCoords = { lat: exactLocation.lat, lng: exactLocation.lng };
+        }
+      }
       const created: Listing = {
         ...data,
+        ...(listingCoords || {}),
         ...(sellerSummary ? { sellerSummary } : {}),
         title: sanitizedTitle,
         description: sanitizedDescription,
@@ -2316,6 +2378,18 @@ export function MarketplaceProvider({
       };
       if (isFirebaseConfigured) {
         await createFirestoreListing(created);
+        if (!exactLocation && auth?.currentUser) {
+          void auth.currentUser
+            .getIdToken()
+            .then((token) =>
+              fetch('/api/localities', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ listingId: created.id }),
+              })
+            )
+            .catch(() => {});
+        }
         broadcastListingsSync({ type: 'changed' });
         fetch('/api/listings?fresh=1', { cache: 'no-store' }).catch(() => {});
       }
@@ -2377,7 +2451,34 @@ export function MarketplaceProvider({
       }));
       if (isFirebaseConfigured) {
         updateFirestoreListing(id, updatedPatch)
-          .then(() => {
+          .then(async () => {
+            if (
+              ('city' in patch || 'county' in patch || 'lat' in patch || 'lng' in patch) &&
+              auth?.currentUser
+            ) {
+              try {
+                const token = await auth.currentUser.getIdToken();
+                const res = await fetch('/api/localities', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ listingId: id }),
+                });
+                const result = res.ok ? await res.json() : null;
+                if (
+                  result?.ok &&
+                  result.corrected &&
+                  typeof result.lat === 'number' &&
+                  typeof result.lng === 'number'
+                ) {
+                  setListingPatches((prev) => ({
+                    ...prev,
+                    [id]: { ...prev[id], lat: result.lat, lng: result.lng },
+                  }));
+                }
+              } catch {
+                // The listing itself was saved; coordinate verification is non-blocking.
+              }
+            }
             broadcastListingsSync({ type: 'changed' });
             fetch('/api/listings?fresh=1', { cache: 'no-store' }).catch(() => {});
           })
@@ -3434,6 +3535,7 @@ export function MarketplaceProvider({
       setCurrency,
       selectedCity,
       setSelectedCity,
+      selectedLocation,
       gpsCity,
       gpsCoords,
       gpsLoading,
@@ -3515,6 +3617,7 @@ export function MarketplaceProvider({
       setCurrency,
       selectedCity,
       setSelectedCity,
+      selectedLocation,
       gpsCity,
       gpsCoords,
       gpsLoading,

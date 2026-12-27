@@ -4,6 +4,7 @@ import { getAdminDb } from './firebase-admin';
 import { notifyUser } from './notifications';
 import { getListingThumbnailUrl, savedSearchToFilters } from './saved-search-utils';
 import { filterAndSortListings } from './search';
+import { findLocality } from './localities-server';
 import type { Listing, SavedSearch } from './types';
 
 export function toSavedSearchEmailListing(listing: Listing): SavedSearchEmailListing {
@@ -75,6 +76,9 @@ export async function notifySavedSearchMatchesForListing(listing: Listing): Prom
 
       for (const s of searches) {
         const filters = savedSearchToFilters(s);
+        if (filters.city) {
+          filters.locationCenter = findLocality(filters.city, filters.county, true);
+        }
         const matched = filterAndSortListings([listing], filters);
         if (matched.total > 0) {
           await notifySavedSearchDigestForUser({

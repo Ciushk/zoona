@@ -31,6 +31,7 @@ import {
   RADIUS_OPTIONS,
 } from '@/lib/locations';
 import { filterAndSortListings } from '@/lib/search';
+import { getCachedLocality, getLastGpsLocality, useLocality } from '@/lib/localities-client';
 import type { Listing, ListingCondition, SearchFilters, SellerType, SortOption } from '@/lib/types';
 import {
   interleaveAds,
@@ -108,7 +109,9 @@ export function SearchCatalogClient({
     saveSearch,
     selectedCity,
     setSelectedCity,
+    selectedLocation,
     gpsCity,
+    gpsCoords,
     gpsLoading,
     requestGpsLocation,
   } = useMarketplace();
@@ -214,7 +217,7 @@ export function SearchCatalogClient({
         let cancelled = false;
         queueMicrotask(() => {
           if (cancelled) return;
-          const matched = findCityByNameOrSlug(selectedCity);
+          const matched = selectedLocation || findCityByNameOrSlug(selectedCity);
           setCity(matched?.name || selectedCity);
           if (matched?.county) setCounty(matched.county);
           setRadiusKm(25);
@@ -236,7 +239,7 @@ export function SearchCatalogClient({
           setCity('Toată țara');
           setRadiusKm(-1);
         } else {
-          const matched = findCityByNameOrSlug(selectedCity);
+          const matched = selectedLocation || findCityByNameOrSlug(selectedCity);
           setCity(matched?.name || selectedCity);
           setCounty(matched?.county || '');
           setRadiusKm(25);
@@ -247,6 +250,54 @@ export function SearchCatalogClient({
       };
     }
   }, [ready, selectedCity]);
+
+  const catalogCountyHint =
+    county ||
+    (selectedLocation && (selectedLocation.name === city || selectedLocation.slug === city)
+      ? selectedLocation.county
+      : '');
+  const resolvedCatalogLocality = useLocality(city, catalogCountyHint);
+
+  const previousSelectedLocationRef = useRef(selectedLocation);
+  useEffect(() => {
+    const previous = previousSelectedLocationRef.current;
+    previousSelectedLocationRef.current = selectedLocation;
+    if (
+      previous &&
+      selectedLocation &&
+      previous.name === selectedLocation.name &&
+      previous.county !== selectedLocation.county
+    ) {
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setCity(selectedLocation.name);
+        setCounty(selectedLocation.county);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [selectedLocation]);
+
+  const catalogCenter = useMemo(() => {
+    if (!city || city === 'Toată țara') return undefined;
+    const loc = resolvedCatalogLocality;
+    if (!loc) return undefined;
+    const detected = getLastGpsLocality();
+    if (
+      gpsCoords &&
+      gpsCity &&
+      detected &&
+      detected.county === loc.county &&
+      gpsCity.toLowerCase() === loc.name.toLowerCase() &&
+      selectedCity.toLowerCase() === loc.name.toLowerCase() &&
+      (!selectedLocation || selectedLocation.county === loc.county)
+    ) {
+      return { name: loc.name, lat: gpsCoords.lat, lng: gpsCoords.lng };
+    }
+    return { name: loc.name, lat: loc.lat, lng: loc.lng };
+  }, [city, resolvedCatalogLocality, gpsCoords, gpsCity, selectedCity, selectedLocation]);
 
   const [minPrice, setMinPrice] = useState(searchParams.get('min') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('max') || '');
@@ -457,7 +508,17 @@ export function SearchCatalogClient({
       setSubcategorySlug(sp.get('subcategorie') || sp.get('sub') || '');
 
       const spCityParam = initialCitySlug || sp.get('oras');
-      const spCityObj = findCityByNameOrSlug(spCityParam);
+      const spCounty = sp.get('judet') || '';
+      const spLegacy = findCityByNameOrSlug(spCityParam);
+      const spCityObj =
+        getCachedLocality(spCityParam, spCounty, true) ||
+        (selectedLocation &&
+        spCityParam &&
+        (selectedLocation.name === spCityParam || selectedLocation.slug === spCityParam) &&
+        (!spCounty || selectedLocation.county === spCounty)
+          ? selectedLocation
+          : undefined) ||
+        (spLegacy && (!spCounty || spLegacy.county === spCounty) ? spLegacy : undefined);
       if (spCityParam || sp.get('judet')) {
         headerLocationSynced.current = true;
         setCounty(sp.get('judet') || spCityObj?.county || '');
@@ -561,6 +622,7 @@ export function SearchCatalogClient({
       subcategory: subcategorySlug || undefined,
       county: county || undefined,
       city: city && city !== 'Toată țara' ? city : undefined,
+      locationCenter: catalogCenter,
       radiusKm: city && city !== 'Toată țara' ? radiusKm : -1,
       minPrice: minPrice ? Number(minPrice) : undefined,
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
@@ -586,6 +648,7 @@ export function SearchCatalogClient({
     subcategorySlug,
     county,
     city,
+    catalogCenter,
     radiusKm,
     minPrice,
     maxPrice,
@@ -613,6 +676,7 @@ export function SearchCatalogClient({
       ...filters,
       county: undefined,
       city: undefined,
+      locationCenter: undefined,
       radiusKm: -1,
     });
   }, [listings, filters, hasLocationFilter, result]);
@@ -628,7 +692,9 @@ export function SearchCatalogClient({
         : county
         ? getCitiesByCounty(county)[0]?.name || gpsCity || selectedCity
         : gpsCity || selectedCity;
-    const refCityObj = findCityByNameOrSlug(fallbackRefCityName);
+    const refCityObj =
+      (city && city !== 'Toată țara' ? catalogCenter : undefined) ||
+      findCityByNameOrSlug(fallbackRefCityName);
 
     const distances: Record<string, number> = {};
     const withDist = nationwideResult.items.map((item) => {
@@ -645,7 +711,7 @@ export function SearchCatalogClient({
       items: withDist.slice(0, 6).map((entry) => entry.item),
       distances,
     };
-  }, [ready, hasLocationFilter, result.total, nationwideResult, city, county, gpsCity, selectedCity]);
+  }, [ready, hasLocationFilter, result.total, nationwideResult, city, county, gpsCity, selectedCity, catalogCenter]);
 
   const displayResult = result;
   const extraNationwide = useMemo(() => {
@@ -984,7 +1050,7 @@ export function SearchCatalogClient({
 
   const mapCenter = useMemo(() => {
     if (city && city !== 'Toată țara') {
-      const found = findCityByNameOrSlug(city);
+      const found = resolvedCatalogLocality || findCityByNameOrSlug(city);
       if (found) {
         return { name: found.name, lat: found.lat, lng: found.lng, latSpan: 0.2, lngSpan: 0.35 };
       }
@@ -1002,7 +1068,7 @@ export function SearchCatalogClient({
       }
     }
     return { name: 'România', lat: 45.9432, lng: 24.9668, latSpan: 2.2, lngSpan: 3.4 };
-  }, [city, county]);
+  }, [city, county, resolvedCatalogLocality]);
 
   const toggleCondition = (val: ListingCondition) => {
     setConditions((prev) =>
@@ -1556,7 +1622,7 @@ export function SearchCatalogClient({
                 onUseGps={async () => {
                   const detected = await requestGpsLocation(false);
                   if (detected) {
-                    const matched = findCityByNameOrSlug(detected);
+                    const matched = getLastGpsLocality() || findCityByNameOrSlug(detected);
                     setCity(matched?.name || detected);
                     setCounty(matched?.county || '');
                     setRadiusKm(25);
@@ -2318,7 +2384,7 @@ export function SearchCatalogClient({
                       onUseGps={async () => {
                         const detected = await requestGpsLocation(false);
                         if (detected) {
-                          const matched = findCityByNameOrSlug(detected);
+                          const matched = getLastGpsLocality() || findCityByNameOrSlug(detected);
                           setCity(matched?.name || detected);
                           setCounty(matched?.county || '');
                           setRadiusKm(25);
