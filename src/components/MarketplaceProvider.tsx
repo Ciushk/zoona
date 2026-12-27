@@ -5,6 +5,7 @@ export type AuthMode = 'options' | 'email-login' | 'email-register' | 'reset';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
+  FacebookAuthProvider,
   getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -34,6 +35,8 @@ import {
   getCurrentPositionWithFallback,
   isNativeAndroidApp,
   registerNativePushNotifications,
+  NativeFacebookLoginCancelledError,
+  signInWithNativeFacebook,
   signInWithNativeGoogle,
 } from '@/lib/capacitor';
 import {
@@ -1469,7 +1472,33 @@ export function MarketplaceProvider({
       throw new Error('Se redirecționează către Facebook...');
     };
 
-    if (isNativeAndroidApp() || isMobileAuthBrowser()) {
+    if (isNativeAndroidApp()) {
+      const nativeRes = await signInWithNativeFacebook();
+      if (nativeRes.cancelled) {
+        facebookLoginInFlightRef.current = false;
+        throw new NativeFacebookLoginCancelledError();
+      }
+      if (nativeRes.ok && nativeRes.accessToken) {
+        try {
+          const credential = FacebookAuthProvider.credential(nativeRes.accessToken);
+          const cred = await signInWithCredential(auth, credential);
+          return await syncFirebaseUser(cred.user);
+        } catch (err) {
+          throw new Error(mapFirebaseAuthError(err, 'facebook'));
+        } finally {
+          facebookLoginInFlightRef.current = false;
+        }
+      }
+      if (!nativeRes.unavailable) {
+        facebookLoginInFlightRef.current = false;
+        throw new Error(
+          nativeRes.error || 'Nu am putut finaliza autentificarea cu Facebook. Încearcă din nou.'
+        );
+      }
+      return redirectToFacebook('touch');
+    }
+
+    if (isMobileAuthBrowser()) {
       return redirectToFacebook('touch');
     }
 

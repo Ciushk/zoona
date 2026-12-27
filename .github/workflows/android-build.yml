@@ -43,6 +43,112 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Configure native Facebook Login for Android
+        env:
+          ANDROID_FACEBOOK_APP_ID: ${{ secrets.ANDROID_FACEBOOK_APP_ID }}
+          ANDROID_FACEBOOK_CLIENT_TOKEN: ${{ secrets.ANDROID_FACEBOOK_CLIENT_TOKEN }}
+        run: |
+          python3 - << 'EOF'
+          import os, re, sys
+          from pathlib import Path
+          from xml.sax.saxutils import escape
+          import xml.etree.ElementTree as ET
+
+          app_id = os.environ.get("ANDROID_FACEBOOK_APP_ID", "").strip()
+          client_token = os.environ.get("ANDROID_FACEBOOK_CLIENT_TOKEN", "").strip()
+          missing = [
+              name for name, value in [
+                  ("ANDROID_FACEBOOK_APP_ID", app_id),
+                  ("ANDROID_FACEBOOK_CLIENT_TOKEN", client_token),
+              ] if not value
+          ]
+          if missing:
+              sys.exit("Missing required GitHub Actions secrets: " + ", ".join(missing))
+          if not re.fullmatch(r"[0-9]+", app_id):
+              sys.exit("ANDROID_FACEBOOK_APP_ID must be numeric.")
+          if not re.fullmatch(r"[A-Za-z0-9_-]+", client_token):
+              sys.exit("ANDROID_FACEBOOK_CLIENT_TOKEN has an invalid format.")
+
+          strings_path = Path("android/app/src/main/res/values/strings.xml")
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          plugin_path = Path("node_modules/@capgo/capacitor-social-login/android/src/main/java/ee/forgr/capacitor/social/login/SocialLoginPlugin.java")
+
+          strings = strings_path.read_text(encoding="utf-8")
+          manifest = manifest_path.read_text(encoding="utf-8")
+          plugin = plugin_path.read_text(encoding="utf-8")
+
+          def insert_before(text, closing, entry):
+              if text.count(closing) != 1:
+                  sys.exit("Unexpected Android XML structure: " + closing)
+              idx = text.index(closing)
+              line_start = text.rfind("\n", 0, idx) + 1
+              if text[line_start:idx].strip() == "":
+                  idx = line_start
+              return text[:idx] + entry + text[idx:]
+
+          for name, value in [
+              ("facebook_app_id", app_id),
+              ("facebook_client_token", client_token),
+              ("fb_login_protocol_scheme", "fb" + app_id),
+          ]:
+              entry = f'<string name="{name}">{escape(value)}</string>'
+              pattern = rf'<string\b[^>]*\bname="{name}"[^>]*(?:/>|>.*?</string>)'
+              if re.search(pattern, strings, flags=re.S):
+                  strings = re.sub(pattern, lambda _: entry, strings, flags=re.S)
+              else:
+                  strings = insert_before(strings, "</resources>", "    " + entry + "\n")
+
+          # Facebook SDK 18.1.3 already merges FacebookActivity, CustomTabActivity and
+          # the com.facebook.katana package query. Only add the app-specific metadata.
+          for name, value in [
+              ("com.facebook.sdk.ApplicationId", "@string/facebook_app_id"),
+              ("com.facebook.sdk.ClientToken", "@string/facebook_client_token"),
+          ]:
+              entry = f'<meta-data android:name="{name}" android:value="{value}" />'
+              pattern = rf'<meta-data\b[^>]*\bandroid:name="{re.escape(name)}"[^>]*?(?:/>|>.*?</meta-data>)'
+              if re.search(pattern, manifest, flags=re.S):
+                  manifest = re.sub(pattern, lambda _: entry, manifest, flags=re.S)
+              else:
+                  manifest = insert_before(manifest, "</application>", "        " + entry + "\n")
+
+          # The upstream plugin requires both values from JavaScript. Supply them from
+          # the APK resources so the client token never enters the web bundle.
+          marker = "// Zoona: load Facebook configuration from native Android resources."
+          if marker not in plugin:
+              anchor = (
+                  '            String facebookAppId = facebook.getString("appId");\n'
+                  '            String facebookClientToken = facebook.getString("clientToken");\n'
+              )
+              if plugin.count(anchor) != 1:
+                  sys.exit("Unsupported @capgo/capacitor-social-login version: Facebook initialization code not found.")
+              patch = """            // Zoona: load Facebook configuration from native Android resources.
+                      try {
+                          android.content.Context zoonaContext = this.getContext();
+                          android.content.res.Resources zoonaResources = zoonaContext.getResources();
+                          String zoonaPackage = zoonaContext.getPackageName();
+                          int zoonaAppIdRes = zoonaResources.getIdentifier("facebook_app_id", "string", zoonaPackage);
+                          int zoonaTokenRes = zoonaResources.getIdentifier("facebook_client_token", "string", zoonaPackage);
+                          if (zoonaAppIdRes == 0 || zoonaTokenRes == 0) {
+                              call.reject("Facebook native configuration is missing");
+                              return;
+                          }
+                          facebook.put("appId", zoonaResources.getString(zoonaAppIdRes));
+                          facebook.put("clientToken", zoonaResources.getString(zoonaTokenRes));
+                      } catch (Exception e) {
+                          call.reject("Facebook native configuration is missing");
+                          return;
+                      }
+          """
+              plugin = plugin.replace(anchor, patch + anchor, 1)
+
+          ET.fromstring(strings)
+          ET.fromstring(manifest)
+          strings_path.write_text(strings, encoding="utf-8")
+          manifest_path.write_text(manifest, encoding="utf-8")
+          plugin_path.write_text(plugin, encoding="utf-8")
+          print("Configured native Android Facebook Login.")
+          EOF
+
       - name: Configure MainActivity.java native edge-to-edge WindowInsets padding
         run: |
           cat << 'JAVA' > android/app/src/main/java/ro/zoona/app/MainActivity.java

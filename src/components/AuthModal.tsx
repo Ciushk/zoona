@@ -1,5 +1,6 @@
 'use client';
 
+import { isNativeFacebookLoginCancelled } from '@/lib/capacitor';
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -169,6 +170,11 @@ export function AuthPanel({
       }
       setMode('options');
     } catch (err) {
+      if (isNativeFacebookLoginCancelled(err)) {
+        setError(null);
+        setInfo(null);
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Autentificarea a eșuat.';
       if (msg.startsWith('Se redirecționează')) {
         setInfo(msg);

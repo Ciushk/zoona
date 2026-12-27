@@ -83,19 +83,37 @@ interface CapacitorPluginRegistry {
         webClientId: string;
         mode?: 'online' | 'offline';
       };
+      facebook?: {
+        appId: string;
+        clientToken?: string;
+      };
     }) => Promise<void>;
-    login: (opts: {
-      provider: 'google';
-      options: {
-        scopes?: string[];
-      };
-    }) => Promise<{
-      provider: string;
-      result?: {
-        idToken?: string | null;
-        accessToken?: { token?: string } | null;
-      };
-    }>;
+    login: {
+      (opts: {
+        provider: 'google';
+        options: {
+          scopes?: string[];
+        };
+      }): Promise<{
+        provider: string;
+        result?: {
+          idToken?: string | null;
+          accessToken?: { token?: string } | null;
+        };
+      }>;
+      (opts: {
+        provider: 'facebook';
+        options: {
+          permissions: string[];
+        };
+      }): Promise<{
+        provider: string;
+        result?: {
+          idToken?: string | null;
+          accessToken?: { token?: string } | string | null;
+        };
+      }>;
+    };
     logout?: (opts: { provider: 'google' }) => Promise<void>;
   };
 }
@@ -462,6 +480,88 @@ export async function signInWithNativeGoogle(): Promise<{
     return {
       ok: false,
       error: rawMsg || 'Nu am putut finaliza autentificarea nativă cu Google.',
+    };
+  }
+}
+
+export class NativeFacebookLoginCancelledError extends Error {
+  constructor() {
+    super('Autentificarea cu Facebook a fost anulată.');
+    this.name = 'NativeFacebookLoginCancelledError';
+  }
+}
+
+export function isNativeFacebookLoginCancelled(err: unknown): boolean {
+  return (
+    err instanceof NativeFacebookLoginCancelledError ||
+    (typeof err === 'object' &&
+      err !== null &&
+      'name' in err &&
+      (err as { name?: unknown }).name === 'NativeFacebookLoginCancelledError')
+  );
+}
+
+export async function signInWithNativeFacebook(): Promise<{
+  ok: boolean;
+  accessToken?: string;
+  cancelled?: boolean;
+  unavailable?: boolean;
+  error?: string;
+}> {
+  const social = getCapacitor()?.Plugins?.SocialLogin;
+  if (!isNativeAndroidApp() || !social?.initialize || !social?.login) {
+    return { ok: false, unavailable: true };
+  }
+
+  try {
+    // New Android builds load the client token from their native resources.
+    // Older builds reject this initialization and use the redirect flow.
+    await social.initialize({
+      facebook: { appId: '2067034177258488' },
+    });
+  } catch {
+    return { ok: false, unavailable: true };
+  }
+
+  try {
+    const res = await social.login({
+      provider: 'facebook',
+      options: { permissions: ['email', 'public_profile'] },
+    });
+    const raw = res?.result?.accessToken;
+    const accessToken = typeof raw === 'string' ? raw : raw?.token;
+    if (!accessToken) {
+      return {
+        ok: false,
+        unavailable: true,
+        error: 'Facebook nu a returnat un token valid de autentificare.',
+      };
+    }
+    return { ok: true, accessToken };
+  } catch (err) {
+    const details =
+      typeof err === 'object' && err !== null
+        ? (err as { code?: unknown; message?: unknown })
+        : null;
+    const code = typeof details?.code === 'string' ? details.code : '';
+    const message =
+      typeof details?.message === 'string'
+        ? details.message
+        : typeof err === 'string'
+          ? err
+          : '';
+    if (
+      code === 'USER_CANCELLED' ||
+      /cancel|dismissed/i.test(message)
+    ) {
+      return { ok: false, cancelled: true };
+    }
+    // Native SDK errors (for example an unconfigured signing key) can still
+    // be recovered through the existing Facebook redirect flow.
+    return {
+      ok: false,
+      unavailable: true,
+      error: message || 'Nu am putut finaliza autentificarea nativă cu Facebook.',
     };
   }
 }
