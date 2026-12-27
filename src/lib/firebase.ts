@@ -140,8 +140,22 @@ export function mapFirebaseAuthError(
       return 'Autentificarea a fost anulată.';
     case 'auth/popup-blocked':
       return 'Browserul a blocat fereastra de autentificare. Permite pop-up-urile și încearcă din nou.';
-    case 'auth/account-exists-with-different-credential':
+    case 'auth/account-exists-with-different-credential': {
+      if (provider === 'facebook') {
+        const customData =
+          typeof error === 'object' && error !== null && 'customData' in error
+            ? (error as { customData?: { email?: unknown } }).customData
+            : undefined;
+        const email =
+          typeof customData?.email === 'string' && customData.email.trim()
+            ? customData.email.trim()
+            : '';
+        return email
+          ? `Există deja un cont Zoona cu adresa ${email}. Conectează-te cu Google sau cu emailul și parola folosite inițial pentru această adresă.`
+          : 'Există deja un cont Zoona cu adresa de email a contului tău Facebook. Conectează-te cu Google sau cu emailul și parola folosite inițial pentru această adresă.';
+      }
       return 'Există deja un cont cu acest email folosind altă metodă de autentificare. Conectează-te cu metoda folosită inițial pentru acest email.';
+    }
     case 'auth/unauthorized-domain':
     case 'auth/operation-not-allowed':
       console.error('[Firebase Auth Error]', code, provider ?? 'unknown', error);

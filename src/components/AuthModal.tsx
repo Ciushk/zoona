@@ -3,12 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { AlertTriangle, Check, Mail, ShieldCheck, X } from 'lucide-react';
+import { Check, Mail, ShieldCheck, X } from 'lucide-react';
 import { useMarketplace, type AuthMode } from './MarketplaceProvider';
-import {
-  FACEBOOK_LOGIN_PENDING_REVIEW,
-  isFacebookAdOrInAppTraffic,
-} from '@/lib/auth-browser';
 
 declare global {
   interface Window {
@@ -81,17 +77,25 @@ export function AuthPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [fromFbTraffic, setFromFbTraffic] = useState(false);
+  const facebookRedirectingRef = useRef(false);
+  const facebookResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
-        setFromFbTraffic(isFacebookAdOrInAppTraffic());
-      }
-    });
+    const resetFacebookRedirect = () => {
+      if (!facebookRedirectingRef.current) return;
+      facebookRedirectingRef.current = false;
+      if (facebookResetTimeoutRef.current) clearTimeout(facebookResetTimeoutRef.current);
+      facebookResetTimeoutRef.current = null;
+      setLoading(false);
+      setInfo(null);
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) resetFacebookRedirect();
+    };
+    window.addEventListener('pageshow', onPageShow);
     return () => {
-      cancelled = true;
+      window.removeEventListener('pageshow', onPageShow);
+      if (facebookResetTimeoutRef.current) clearTimeout(facebookResetTimeoutRef.current);
     };
   }, []);
 
@@ -151,8 +155,10 @@ export function AuthPanel({
   };
 
   const handleOAuth = async (provider: 'google' | 'facebook' | 'yahoo') => {
+    if (facebookRedirectingRef.current) return;
     resetFormState();
     setLoading(true);
+    let keepFacebookLoading = false;
     try {
       if (provider === 'google') {
         await loginWithGoogle();
@@ -166,11 +172,21 @@ export function AuthPanel({
       const msg = err instanceof Error ? err.message : 'Autentificarea a eșuat.';
       if (msg.startsWith('Se redirecționează')) {
         setInfo(msg);
+        if (provider === 'facebook') {
+          keepFacebookLoading = true;
+          facebookRedirectingRef.current = true;
+          facebookResetTimeoutRef.current = setTimeout(() => {
+            facebookRedirectingRef.current = false;
+            facebookResetTimeoutRef.current = null;
+            setLoading(false);
+            setInfo(null);
+          }, 15000);
+        }
       } else {
         setError(msg);
       }
     } finally {
-      setLoading(false);
+      if (!keepFacebookLoading) setLoading(false);
     }
   };
 
@@ -329,34 +345,17 @@ export function AuthPanel({
               Continuă cu Google
             </button>
 
-            {!(FACEBOOK_LOGIN_PENDING_REVIEW && fromFbTraffic) && (
-              <>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleOAuth('facebook')}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#1877F2] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
-                >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-[#1877F2]">
-                    f
-                  </span>
-                  Continuă cu Facebook
-                </button>
-                {FACEBOOK_LOGIN_PENDING_REVIEW && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/12 px-3 py-2.5 text-left text-xs text-amber-800 dark:text-amber-200">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    <div className="min-w-0">
-                      <p className="font-bold">
-                        Logarea cu Facebook este temporar indisponibilă
-                      </p>
-                      <p className="mt-0.5 leading-snug">
-                        Este în curs de activare la Meta. Folosește Google, Yahoo sau Email.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleOAuth('facebook')}
+              className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#1877F2] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-[#1877F2]">
+                f
+              </span>
+              Continuă cu Facebook
+            </button>
 
             <button
               type="button"

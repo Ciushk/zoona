@@ -51,7 +51,10 @@ import {
   isDisallowedUserAgentError,
   isInAppBrowser,
   isMobileAuthBrowser,
-  recordFacebookTrafficIfPresent,
+  clearFacebookRedirectPending,
+  FACEBOOK_REDIRECT_PREPAINT_SCRIPT,
+  hasPendingFacebookRedirect,
+  markFacebookRedirectPending,
 } from '@/lib/auth-browser';
 import { deleteUploadedImages } from '@/lib/imageUpload';
 import { analyzeChatMessage } from '@/lib/anti-spam';
@@ -335,6 +338,18 @@ export function MarketplaceProvider({
     () => initialListings ?? []
   );
   const [authResolved, setAuthResolved] = useState<boolean>(() => !isFirebaseConfigured || !auth);
+  const [facebookAuthPending, setFacebookAuthPending] = useState<'leaving' | 'returning' | null>(null);
+  const facebookLoginInFlightRef = useRef(false);
+  const facebookAuthPendingRef = useRef<'leaving' | 'returning' | null>(null);
+
+  const updateFacebookAuthPending = useCallback((state: 'leaving' | 'returning' | null) => {
+    facebookAuthPendingRef.current = state;
+    if (state === null) facebookLoginInFlightRef.current = false;
+    if (typeof document !== 'undefined' && state === null) {
+      document.documentElement.removeAttribute('data-zoona-fb-pending');
+    }
+    setFacebookAuthPending(state);
+  }, []);
   const [profileLoaded, setProfileLoaded] = useState<boolean>(false);
   const [listingsLoaded, setListingsLoaded] = useState<boolean>(
     () => !isFirebaseConfigured || (Array.isArray(initialListings) && initialListings.length > 0)
@@ -587,7 +602,6 @@ export function MarketplaceProvider({
 
     let cancelled = false;
     const timersRef = liveTimersRef;
-    recordFacebookTrafficIfPresent();
 
     if (!initialListings || initialListings.length === 0) {
       fetch('/api/listings')
@@ -608,6 +622,24 @@ export function MarketplaceProvider({
     }
 
     if (!auth) return;
+    const returningFromFacebook = hasPendingFacebookRedirect();
+    let facebookReturnFinished = false;
+    let facebookReturnTimeout: ReturnType<typeof setTimeout> | undefined;
+    const finishFacebookReturn = () => {
+      if (!returningFromFacebook) return;
+      facebookReturnFinished = true;
+      if (facebookReturnTimeout) clearTimeout(facebookReturnTimeout);
+      if (!cancelled) updateFacebookAuthPending(null);
+    };
+    if (returningFromFacebook) {
+      queueMicrotask(() => {
+        if (!cancelled && !facebookReturnFinished) updateFacebookAuthPending('returning');
+      });
+      facebookReturnTimeout = setTimeout(() => {
+        clearFacebookRedirectPending();
+        finishFacebookReturn();
+      }, 15000);
+    }
     getRedirectResult(auth)
       .then(async (cred) => {
         let savedProvider = '';
@@ -635,28 +667,37 @@ export function MarketplaceProvider({
         } catch {
           // Ignore storage errors
         }
+        if (returningFromFacebook) clearFacebookRedirectPending();
 
-        if (cred?.user) {
-          if (syncFirebaseUserRef.current) {
-            await syncFirebaseUserRef.current(cred.user);
+        let navigating = false;
+        try {
+          if (cred?.user) {
+            if (syncFirebaseUserRef.current) {
+              await syncFirebaseUserRef.current(cred.user);
+            }
+            setAuthModalOpen(false);
+            if (
+              savedNext &&
+              savedNext.startsWith('/') &&
+              !savedNext.startsWith('//') &&
+              typeof window !== 'undefined' &&
+              `${window.location.pathname}${window.location.search}` !== savedNext
+            ) {
+              navigating = true;
+              window.location.assign(savedNext);
+            }
+          } else if (savedProvider) {
+            // Clear stale redirect metadata if no credential returned
           }
-          setAuthModalOpen(false);
-          if (
-            savedNext &&
-            savedNext.startsWith('/') &&
-            !savedNext.startsWith('//') &&
-            typeof window !== 'undefined' &&
-            `${window.location.pathname}${window.location.search}` !== savedNext
-          ) {
-            window.location.assign(savedNext);
-          }
-        } else if (savedProvider) {
-          // Clear stale redirect metadata if no credential returned
+        } finally {
+          if (!navigating) finishFacebookReturn();
         }
       })
       .catch((err) => {
+        if (returningFromFacebook) clearFacebookRedirectPending();
+        finishFacebookReturn();
         if (!err) return;
-        let savedProvider = '';
+        let savedProvider = returningFromFacebook ? 'facebook' : '';
         try {
           const rawMeta = window.localStorage.getItem('zoona_auth_redirect_v2');
           if (rawMeta) {
@@ -874,6 +915,7 @@ export function MarketplaceProvider({
     return () => {
       cancelled = true;
       clearTimeout(authSafetyTimeout);
+      if (facebookReturnTimeout) clearTimeout(facebookReturnTimeout);
       timersRef.current.forEach((t) => clearTimeout(t));
       timersRef.current.clear();
       unsubscribe();
@@ -1397,12 +1439,43 @@ export function MarketplaceProvider({
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('facebook');
     }
-    if (isNativeAndroidApp() || isMobileAuthBrowser()) {
-      saveOAuthRedirectMeta('facebook');
-      await signInWithRedirect(auth, facebookProvider);
+    const facebookAuth = auth;
+    if (facebookLoginInFlightRef.current) {
       throw new Error('Se redirecționează către Facebook...');
     }
+    facebookLoginInFlightRef.current = true;
+
+    const redirectToFacebook = async (display: 'touch' | 'page'): Promise<never> => {
+      try {
+        // Reuse the existing Facebook session without forcing reauthentication.
+        facebookProvider.setCustomParameters({ display });
+        saveOAuthRedirectMeta('facebook');
+        markFacebookRedirectPending();
+        updateFacebookAuthPending('leaving');
+        await signInWithRedirect(facebookAuth, facebookProvider);
+      } catch (err) {
+        clearFacebookRedirectPending();
+        try {
+          window.localStorage.removeItem('zoona_auth_redirect_v2');
+          window.sessionStorage.removeItem('zoona_auth_redirect');
+          window.sessionStorage.removeItem('zoona_auth_redirect_provider');
+          window.sessionStorage.removeItem('zoona_auth_redirect_next');
+        } catch {
+          // Ignore storage errors.
+        }
+        updateFacebookAuthPending(null);
+        throw new Error(mapFirebaseAuthError(err, 'facebook'));
+      }
+      throw new Error('Se redirecționează către Facebook...');
+    };
+
+    if (isNativeAndroidApp() || isMobileAuthBrowser()) {
+      return redirectToFacebook('touch');
+    }
+
     try {
+      facebookProvider.setCustomParameters({ display: 'popup' });
+      // Open the popup synchronously from the user's click to avoid popup blockers.
       const cred = await signInWithPopup(auth, facebookProvider);
       return await syncFirebaseUser(cred.user);
     } catch (err) {
@@ -1411,13 +1484,47 @@ export function MarketplaceProvider({
           ? String((err as { code: unknown }).code)
           : '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        saveOAuthRedirectMeta('facebook');
-        await signInWithRedirect(auth, facebookProvider);
-        throw new Error('Se redirecționează către Facebook...');
+        return await redirectToFacebook('page');
       }
       throw new Error(mapFirebaseAuthError(err, 'facebook'));
+    } finally {
+      if (facebookAuthPendingRef.current === null) {
+        facebookLoginInFlightRef.current = false;
+      }
     }
-  }, [loginDemo, syncFirebaseUser]);
+  }, [loginDemo, syncFirebaseUser, updateFacebookAuthPending]);
+
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted || facebookAuthPendingRef.current !== 'leaving') return;
+      clearFacebookRedirectPending();
+      try {
+        window.localStorage.removeItem('zoona_auth_redirect_v2');
+        window.sessionStorage.removeItem('zoona_auth_redirect');
+        window.sessionStorage.removeItem('zoona_auth_redirect_provider');
+        window.sessionStorage.removeItem('zoona_auth_redirect_next');
+      } catch {
+        // Ignore storage errors.
+      }
+      updateFacebookAuthPending(null);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [updateFacebookAuthPending]);
+
+  useEffect(() => {
+    if (facebookAuthPending !== 'leaving') return;
+    const timeout = window.setTimeout(() => {
+      updateFacebookAuthPending(null);
+    }, 15000);
+    return () => window.clearTimeout(timeout);
+  }, [facebookAuthPending, updateFacebookAuthPending]);
+
+  useEffect(() => {
+    if (isFirebaseConfigured && auth) return;
+    clearFacebookRedirectPending();
+    document.documentElement.removeAttribute('data-zoona-fb-pending');
+  }, []);
 
   const loginWithYahoo = useCallback(async (): Promise<UserProfile> => {
     if (!isFirebaseConfigured || !auth) {
@@ -3429,6 +3536,29 @@ export function MarketplaceProvider({
   return (
     <MarketplaceContext.Provider value={contextValue}>
       {children}
+      <style>{'#zoona-facebook-auth-loading{display:none}html[data-zoona-fb-pending="1"] #zoona-facebook-auth-loading,#zoona-facebook-auth-loading[data-active="true"]{display:flex}'}</style>
+      <div
+        id="zoona-facebook-auth-loading"
+        data-active={facebookAuthPending ? 'true' : 'false'}
+        role="status"
+        aria-live="polite"
+        className="fixed inset-0 z-[200] flex-col items-center justify-center gap-4 bg-[var(--bg)] px-6 text-center text-[var(--text)]"
+      >
+        <span
+          aria-hidden="true"
+          className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#1877F2]/25 border-t-[#1877F2] motion-reduce:animate-none"
+        />
+        <p className="text-sm font-semibold">
+          {facebookAuthPending === 'leaving'
+            ? 'Se redirecționează către Facebook...'
+            : 'Se finalizează conectarea cu Facebook...'}
+        </p>
+      </div>
+      <script
+        type={typeof window === 'undefined' ? 'text/javascript' : 'text/plain'}
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: FACEBOOK_REDIRECT_PREPAINT_SCRIPT }}
+      />
       {toastMessage && (
         <div
           role="status"
