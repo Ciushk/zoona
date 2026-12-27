@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
+import { shouldDeferNativeFacebookReload } from '@/lib/capacitor';
 
 export function PwaRegister() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
@@ -15,6 +16,12 @@ export function PwaRegister() {
     const onControllerChange = () => {
       if (refreshing) return;
       if (new URLSearchParams(window.location.search).has('pwa_handoff')) return;
+      if (shouldDeferNativeFacebookReload()) {
+        // Keep the current page after returning from native Facebook login.
+        setHasNewBuild(true);
+        setDismissed(false);
+        return;
+      }
       refreshing = true;
       window.location.reload();
     };

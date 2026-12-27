@@ -1,6 +1,6 @@
 'use client';
 
-import { isNativeFacebookLoginCancelled } from '@/lib/capacitor';
+import { isNativeAndroidApp, isNativeFacebookLoginCancelled } from '@/lib/capacitor';
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -79,6 +79,7 @@ export function AuthPanel({
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const facebookRedirectingRef = useRef(false);
+  const nativeFacebookPendingRef = useRef(false);
   const facebookResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -156,7 +157,9 @@ export function AuthPanel({
   };
 
   const handleOAuth = async (provider: 'google' | 'facebook' | 'yahoo') => {
-    if (facebookRedirectingRef.current) return;
+    if (facebookRedirectingRef.current || nativeFacebookPendingRef.current) return;
+    const nativeFacebook = provider === 'facebook' && isNativeAndroidApp();
+    if (nativeFacebook) nativeFacebookPendingRef.current = true;
     resetFormState();
     setLoading(true);
     let keepFacebookLoading = false;
@@ -167,6 +170,9 @@ export function AuthPanel({
         await loginWithFacebook();
       } else {
         await loginWithYahoo();
+      }
+      if (provider === 'facebook' && isModal) {
+        closeAuthModal();
       }
       setMode('options');
     } catch (err) {
@@ -192,6 +198,7 @@ export function AuthPanel({
         setError(msg);
       }
     } finally {
+      if (nativeFacebook) nativeFacebookPendingRef.current = false;
       if (!keepFacebookLoading) setLoading(false);
     }
   };

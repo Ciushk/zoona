@@ -114,6 +114,9 @@ interface CapacitorPluginRegistry {
         };
       }>;
     };
+    getAuthorizationCode?: (opts: {
+      provider: 'facebook';
+    }) => Promise<{ accessToken?: string }>;
     logout?: (opts: { provider: 'google' }) => Promise<void>;
   };
 }
@@ -501,13 +504,59 @@ export function isNativeFacebookLoginCancelled(err: unknown): boolean {
   );
 }
 
-export async function signInWithNativeFacebook(): Promise<{
+interface NativeFacebookResult {
   ok: boolean;
   accessToken?: string;
   cancelled?: boolean;
   unavailable?: boolean;
   error?: string;
-}> {
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function extractFacebookAccessToken(response: unknown): string | undefined {
+  const root = asRecord(response);
+  const result = asRecord(root?.result);
+  for (const candidate of [result?.accessToken, root?.accessToken]) {
+    const token =
+      typeof candidate === 'string' ? candidate : asRecord(candidate)?.token;
+    if (typeof token === 'string' && token.trim()) return token;
+  }
+  // An OIDC idToken is not a Facebook OAuth access token.
+  return undefined;
+}
+
+let nativeFacebookInFlight: Promise<NativeFacebookResult> | null = null;
+let nativeFacebookAuthActive = false;
+let nativeFacebookAuthCompletedAt = 0;
+
+export function shouldDeferNativeFacebookReload(): boolean {
+  return (
+    nativeFacebookAuthActive ||
+    (nativeFacebookAuthCompletedAt > 0 &&
+      Date.now() - nativeFacebookAuthCompletedAt < 5000)
+  );
+}
+
+export function setNativeFacebookAuthActive(active: boolean): void {
+  nativeFacebookAuthActive = active;
+  if (!active) nativeFacebookAuthCompletedAt = Date.now();
+}
+
+export function signInWithNativeFacebook(): Promise<NativeFacebookResult> {
+  if (!nativeFacebookInFlight) {
+    nativeFacebookInFlight = performNativeFacebookLogin().finally(() => {
+      nativeFacebookInFlight = null;
+    });
+  }
+  return nativeFacebookInFlight;
+}
+
+async function performNativeFacebookLogin(): Promise<NativeFacebookResult> {
   const social = getCapacitor()?.Plugins?.SocialLogin;
   if (!isNativeAndroidApp() || !social?.initialize || !social?.login) {
     return { ok: false, unavailable: true };
@@ -523,26 +572,34 @@ export async function signInWithNativeFacebook(): Promise<{
     return { ok: false, unavailable: true };
   }
 
+  const recoverStoredToken = async (): Promise<string | undefined> => {
+    try {
+      // Android stores the OAuth token before calling onSuccess. This reads it
+      // without opening Facebook again. The plugin omits it from login() when
+      // Facebook also returns an OIDC authentication token.
+      const stored = await social.getAuthorizationCode?.({ provider: 'facebook' });
+      return extractFacebookAccessToken(stored);
+    } catch {
+      return undefined;
+    }
+  };
+
   try {
-    const res = await social.login({
+    const res: unknown = await social.login({
       provider: 'facebook',
       options: { permissions: ['email', 'public_profile'] },
     });
-    const raw = res?.result?.accessToken;
-    const accessToken = typeof raw === 'string' ? raw : raw?.token;
+    const accessToken =
+      extractFacebookAccessToken(res) || (await recoverStoredToken());
     if (!accessToken) {
       return {
         ok: false,
-        unavailable: true,
-        error: 'Facebook nu a returnat un token valid de autentificare.',
+        error: 'Facebook nu a returnat un token valid de autentificare. Încearcă din nou.',
       };
     }
     return { ok: true, accessToken };
   } catch (err) {
-    const details =
-      typeof err === 'object' && err !== null
-        ? (err as { code?: unknown; message?: unknown })
-        : null;
+    const details = asRecord(err);
     const code = typeof details?.code === 'string' ? details.code : '';
     const message =
       typeof details?.message === 'string'
@@ -550,18 +607,15 @@ export async function signInWithNativeFacebook(): Promise<{
         : typeof err === 'string'
           ? err
           : '';
-    if (
-      code === 'USER_CANCELLED' ||
-      /cancel|dismissed/i.test(message)
-    ) {
+    if (code === 'USER_CANCELLED' || /cancel|dismissed/i.test(message)) {
       return { ok: false, cancelled: true };
     }
-    // Native SDK errors (for example an unconfigured signing key) can still
-    // be recovered through the existing Facebook redirect flow.
+
+    // Never start a second login after calling the native login method.
     return {
       ok: false,
-      unavailable: true,
-      error: message || 'Nu am putut finaliza autentificarea nativă cu Facebook.',
+      error:
+        message || 'Nu am putut finaliza autentificarea nativă cu Facebook. Încearcă din nou.',
     };
   }
 }

@@ -37,6 +37,7 @@ import {
   registerNativePushNotifications,
   NativeFacebookLoginCancelledError,
   signInWithNativeFacebook,
+  setNativeFacebookAuthActive,
   signInWithNativeGoogle,
 } from '@/lib/capacitor';
 import {
@@ -343,6 +344,7 @@ export function MarketplaceProvider({
   const [authResolved, setAuthResolved] = useState<boolean>(() => !isFirebaseConfigured || !auth);
   const [facebookAuthPending, setFacebookAuthPending] = useState<'leaving' | 'returning' | null>(null);
   const facebookLoginInFlightRef = useRef(false);
+  const nativeFacebookLoginRef = useRef<Promise<UserProfile> | null>(null);
   const facebookAuthPendingRef = useRef<'leaving' | 'returning' | null>(null);
 
   const updateFacebookAuthPending = useCallback((state: 'leaving' | 'returning' | null) => {
@@ -1438,7 +1440,7 @@ export function MarketplaceProvider({
     }
   }, [loginDemo, syncFirebaseUser]);
 
-  const loginWithFacebook = useCallback(async (): Promise<UserProfile> => {
+  const performFacebookLogin = useCallback(async (): Promise<UserProfile> => {
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('facebook');
     }
@@ -1481,7 +1483,19 @@ export function MarketplaceProvider({
       if (nativeRes.ok && nativeRes.accessToken) {
         try {
           const credential = FacebookAuthProvider.credential(nativeRes.accessToken);
-          const cred = await signInWithCredential(auth, credential);
+          let cred;
+          try {
+            cred = await signInWithCredential(auth, credential);
+          } catch (err) {
+            const code =
+              typeof err === 'object' && err !== null && 'code' in err
+                ? String((err as { code: unknown }).code)
+                : '';
+            if (code !== 'auth/network-request-failed') throw err;
+            // Retry only the Firebase credential exchange, never the Facebook dialog.
+            await new Promise((resolve) => window.setTimeout(resolve, 600));
+            cred = await signInWithCredential(auth, credential);
+          }
           return await syncFirebaseUser(cred.user);
         } catch (err) {
           throw new Error(mapFirebaseAuthError(err, 'facebook'));
@@ -1522,6 +1536,22 @@ export function MarketplaceProvider({
       }
     }
   }, [loginDemo, syncFirebaseUser, updateFacebookAuthPending]);
+
+  const loginWithFacebook = useCallback((): Promise<UserProfile> => {
+    if (nativeFacebookLoginRef.current) {
+      return nativeFacebookLoginRef.current;
+    }
+    if (!isNativeAndroidApp()) {
+      return performFacebookLogin();
+    }
+    setNativeFacebookAuthActive(true);
+    const pending = performFacebookLogin().finally(() => {
+      nativeFacebookLoginRef.current = null;
+      setNativeFacebookAuthActive(false);
+    });
+    nativeFacebookLoginRef.current = pending;
+    return pending;
+  }, [performFacebookLogin]);
 
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
