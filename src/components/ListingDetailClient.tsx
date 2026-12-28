@@ -132,6 +132,10 @@ export function ListingDetailClient({
   const [fullscreen, setFullscreen] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const didSwipeRef = useRef(false);
+  const photoContainerRef = useRef<HTMLDivElement | null>(null);
+  const desktopInfoCardRef = useRef<HTMLDivElement | null>(null);
+  const desktopInfoTopRef = useRef<HTMLDivElement | null>(null);
+  const desktopInfoBottomRef = useRef<HTMLDivElement | null>(null);
   const [phoneRevealed, setPhoneRevealed] = useState(false);
   const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
   const [revealedWhatsapp, setRevealedWhatsapp] = useState<string | null>(null);
@@ -151,6 +155,61 @@ export function ListingDetailClient({
     message: string;
     code?: string;
   } | null>(null);
+
+  useEffect(() => {
+    const syncHeights = () => {
+      const photoEl = photoContainerRef.current;
+      const infoEl = desktopInfoCardRef.current;
+      const topEl = desktopInfoTopRef.current;
+      const bottomEl = desktopInfoBottomRef.current;
+      if (!photoEl || !infoEl || !topEl || !bottomEl) return;
+
+      if (window.innerWidth < 1024) {
+        if (photoEl.style.height) photoEl.style.height = '';
+        if (infoEl.style.minHeight) infoEl.style.minHeight = '';
+        return;
+      }
+
+      const photoNatural = photoEl.clientWidth * (10 / 16);
+      const cs = window.getComputedStyle(infoEl);
+      const padBorder =
+        parseFloat(cs.paddingTop) +
+        parseFloat(cs.paddingBottom) +
+        parseFloat(cs.borderTopWidth) +
+        parseFloat(cs.borderBottomWidth);
+      const gap = parseFloat(cs.rowGap) || 16;
+      const infoNatural =
+        topEl.getBoundingClientRect().height +
+        bottomEl.getBoundingClientRect().height +
+        gap +
+        padBorder;
+
+      const target = Math.ceil(Math.max(photoNatural, infoNatural));
+      if (target > 0) {
+        const targetPx = `${target}px`;
+        if (photoEl.style.height !== targetPx) photoEl.style.height = targetPx;
+        if (infoEl.style.minHeight !== targetPx) infoEl.style.minHeight = targetPx;
+      }
+    };
+
+    syncHeights();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', syncHeights);
+      return () => window.removeEventListener('resize', syncHeights);
+    }
+
+    const observer = new ResizeObserver(syncHeights);
+    if (photoContainerRef.current) observer.observe(photoContainerRef.current);
+    if (desktopInfoTopRef.current) observer.observe(desktopInfoTopRef.current);
+    if (desktopInfoBottomRef.current) observer.observe(desktopInfoBottomRef.current);
+    window.addEventListener('resize', syncHeights);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', syncHeights);
+    };
+  }, [listing?.id, phoneRevealed, revealingPhone, phoneAuthPrompt, phoneRevealError]);
 
   const resolvedCoords = useMemo(() => {
     let lat = Number(listing?.lat);
@@ -960,6 +1019,7 @@ export function ListingDetailClient({
           {/* 1) Photo-first Gallery (no heavy white card border) */}
           <div>
             <div
+              ref={photoContainerRef}
               className="relative aspect-[16/10] w-full touch-pan-y overflow-hidden rounded-[22px] bg-[var(--surface-muted)] select-none"
               onTouchStart={(e) => {
                 didSwipeRef.current = false;
@@ -1415,7 +1475,11 @@ export function ListingDetailClient({
         <aside className="min-w-0 space-y-4">
           <div className="space-y-4 lg:sticky lg:top-[82px]">
             {/* 1) Desktop Decision & Contact Card (>= 1024px) */}
-            <div className="hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:block">
+            <div
+              ref={desktopInfoCardRef}
+              className="hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:flex lg:flex-col lg:justify-between lg:gap-4"
+            >
+              <div ref={desktopInfoTopRef}>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1">
@@ -1520,8 +1584,10 @@ export function ListingDetailClient({
                   {listing.city}, {listing.county}
                 </span>
               </p>
+              </div>
 
-              <div className="mt-4 space-y-2.5">
+              <div ref={desktopInfoBottomRef}>
+              <div className="space-y-2.5">
                 {isJob && !isOwner && (
                   existingApplication ? (
                     <Link
@@ -1676,6 +1742,15 @@ export function ListingDetailClient({
                   <span>Distribuie</span>
                 </button>
               </div>
+              </div>
+            </div>
+
+            <div className="hidden lg:block">
+              <AdSlot
+                slot="listing_detail"
+                category={category?.slug || ''}
+                county={listing.county || ''}
+              />
             </div>
 
             {/* 2) Card Vânzător */}
@@ -1807,14 +1882,6 @@ export function ListingDetailClient({
                 <Flag className="h-3.5 w-3.5" />
                 <span>Raportează acest anunț</span>
               </button>
-            </div>
-
-            <div className="hidden lg:block">
-              <AdSlot
-                slot="listing_detail"
-                category={category?.slug || ''}
-                county={listing.county || ''}
-              />
             </div>
           </div>
         </aside>

@@ -932,6 +932,12 @@ export function HomeClient({
         />
       </section>
 
+      <AdSlot
+        slot="homepage_spotlight"
+        county={selectedCity !== 'Toată țara' ? selectedCity : ''}
+        className="mx-auto mt-3 max-w-[980px] lg:mt-4"
+      />
+
       <SavedSearchStories />
 
       {/* Compact 14-Category Band (Desktop 2x7 + Inline Panel / Mobile 1-row strip + Bottom Sheets) */}
@@ -1413,12 +1419,6 @@ export function HomeClient({
           </Link>
         </section>
       )}
-
-      <AdSlot
-        slot="homepage_spotlight"
-        county={selectedCity !== 'Toată țara' ? selectedCity : ''}
-        className="mt-4 lg:mt-5"
-      />
 
       {/* Unified Hybrid Continuous Feed */}
       <section className="mt-5 lg:mt-6" aria-labelledby="home-feed-heading">

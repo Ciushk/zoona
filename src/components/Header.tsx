@@ -26,7 +26,6 @@ import {
 } from '@/lib/locations';
 import type { AppNotification } from '@/lib/types';
 import { AdvancedSearchModal } from './AdvancedSearchModal';
-import { ChristmasHeaderGarland } from './ChristmasHeaderGarland';
 import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -281,7 +280,12 @@ export function Header() {
             </Link>
           </div>
         </div>
-        <ChristmasHeaderGarland />
+        {/* Romanian flag tricolor bar */}
+        <div className="flex h-[4px] w-full overflow-hidden" aria-hidden="true">
+          <span className="h-full flex-1 bg-[#002B7F]" />
+          <span className="h-full flex-1 bg-[#FCD116]" />
+          <span className="h-full flex-1 bg-[#CE1126]" />
+        </div>
       </header>
 
       {/* Portal: City Selector Popup (avoids backdrop-blur-md containing block on mobile) */}

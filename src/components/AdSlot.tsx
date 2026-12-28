@@ -45,7 +45,7 @@ interface AdSlotProps {
 function getSlotAspectClasses(slot: SingleAdSlotId): string {
   switch (slot) {
     case 'homepage_spotlight':
-      return 'aspect-[18/5] min-h-[92px] max-h-[116px] md:aspect-[8/1] md:max-h-[144px]';
+      return 'aspect-[18/5] min-h-[92px] max-h-[116px] md:aspect-[10/1] md:max-h-[100px]';
     case 'category_top':
       return 'aspect-[4/1] md:aspect-[9/1]';
     case 'in_feed':
@@ -210,7 +210,7 @@ export function AdCreativeRenderer({
               : 'aspect-[18/5] min-h-[92px] max-h-[116px]'
         : viewportOverride === 'desktop'
           ? slot === 'homepage_spotlight'
-            ? 'aspect-[8/1] max-h-[144px]'
+            ? 'aspect-[10/1] max-h-[100px]'
             : slot === 'category_top'
               ? 'aspect-[9/1]'
               : slot === 'in_feed'
@@ -387,6 +387,7 @@ export function AdCreativeRenderer({
 
   // Horizontal Native Banner for homepage_spotlight, category_top, listing_detail
   const isCompactTop = slot === 'category_top';
+  const isCompactSpotlight = slot === 'homepage_spotlight';
 
   return (
     <a
@@ -396,7 +397,11 @@ export function AdCreativeRenderer({
       onClick={onClickTrack}
       style={surface.style}
       className={`group relative flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-2xl border p-4 transition sm:flex-row sm:items-center sm:justify-between sm:gap-5 ${
-        isCompactTop ? 'sm:py-3.5 sm:px-5' : 'sm:p-5'
+        isCompactSpotlight
+          ? 'sm:px-4 sm:py-2.5 md:max-h-[100px]'
+          : isCompactTop
+            ? 'sm:py-3.5 sm:px-5'
+            : 'sm:p-5'
       } ${surface.className} ${className}`}
     >
       {/* Subtle left accent bar */}
@@ -412,7 +417,11 @@ export function AdCreativeRenderer({
           brandName={campaign.brandName}
           ctaColor={ctaColor}
           ctaTextColor={ctaTextColor}
-          sizeClass={isCompactTop ? 'h-11 w-11 sm:h-12 sm:w-12' : 'h-12 w-12 sm:h-14 sm:w-14'}
+          sizeClass={
+            isCompactSpotlight || isCompactTop
+              ? 'h-11 w-11 sm:h-12 sm:w-12'
+              : 'h-12 w-12 sm:h-14 sm:w-14'
+          }
         />
 
         <div className="min-w-0 flex-1">
@@ -431,13 +440,17 @@ export function AdCreativeRenderer({
           </div>
 
           <p
-            className={`mt-1 line-clamp-2 break-words font-heading text-[15px] font-extrabold leading-snug sm:text-base ${titleColorClass}`}
+            className={`mt-1 break-words font-heading text-[15px] font-extrabold leading-snug sm:text-base ${
+              isCompactSpotlight ? 'line-clamp-2 sm:line-clamp-1' : 'line-clamp-2'
+            } ${titleColorClass}`}
           >
             {campaign.title}
           </p>
           {campaign.subtitle ? (
             <p
-              className={`mt-0.5 line-clamp-2 break-words text-xs leading-relaxed sm:text-sm ${subtitleColorClass}`}
+              className={`mt-0.5 break-words text-xs leading-relaxed sm:text-sm ${
+                isCompactSpotlight ? 'line-clamp-2 sm:line-clamp-1' : 'line-clamp-2'
+              } ${subtitleColorClass}`}
             >
               {campaign.subtitle}
             </p>
