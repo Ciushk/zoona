@@ -7,12 +7,18 @@ const CACHE_TTL_MS = 10_000;
 
 declare global {
   var __zoonaServerListingsCache:
-    | { items: Listing[]; expiresAt: number }
+    | { items: Listing[]; expiresAt: number; version?: number }
+    | undefined;
+  var __zoonaListingsGeneration: number | undefined;
+  var __zoonaListingsLastTouched: number | undefined;
+  var __zoonaListingsInflight:
+    | Map<string, Promise<Listing[]>>
     | undefined;
 }
 
 export function invalidateServerListingsCache(): void {
   globalThis.__zoonaServerListingsCache = undefined;
+  globalThis.__zoonaListingsGeneration = (globalThis.__zoonaListingsGeneration ?? 0) + 1;
 }
 
 export function sanitizePublicListing(listing: Listing): Listing {
@@ -76,19 +82,41 @@ export async function getActiveListingSeoCounts(): Promise<ListingSeoCounts> {
 
 export async function getServerInitialListings(options?: {
   bypassCache?: boolean;
+  version?: number;
+  throwOnError?: boolean;
 }): Promise<Listing[]> {
   const now = Date.now();
   const cached = globalThis.__zoonaServerListingsCache;
-  if (!options?.bypassCache && cached && cached.expiresAt > now) {
-    return cached.items;
+  if (!options?.bypassCache && cached) {
+    if (options?.version !== undefined) {
+      // The version changes only when a listing changes, so the same version can be reused.
+      if (cached.version === options.version) return cached.items;
+    } else if (cached.expiresAt > now) {
+      return cached.items;
+    }
   }
 
   const adminDb = getAdminDb();
   if (!adminDb) {
+    if (options?.throwOnError && !cached) throw new Error('Firebase Admin unavailable');
     return cached?.items ?? [];
   }
 
-  try {
+  const generation = globalThis.__zoonaListingsGeneration ?? 0;
+  const inflight = globalThis.__zoonaListingsInflight ?? new Map<string, Promise<Listing[]>>();
+  globalThis.__zoonaListingsInflight = inflight;
+    const key = String(generation) + ':' + String(options?.version ?? 'default');
+  const existing = inflight.get(key);
+  if (existing && !options?.bypassCache) {
+    try {
+      return await existing;
+    } catch (err) {
+      if (options?.throwOnError) throw err;
+      return globalThis.__zoonaServerListingsCache?.items ?? cached?.items ?? [];
+    }
+  }
+
+  const promise = (async () => {
     const snap = await adminDb
       .collection('listings')
       .where('status', 'in', ['active', 'sold', 'expired', 'paused'])
@@ -103,12 +131,23 @@ export async function getServerInitialListings(options?: {
       })
     );
 
-    globalThis.__zoonaServerListingsCache = {
-      items,
-      expiresAt: now + CACHE_TTL_MS,
-    };
+    if ((globalThis.__zoonaListingsGeneration ?? 0) === generation) {
+      globalThis.__zoonaServerListingsCache = {
+        items,
+        expiresAt: Date.now() + CACHE_TTL_MS,
+        ...(options?.version !== undefined ? { version: options.version } : {}),
+      };
+    }
     return items;
-  } catch {
+  })();
+
+  inflight.set(key, promise);
+  try {
+    return await promise;
+  } catch (err) {
+    if (options?.throwOnError) throw err;
     return cached?.items ?? [];
+  } finally {
+    if (inflight.get(key) === promise) inflight.delete(key);
   }
 }

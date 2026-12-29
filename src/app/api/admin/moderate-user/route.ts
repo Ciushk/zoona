@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { getConfiguredAdminEmails, verifyAdminRequest } from '@/lib/admin-auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
@@ -132,6 +133,9 @@ export async function POST(req: Request) {
     if (suspendedListingsCount > 0 || !reportsSnap.empty || !incidentsSnap.empty) {
       await batch.commit();
     }
+    if (suspendedListingsCount > 0) {
+      await touchListingsMeta(null, 'hidden');
+    }
 
     return NextResponse.json({
       ok: true,
@@ -194,6 +198,9 @@ export async function POST(req: Request) {
       !incidentsSnap.empty
     ) {
       await batch.commit();
+    }
+    if (suspendedListingsCount > 0) {
+      await touchListingsMeta(null, 'hidden');
     }
 
     return NextResponse.json({

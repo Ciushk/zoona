@@ -29,6 +29,7 @@ import AdSlot from './AdSlot';
 import { AdvancedSearchModal } from './AdvancedSearchModal';
 import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
+import { ListingMotionItem, useListingReflow } from './ListingMotion';
 import { useMarketplace } from './MarketplaceProvider';
 import { SavedSearchStories } from './SavedSearchStories';
 import { RecentlyViewedStrip } from './RecentlyViewedStrip';
@@ -109,6 +110,7 @@ export function HomeClient({
     requestGpsLocation,
     currency,
     largeText,
+    liveNewListingIds,
   } = useMarketplace();
 
   useEffect(() => {
@@ -118,6 +120,38 @@ export function HomeClient({
   }, [initialListings, hydrateInitialListings]);
 
   const listings = contextListings.length > 0 ? contextListings : initialListings ?? [];
+
+  // Floating "new listings" pill: shown only when new listings arrive while the user is scrolled down.
+  const [newArrivalsCount, setNewArrivalsCount] = useState(0);
+  const [seenArrivalIds, setSeenArrivalIds] = useState<Set<string>>(() => new Set());
+  // Adjust state during render when the live "new" set changes (no cascading effect).
+  if (liveNewListingIds !== seenArrivalIds && [...liveNewListingIds].some((id) => !seenArrivalIds.has(id))) {
+    const nextSeen = new Set(seenArrivalIds);
+    let fresh = 0;
+    for (const id of liveNewListingIds) {
+      if (!nextSeen.has(id)) {
+        nextSeen.add(id);
+        fresh += 1;
+      }
+    }
+    setSeenArrivalIds(nextSeen);
+    if (fresh > 0 && typeof window !== 'undefined' && window.scrollY > 350) {
+      setNewArrivalsCount((prev) => prev + fresh);
+    }
+  }
+  useEffect(() => {
+    if (newArrivalsCount === 0) return;
+    const onScroll = () => {
+      if (window.scrollY <= 350) setNewArrivalsCount(0);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [newArrivalsCount]);
+  const showNewArrivals = useCallback(() => {
+    setNewArrivalsCount(0);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }, []);
   const [query, setQuery] = useState('');
   const [countyChoice, setCountyChoice] = useState<string>('__gps__');
   const [cityChoice, setCityChoice] = useState<string>('');
@@ -769,8 +803,24 @@ export function HomeClient({
     </button>
   );
 
+  const feedMotionRef = useListingReflow([
+    localItems.map((item) => item.id).join('|'),
+    beyondItems.map((item) => item.id).join('|'),
+  ]);
+
   return (
-    <div className="mx-auto max-w-7xl px-3 pb-6 pt-3 sm:px-6 sm:pt-4">
+    <div ref={feedMotionRef} className="mx-auto max-w-7xl px-3 pb-6 pt-3 sm:px-6 sm:pt-4">
+      {newArrivalsCount > 0 && (
+        <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4.75rem)] z-50 flex justify-center">
+        <button
+          type="button"
+          onClick={showNewArrivals}
+          className="zoona-new-arrivals-pill pointer-events-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#2563EB] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-[#2563EB]/30 transition hover:bg-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+        >
+          {newArrivalsCount === 1 ? 'Anunț nou — vezi ↑' : newArrivalsCount + ' anunțuri noi — vezi ↑'}
+        </button>
+        </div>
+      )}
       <h1 className="sr-only">Găsește aproape de tine, pe Zoona</h1>
 
       {/* Compact Instant Search Band */}
@@ -1593,11 +1643,13 @@ export function HomeClient({
               <div className="grid grid-cols-2 gap-x-[10px] gap-y-4 min-[680px]:grid-cols-3 min-[680px]:gap-x-3.5 lg:grid-cols-4 lg:gap-4">
                 {localItems.map((item, idx) => (
                   <React.Fragment key={item.id}>
-                    <ListingCard
-                      listing={item}
-                      distance={distances[item.id]}
-                      distanceVariant={hasActiveLocalRadius && activeSort === 'aproape' ? 'local' : 'far'}
-                    />
+                    <ListingMotionItem id={item.id}>
+                      <ListingCard
+                        listing={item}
+                        distance={distances[item.id]}
+                        distanceVariant={hasActiveLocalRadius && activeSort === 'aproape' ? 'local' : 'far'}
+                      />
+                    </ListingMotionItem>
                     {(idx + 1) >= 8 && (idx + 1) % 8 === 0 && idx < localItems.length - 1 && (
                       <AdSlot
                         slot="in_feed"
@@ -1656,12 +1708,13 @@ export function HomeClient({
 
                 <div className="grid grid-cols-2 gap-x-[10px] gap-y-4 min-[680px]:grid-cols-3 min-[680px]:gap-x-3.5 lg:grid-cols-4 lg:gap-4">
                   {beyondItems.map((item) => (
-                    <ListingCard
-                      key={item.id}
-                      listing={item}
-                      distance={distances[item.id]}
-                      distanceVariant="far"
-                    />
+                    <ListingMotionItem key={item.id} id={item.id}>
+                      <ListingCard
+                        listing={item}
+                        distance={distances[item.id]}
+                        distanceVariant="far"
+                      />
+                    </ListingMotionItem>
                   ))}
 
                   {autoSkeletonCount > 0 &&

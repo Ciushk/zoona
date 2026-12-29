@@ -11,6 +11,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type {
@@ -201,19 +202,95 @@ export async function fetchFirestoreListingById(id: string): Promise<Listing | n
   }
 }
 
-export async function createFirestoreListing(listing: Listing): Promise<void> {
-  if (!db) return;
-  await setDoc(doc(db, 'listings', listing.id), stripUndefined(listing as unknown as Record<string, unknown>));
+type ClientListingAction = 'published' | 'edited' | 'sold' | 'deleted' | 'paused' | 'republished';
+
+let lastListingSignalAt = 0;
+
+function listingSignal(id: string, action: ClientListingAction) {
+  lastListingSignalAt = Math.max(Date.now(), lastListingSignalAt + 1);
+  return { updatedAt: lastListingSignalAt, latestListingId: id, action };
 }
 
-export async function updateFirestoreListing(id: string, patch: Partial<Listing>): Promise<void> {
+async function commitListingChange(
+  id: string,
+  action: ClientListingAction,
+  addChange: (batch: ReturnType<typeof writeBatch>) => void,
+  directWrite: () => Promise<void>,
+  skipSignal = false
+): Promise<void> {
   if (!db) return;
-  await updateDoc(doc(db, 'listings', id), stripUndefined(patch as unknown as Record<string, unknown>));
+  if (skipSignal) {
+    await directWrite();
+    return;
+  }
+  const batch = writeBatch(db);
+  addChange(batch);
+  batch.set(doc(db, 'settings', 'listings_meta'), listingSignal(id, action));
+  try {
+    await batch.commit();
+  } catch (err) {
+    const code = (err as { code?: string } | null)?.code || '';
+    if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+      // Preserve the original operation (and its own security rules) if the signal is rejected.
+      await directWrite();
+      return;
+    }
+    throw err;
+  }
+}
+
+export async function createFirestoreListing(listing: Listing): Promise<void> {
+  if (!db) return;
+  const ref = doc(db, 'listings', listing.id);
+  const data = stripUndefined(listing as unknown as Record<string, unknown>);
+  // New listings awaiting moderation become public through publish-check, which sends the signal.
+  await commitListingChange(
+    listing.id,
+    'published',
+    (batch) => batch.set(ref, data),
+    () => setDoc(ref, data),
+    listing.status !== 'active'
+  );
+}
+
+export async function updateFirestoreListing(
+  id: string,
+  patch: Partial<Listing>,
+  options?: { skipSignal?: boolean; republish?: boolean }
+): Promise<void> {
+  if (!db) return;
+  const ref = doc(db, 'listings', id);
+  const data = stripUndefined(patch as unknown as Record<string, unknown>);
+  const action: ClientListingAction = options?.republish
+    ? 'republished'
+    : patch.status === 'sold'
+      ? 'sold'
+      : patch.status === 'deleted'
+        ? 'deleted'
+        : patch.status === 'paused'
+          ? 'paused'
+          : patch.status === 'active'
+            ? 'republished'
+            : 'edited';
+  await commitListingChange(
+    id,
+    // Soft deletion keeps the document, so use the update signal action.
+    action === 'deleted' ? 'edited' : action,
+    (batch) => batch.update(ref, data),
+    () => updateDoc(ref, data),
+    Boolean(options?.skipSignal)
+  );
 }
 
 export async function deleteFirestoreListing(id: string): Promise<void> {
   if (!db) return;
-  await deleteDoc(doc(db, 'listings', id));
+  const ref = doc(db, 'listings', id);
+  await commitListingChange(
+    id,
+    'deleted',
+    (batch) => batch.delete(ref),
+    () => deleteDoc(ref)
+  );
 }
 
 export async function fetchUserPreferences(

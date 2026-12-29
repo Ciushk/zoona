@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getListingExpiresAtMs, isListingPromoted } from '@/lib/listing-lifecycle';
@@ -179,6 +180,10 @@ export async function POST(req: Request) {
   }
 
   await flushBatchIfNeeded(true);
+
+  if (expiredNotifiedCount > 0 || autoBumpedCount > 0) {
+    await touchListingsMeta(null, 'edited');
+  }
 
   return NextResponse.json({
     ok: true,

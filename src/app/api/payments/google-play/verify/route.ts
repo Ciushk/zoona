@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
@@ -329,6 +330,10 @@ export async function POST(req: Request) {
         }
       }
     });
+
+    if (!alreadyProcessed) {
+      await touchListingsMeta(null, 'edited');
+    }
 
     return NextResponse.json({
       ok: true,

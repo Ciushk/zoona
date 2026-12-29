@@ -50,9 +50,9 @@ export function ListingCard({
   const isLiveNew = liveNewListingIds.has(listing.id);
   const isLiveExiting = liveExitingIds.has(listing.id);
   const liveAnimClass = isLiveExiting
-    ? 'zoona-card-exit pointer-events-none'
+    ? 'zoona-card-exiting pointer-events-none'
     : isLiveNew
-      ? 'zoona-card-pop ring-2 ring-[var(--primary)]/25'
+      ? 'zoona-card-entering'
       : '';
   const promoted = isListingPromoted(listing);
   const boosted = isListingTopBadge(listing);

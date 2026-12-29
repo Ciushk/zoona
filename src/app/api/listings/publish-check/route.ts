@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
@@ -150,6 +151,11 @@ export async function POST(req: Request) {
   }
 
   await listingRef.update(listingUpdate);
+  if (nextStatus === 'active') {
+    await touchListingsMeta(listingId, 'published');
+  } else if (listingData.status && ['active', 'sold', 'expired', 'paused'].includes(String(listingData.status))) {
+    await touchListingsMeta(null, 'hidden');
+  }
 
   const { emitAdminBotWebhook } = await import('@/lib/admin-bot-webhook');
   emitAdminBotWebhook({

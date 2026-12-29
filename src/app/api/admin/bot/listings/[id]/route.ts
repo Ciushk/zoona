@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
 import { verifyAdminBotRequest } from '@/lib/admin-bot-auth';
@@ -215,7 +216,7 @@ export async function PATCH(
     subcategory: nextSubcategorySlug,
     updated_at: nowIso,
   });
-  invalidateServerListingsCache();
+  await touchListingsMeta(prevData.status === 'active' ? listingId : null, 'edited');
 
   const before = {
     category_id: prevCategoryId,

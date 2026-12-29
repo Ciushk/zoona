@@ -389,10 +389,72 @@ export function MarketplaceProvider({
     }
   }, []);
 
+  const [customListings, setCustomListings] = useState<Listing[]>([]);
+  const liveExitTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const deletedListingIdsRef = useRef<Set<string>>(new Set());
+
+  const startListingExit = useCallback((item: Listing) => {
+    if (liveExitTimersRef.current.has(item.id)) return;
+    setLiveNewListingIds((prev) => {
+      if (!prev.has(item.id)) return prev;
+      const next = new Set(prev);
+      next.delete(item.id);
+      return next;
+    });
+    setLiveExitingListings((prev) => ({
+      ...prev,
+      [item.id]: { ...item, status: 'active' },
+    }));
+    const t = setTimeout(() => {
+      liveTimersRef.current.delete(t);
+      liveExitTimersRef.current.delete(item.id);
+      setLiveExitingListings((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+    }, 450);
+    liveTimersRef.current.add(t);
+    liveExitTimersRef.current.set(item.id, t);
+  }, []);
+
+  const startListingsEnter = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      const exitTimer = liveExitTimersRef.current.get(id);
+      if (exitTimer) {
+        clearTimeout(exitTimer);
+        liveTimersRef.current.delete(exitTimer);
+        liveExitTimersRef.current.delete(id);
+      }
+    }
+    setLiveExitingListings((prev) => {
+      if (!ids.some((id) => id in prev)) return prev;
+      const next = { ...prev };
+      for (const id of ids) delete next[id];
+      return next;
+    });
+    setLiveNewListingIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+    const t = setTimeout(() => {
+      liveTimersRef.current.delete(t);
+      setLiveNewListingIds((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+    }, 900);
+    liveTimersRef.current.add(t);
+  }, []);
+
   const applyLiveListingsDiff = useCallback((nextItems: Listing[]) => {
+    const deleted = deletedListingIdsRef.current;
     const nextActiveMap = new Map<string, Listing>();
     for (const item of nextItems) {
-      if (item.status === 'active') {
+      if (item.status === 'active' && !deleted.has(item.id)) {
         nextActiveMap.set(item.id, item);
       }
     }
@@ -413,41 +475,17 @@ export function MarketplaceProvider({
         }
       }
 
-      if (addedIds.length > 0) {
-        setLiveNewListingIds((prev) => {
-          const next = new Set(prev);
-          for (const id of addedIds) next.add(id);
-          return next;
-        });
-        const t = setTimeout(() => {
-          liveTimersRef.current.delete(t);
-          setLiveNewListingIds((prev) => {
-            const next = new Set(prev);
-            for (const id of addedIds) next.delete(id);
-            return next;
-          });
-        }, 900);
-        liveTimersRef.current.add(t);
-      }
+      startListingsEnter(addedIds);
+      for (const item of removedItems) startListingExit(item);
 
-      if (removedItems.length > 0) {
-        setLiveExitingListings((prev) => {
-          const next = { ...prev };
-          for (const item of removedItems) {
-            next[item.id] = { ...item, status: 'active' };
-          }
-          return next;
+      // Remove local copies that would otherwise reappear after a remote hard deletion.
+      const nextIds = new Set(nextItems.map((item) => item.id));
+      const hardRemoved = removedItems.filter((item) => !nextIds.has(item.id)).map((item) => item.id);
+      if (hardRemoved.length > 0) {
+        setCustomListings((prev) => {
+          if (!prev.some((item) => hardRemoved.includes(item.id))) return prev;
+          return prev.filter((item) => !hardRemoved.includes(item.id));
         });
-        const removedIds = removedItems.map((i) => i.id);
-        const t = setTimeout(() => {
-          liveTimersRef.current.delete(t);
-          setLiveExitingListings((prev) => {
-            const next = { ...prev };
-            for (const id of removedIds) delete next[id];
-            return next;
-          });
-        }, 380);
-        liveTimersRef.current.add(t);
       }
     }
 
@@ -484,9 +522,11 @@ export function MarketplaceProvider({
   const syncFirebaseUserRef = useRef<((fbUser: FirebaseUser) => Promise<UserProfile>) | null>(null);
   const appReady = authResolved && listingsLoaded;
   const [firestoreUsers, setFirestoreUsers] = useState<UserProfile[]>([]);
-  const [customListings, setCustomListings] = useState<Listing[]>([]);
   const [listingPatches, setListingPatches] = useState<Record<string, Partial<Listing>>>({});
   const [deletedListingIds, setDeletedListingIds] = useState<string[]>([]);
+  useEffect(() => {
+    for (const id of deletedListingIds) deletedListingIdsRef.current.add(id);
+  }, [deletedListingIds]);
   const deletingListingIdsRef = useRef<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<string[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
@@ -2210,42 +2250,78 @@ export function MarketplaceProvider({
     [applyLiveListingsDiff, buildListingsSignature, currentUser]
   );
 
-  const lastLiveSyncAtRef = useRef<number>(0);
-
+  const liveCurrentUserRef = useRef(currentUser);
   useEffect(() => {
-    if (!isFirebaseConfigured || typeof window === 'undefined') return;
+    liveCurrentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  const startListingExitRef = useRef(startListingExit);
+  useEffect(() => {
+    startListingExitRef.current = startListingExit;
+  }, [startListingExit]);
+
+  // One listener on one signal document (settings/listings_meta) replaces periodic polling of the public feed.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || typeof window === 'undefined') return;
+
     let cancelled = false;
+    let initialized = false;
+    let version: number | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let listenerRetryTimer: ReturnType<typeof setTimeout> | null = null;
+    let listenerRetries = 0;
+    let inFlight = false;
+    let queued = false;
+    let pendingRetry = false;
+    let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : 0;
+    let unsubscribe: (() => void) | null = null;
 
-    const syncPublicListings = async (respectThrottle: boolean) => {
+    const schedule = () => {
       if (cancelled) return;
-      if (document.visibilityState !== 'visible') return;
-      const now = Date.now();
-      if (respectThrottle && now - lastLiveSyncAtRef.current < 5_000) return;
-      lastLiveSyncAtRef.current = now;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void runSync();
+      }, 250);
+    };
 
+    const runSync = async (attempt = 0): Promise<void> => {
+      if (cancelled) return;
+      if (document.visibilityState !== 'visible') {
+        pendingRetry = true;
+        return;
+      }
+      if (inFlight) {
+        queued = true;
+        return;
+      }
+      inFlight = true;
+      pendingRetry = false;
       try {
-        const res = await fetch('/api/listings');
-        if (!res.ok || cancelled) return;
-        const apiRes = (await res.json().catch(() => null)) as {
-          ok?: boolean;
-          items?: Listing[];
-        } | null;
-        if (!apiRes?.ok || !Array.isArray(apiRes.items) || cancelled) return;
+        const url = version !== null ? '/api/listings?v=' + version : '/api/listings?fresh=1';
+        const res = await fetch(url, version !== null ? undefined : { cache: 'no-store' });
+        if (!res.ok) throw new Error('Listings refresh failed');
+        const apiRes = (await res.json()) as { ok?: boolean; items?: Listing[] } | null;
+        if (!apiRes?.ok || !Array.isArray(apiRes.items)) throw new Error('Invalid listings response');
+        if (cancelled) return;
 
         const prev = firestoreListingsRef.current;
+        const user = liveCurrentUserRef.current;
         const nextMap = new Map<string, Listing>();
         for (const item of apiRes.items) {
-          if (!deletingListingIdsRef.current.has(item.id)) {
+          if (!deletingListingIdsRef.current.has(item.id) && !deletedListingIdsRef.current.has(item.id)) {
             nextMap.set(item.id, item);
           }
         }
         for (const prevItem of prev) {
           if (
-            currentUser &&
-            prevItem.user_id === currentUser.id &&
-            prevItem.status !== 'active' &&
+            user &&
+            prevItem.user_id === user.id &&
+            !['active', 'sold', 'expired', 'paused'].includes(prevItem.status) &&
             !nextMap.has(prevItem.id) &&
-            !deletingListingIdsRef.current.has(prevItem.id)
+            !deletingListingIdsRef.current.has(prevItem.id) &&
+            !deletedListingIdsRef.current.has(prevItem.id)
           ) {
             nextMap.set(prevItem.id, prevItem);
           }
@@ -2254,37 +2330,106 @@ export function MarketplaceProvider({
         const sortedNext = Array.from(nextMap.values()).sort(
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         );
-        if (buildListingsSignature(prev) !== buildListingsSignature(sortedNext)) {
-          applyLiveListingsDiff(sortedNext);
-          setFirestoreListings(sortedNext);
-        }
+
+        // Authoritative data replaces local patches once the corresponding save has reached Firestore.
+        const publicItems = apiRes.items;
+        setListingPatches((prevPatches) => {
+          let changed = false;
+          const nextPatches = { ...prevPatches };
+          for (const item of publicItems) {
+            const patch = prevPatches[item.id];
+            if (!patch?.updated_at || !item.updated_at) continue;
+            const localTime = new Date(patch.updated_at).getTime();
+            const remoteTime = new Date(item.updated_at).getTime();
+            if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && remoteTime >= localTime) {
+              delete nextPatches[item.id];
+              changed = true;
+            }
+          }
+          return changed ? nextPatches : prevPatches;
+        });
+
+        applyLiveListingsDiff(sortedNext);
       } catch {
-        // ignore transient network errors
+        if (!cancelled) {
+          if (attempt < 1) {
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+              retryTimer = null;
+              void runSync(attempt + 1);
+            }, 1500);
+          } else {
+            pendingRetry = true;
+          }
+        }
+      } finally {
+        inFlight = false;
+        if (queued && !cancelled) {
+          queued = false;
+          schedule();
+        }
       }
     };
 
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void syncPublicListings(false);
-      }
-    }, 15_000);
+    const subscribe = () => {
+      if (cancelled || !db) return;
+      unsubscribe = onSnapshot(
+        doc(db, 'settings', 'listings_meta'),
+        (snapshot) => {
+          if (cancelled) return;
+          listenerRetries = 0;
+          const raw = snapshot.exists() ? snapshot.data()?.updatedAt : null;
+          const nextVersion = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+          if (!initialized) {
+            initialized = true;
+            version = nextVersion;
+            return;
+          }
+          if (nextVersion === version) return;
+          version = nextVersion;
+          schedule();
+        },
+        () => {
+          unsubscribe = null;
+          if (cancelled || listenerRetries >= 3) return;
+          const delay = 5000 * 2 ** listenerRetries;
+          listenerRetries += 1;
+          listenerRetryTimer = setTimeout(subscribe, delay);
+        }
+      );
+    };
+    subscribe();
 
-    const onVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        void syncPublicListings(true);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (document.visibilityState !== 'visible') return;
+      const awayFor = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      if (pendingRetry || awayFor > 15_000) {
+        schedule();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityOrFocus);
-    window.addEventListener('focus', onVisibilityOrFocus);
+    const onOnline = () => {
+      if (pendingRetry) schedule();
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('online', onOnline);
 
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
-      window.removeEventListener('focus', onVisibilityOrFocus);
+      unsubscribe?.();
+      if (debounceTimer) clearTimeout(debounceTimer);
+      if (retryTimer) clearTimeout(retryTimer);
+      if (listenerRetryTimer) clearTimeout(listenerRetryTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('online', onOnline);
     };
-  }, [applyLiveListingsDiff, buildListingsSignature, currentUser]);
+  }, [applyLiveListingsDiff]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return;
@@ -2296,9 +2441,20 @@ export function MarketplaceProvider({
         if (!data) return;
         if (data.type === 'deleted' && data.id) {
           const deletedId = data.id;
+          const target =
+            liveSyncBaselineRef.current?.get(deletedId) ||
+            firestoreListingsRef.current.find((item) => item.id === deletedId);
+          if (target && target.status === 'active') {
+            startListingExitRef.current(target);
+          }
+          liveSyncBaselineRef.current?.delete(deletedId);
+          deletedListingIdsRef.current.add(deletedId);
           setDeletedListingIds((prev) => (prev.includes(deletedId) ? prev : [...prev, deletedId]));
         } else if (data.type === 'changed') {
-          void refreshListings({ fresh: true });
+          // Firestore delivers the signal to every tab; keep the local broadcast refresh for demo mode.
+          if (!isFirebaseConfigured || !db) {
+            void refreshListings({ fresh: true });
+          }
         }
       };
     } catch {
@@ -2397,6 +2553,10 @@ export function MarketplaceProvider({
         const filtered = prev.filter((item) => item.id !== created.id);
         return [created, ...filtered];
       });
+      if (created.status === 'active' && created.category_id !== 'cat-munca') {
+        liveSyncBaselineRef.current?.set(created.id, created);
+        startListingsEnter([created.id]);
+      }
       if (
         currentUser &&
         created.user_id === currentUser.id &&
@@ -2413,7 +2573,7 @@ export function MarketplaceProvider({
       }
       return created;
     },
-    [broadcastListingsSync, currentUser, updateUserProfile]
+    [broadcastListingsSync, currentUser, startListingsEnter, updateUserProfile]
   );
 
   const patchListingViewsLocal = useCallback((listingId: string, viewsCount: number) => {
@@ -2432,6 +2592,16 @@ export function MarketplaceProvider({
         return;
       }
       const existing = listings.find((l) => l.id === id);
+      if (existing && typeof patch.status === 'string' && patch.status !== existing.status) {
+        if (patch.status === 'active' && existing.status !== 'active') {
+          const entered = { ...existing, ...patch, status: 'active' as const };
+          liveSyncBaselineRef.current?.set(id, entered);
+          startListingsEnter([id]);
+        } else if (existing.status === 'active' && patch.status !== 'active') {
+          startListingExit(existing);
+          liveSyncBaselineRef.current?.delete(id);
+        }
+      }
       const sanitizedPatch: Partial<Listing> = {
         ...patch,
         ...(typeof patch.title === 'string'
@@ -2512,7 +2682,7 @@ export function MarketplaceProvider({
       }
       showToast('Modificările au fost salvate.');
     },
-    [broadcastListingsSync, deletedListingIds, listings, showToast]
+    [broadcastListingsSync, deletedListingIds, listings, showToast, startListingExit, startListingsEnter]
   );
 
   const republishListing = useCallback(
@@ -2536,6 +2706,11 @@ export function MarketplaceProvider({
           ...patch,
         },
       }));
+      const republished = listings.find((l) => l.id === id);
+      if (republished && republished.status !== 'active') {
+        liveSyncBaselineRef.current?.set(id, { ...republished, ...patch, status: 'active' });
+        startListingsEnter([id]);
+      }
       if (isFirebaseConfigured) {
         updateFirestoreListing(id, patch)
           .then(() => {
@@ -2546,7 +2721,7 @@ export function MarketplaceProvider({
       }
       showToast('Anunțul a fost republicat gratuit pentru încă 30 de zile!');
     },
-    [broadcastListingsSync, deletedListingIds, showToast]
+    [broadcastListingsSync, deletedListingIds, listings, showToast, startListingsEnter]
   );
 
   const deleteListing = useCallback(
@@ -2555,8 +2730,13 @@ export function MarketplaceProvider({
         return;
       }
       deletingListingIdsRef.current.add(id);
+      deletedListingIdsRef.current.add(id);
 
       const target = listings.find((l) => l.id === id);
+      if (target) {
+        startListingExit(target);
+      }
+      liveSyncBaselineRef.current?.delete(id);
       const urlsToDelete: string[] = [];
       if (target) {
         if (target.thumbnailUrl) urlsToDelete.push(target.thumbnailUrl);
@@ -2604,7 +2784,7 @@ export function MarketplaceProvider({
         deletingListingIdsRef.current.delete(id);
       }
     },
-    [broadcastListingsSync, deletedListingIds, listings, showToast]
+    [broadcastListingsSync, deletedListingIds, listings, showToast, startListingExit]
   );
 
   const promoteListing = useCallback(
@@ -3079,6 +3259,10 @@ export function MarketplaceProvider({
       }
       const listing = listings.find((l) => l.id === listingId);
       if (!listing) return null;
+      if (listing.status === 'active') {
+        startListingExit(listing);
+        liveSyncBaselineRef.current?.delete(listingId);
+      }
       const now = new Date();
       const windowEnd = new Date(
         now.getTime() + REVIEW_WINDOW_DAYS * 86400 * 1000

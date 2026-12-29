@@ -274,6 +274,38 @@ service cloud.firestore {
       allow delete: if isSignedIn() && resource.data.applicantId == request.auth.uid;
     }
 
+    // Semnal public pentru feed-ul live. Clientul îl poate scrie doar atomic,
+    // împreună cu modificarea unui anunț propriu; restul scrierilor sunt Admin SDK.
+    match /settings/listings_meta {
+      allow get: if true;
+      allow create, update: if isSignedIn() && validListingSignal();
+      allow delete: if false;
+
+      function validListingSignal() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['updatedAt', 'latestListingId', 'action'])
+          && d.keys().hasAll(['updatedAt', 'latestListingId', 'action'])
+          && d.updatedAt is int
+          && d.updatedAt > 0
+          && d.latestListingId is string
+          && d.latestListingId.size() > 0
+          && d.latestListingId.size() <= 200
+          && d.latestListingId.split('/').size() == 1
+          && d.action in ['published', 'edited', 'sold', 'deleted', 'paused', 'republished']
+          && listingSignalMatchesChange(d);
+      }
+
+      function listingSignalMatchesChange(d) {
+        let listingPath = /databases/$(database)/documents/listings/$(d.latestListingId);
+        return d.action == 'deleted'
+          ? exists(listingPath)
+            && !existsAfter(listingPath)
+            && (get(listingPath).data.user_id == request.auth.uid || isAdmin())
+          : existsAfter(listingPath)
+            && getAfter(listingPath).data.user_id == request.auth.uid;
+      }
+    }
+
     // Configurații globale (inclusiv settings/ads_config): exclusiv Admin SDK
     match /settings/{docId} {
       allow read, write: if false;

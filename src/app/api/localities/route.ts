@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import {
   correctedListingCoords,
@@ -79,6 +80,7 @@ export async function POST(req: Request) {
       return {
         status: 200 as const,
         corrected: Boolean(corrected),
+        publicStatus: ['active', 'sold', 'expired', 'paused'].includes(String(data.status || '')),
         lat: corrected ? corrected.lat : data.lat,
         lng: corrected ? corrected.lng : data.lng,
       };
@@ -87,10 +89,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false }, { status: result.status });
     }
     if (result.corrected) {
-      const { invalidateServerListingsCache } = await import('@/lib/server-listings');
-      invalidateServerListingsCache();
+      if (result.corrected && 'publicStatus' in result && result.publicStatus) {
+        await touchListingsMeta(listingId, 'edited');
+      } else {
+        const { invalidateServerListingsCache } = await import('@/lib/server-listings');
+        invalidateServerListingsCache();
+      }
     }
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({
+      ok: true,
+      status: result.status,
+      corrected: 'corrected' in result ? result.corrected : undefined,
+      lat: 'lat' in result ? result.lat : undefined,
+      lng: 'lng' in result ? result.lng : undefined,
+    });
   } catch {
     return NextResponse.json({ ok: false, error: 'Nu s-au putut verifica coordonatele.' }, { status: 500 });
   }

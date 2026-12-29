@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { sendAccountDeletedEmail } from '@/lib/email';
@@ -120,6 +121,9 @@ export async function POST(req: Request) {
 
     // 3. Delete Firestore documents
     await deleteDocBatch(adminDb, refsToDelete);
+    if (!listingsSnap.empty) {
+      await touchListingsMeta(null, 'deleted');
+    }
 
     // 4. Best-effort cleanup of R2 media & CV PDF (strictly scoped to user-owned prefixes)
     const allowedPrefixes = [

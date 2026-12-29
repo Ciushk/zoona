@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
 
   if (action === 'delete') {
     await listingRef.delete();
-    invalidateServerListingsCache();
+    await touchListingsMeta(listingId, 'deleted');
     const openReportsSnap = await adminDb
       .collection('reports')
       .where('listingId', '==', listingId)
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
       moderationNote: '',
       updated_at: nowIso,
     });
-    invalidateServerListingsCache();
+    await touchListingsMeta(listingId, 'approved');
     try {
       await notifyUser(listing.user_id, {
         category: 'my_listings',
@@ -110,7 +111,7 @@ export async function POST(req: Request) {
     moderationNote: reason,
     updated_at: nowIso,
   });
-  invalidateServerListingsCache();
+  await touchListingsMeta(null, 'rejected');
 
   try {
     await notifyUser(listing.user_id, {

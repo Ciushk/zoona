@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
@@ -159,6 +160,7 @@ export async function POST(
           hiddenListingsCount += 1;
         });
         await batch.commit();
+        await touchListingsMeta(null, 'hidden');
       }
     }
 

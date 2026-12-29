@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -82,7 +83,9 @@ export async function POST(req: Request) {
     const orderRef = adminDb.collection('promotion_orders').doc(orderId);
     const listingRef = adminDb.collection('listings').doc(listingId);
 
+    let listingChanged = false;
     await adminDb.runTransaction(async (tx) => {
+      listingChanged = false;
       const [orderSnap, listingSnap] = await Promise.all([tx.get(orderRef), tx.get(listingRef)]);
       if (!orderSnap.exists) return;
 
@@ -110,6 +113,7 @@ export async function POST(req: Request) {
       });
 
       if (listingSnap.exists) {
+        listingChanged = true;
         const listingData = listingSnap.data() as Listing;
         const currentExpiresMs = listingData.expires_at
           ? new Date(listingData.expires_at).getTime()
@@ -169,6 +173,10 @@ export async function POST(req: Request) {
         }
       }
     });
+
+    if (listingChanged) {
+      await touchListingsMeta(null, 'edited');
+    }
 
     return NextResponse.json({ received: true });
   }

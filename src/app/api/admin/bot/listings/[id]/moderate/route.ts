@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
 import { verifyAdminBotRequest } from '@/lib/admin-bot-auth';
@@ -79,7 +80,10 @@ export async function POST(
     moderatedBy: 'admin-bot',
     updated_at: nowIso,
   });
-  invalidateServerListingsCache();
+  await touchListingsMeta(
+    nextStatus === 'active' ? listingId : null,
+    nextStatus === 'active' ? 'approved' : nextStatus === 'deleted' ? 'deleted' : 'hidden'
+  );
 
   const auditLogId = await writeAdminAuditLog(adminDb, {
     actor: 'admin-bot',

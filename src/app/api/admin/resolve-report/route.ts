@@ -1,3 +1,4 @@
+import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
     const listingSnap = await listingRef.get();
     if (listingSnap.exists) {
       await listingRef.delete();
-      invalidateServerListingsCache();
+      await touchListingsMeta(deleteListingId, 'deleted');
       deletedListing = true;
     }
   }

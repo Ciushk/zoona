@@ -20,11 +20,32 @@ export async function GET(req: Request) {
   const sort = searchParams.get('sort')?.trim() || '';
   const freshParam = searchParams.get('fresh');
   const isFresh = freshParam === '1' || freshParam === 'true';
-  const responseHeaders = isFresh ? NO_STORE_HEADERS : CACHE_HEADERS;
+  const versionParam = searchParams.get('v');
+  const version =
+    versionParam !== null && /^\d{1,16}$/.test(versionParam) && Number.isSafeInteger(Number(versionParam))
+      ? Number(versionParam)
+      : undefined;
+  const responseHeaders = isFresh
+    ? NO_STORE_HEADERS
+    : version !== undefined
+      ? { 'Cache-Control': 'public, max-age=0, s-maxage=300' }
+      : CACHE_HEADERS;
 
   // Backward-compatible fast path for callers without pagination/filter params
   if (!limitParam && !cursor && !category && !city && !sort) {
-    const items = await getServerInitialListings({ bypassCache: isFresh });
+    let items: Listing[];
+    try {
+      items = await getServerInitialListings({
+        bypassCache: isFresh,
+        version: isFresh ? undefined : version,
+        throwOnError: version !== undefined,
+      });
+    } catch {
+      return NextResponse.json(
+        { ok: false, items: [], listings: [] },
+        { status: 503, headers: NO_STORE_HEADERS }
+      );
+    }
     const lastId = items.length > 0 ? items[items.length - 1].id : null;
     return NextResponse.json(
       {

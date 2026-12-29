@@ -38,6 +38,7 @@ import {
 } from '@/lib/ads';
 import AdSlot from './AdSlot';
 import { ListingCard } from './ListingCard';
+import { ListingMotionItem, useListingReflow } from './ListingMotion';
 import {
   SearchInputWithSuggestions,
   saveRecentSearchQuery,
@@ -1561,8 +1562,14 @@ export function SearchCatalogClient({
 
   const nextEmptyRadius = radiusKm < 25 ? 25 : radiusKm < 50 ? 50 : 100;
 
+  const catalogMotionRef = useListingReflow([
+    paginatedItems.map((item) => item.id).join('|'),
+    similarOtherCities.items.map((item) => item.id).join('|'),
+    layout,
+  ]);
+
   return (
-    <div className="mx-auto max-w-[1240px] px-3 pt-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-5">
+    <div ref={catalogMotionRef} className="mx-auto max-w-[1240px] px-3 pt-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-5">
       <Suspense fallback={null}>
         <SearchParamsSync onSync={handleSearchParamsSync} />
       </Suspense>
@@ -2207,12 +2214,13 @@ export function SearchCatalogClient({
                       }
                     >
                       {similarOtherCities.items.map((item) => (
-                        <ListingCard
-                          key={item.id}
-                          listing={item}
-                          layout={layout}
-                          distance={similarOtherCities.distances[item.id]}
-                        />
+                        <ListingMotionItem key={item.id} id={item.id}>
+                          <ListingCard
+                            listing={item}
+                            layout={layout}
+                            distance={similarOtherCities.distances[item.id]}
+                          />
+                        </ListingMotionItem>
                       ))}
                     </div>
                   </section>
@@ -2230,12 +2238,13 @@ export function SearchCatalogClient({
               {feedItems.map((entry) => {
                 if (entry.kind === 'listing') {
                   return (
-                    <ListingCard
-                      key={entry.listing.id}
-                      listing={entry.listing}
-                      layout={layout}
-                      distance={displayResult.distances[entry.listing.id]}
-                    />
+                    <ListingMotionItem key={entry.listing.id} id={entry.listing.id}>
+                      <ListingCard
+                        listing={entry.listing}
+                        layout={layout}
+                        distance={displayResult.distances[entry.listing.id]}
+                      />
+                    </ListingMotionItem>
                   );
                 }
 
