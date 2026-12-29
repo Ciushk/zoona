@@ -483,6 +483,7 @@ export async function fetchReviewsForUser(uid: string): Promise<Review[]> {
             collection(database, 'reviews'),
             where('reviewee_id', '==', uid),
             where('is_published', '==', true),
+            where('deleted_by_author_at', '==', null),
             limit(50)
           )
         ).catch(() => null)

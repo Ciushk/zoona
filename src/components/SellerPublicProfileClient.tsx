@@ -77,7 +77,10 @@ export function SellerPublicProfileClient({
   );
 
   const sellerReviews = useMemo(() => {
-    const source = fetchedReviews ?? reviews;
+    const map = new Map<string, Review>();
+    reviews.forEach((r) => map.set(r.id, r));
+    (fetchedReviews || []).forEach((r) => map.set(r.id, r));
+    const source = Array.from(map.values());
     return source.filter(
       (r) =>
         r.reviewee_id === sellerId &&

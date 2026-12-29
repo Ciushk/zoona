@@ -81,12 +81,17 @@ const CONDITION_LABELS: Record<ListingCondition, string> = {
   defect: 'Pentru piese',
 };
 
-function SearchParamsSync({ onSync }: { onSync: (qs: string) => void }) {
+function SearchParamsSync({
+  onSync,
+}: {
+  onSync: (nextPathname: string, qs: string) => void;
+}) {
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const qs = searchParams.toString();
   useEffect(() => {
-    onSync(qs);
-  }, [qs, onSync]);
+    onSync(pathname, qs);
+  }, [pathname, qs, onSync]);
   return null;
 }
 
@@ -450,13 +455,51 @@ export function SearchCatalogClient({
     const basePath = categorySlug ? `/anunturi/${categorySlug}` : '/anunturi';
     const qs = params.toString();
     const targetUrl = qs ? `${basePath}?${qs}` : basePath;
-    const currentQs = lastSyncedQsRef.current;
-    const currentUrl = currentQs ? `${pathname}?${currentQs}` : pathname;
+    const currentUrl = lastSyncedUrlRef.current || pathname;
 
     if (!paramsSyncedRef.current) return;
-    if (targetUrl !== currentUrl) {
-      lastSyncedQsRef.current = qs;
-      router.replace(targetUrl, { scroll: false });
+    if (targetUrl === currentUrl) return;
+
+    const prevTextKey = lastTextInputKeyRef.current;
+    const nextTextKey = JSON.stringify({ q: q.trim(), minPrice, maxPrice, dynamicRangeAttrs });
+    const prevDiscreteKey = lastDiscreteKeyRef.current;
+    const nextDiscreteKey = JSON.stringify({
+      searchInDescription,
+      categorySlug,
+      subcategorySlug,
+      allCatsOverride,
+      autoCategoryApplied,
+      county,
+      city,
+      radiusKm,
+      includeFreeOrNegotiable,
+      withPriceOnly,
+      offerType,
+      conditions,
+      sellerType,
+      productScope,
+      shipsByCourier,
+      withPhotosOnly,
+      sort,
+      dynamicMultiAttrs,
+    });
+    const isTextOnlyChange = nextTextKey !== prevTextKey && nextDiscreteKey === prevDiscreteKey;
+    lastTextInputKeyRef.current = nextTextKey;
+    lastDiscreteKeyRef.current = nextDiscreteKey;
+
+    if (urlPushTimerRef.current) {
+      clearTimeout(urlPushTimerRef.current);
+      urlPushTimerRef.current = null;
+    }
+
+    if (isTextOnlyChange) {
+      urlPushTimerRef.current = setTimeout(() => {
+        lastSyncedUrlRef.current = targetUrl;
+        router.push(targetUrl, { scroll: false });
+      }, 350);
+    } else {
+      lastSyncedUrlRef.current = targetUrl;
+      router.push(targetUrl, { scroll: false });
     }
   }, [
     q,
@@ -486,24 +529,41 @@ export function SearchCatalogClient({
   ]);
 
   const paramsSyncedRef = useRef(false);
-  const lastSyncedQsRef = useRef('');
+  const lastSyncedUrlRef = useRef('');
+  const lastTextInputKeyRef = useRef('');
+  const lastDiscreteKeyRef = useRef('');
+  const urlPushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (urlPushTimerRef.current) clearTimeout(urlPushTimerRef.current);
+    };
+  }, []);
 
   const handleSearchParamsSync = useCallback(
-    (qs: string) => {
-      if (paramsSyncedRef.current && qs === lastSyncedQsRef.current) return;
-      lastSyncedQsRef.current = qs;
+    (nextPathname: string, qs: string) => {
+      const fullUrl = qs ? `${nextPathname}?${qs}` : nextPathname;
+      const isInitialMount = !paramsSyncedRef.current;
+      if (paramsSyncedRef.current && fullUrl === lastSyncedUrlRef.current) return;
+      if (urlPushTimerRef.current) {
+        clearTimeout(urlPushTimerRef.current);
+        urlPushTimerRef.current = null;
+      }
+      lastSyncedUrlRef.current = fullUrl;
       paramsSyncedRef.current = true;
-      if (!qs) return;
+      if (isInitialMount && !qs) return;
 
       const sp = new URLSearchParams(qs);
       const spQ = sp.get('q') || '';
       const spAllCats = sp.get('all_cats') === '1';
-      const spCat = initialCategorySlug || sp.get('categorie') || '';
+      const pathMatch = nextPathname.match(/^\/anunturi\/([^/]+)/);
+      const pathCat = pathMatch ? decodeURIComponent(pathMatch[1]) : '';
+      const spCat = pathCat || initialCategorySlug || sp.get('categorie') || '';
       const intent = !spCat && !spAllCats && spQ ? detectSearchCategoryIntent(spQ) : null;
 
       setAllCatsOverride(spAllCats);
-      setAutoCategoryApplied(sp.get('auto_cat') === '1' || intent?.mode === 'auto_category');
-      setQ(intent?.mode === 'exact_category' ? '' : spQ);
+      setAutoCategoryApplied(sp.get('auto_cat') === '1' || Boolean(intent));
+      setQ(spQ);
       setSearchInDescription(sp.get('desc') !== '0');
       setCategorySlug(spCat || intent?.categorySlug || '');
       setSubcategorySlug(sp.get('subcategorie') || sp.get('sub') || '');
@@ -525,6 +585,11 @@ export function SearchCatalogClient({
         setCounty(sp.get('judet') || spCityObj?.county || '');
         setCity(spCityObj?.name || spCityParam || 'Toată țara');
         setRadiusKm(sp.get('raza') ? Number(sp.get('raza')) : spCityObj ? 25 : -1);
+      } else {
+        headerLocationSynced.current = true;
+        setCounty('');
+        setCity('Toată țara');
+        setRadiusKm(-1);
       }
 
       setMinPrice(sp.get('min') || '');
@@ -1204,49 +1269,49 @@ export function SearchCatalogClient({
         </details>
       )}
 
-      {/* 3. Preț Min/Max */}
-      {!isJobsSearch && (
-        <details
-          open
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
-        >
-          <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
-            <span>Preț ({currency === 'EUR' ? '€' : 'lei'})</span>
-            <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-          </summary>
-          <div className="mt-2.5 space-y-2.5">
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                min="0"
-                placeholder="Min"
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                aria-label="Preț minim"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
-              />
-              <input
-                type="number"
-                min="0"
-                placeholder="Max"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                aria-label="Preț maxim"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
-              />
-            </div>
-            <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
-              <input
-                type="checkbox"
-                checked={includeFreeOrNegotiable}
-                onChange={(e) => setIncludeFreeOrNegotiable(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#2563EB]"
-              />
-              <span>Include negociabil / gratuit</span>
-            </label>
+      {/* 3. Preț / Salariu Min/Max */}
+      <details
+        open
+        className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
+      >
+        <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+          <span>{isJobsSearch ? 'Salariu' : 'Preț'} ({currency === 'EUR' ? '€' : 'lei'})</span>
+          <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="mt-2.5 space-y-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              min="0"
+              placeholder="Min"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              aria-label={isJobsSearch ? 'Salariu minim' : 'Preț minim'}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
+            />
+            <input
+              type="number"
+              min="0"
+              placeholder="Max"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              aria-label={isJobsSearch ? 'Salariu maxim' : 'Preț maxim'}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)]"
+            />
           </div>
-        </details>
-      )}
+          <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+            <input
+              type="checkbox"
+              checked={includeFreeOrNegotiable}
+              onChange={(e) => setIncludeFreeOrNegotiable(e.target.checked)}
+              className="h-4 w-4 rounded accent-[#2563EB]"
+            />
+            <span>
+              {isJobsSearch ? 'Include salariu confidențial' : 'Include negociabil / gratuit'}
+            </span>
+          </label>
+        </div>
+      </details>
 
       {/* Dynamic Category & Subcategory Filters */}
       {unifiedFilterFields.length > 0 && (
@@ -1427,8 +1492,15 @@ export function SearchCatalogClient({
         </details>
       )}
 
-      {/* 4. Stare produs (pastile multi-select) */}
-      {showConditionFilter && (
+      {/* 4. Stare produs (pastile multi-select) — ascuns dacă categoria are deja propriul filtru Stare */}
+      {showConditionFilter &&
+        !unifiedFilterFields.some(
+          (f) =>
+            f.key === 'device_state' ||
+            f.key === 'item_state' ||
+            f.key === 'vehicle_state' ||
+            f.label.trim().toLowerCase() === 'stare'
+        ) && (
         <details
           open
           className="group rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3"
@@ -1489,15 +1561,17 @@ export function SearchCatalogClient({
           <ChevronDown className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="mt-2.5 space-y-2.5">
-          <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
-            <input
-              type="checkbox"
-              checked={withPhotosOnly}
-              onChange={(e) => setWithPhotosOnly(e.target.checked)}
-              className="h-4 w-4 rounded accent-[#2563EB]"
-            />
-            <span>Doar cu poze</span>
-          </label>
+          {!isJobsSearch && (
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={withPhotosOnly}
+                onChange={(e) => setWithPhotosOnly(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#2563EB]"
+              />
+              <span>Doar cu poze</span>
+            </label>
+          )}
           {!isJobsSearch && (
             <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
               <input
@@ -1525,16 +1599,22 @@ export function SearchCatalogClient({
     </div>
   );
 
+  const handleRadiusChange = (nextRadius: number) => {
+    if (nextRadius < 0) {
+      setCounty('');
+      setCity('Toată țara');
+      setRadiusKm(-1);
+      setSelectedCity('Toată țara');
+      return;
+    }
+    setRadiusKm(nextRadius);
+  };
+
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!categorySlug && !allCatsOverride) {
       const intent = detectSearchCategoryIntent(q);
-      if (intent?.mode === 'exact_category') {
-        setCategorySlug(intent.categorySlug);
-        setSubcategorySlug('');
-        setQ('');
-        setAutoCategoryApplied(false);
-      } else if (intent?.mode === 'auto_category') {
+      if (intent) {
         setCategorySlug(intent.categorySlug);
         setSubcategorySlug('');
         setAutoCategoryApplied(true);
@@ -1653,7 +1733,7 @@ export function SearchCatalogClient({
             <div className="flex items-center border-l border-[var(--border)] px-2">
               <select
                 value={String(radiusKm)}
-                onChange={(e) => setRadiusKm(Number(e.target.value))}
+                onChange={(e) => handleRadiusChange(Number(e.target.value))}
                 disabled={city === 'Toată țara'}
                 aria-label="Rază"
                 className="min-h-[44px] w-full cursor-pointer rounded-xl bg-transparent px-1.5 py-2 text-base font-medium text-[var(--text)] focus:outline-none disabled:opacity-50"
@@ -2269,11 +2349,7 @@ export function SearchCatalogClient({
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setCity('Toată țara');
-                  setRadiusKm(-1);
-                  setSelectedCity('Toată țara');
-                }}
+                onClick={() => handleRadiusChange(-1)}
                 className="min-h-[44px] shrink-0 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
               >
                 Extinde căutarea
@@ -2415,7 +2491,7 @@ export function SearchCatalogClient({
                     {city && city !== 'Toată țara' && (
                       <select
                         value={String(radiusKm)}
-                        onChange={(e) => setRadiusKm(Number(e.target.value))}
+                        onChange={(e) => handleRadiusChange(Number(e.target.value))}
                         aria-label="Rază km"
                         className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-medium text-[var(--text)]"
                       >

@@ -371,7 +371,7 @@ export const CATEGORIES: Category[] = [
           { key: 'fuel', label: 'Combustibil', type: 'chips', options: ['Benzină', 'Electric'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'transmission', label: 'Transmisie', type: 'select', options: ['Manuală', 'Automată', 'CVT'], filterable: true, filterType: 'multiselect' },
           { key: 'vehicle_state', label: 'Stare', type: 'chips', options: ['Utilizat', 'Nou'], required: true, filterable: true, filterType: 'multiselect' },
-          { key: 'registered_ro', label: 'Înmatriculat', type: 'chips', options: ['Da', 'Nu'] },
+          { key: 'registered_ro', label: 'Înmatriculat RO', type: 'chips', options: ['Înmatriculat', 'Neînmatriculat'], filterable: true, filterType: 'multiselect' },
           { key: 'itp_until', label: 'ITP valabil până la', type: 'text', placeholder: 'ex. 08.2027' },
           { key: 'service_book', label: 'Carte service', type: 'chips', options: ['Da', 'Nu'] },
           { key: 'accept_test_drive', label: 'Accept probă / verificare', type: 'chips', options: ['Da', 'Nu'] },
@@ -554,7 +554,7 @@ export const CATEGORIES: Category[] = [
         attributes_schema: [
           { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Vânzare'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'offerer_type', label: 'Tip ofertant', type: 'chips', options: ['Proprietar – comision 0%', 'Agenție'], filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4 camere', '5+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '56', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
           { key: 'compartment', label: 'Compartimentare', type: 'select', options: ['Decomandat', 'Semidecomandat', 'Nedecomandat', 'Circular', 'Vagon'], required: true, filterable: true, filterType: 'multiselect' },
           { key: 'floor', label: 'Etaj', type: 'select', options: ['Demisol', 'Parter', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '10+', 'Mansardă', 'Ultimul etaj'], required: true, filterable: true, filterType: 'multiselect' },
@@ -576,7 +576,7 @@ export const CATEGORIES: Category[] = [
         attributes_schema: [
           { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Închiriere'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'offerer_type', label: 'Tip ofertant', type: 'chips', options: ['Proprietar – comision 0%', 'Agenție'], filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4 camere', '5+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '52', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
           { key: 'compartment', label: 'Compartimentare', type: 'select', options: ['Decomandat', 'Semidecomandat', 'Nedecomandat', 'Circular', 'Vagon'], required: true, filterable: true, filterType: 'multiselect' },
           { key: 'floor', label: 'Etaj', type: 'select', options: ['Demisol', 'Parter', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '10+', 'Mansardă', 'Ultimul etaj'], required: true, filterable: true, filterType: 'multiselect' },
@@ -598,7 +598,7 @@ export const CATEGORIES: Category[] = [
         attributes_schema: [
           { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Vânzare'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'offerer_type', label: 'Tip ofertant', type: 'chips', options: ['Proprietar – comision 0%', 'Agenție'], filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rooms', label: 'Număr camere', type: 'select', options: ['2', '3', '4', '5', '6+'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['2 camere', '3 camere', '4 camere', '5+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '140', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
           { key: 'land_sqm', label: 'Suprafață teren', type: 'number', unit: 'mp', placeholder: '450', required: true, filterable: true, filterType: 'range', showOnCard: true },
           { key: 'height_regime', label: 'Regim înălțime', type: 'select', options: ['Parter', 'P+1', 'P+M', 'P+1+M', 'P+2'], filterable: true, filterType: 'multiselect' },
@@ -619,7 +619,7 @@ export const CATEGORIES: Category[] = [
         attributes_schema: [
           { key: 'transaction_type', label: 'Tip tranzacție', type: 'chips', options: ['Închiriere'], filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'offerer_type', label: 'Tip ofertant', type: 'chips', options: ['Proprietar – comision 0%', 'Agenție'], filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rooms', label: 'Număr camere', type: 'select', options: ['2', '3', '4', '5', '6+'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['2 camere', '3 camere', '4 camere', '5+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'surface_sqm', label: 'Suprafață utilă', type: 'number', unit: 'mp', placeholder: '130', required: true, filterable: true, filterType: 'range', showAtCategoryLevel: true, showOnCard: true },
           { key: 'land_sqm', label: 'Suprafață teren', type: 'number', unit: 'mp', placeholder: '350', filterable: true, filterType: 'range' },
           { key: 'furnished', label: 'Mobilat / Utilat', type: 'chips', options: ['Nemobilat', 'Parțial', 'Complet'], required: true, filterable: true, filterType: 'multiselect' },
@@ -717,7 +717,7 @@ export const CATEGORIES: Category[] = [
           { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Samsung', 'Xiaomi', 'Google', 'OnePlus', 'Huawei', 'Motorola', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. iPhone 14 Pro, Galaxy S24', required: true },
           { key: 'storage', label: 'Stocare', type: 'chips', options: ['64 GB', '128 GB', '256 GB', '512 GB', '1 TB'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou sigilat', 'Ca nou', 'Utilizat', 'Pentru piese'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat', 'Pentru piese'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'battery_health', label: 'Sănătate baterie (opțional)', type: 'number', unit: '%', placeholder: '93', filterable: true, filterType: 'range' },
           { key: 'unlocked', label: 'Liber de rețea', type: 'chips', options: ['Da', 'Blocat'], filterable: true, filterType: 'multiselect' },
           { key: 'account_unlocked', label: 'Cont iCloud / Google deblocat', type: 'chips', options: ['Da', 'Nu se aplică'] },
@@ -733,7 +733,7 @@ export const CATEGORIES: Category[] = [
         conditionRequired: false,
         attributes_schema: [
           { key: 'pc_type', label: 'Tip', type: 'chips', options: ['Laptop', 'PC Desktop', 'All-in-One', 'Mini PC'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Lenovo', 'Dell', 'HP', 'ASUS', 'Acer', 'MSI', 'Custom/Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Lenovo', 'Dell', 'HP', 'ASUS', 'Acer', 'MSI', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'cpu', label: 'Procesor', type: 'text', placeholder: 'ex. M3, Intel i7-13700H, Ryzen 7' },
           { key: 'ram', label: 'Memorie RAM', type: 'chips', options: ['8 GB', '16 GB', '32 GB', '64 GB+'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'storage', label: 'Stocare', type: 'select', options: ['256 GB SSD', '512 GB SSD', '1 TB SSD', '2 TB+'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
@@ -753,7 +753,7 @@ export const CATEGORIES: Category[] = [
         attributes_schema: [
           { key: 'component_type', label: 'Tip componentă', type: 'select', options: ['Placă video (GPU)', 'Procesor (CPU)', 'Placă de bază', 'Memorie RAM', 'SSD / HDD', 'Sursă', 'Carcasă / Răcire'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'brand', label: 'Brand', type: 'select', options: ['NVIDIA', 'AMD', 'Intel', 'ASUS', 'MSI', 'Gigabyte', 'Corsair', 'Kingston', 'Samsung', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou sigilat', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
         ],
       },
@@ -781,7 +781,7 @@ export const CATEGORIES: Category[] = [
         attributes_schema: [
           { key: 'brand', label: 'Brand', type: 'select', options: ['Apple', 'Samsung', 'Garmin', 'Huawei', 'Xiaomi', 'Amazfit', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'model', label: 'Model', type: 'text', placeholder: 'ex. Apple Watch Series 9, Garmin Fenix 7', required: true },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou sigilat', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'], filterable: true, filterType: 'multiselect' },
         ],
       },
@@ -819,7 +819,7 @@ export const CATEGORIES: Category[] = [
           { key: 'appliance_type', label: 'Tip aparat', type: 'select', options: ['Mașină de spălat rufe', 'Uscător', 'Frigider / Combină', 'Aragaz / Cuptor', 'Mașină de spălat vase', 'Espressor', 'Aspirator', 'Aer condiționat', 'Altele'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'brand', label: 'Brand', type: 'select', options: ['Bosch', 'Samsung', 'LG', 'Whirlpool', 'Arctic', 'Beko', 'Electrolux', 'DeLonghi', 'Altul'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'energy_class', label: 'Clasă energetică', type: 'select', options: ['A', 'B', 'C', 'D', 'E', 'F', 'Necunoscută'], filterable: true, filterType: 'multiselect' },
-          { key: 'item_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
           { key: 'warranty', label: 'Garanție', type: 'chips', options: ['Da', 'Nu'] },
           { key: 'pickup_help', label: 'Ridicare de la adresă / ajutor la încărcare', type: 'chips', options: ['Ajut la încărcare', 'Ridicare de către cumpărător'] },
         ],
@@ -843,7 +843,7 @@ export const CATEGORIES: Category[] = [
         attributes_schema: [
           { key: 'device_type', label: 'Tip dispozitiv', type: 'select', options: ['Dronă', 'Cameră supraveghere / Smart', 'Termostat / Prize smart', 'Boxă inteligentă / Hub', 'Aspirator robot'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
           { key: 'brand', label: 'Marcă', type: 'text', placeholder: 'ex. DJI, Xiaomi, Google, Tapo' },
-          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou / Sigilat', 'Ca nou', 'Folosit'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
+          { key: 'device_state', label: 'Stare', type: 'chips', options: ['Nou', 'Ca nou', 'Utilizat'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true },
         ],
       },
     ],
@@ -1336,7 +1336,7 @@ export const CATEGORIES: Category[] = [
       { slug: 'productie-depozit', name: 'Producție, Depozit & Muncă necalificată', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
       { slug: 'vanzari-comercial', name: 'Vânzări, Casieri & Retail', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
       { slug: 'horeca', name: 'HoReCa & Turism', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
-      { slug: 'it-birou', name: 'IT, Birou & Administrativ', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
+      { slug: 'it-birou', name: 'IT, Birou & Administrativ', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA.filter((f) => f.key !== 'driving_license') },
       { slug: 'ingrijire-menaj-bona', name: 'Îngrijire, Menaj & Bonă', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
       { slug: 'paza-protectie', name: 'Pază & Protecție', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
       { slug: 'educatie-sanatate', name: 'Educație & Sănătate', interactionMode: 'job', priceMode: 'salary', conditionRequired: false, attributes_schema: JOB_COMMON_SCHEMA },
@@ -1704,7 +1704,7 @@ export const CATEGORIES: Category[] = [
         conditionRequired: false,
         attributes_schema: [
           { key: 'accommodation_type', label: 'Tip cazare', type: 'select', options: ['Apartament / Garsonieră', 'Cameră pensiune', 'Vilă / Cabană', 'Casa de vacanță'], required: true, filterable: true, filterType: 'multiselect', showOnCard: true },
-          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
+          { key: 'rooms', label: 'Număr camere', type: 'chips', options: ['Garsonieră', '2 camere', '3 camere', '4 camere', '5+ camere'], required: true, filterable: true, filterType: 'multiselect', showAtCategoryLevel: true, showOnCard: true },
           { key: 'guests', label: 'Capacitate persoane', type: 'number', placeholder: '4', filterable: true, filterType: 'range' },
           { key: 'checkin_checkout', label: 'Check-in / Check-out', type: 'text', placeholder: 'ex. 14:00 / 11:00' },
           { key: 'facilities', label: 'Facilități', type: 'multiselect', options: ['Wi-Fi', 'Parcare', 'Aer condiționat', 'Bucătărie utilată', 'Terasă / Grătar', 'Acceptă animale'], filterable: true, filterType: 'multiselect' },
@@ -1920,7 +1920,37 @@ export function getCategoryLevelFilterFields(
       }
     }
   }
-  return Array.from(map.values());
+
+  const isCatchAllOption = (opt: string) =>
+    /^(alt[ăa]\s|altul$|altele$|custom\/altul$)/i.test(opt.trim());
+  const isPureNumberOption = (opt: string) => /^\d+(?:\.\d+)?$/.test(opt.trim());
+
+  const result = Array.from(map.values()).map((field) => {
+    if (!field.options || field.options.length <= 1) return field;
+    const catchAlls: string[] = [];
+    const regular: string[] = [];
+    for (const opt of field.options) {
+      if (isCatchAllOption(opt)) catchAlls.push(opt);
+      else regular.push(opt);
+    }
+
+    const numericOpts = regular.filter(isPureNumberOption);
+    const nonNumericOpts = regular.filter((o) => !isPureNumberOption(o));
+    const orderedRegular =
+      numericOpts.length > 1
+        ? [
+            ...nonNumericOpts,
+            ...numericOpts.sort((a, b) => parseFloat(a) - parseFloat(b)),
+          ]
+        : regular;
+
+    return {
+      ...field,
+      options: [...orderedRegular, ...catchAlls],
+    };
+  });
+
+  return result;
 }
 
 export function getFilterFieldsForSelection(

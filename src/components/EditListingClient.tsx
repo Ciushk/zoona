@@ -308,8 +308,108 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
   };
 
   const renderDynamicField = (field: AttributeField) => {
+    if (field.conditionalOn) {
+      const parentVal = attributes[field.conditionalOn.key];
+      if (!field.conditionalOn.values.includes(String(parentVal || ''))) {
+        return null;
+      }
+    }
     const val = attributes[field.key];
     const attrError = fieldErrors[`attr_${field.key}`];
+
+    if (field.type === 'chips' && field.options && field.options.length > 0) {
+      const currentStr = val !== undefined && val !== null ? String(val) : '';
+      const opts =
+        currentStr && !field.options.includes(currentStr)
+          ? [...field.options, currentStr]
+          : field.options;
+      return (
+        <div key={field.key} id={`edit-attr-${field.key}`} className="sm:col-span-2 scroll-mt-24">
+          <label className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+            {field.label}
+            {field.required ? ' *' : ''}
+          </label>
+          <div
+            className={`flex flex-wrap gap-2 ${
+              attrError ? 'rounded-2xl border border-red-500 p-2 ring-2 ring-red-500/20' : ''
+            }`}
+          >
+            {opts.map((opt) => {
+              const selected = currentStr === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => {
+                    clearFieldError(`attr_${field.key}`);
+                    setAttributes((prev) => ({
+                      ...prev,
+                      [field.key]: selected ? '' : opt,
+                    }));
+                  }}
+                  className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    selected
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]/50'
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+        </div>
+      );
+    }
+
+    if (field.type === 'multiselect' && field.options && field.options.length > 0) {
+      const selectedArr = Array.isArray(val)
+        ? (val as string[])
+        : typeof val === 'string' && val.trim()
+        ? val.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
+      const extraVals = selectedArr.filter((v) => !field.options!.includes(v));
+      const opts = [...field.options, ...extraVals];
+      return (
+        <div key={field.key} id={`edit-attr-${field.key}`} className="sm:col-span-2 scroll-mt-24">
+          <label className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+            {field.label}
+            {field.required ? ' *' : ''}
+          </label>
+          <div
+            className={`flex flex-wrap gap-2 ${
+              attrError ? 'rounded-2xl border border-red-500 p-2 ring-2 ring-red-500/20' : ''
+            }`}
+          >
+            {opts.map((opt) => {
+              const active = selectedArr.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => {
+                    clearFieldError(`attr_${field.key}`);
+                    const next = active
+                      ? selectedArr.filter((v) => v !== opt)
+                      : [...selectedArr, opt];
+                    setAttributes((prev) => ({ ...prev, [field.key]: next }));
+                  }}
+                  className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    active
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--primary)]/50'
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+        </div>
+      );
+    }
 
     if (field.type === 'boolean') {
       return (
@@ -354,7 +454,13 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
             }`}
           >
             <option value="">Selectează...</option>
-            {field.options.map((opt) => (
+            {(val !== undefined &&
+            val !== null &&
+            String(val) !== '' &&
+            !field.options.includes(String(val))
+              ? [...field.options, String(val)]
+              : field.options
+            ).map((opt) => (
               <option key={opt} value={opt}>
                 {opt}
               </option>
@@ -711,7 +817,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-sm font-bold text-[var(--text)] sm:text-base">
-                Fotografii ({images.length}/10)
+                Fotografii ({images.length}/8)
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
                 Prima imagine este fotografia principală a anunțului.
@@ -729,7 +835,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
                   type="file"
                   accept="image/*"
                   multiple
-                  disabled={uploadingPhotos || images.length >= 10}
+                  disabled={uploadingPhotos || images.length >= 8}
                   onChange={handlePhotoUpload}
                   className="hidden"
                 />
@@ -742,7 +848,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
                     type="file"
                     accept="image/*"
                     capture="environment"
-                    disabled={uploadingPhotos || images.length >= 10}
+                    disabled={uploadingPhotos || images.length >= 8}
                     onChange={handlePhotoUpload}
                     className="hidden"
                   />

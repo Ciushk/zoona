@@ -529,7 +529,13 @@ export function ListingDetailClient({
   const subSchema = getSubcategorySchema(category?.slug, subSlug);
   const categoryUx = getCategoryUx(resolvedListingCat.categoryId, subSlug);
   const seller = getUserById(listing.user_id) || fetchedSeller || undefined;
-  const sellerReviews = fetchedSellerReviews ?? reviews;
+  const sellerReviews = (() => {
+    if (!fetchedSellerReviews || fetchedSellerReviews.length === 0) return reviews;
+    const map = new Map<string, Review>();
+    reviews.forEach((r) => map.set(r.id, r));
+    fetchedSellerReviews.forEach((r) => map.set(r.id, r));
+    return Array.from(map.values());
+  })();
   const fav = isFavorite(listing.id);
   const promoted = isListingPromoted(listing);
   const priceDisplay = getListingPriceDisplay(listing, currency);

@@ -162,19 +162,38 @@ export function filterAndSortListings(
       filters.maxPrice > 0;
 
     if (hasMin || hasMax) {
-      if (
-        item.priceType === 'on_request' ||
-        (item.priceType === 'exchange' && item.price <= 0)
-      ) {
-        return false;
-      }
-      const isFreeOrNeg =
-        item.priceType === 'free' ||
-        item.price === 0 ||
-        (item.priceType === 'exchange' && item.price <= 0);
-      if (!(filters.includeFreeOrNegotiable && isFreeOrNeg)) {
-        if (hasMin && priceInPreferred < (filters.minPrice as number)) return false;
-        if (hasMax && priceInPreferred > (filters.maxPrice as number)) return false;
+      const isJobItem =
+        item.category_id === 'cat-munca' ||
+        item.category_id === 'locuri-de-munca' ||
+        item.salaryFrom !== undefined ||
+        item.salaryTo !== undefined;
+      if (isJobItem) {
+        const salCurr = item.currency || 'RON';
+        const rawLow = item.salaryFrom || item.salaryTo || item.price || 0;
+        const rawHigh = item.salaryTo || item.salaryFrom || item.price || 0;
+        if (rawLow <= 0 && rawHigh <= 0) {
+          if (!filters.includeFreeOrNegotiable) return false;
+        } else {
+          const jobLow = convertPrice(rawLow, salCurr, preferredCurrency);
+          const jobHigh = convertPrice(rawHigh, salCurr, preferredCurrency);
+          if (hasMin && jobHigh < (filters.minPrice as number)) return false;
+          if (hasMax && jobLow > (filters.maxPrice as number)) return false;
+        }
+      } else {
+        if (
+          item.priceType === 'on_request' ||
+          (item.priceType === 'exchange' && item.price <= 0)
+        ) {
+          return false;
+        }
+        const isFreeOrNeg =
+          item.priceType === 'free' ||
+          item.price === 0 ||
+          (item.priceType === 'exchange' && item.price <= 0);
+        if (!(filters.includeFreeOrNegotiable && isFreeOrNeg)) {
+          if (hasMin && priceInPreferred < (filters.minPrice as number)) return false;
+          if (hasMax && priceInPreferred > (filters.maxPrice as number)) return false;
+        }
       }
     }
 
@@ -236,15 +255,32 @@ export function filterAndSortListings(
 
     // Unified dynamic multi-select attributes
     if (filters.dynamicMultiAttributes) {
+      const normalizeAttrVal = (attrKey: string, value: string): string => {
+        const n = normalizeRo(value).trim();
+        if (attrKey === 'rooms') {
+          if (n === '2' || n === '2 camere') return '2 camere';
+          if (n === '3' || n === '3 camere') return '3 camere';
+          if (n === '4' || n === '4 camere' || n === '4+ camere') return '4 camere';
+          if (n === '5' || n === '6+' || n === '5 camere' || n === '5+ camere' || n === '6+ camere') return '5+ camere';
+        }
+        if (attrKey === 'device_state') {
+          if (n === 'nou sigilat' || n === 'nou / sigilat') return 'nou';
+          if (n === 'folosit') return 'utilizat';
+        }
+        return n;
+      };
+
       for (const [key, selectedList] of Object.entries(filters.dynamicMultiAttributes)) {
         if (!selectedList || selectedList.length === 0) continue;
-        const raw = item.attributes[key];
+        const raw =
+          item.attributes[key] ??
+          (key === 'device_state' ? item.attributes['item_state'] : undefined);
         if (raw === undefined || raw === null) return false;
-        const targets = selectedList.map((v) => normalizeRo(v));
+        const targets = selectedList.map((v) => normalizeAttrVal(key, v));
         if (Array.isArray(raw)) {
-          if (!raw.some((v) => targets.includes(normalizeRo(String(v))))) return false;
+          if (!raw.some((v) => targets.includes(normalizeAttrVal(key, String(v))))) return false;
         } else {
-          if (!targets.includes(normalizeRo(String(raw)))) return false;
+          if (!targets.includes(normalizeAttrVal(key, String(raw)))) return false;
         }
       }
     }

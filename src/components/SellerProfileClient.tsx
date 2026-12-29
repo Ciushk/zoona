@@ -142,7 +142,13 @@ export function SellerProfileClient({
       getEffectiveListingStatus(l) === 'active' &&
       !l.hideSellerProfile
   );
-  const effectiveReviews = fetchedReviews ?? reviews;
+  const effectiveReviews = (() => {
+    if (!fetchedReviews || fetchedReviews.length === 0) return reviews;
+    const map = new Map<string, Review>();
+    reviews.forEach((r) => map.set(r.id, r));
+    fetchedReviews.forEach((r) => map.set(r.id, r));
+    return Array.from(map.values());
+  })();
   const sellerReviews = effectiveReviews.filter(
     (r) => r.reviewee_id === seller.id && isReviewVisible(r, effectiveReviews, transactions)
   );

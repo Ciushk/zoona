@@ -341,13 +341,7 @@ export function HomeClient({
     }
 
     const intent = trimmed ? detectSearchCategoryIntent(trimmed) : null;
-    if (intent?.mode === 'exact_category') {
-      router.push(
-        `/anunturi/${intent.categorySlug}${params.toString() ? `?${params.toString()}` : ''}`
-      );
-      return;
-    }
-    if (intent?.mode === 'auto_category') {
+    if (intent) {
       params.set('q', trimmed);
       params.set('auto_cat', '1');
       router.push(`/anunturi/${intent.categorySlug}?${params.toString()}`);
