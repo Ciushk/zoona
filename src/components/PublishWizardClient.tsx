@@ -24,6 +24,7 @@ import {
   LocateFixed,
   Lock,
   MapPin,
+  Package,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -2512,7 +2513,7 @@ export function PublishWizardClient() {
   const filledDynamicCount = dynamicFields.filter((f) => {
     const val = draft.attributes[f.key];
     return val !== undefined && val !== '' && (!Array.isArray(val) || val.length > 0);
-  }).length + (!isJobCategory && draft.hasStock ? 1 : 0);
+  }).length;
 
   const stepLabels: Record<1 | 2 | 3 | 4, string> = {
     1: 'Ce vinzi',
@@ -3044,6 +3045,121 @@ export function PublishWizardClient() {
                 )}
               </div>
 
+              {/* Stock toggle (hidden on locuri-de-munca) */}
+              {!isJobCategory && (
+                <div className="border-t border-[var(--border)] pt-4">
+                  <button
+                    id="pub-has-stock"
+                    type="button"
+                    role="switch"
+                    aria-checked={draft.hasStock}
+                    aria-label="Ai mai multe bucăți în stoc?"
+                    aria-describedby="pub-stock-description"
+                    onClick={() => {
+                      if (draft.hasStock) {
+                        updateDraft({ hasStock: false });
+                      } else {
+                        const current = Number(draft.stock);
+                        updateDraft({
+                          hasStock: true,
+                          stock:
+                            !Number.isFinite(current) || current < 2
+                              ? '2'
+                              : current > 9999
+                                ? '9999'
+                                : draft.stock,
+                        });
+                      }
+                    }}
+                    className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                  >
+                    <span className="flex min-w-0 flex-1 items-center gap-3">
+                      <Package className="h-5 w-5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold text-[var(--text)]">
+                          Ai mai multe bucăți în stoc?
+                        </span>
+                        <span id="pub-stock-description" className="block text-xs text-[var(--text-muted)]">
+                          Afișează cantitatea disponibilă pe anunț
+                        </span>
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className={`relative inline-flex h-[30px] w-[52px] shrink-0 items-center rounded-full p-[3px] transition-colors ${draft.hasStock ? 'bg-[#0F172A] dark:bg-[#F8FAFC]' : 'bg-[var(--border)]'}`}>
+                      <span aria-hidden="true" className={`h-[24px] w-[24px] rounded-full bg-white transition-transform dark:bg-[#0B1120] ${draft.hasStock ? 'translate-x-[22px]' : 'translate-x-0'}`} />
+                    </span>
+                  </button>
+                  {draft.hasStock && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 sm:pl-8">
+                      <label htmlFor="pub-stock-qty" className="text-xs font-medium text-[var(--text-muted)]">
+                        Cantitate disponibilă (buc.)
+                      </label>
+                      <div className="inline-flex shrink-0 items-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)]">
+                        <button
+                          type="button"
+                          aria-label="Scade cantitatea"
+                          disabled={Number(draft.stock) === 2}
+                          onClick={() => {
+                            const current = Math.round(Number(draft.stock));
+                            updateDraft({
+                              stock: String(
+                                !Number.isFinite(current) || current < 2
+                                  ? 2
+                                  : Math.max(2, Math.min(9999, current - 1))
+                              ),
+                            });
+                          }}
+                          className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[13px] text-xl text-[var(--text)] transition hover:bg-[var(--surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          −
+                        </button>
+                        <input
+                          id="pub-stock-qty"
+                          type="number"
+                          inputMode="numeric"
+                          min={2}
+                          max={9999}
+                          step={1}
+                          value={draft.stock}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            updateDraft({ stock: Number(value) > 9999 ? '9999' : value });
+                          }}
+                          onBlur={() => {
+                            const current = Number(draft.stock);
+                            const normalized = String(
+                              !Number.isFinite(current) || current < 2
+                                ? 2
+                                : Math.min(9999, Math.round(current))
+                            );
+                            if (draft.stock !== normalized) updateDraft({ stock: normalized });
+                          }}
+                          className="h-[44px] w-16 min-w-0 border-x border-[var(--border)] bg-transparent px-1 text-center text-base font-bold tabular-nums text-[var(--text)] outline-none focus:bg-[var(--surface-muted)] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          style={{ fontSize: 16 }}
+                        />
+                        <button
+                          type="button"
+                          aria-label="Crește cantitatea"
+                          disabled={Number(draft.stock) >= 9999}
+                          onClick={() => {
+                            const current = Math.round(Number(draft.stock));
+                            updateDraft({
+                              stock: String(
+                                !Number.isFinite(current) || current < 2
+                                  ? 2
+                                  : Math.min(9999, current + 1)
+                              ),
+                            });
+                          }}
+                          className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[13px] text-xl text-[var(--text)] transition hover:bg-[var(--surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Condition on 1 row */}
               {categoryUx.showGenericCondition && (
                 <div className="space-y-2.5 border-t border-[var(--border)] pt-5">
@@ -3108,7 +3224,7 @@ export function PublishWizardClient() {
               </div>
 
               {/* Expanded-by-default Accordion: Detalii tehnice */}
-              {(dynamicFields.length > 0 || !isJobCategory) && (
+              {dynamicFields.length > 0 && (
                 <div className="border-t border-[var(--border)] pt-3">
                   <button
                     type="button"
@@ -3141,47 +3257,6 @@ export function PublishWizardClient() {
                       {dynamicFields.length > 0 && (
                         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                           {dynamicFields.map((field) => renderDynamicField(field))}
-                        </div>
-                      )}
-
-                      {/* Stock toggle (hidden on locuri-de-munca) */}
-                      {!isJobCategory && (
-                        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-                          <label className="flex min-h-[36px] cursor-pointer items-center justify-between gap-3">
-                            <div>
-                              <p className="text-sm font-semibold text-[var(--text)]">
-                                Ai mai multe bucăți în stoc?
-                              </p>
-                              <p className="text-xs text-[var(--text-muted)]">
-                                Afișează badge-ul „În stoc” și scade automat cantitatea la vânzare.
-                              </p>
-                            </div>
-                            <input
-                              id="pub-has-stock"
-                              type="checkbox"
-                              checked={draft.hasStock}
-                              onChange={(e) => updateDraft({ hasStock: e.target.checked })}
-                              className="h-5 w-5 shrink-0 accent-[#0F172A] dark:accent-[#F8FAFC]"
-                            />
-                          </label>
-                          {draft.hasStock && (
-                            <div className="mt-3 flex items-center gap-3 border-t border-[var(--border)] pt-3">
-                              <label htmlFor="pub-stock-qty" className="text-xs font-semibold text-[var(--text-muted)]">
-                                Cantitate disponibilă
-                              </label>
-                              <input
-                                id="pub-stock-qty"
-                                type="number"
-                                inputMode="numeric"
-                                min={1}
-                                max={9999}
-                                value={draft.stock}
-                                onChange={(e) => updateDraft({ stock: e.target.value })}
-                                className="h-[44px] w-28 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-base font-bold tabular-nums text-[var(--text)] outline-none focus:border-[var(--primary)]"
-                              />
-                              <span className="text-xs text-[var(--text-muted)]">buc.</span>
-                            </div>
-                          )}
                         </div>
                       )}
                     </div>
