@@ -38,7 +38,7 @@ import {
   getSubcategoryBySlug,
   suggestCategoryFromTitle,
 } from '@/lib/categories';
-import { slugifyRo } from '@/lib/diacritics';
+import { slugifyRo, normalizeRo } from '@/lib/diacritics';
 import {
   containsPhoneNumber,
   LISTING_PHONE_IN_TEXT_ERROR,
@@ -65,6 +65,8 @@ import {
   findCityByNameOrSlug,
   getCitiesByCounty,
   ROMANIAN_COUNTIES,
+  normalizeRomanianCounty,
+  countyFromRomanianAddress,
 } from '@/lib/locations';
 import { detectNearestLocality, resolveListingCoords, type ResolvedLocality } from '@/lib/localities-client';
 import {
@@ -124,6 +126,7 @@ interface DraftData {
   county: string;
   city: string;
   customCity: string;
+  locationEdited?: boolean;
   streetAddress: string;
   approximateOnly: boolean;
   personalHandover?: boolean;
@@ -165,6 +168,55 @@ function readLastUsedPhone(userId: string): string {
   }
 }
 
+function getSavedPublishLocation(
+  user: UserProfile | null,
+  mode: AccountType
+): { county: string; city: string } | null {
+  if (!user) return null;
+  const bp = user.businessProfile;
+  const personal = [user.savedAddress, { county: user.county, city: user.city }];
+  const business = bp
+    ? { county: bp.county || countyFromRomanianAddress(bp.address), city: bp.city }
+    : undefined;
+  const candidates = mode === 'business' ? [business, ...personal] : [...personal, business];
+
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const rawCounty = (candidate.county || '').trim();
+    const rawCity = (candidate.city || '').trim();
+    if (!rawCounty && !rawCity) continue;
+    const lookedUp = rawCity ? findCityByNameOrSlug(rawCity) : undefined;
+    const county = normalizeRomanianCounty(rawCounty) || lookedUp?.county || '';
+    if (!county) continue;
+
+    let city = rawCity;
+    if (!city) {
+      for (const other of candidates) {
+        if (!other?.city?.trim()) continue;
+        const otherCity = findCityByNameOrSlug(other.city);
+        const otherCounty = normalizeRomanianCounty(other.county) || otherCity?.county;
+        if (otherCounty === county) {
+          city = other.city.trim();
+          break;
+        }
+      }
+    }
+    const cityList = getCitiesByCounty(county);
+    const exact = cityList.find((c) => normalizeRo(c.name) === normalizeRo(city));
+    if (exact) {
+      city = exact.name;
+    } else if (county === 'București') {
+      const n = normalizeRo(city);
+      const sector = n.match(/^(?:bucuresti\s*)?sector\s*([1-6])$/);
+      if (sector) city = 'Sector ' + sector[1];
+      else if (!n || n === 'bucuresti') city = 'Sector 1';
+    }
+    if (!city) city = cityList[0]?.name || county;
+    return { county, city };
+  }
+  return null;
+}
+
 function resolveDefaultsForMode(
   user: UserProfile | null,
   mode: AccountType,
@@ -187,16 +239,10 @@ function resolveDefaultsForMode(
 
   if (mode === 'business' && user?.businessProfile) {
     const bp = user.businessProfile;
-    const county =
-      bp.county ||
-      user.savedAddress?.county ||
-      user.county ||
-      headerCityObj?.county ||
-      'București';
+    const saved = getSavedPublishLocation(user, mode);
+    const county = saved?.county || headerCityObj?.county || 'București';
     const city =
-      bp.city ||
-      user.savedAddress?.city ||
-      user.city ||
+      saved?.city ||
       headerCityObj?.name ||
       getCitiesByCounty(county)[0]?.name ||
       'Sector 1';
@@ -210,14 +256,10 @@ function resolveDefaultsForMode(
     };
   }
 
-  const county =
-    user?.savedAddress?.county ||
-    user?.county ||
-    headerCityObj?.county ||
-    'București';
+  const saved = getSavedPublishLocation(user, mode);
+  const county = saved?.county || headerCityObj?.county || 'București';
   const city =
-    user?.savedAddress?.city ||
-    user?.city ||
+    saved?.city ||
     headerCityObj?.name ||
     getCitiesByCounty(county)[0]?.name ||
     'Sector 1';
@@ -393,6 +435,7 @@ export function PublishWizardClient() {
     );
 
   const phoneEditedRef = useRef(false);
+  const locationEditedRef = useRef(false);
 
   const resolvePublishPhone = (mode: AccountType): string => {
     if (!currentUser) return '';
@@ -444,6 +487,16 @@ export function PublishWizardClient() {
           if (hasMeaningfulDraft(parsed)) {
             restored = true;
             hasSavedLocation = Boolean(parsed.county && parsed.city);
+            // Preserve explicit choices and meaningful legacy locations.
+            // Legacy drafts left at the old default (București / Sector 1) take the profile location.
+            locationEditedRef.current =
+              parsed.locationEdited === true ||
+              (parsed.locationEdited === undefined &&
+                hasSavedLocation &&
+                !(
+                  normalizeRomanianCounty(parsed.county) === 'București' &&
+                  parsed.city === 'Sector 1'
+                ));
             hasSavedEmail = Boolean(parsed.contactEmail);
             hasSavedName = Boolean(parsed.contactName);
             hasSavedStreet = Boolean(parsed.streetAddress);
@@ -535,8 +588,8 @@ export function PublishWizardClient() {
         phone: phoneEditedRef.current
           ? prev.phone
           : resolvePublishPhone(mode) || cleanPhone(prev.phone),
-        county: defs.county,
-        city: defs.city,
+        county: locationEditedRef.current ? prev.county : defs.county,
+        city: locationEditedRef.current ? prev.city : defs.city,
         streetAddress: defs.streetAddress,
         hideSellerProfile: mode === 'business' ? false : prev.hideSellerProfile,
       }));
@@ -546,6 +599,37 @@ export function PublishWizardClient() {
       cancelled = true;
     };
   }, [hydrated, currentUser, draftRestored, prefilledForUserKey, selectedCity]);
+
+  // Profilul complet din Firestore poate sosi după prima precompletare.
+  // Actualizează localitatea implicită dacă utilizatorul nu a ales alta manual.
+  const savedLocationMode: AccountType =
+    isBusinessUser(currentUser) && draft.postAs === 'business' ? 'business' : 'individual';
+  const savedPublishLocation = getSavedPublishLocation(currentUser, savedLocationMode);
+  const savedPublishCounty = savedPublishLocation?.county || '';
+  const savedPublishCity = savedPublishLocation?.city || '';
+  useEffect(() => {
+    if (!hydrated || !currentUser || publishedId || !savedPublishCounty || !savedPublishCity) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || locationEditedRef.current) return;
+      setDraft((prev) => {
+        if (locationEditedRef.current || prev.locationEdited) return prev;
+        if (prev.county === savedPublishCounty && prev.city === savedPublishCity) return prev;
+        return {
+          ...prev,
+          county: savedPublishCounty,
+          city: savedPublishCity,
+          customCity: '',
+          locationEdited: false,
+        };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // The resolved saved location already reflects the current user profile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, currentUser?.id, publishedId, draftRestored, savedPublishCounty, savedPublishCity]);
 
   // MarketplaceProvider setează inițial un profil temporar din Firebase Auth.
   // Sincronizează telefonul și când sosește profilul complet, inclusiv pentru ciorne goale.
@@ -588,7 +672,10 @@ export function PublishWizardClient() {
     if (!hydrated || publishedId) return;
     try {
       if (hasMeaningfulDraft(draft)) {
-        localStorage.setItem(draftKey, JSON.stringify(draft));
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({ ...draft, locationEdited: locationEditedRef.current })
+        );
       } else {
         localStorage.removeItem(draftKey);
       }
@@ -606,9 +693,9 @@ export function PublishWizardClient() {
       contactName: defs.contactName,
       contactEmail: defs.contactEmail,
       phone: resolvePublishPhone(mode) || cleanPhone(prev.phone),
-      county: defs.county,
-      city: defs.city,
-      customCity: '',
+      county: locationEditedRef.current ? prev.county : defs.county,
+      city: locationEditedRef.current ? prev.city : defs.city,
+      customCity: locationEditedRef.current ? prev.customCity : '',
       streetAddress: defs.streetAddress,
       hideSellerProfile: mode === 'business' ? false : prev.hideSellerProfile,
     }));
@@ -682,7 +769,9 @@ export function PublishWizardClient() {
       isBusinessUser(currentUser) ? 'business' : 'individual';
     const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
     phoneEditedRef.current = false;
+    locationEditedRef.current = false;
     setDraft((prev) => ({
+      locationEdited: false,
       title: '',
       categorySlug: 'electronice-telefoane',
       subcategorySlug: 'telefoane',
@@ -754,7 +843,14 @@ export function PublishWizardClient() {
   const { cities: citiesInCounty, loading: citiesLoading } = useCountyCities(draft.county);
 
   const updateDraft = (patch: Partial<DraftData>) => {
-    setDraft((prev) => ({ ...prev, ...patch }));
+    const changesLocation =
+      patch.county !== undefined || patch.city !== undefined || patch.customCity !== undefined;
+    if (changesLocation) locationEditedRef.current = true;
+    setDraft((prev) => ({
+      ...prev,
+      ...patch,
+      ...(changesLocation ? { locationEdited: true } : {}),
+    }));
   };
 
   const selectCategoryAndSub = (

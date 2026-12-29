@@ -30,6 +30,50 @@ function parseNumericAttr(raw: unknown): number | null {
   return null;
 }
 
+const ACCESSORY_TERM =
+  '(?:jante|janta|jande|jante|roti|roata|anvelope|anvelopa|cauciucuri|piese|piesa|accesorii|accesoriu|husa|huse|incarcator|incarcatoare|cablu|cabluri|folii protectie)';
+const ACCESSORY_ANY = new RegExp('\\b' + ACCESSORY_TERM + '\\b');
+const ACCESSORY_START = new RegExp(
+  '^(?:(?:vand|vanzare|set|pereche|noi|nou|de|din|pentru|[0-9]+)\\s+)*' + ACCESSORY_TERM + '\\b'
+);
+
+export function isAccessoryListing(item: Listing): boolean {
+  if (item.is_accessory) return true;
+  const resolved = resolveListingCategory(item.category_id, item.subcategorySlug || item.subcategory);
+  const category = normalizeRo(resolved.categorySlug || item.category_id || '');
+  const subcat = normalizeRo(resolved.subcategorySlug || item.subcategorySlug || item.subcategory || '');
+
+  if (category === 'piese-accesorii' || item.category_id === 'cat-piese') return true;
+  if (
+    subcat.startsWith('piese') ||
+    subcat.startsWith('accesorii') ||
+    subcat === 'jante-anvelope'
+  ) {
+    return true;
+  }
+
+  if (
+    ['imobiliare', 'servicii', 'locuri-de-munca', 'cazare'].includes(category) ||
+    ['cat-imobiliare', 'cat-servicii', 'cat-munca', 'cat-cazare'].includes(item.category_id)
+  ) {
+    return false;
+  }
+
+  // Ignore mentions of accessories included with a main product.
+  let title = normalizeRo(item.title || '');
+  title = title.replace(
+    new RegExp('\\b(?:cu|include|inclusiv|fara|plus)\\s+(?:toate\\s+|si\\s+)?(?:\\d+\\s+)?' + ACCESSORY_TERM + '\\b.*'),
+    ' '
+  );
+  title = title.replace(/[+&].*$/, (m) => (new RegExp(ACCESSORY_TERM).test(m) ? ' ' : m));
+  title = title.replace(/[^a-z0-9]+/g, ' ').trim();
+
+  if (category === 'auto' || item.category_id === 'cat-auto') {
+    return ACCESSORY_START.test(title);
+  }
+  return ACCESSORY_ANY.test(title);
+}
+
 /**
  * Motor unificat de căutare și filtrare tolerant la diacritice.
  */
@@ -321,14 +365,15 @@ export function filterAndSortListings(
     return true;
   });
 
-  const mainCount = baseMatched.filter((i) => !i.is_accessory).length;
-  const accessoryCount = baseMatched.filter((i) => i.is_accessory).length;
+  const accessoryIds = new Set(baseMatched.filter(isAccessoryListing).map((i) => i.id));
+  const accessoryCount = baseMatched.filter((i) => accessoryIds.has(i.id)).length;
+  const mainCount = baseMatched.length - accessoryCount;
 
   // Step 2: separate main products vs accessories when requested
   const scope = filters.productScope || 'all';
   const scoped = baseMatched.filter((item) => {
-    if (scope === 'main') return !item.is_accessory;
-    if (scope === 'accessory') return item.is_accessory;
+    if (scope === 'main') return !accessoryIds.has(item.id);
+    if (scope === 'accessory') return accessoryIds.has(item.id);
     return true;
   });
 
@@ -372,8 +417,8 @@ export function filterAndSortListings(
     const scoreDiff = tierScore(b) - tierScore(a);
     if (scoreDiff !== 0) return scoreDiff;
 
-    if (scope === 'all' && a.is_accessory !== b.is_accessory) {
-      return a.is_accessory ? 1 : -1;
+    if (scope === 'all' && accessoryIds.has(a.id) !== accessoryIds.has(b.id)) {
+      return accessoryIds.has(a.id) ? 1 : -1;
     }
 
     return new Date(b.bumped_at).getTime() - new Date(a.bumped_at).getTime();

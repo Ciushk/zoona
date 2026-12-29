@@ -977,7 +977,7 @@ export function HomeClient({
               </span>
               {[
                 { label: 'iphone 14', href: '/anunturi?q=iphone+14' },
-                { label: 'masina constanta', href: '/anunturi?q=volkswagen&oras=Constanța&raza=100' },
+                { label: 'masina constanta', href: '/anunturi?q=masina+constanta&oras=Constanța&raza=100' },
                 { label: 'apartament 2 camere', href: '/anunturi/imobiliare' },
                 { label: 'bicicleta mtb', href: '/anunturi/sport-timp-liber' },
                 { label: 'macbook', href: '/anunturi?q=macbook' },

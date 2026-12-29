@@ -39,16 +39,27 @@ export function formatPrice(amount: number, currency: Currency): string {
   return currency === 'EUR' ? `${formatted} €` : `${formatted} lei`;
 }
 
+function formatSecondaryPrice(amount: number, from: Currency, to: Currency): string {
+  const raw =
+    from === to
+      ? amount
+      : from === 'EUR' && to === 'RON'
+        ? amount * EUR_TO_RON_RATE
+        : amount / EUR_TO_RON_RATE;
+  if (to === 'EUR' && raw > 0 && raw < 1) {
+    const formatted = new Intl.NumberFormat('ro-RO', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(raw);
+    return `${formatted} €`;
+  }
+  return formatPrice(convertPrice(amount, from, to), to);
+}
+
 export function formatDualPrice(amount: number, currency: Currency, preferred: Currency) {
-  const primary = formatPrice(
-    convertPrice(amount, currency, preferred),
-    preferred
-  );
+  const primary = formatSecondaryPrice(amount, currency, preferred);
   const secondaryCurrency: Currency = preferred === 'RON' ? 'EUR' : 'RON';
-  const secondary = `~${formatPrice(
-    convertPrice(amount, currency, secondaryCurrency),
-    secondaryCurrency
-  )}`;
+  const secondary = `~${formatSecondaryPrice(amount, currency, secondaryCurrency)}`;
   return { primary, secondary };
 }
 

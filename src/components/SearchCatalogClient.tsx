@@ -1910,7 +1910,7 @@ export function SearchCatalogClient({
         {/* Row 3: Title + Count (left) + Sort dropdown (right) */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="min-w-0">
-            <p className="truncate font-heading text-lg font-extrabold text-[var(--text)]">
+            <p className="whitespace-normal break-words font-heading text-lg font-extrabold text-[var(--text)]">
               {headingTitle}
             </p>
             <p className="text-xs font-medium text-[var(--text-muted)]">
@@ -2010,9 +2010,9 @@ export function SearchCatalogClient({
         {/* Results Column */}
         <div className="min-w-0">
           {/* Desktop Single-Row Results Toolbar */}
-          <div className="mb-3 hidden items-center justify-between gap-3 lg:flex">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <h1 className="truncate font-heading text-[24px] font-extrabold leading-tight text-[var(--text)]">
+          <div className="mb-3 hidden flex-wrap items-center justify-between gap-3 lg:flex">
+            <div className="flex min-w-0 flex-[1_1_280px] flex-wrap items-center gap-2.5">
+              <h1 className="min-w-0 whitespace-normal break-words font-heading text-[24px] font-extrabold leading-tight text-[var(--text)]">
                 {headingTitle}
                 {city !== 'Toată țara' ? ` · ${city}` : ''}
               </h1>

@@ -178,7 +178,7 @@ export function BusinessAccountTab() {
               </button>
             )}
             <Link
-              href={`/vanzator/${currentUser.id}`}
+              href={`/profil/${currentUser.id}`}
               className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--primary)] hover:border-[var(--primary)]"
             >
               <span>Pagina publică</span>

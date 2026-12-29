@@ -40,7 +40,7 @@ import {
   isListingPromoted,
   isListingTopBadge,
 } from '@/lib/listing-lifecycle';
-import { getCitiesByCounty, ROMANIAN_COUNTIES } from '@/lib/locations';
+import { getCitiesByCounty, ROMANIAN_COUNTIES, normalizeRomanianCounty, countyFromRomanianAddress, findCityByNameOrSlug } from '@/lib/locations';
 import { getPromotionPackage } from '@/lib/pricing';
 import {
   computeUserRatingStats,
@@ -49,7 +49,7 @@ import {
   isTransactionWindowOpen,
 } from '@/lib/ratings';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
-import type { BusinessProfile, Listing } from '@/lib/types';
+import type { BusinessProfile, Listing, UserProfile } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import { AuthPanel } from '@/components/AuthModal';
 import { AdminAccountTab } from '@/components/AdminAccountTab';
@@ -68,6 +68,21 @@ import { SavedSearchesTab } from '@/components/SavedSearchesTab';
 import { UserJobsTab } from '@/components/UserJobsTab';
 
 type MyListingsFilter = 'all' | 'active' | 'pending_review' | 'expired' | 'closed';
+
+function resolveBusinessCounty(user: UserProfile | null | undefined): string {
+  const bp = user?.businessProfile;
+  const direct = normalizeRomanianCounty(bp?.county);
+  if (direct) return direct;
+  const fromAddress = countyFromRomanianAddress(bp?.address);
+  if (fromAddress) return fromAddress;
+  const fromCity = bp?.city ? findCityByNameOrSlug(bp.city)?.county : '';
+  return (
+    fromCity ||
+    normalizeRomanianCounty(user?.savedAddress?.county) ||
+    normalizeRomanianCounty(user?.county) ||
+    'Constanța'
+  );
+}
 
 export default function AccountPage() {
   const router = useRouter();
@@ -148,9 +163,7 @@ export default function AccountPage() {
     currentUser?.businessProfile?.email || currentUser?.email || ''
   );
   const [bizWebsite, setBizWebsite] = useState(currentUser?.businessProfile?.website || '');
-  const [bizCounty, setBizCounty] = useState(
-    currentUser?.businessProfile?.county || currentUser?.county || 'Constanța'
-  );
+  const [bizCounty, setBizCounty] = useState(resolveBusinessCounty(currentUser));
   const [bizCity, setBizCity] = useState(
     currentUser?.businessProfile?.city || currentUser?.city || 'Constanța'
   );
@@ -252,7 +265,7 @@ export default function AccountPage() {
       setBizPhone(bp?.phone || '');
       setBizEmail(bp?.email || currentUser?.email || '');
       setBizWebsite(bp?.website || '');
-      setBizCounty(bp?.county || currentUser?.county || 'Constanța');
+      setBizCounty(resolveBusinessCounty(currentUser));
       setBizCity(bp?.city || currentUser?.city || 'Constanța');
       setBizAddress(bp?.address || '');
     });
@@ -1567,7 +1580,7 @@ export default function AccountPage() {
                             if (data.companyName) setBizCompanyName(data.companyName);
                             if (data.regCom) setBizRegCom(data.regCom);
                             if (data.address) setBizAddress(data.address);
-                            if (data.county) setBizCounty(data.county);
+                            if (data.county) setBizCounty(normalizeRomanianCounty(data.county) || data.county.trim());
                             setAnafNotice('Datele au fost preluate din ANAF. Apasă „Salvează datele firmei” pentru confirmare.');
                           } catch {
                             setAnafNotice('Nu am putut interoga ANAF acum. Încearcă din nou.');
@@ -1673,7 +1686,7 @@ export default function AccountPage() {
                     <LocationCombobox
                       id="biz-county-select"
                       title="Alege județul sediului"
-                      value={bizCounty}
+                      value={normalizeRomanianCounty(bizCounty) || bizCounty}
                       placeholder="Alege județul..."
                       searchPlaceholder="Caută județul..."
                       options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}

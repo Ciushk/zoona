@@ -79,6 +79,12 @@ import type { JobApplication, JobProfile, Listing, Review, UserProfile } from '@
 import { CategoryIcon } from './CategoryIcon';
 import { useMarketplace } from './MarketplaceProvider';
 import { ListingCard } from './ListingCard';
+import { FullscreenZoomImage } from './FullscreenZoomImage';
+
+function formatViewsRo(count: number | undefined | null): string {
+  const n = Number(count) || 0;
+  return n === 1 ? '1 vizualizare' : `${n} vizualizări`;
+}
 
 export function ListingDetailClient({
   listingId,
@@ -93,6 +99,7 @@ export function ListingDetailClient({
     listingsLoaded,
     currency,
     currentUser,
+    authResolved,
     openAuthModal,
     getListingById,
     getUserById,
@@ -131,6 +138,8 @@ export function ListingDetailClient({
   }, [contextListing, initialListing]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [lightboxZoom, setLightboxZoom] = useState(false);
+  const [lightboxTracked, setLightboxTracked] = useState('');
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const didSwipeRef = useRef(false);
   const photoContainerRef = useRef<HTMLDivElement | null>(null);
@@ -277,10 +286,10 @@ export function ListingDetailClient({
   const msgTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    if (listing?.id && listing.status === 'active') {
-      recordRecentlyViewed(listing.id);
+    if (authResolved && listing?.id && listing.status === 'active') {
+      recordRecentlyViewed(listing.id, currentUser?.id);
     }
-  }, [listing?.id, listing?.status]);
+  }, [listing?.id, listing?.status, currentUser?.id, authResolved]);
 
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Preț sau descriere suspectă');
@@ -591,6 +600,11 @@ export function ListingDetailClient({
         ]
       : [];
   const currentImg = images[activeImageIdx] || images[0];
+  const lightboxView = fullscreen ? String(activeImageIdx) : 'closed';
+  if (lightboxTracked !== lightboxView) {
+    setLightboxTracked(lightboxView);
+    setLightboxZoom(false);
+  }
 
   const specRows: { label: string; value: string }[] = [
     ...(categoryUx.showGenericCondition && listing.condition
@@ -862,7 +876,7 @@ export function ListingDetailClient({
   const isUnavailable =
     listing.status !== 'active' || getEffectiveListingStatus(listing) !== 'active';
   const keyHighlights = specRows.slice(0, 6);
-  const remainingSpecs = specRows.length > 6 ? specRows.slice(6) : specRows;
+  const remainingSpecs = specRows.length > 6 ? specRows.slice(6) : [];
 
   const mapEmbedSrc = `https://maps.google.com/maps?q=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}&z=13&hl=ro&output=embed`;
   const mapExternalHref = `https://www.google.com/maps/search/?api=1&query=${resolvedCoords.lat.toFixed(5)},${resolvedCoords.lng.toFixed(5)}`;
@@ -899,7 +913,7 @@ export function ListingDetailClient({
     ) : null;
 
   return (
-    <div className="mx-auto max-w-[1240px] px-3 pt-4 pb-[calc(92px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-6 lg:pb-[96px]">
+    <div className="mx-auto max-w-[1240px] px-3 pt-4 pb-[calc(8rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-6 lg:pb-40">
       {/* Top Bar: Back button + Breadcrumbs (single scrollable row on mobile) */}
       <div className="no-scrollbar mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
         <button
@@ -1186,7 +1200,7 @@ export function ListingDetailClient({
                 <span>·</span>
                 <span className="inline-flex items-center gap-1">
                   <Eye className="h-3.5 w-3.5" />
-                  {listing.views_count} vizualizări
+                  {formatViewsRo(listing.views_count)}
                 </span>
               </div>
               <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
@@ -1504,7 +1518,7 @@ export function ListingDetailClient({
                   <span>·</span>
                   <span className="inline-flex items-center gap-1">
                     <Eye className="h-3.5 w-3.5" />
-                    {listing.views_count} vizualizări
+                    {formatViewsRo(listing.views_count)}
                   </span>
                 </div>
                 <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
@@ -1800,7 +1814,7 @@ export function ListingDetailClient({
                       </p>
                     ) : seller ? (
                       <Link
-                        href={isBusinessSeller ? `/vanzator/${seller.id}` : `/profil/${seller.id}`}
+                        href={`/profil/${seller.id}`}
                         className="block truncate font-heading text-base font-bold text-[var(--text)] hover:text-[var(--primary)]"
                       >
                         {displaySellerName}
@@ -1881,7 +1895,7 @@ export function ListingDetailClient({
 
                 {!isHiddenSeller && seller && (
                   <Link
-                    href={isBusinessSeller ? `/vanzator/${seller.id}` : `/profil/${seller.id}`}
+                    href={`/profil/${seller.id}`}
                     className="mt-4 flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-center text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
                   >
                     {isBusinessSeller
@@ -2138,6 +2152,17 @@ export function ListingDetailClient({
             <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
               {activeImageIdx + 1} / {images.length}
             </span>
+            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLightboxZoom((z) => !z)}
+              aria-pressed={lightboxZoom}
+              aria-label={lightboxZoom ? 'Micșorează imaginea la 1×' : 'Mărește imaginea la 2×'}
+              title={lightboxZoom ? 'Micșorează imaginea' : 'Mărește imaginea'}
+              className="flex h-11 min-w-11 items-center justify-center rounded-full border border-white/25 bg-black/60 px-3 text-sm font-bold text-white transition hover:bg-black/80"
+            >
+              {lightboxZoom ? '2×' : '1×'}
+            </button>
             <button
               type="button"
               onClick={() => setFullscreen(false)}
@@ -2146,20 +2171,24 @@ export function ListingDetailClient({
             >
               <X className="h-6 w-6" />
             </button>
+            </div>
           </div>
 
           {/* Main swipable stage */}
           <div
             className="relative flex min-h-0 flex-1 touch-none items-center justify-center px-3 py-1"
             onTouchStart={(e) => {
-              if (images.length <= 1 || e.touches.length !== 1) return;
+              if (lightboxZoom || images.length <= 1 || e.touches.length !== 1) {
+                touchStartRef.current = null;
+                return;
+              }
               touchStartRef.current = {
                 x: e.touches[0].clientX,
                 y: e.touches[0].clientY,
               };
             }}
             onTouchEnd={(e) => {
-              if (images.length <= 1 || !touchStartRef.current || e.changedTouches.length === 0) {
+              if (lightboxZoom || images.length <= 1 || !touchStartRef.current || e.changedTouches.length === 0) {
                 touchStartRef.current = null;
                 return;
               }
@@ -2195,13 +2224,12 @@ export function ListingDetailClient({
                 </button>
               </>
             )}
-            <img
+            <FullscreenZoomImage
+              key={activeImageIdx}
               src={currentImg.url}
               alt={currentImg.alt || listing.title}
-              loading="eager"
-              decoding="async"
-              draggable={false}
-              className="max-h-full max-w-full rounded-xl object-contain"
+              zoomed={lightboxZoom}
+              onToggleZoom={() => setLightboxZoom((z) => !z)}
             />
           </div>
 

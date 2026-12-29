@@ -1,3 +1,4 @@
+import { normalizeRomanianCounty } from './locations';
 export type AnafLookupResult =
   | {
       found: true;
@@ -126,7 +127,7 @@ export async function lookupCuiAtAnaf(rawCui: string): Promise<AnafLookupResult>
       companyName: (dg.denumire || '').trim(),
       regCom: (dg.nrRegCom || '').trim(),
       address,
-      county: extractCountyFromAddress(address),
+      county: normalizeRomanianCounty(extractCountyFromAddress(address)) || extractCountyFromAddress(address),
       vatPayer: Boolean(entry.inregistrare_scop_Tva?.scpTVA),
       isInactive,
       isDeregistered,

@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useMemo, useSyncExternalStore } from 'react';
+import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Clock, MapPin } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { getListingPriceDisplay } from '@/lib/diacritics';
 import { Listing } from '@/lib/types';
+import { recentlyViewedStorageKey } from '@/lib/recently-viewed';
 
 interface RecentlyViewedStripProps {
   title?: string;
@@ -14,24 +15,33 @@ interface RecentlyViewedStripProps {
   excludeId?: string;
 }
 
-const subscribeNoop = () => () => {};
-const getRecentRawServer = () => '[]';
-const getRecentRawClient = () => {
-  try {
-    return window.localStorage.getItem('zoona_recently_viewed') || '[]';
-  } catch {
-    return '[]';
-  }
+const subscribeRecent = (onChange: () => void) => {
+  window.addEventListener('storage', onChange);
+  window.addEventListener('zoona:recently-viewed', onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener('zoona:recently-viewed', onChange);
+  };
 };
+const getRecentRawServer = () => '[]';
 
 export function RecentlyViewedStrip({
   title = 'Văzute recent',
   className = '',
   excludeId,
 }: RecentlyViewedStripProps) {
-  const { listings } = useMarketplace();
+  const { listings, currentUser, authResolved } = useMarketplace();
+  const userId = currentUser?.id;
+  const getRecentRawClient = useCallback(() => {
+    if (!authResolved) return '[]';
+    try {
+      return window.localStorage.getItem(recentlyViewedStorageKey(userId)) || '[]';
+    } catch {
+      return '[]';
+    }
+  }, [userId, authResolved]);
   const recentRaw = useSyncExternalStore(
-    subscribeNoop,
+    subscribeRecent,
     getRecentRawClient,
     getRecentRawServer
   );

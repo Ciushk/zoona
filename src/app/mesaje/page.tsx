@@ -1108,7 +1108,7 @@ function MessagesContent() {
               activeOtherUserId &&
               activeOtherUserId !== 'private-seller' ? (
                 <Link
-                  href={`/vanzator/${activeOtherUserId}`}
+                  href={`/profil/${activeOtherUserId}`}
                   className="block truncate font-heading text-sm font-extrabold text-[var(--text)] hover:text-[#2563EB] hover:underline dark:hover:text-[#60A5FA]"
                 >
                   {activeOtherLabel}

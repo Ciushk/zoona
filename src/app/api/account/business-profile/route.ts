@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isValidCuiFormat, lookupCuiAtAnaf, normalizeCui } from '@/lib/anaf';
+import { normalizeRomanianCounty } from '@/lib/locations';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { AnafStatus, BusinessProfile } from '@/lib/types';
 
@@ -128,6 +129,7 @@ export async function POST(req: Request) {
       }
     }
 
+    nextCounty = normalizeRomanianCounty(nextCounty) || nextCounty;
     const updatedBp: BusinessProfile = {
       ...currentBp,
       cui: nextCui,
@@ -237,7 +239,11 @@ export async function POST(req: Request) {
     companyName,
     regCom: anaf.found ? anaf.regCom : (body.regCom || '').trim(),
     address,
-    county: (anaf.found ? anaf.county : body.county) || existingData?.county || '',
+    county:
+      normalizeRomanianCounty((anaf.found ? anaf.county : body.county) || existingData?.county || '') ||
+      (anaf.found ? anaf.county : body.county) ||
+      existingData?.county ||
+      '',
     vatPayer: anaf.found ? anaf.vatPayer : Boolean(body.vatPayer),
     anafStatus,
     anafCheckedAt: nowIso,

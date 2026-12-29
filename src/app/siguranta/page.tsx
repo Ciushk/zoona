@@ -21,7 +21,7 @@ export default function SigurantaPage() {
     <LegalPageLayout
       title="Ghid de siguranță și anti-fraudă"
       currentPath="/siguranta"
-      subtitle="Câteva reguli simple care te protejează 100% de tentativele de fraudă online atunci când cumperi sau vinzi pe Zoona."
+      subtitle="Câteva reguli simple care te ajută să recunoști și să eviți cele mai frecvente tentative de fraudă online atunci când cumperi sau vinzi pe Zoona."
       sections={SECTIONS}
     >
       <section id="curier-phishing">

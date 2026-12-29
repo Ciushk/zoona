@@ -63,7 +63,9 @@ export function Footer() {
   }
 
   return (
-    <footer className="mt-12 border-t border-[var(--border)] bg-[var(--surface)] pb-24 pt-10">
+    <footer className={`mt-12 border-t border-[var(--border)] bg-[var(--surface)] pt-10 ${
+        pathname?.startsWith('/anunt/') ? 'pb-40' : 'pb-24'
+      }`}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
@@ -136,6 +138,16 @@ export function Footer() {
               <li>
                 <Link href="/angajatori" className="transition hover:text-[var(--primary)]">
                   Pentru angajatori
+                </Link>
+              </li>
+              <li>
+                <Link href="/despre" className="transition hover:text-[var(--primary)]">
+                  Despre Zoona
+                </Link>
+              </li>
+              <li>
+                <Link href="/faq" className="transition hover:text-[var(--primary)]">
+                  Întrebări frecvente
                 </Link>
               </li>
               <li>

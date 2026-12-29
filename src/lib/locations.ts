@@ -570,6 +570,33 @@ export function findCountyByNameOrSlug(query?: string | null): string | undefine
   )?.county;
 }
 
+/** Maps ANAF / legacy county spellings (e.g. CONSTANTA, JUD. CONSTANTA) to the canonical name. */
+export function normalizeRomanianCounty(value?: string | null): string {
+  if (!value || typeof value !== 'string') return '';
+  const q = normalizeRo(value)
+    .replace(/[.,;]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(judetul|judet|jud|municipiul|municipiu|mun)\s+/, '')
+    .trim();
+  return (
+    COUNTIES_AND_CITIES.find(
+      (e) => e.slug === q || normalizeRo(e.county) === q || e.slug === slugifyRo(q)
+    )?.county || ''
+  );
+}
+
+export function countyFromRomanianAddress(address?: string | null): string {
+  if (!address) return '';
+  for (const part of address.split(',')) {
+    const direct = normalizeRomanianCounty(part);
+    if (direct) return direct;
+  }
+  const normalized = normalizeRo(address);
+  if (/\bbucuresti\b/.test(normalized)) return 'București';
+  return '';
+}
+
 export function findCityByNameOrSlug(query?: string | null): RomanianCity | undefined {
   if (!query) return undefined;
   const q = normalizeRo(query);
