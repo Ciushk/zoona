@@ -27,6 +27,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   updateDoc,
   where,
   writeBatch,
@@ -189,6 +190,7 @@ interface MarketplaceState {
   getUserById: (id: string) => UserProfile | undefined;
   getListingById: (id: string) => Listing | undefined;
   updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
+  rememberListingPhone: (phone: string, asBusiness: boolean) => Promise<void>;
   refreshListings: (options?: { fresh?: boolean }) => Promise<void>;
   markFirstListingPromoUsed: () => void;
   toggleFavorite: (listingId: string) => void;
@@ -1916,6 +1918,11 @@ export function MarketplaceProvider({
       await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
       await signOut(auth).catch(() => {});
     }
+    try {
+      localStorage.removeItem('zoona_publish_last_phone_' + deletedUid);
+    } catch {
+      // ignore storage errors
+    }
     setCurrentUser(null);
     setFirestoreListings((prev) => prev.filter((l) => l.user_id !== deletedUid));
     setCustomListings((prev) => prev.filter((l) => l.user_id !== deletedUid));
@@ -2041,6 +2048,70 @@ export function MarketplaceProvider({
       }
     },
     [currentUser, showToast]
+  );
+
+  const rememberListingPhone = useCallback(
+    async (rawPhone: string, asBusiness: boolean): Promise<void> => {
+      if (!currentUser) return;
+      const uid = currentUser.id;
+      const phone = rawPhone.trim();
+      if (!phone) return;
+
+      const compute = (profile: UserProfile) => {
+        const result: { phone?: string; businessPhone?: string; changedPhone?: boolean } = {};
+        const personal = typeof profile.phone === 'string' ? profile.phone.trim() : '';
+        result.phone = personal || phone;
+        result.changedPhone = !personal;
+        if (asBusiness && profile.businessProfile) {
+          const business =
+            typeof profile.businessProfile.phone === 'string'
+              ? profile.businessProfile.phone.trim()
+              : '';
+          if (!business) result.businessPhone = phone;
+        }
+        return result;
+      };
+
+      let saved: ReturnType<typeof compute>;
+      if (isFirebaseConfigured) {
+        if (!db) throw new Error('Firestore unavailable');
+        if (auth?.currentUser?.uid !== uid) return;
+        const firestore = db;
+        saved = await runTransaction(firestore, async (tx) => {
+          const ref = doc(firestore, 'users', uid);
+          const snap = await tx.get(ref);
+          if (!snap.exists()) throw new Error('User profile not found');
+          const result = compute(snap.data() as UserProfile);
+          const updates: Record<string, unknown> = {};
+          if (result.changedPhone) {
+            updates.phone = result.phone;
+            updates.phone_verified = false;
+          }
+          if (result.businessPhone) {
+            updates['businessProfile.phone'] = result.businessPhone;
+          }
+          if (Object.keys(updates).length > 0) tx.update(ref, updates);
+          return result;
+        });
+      } else {
+        saved = compute(currentUser);
+      }
+
+      const apply = (profile: UserProfile): UserProfile => {
+        if (profile.id !== uid) return profile;
+        return {
+          ...profile,
+          phone: saved.phone || profile.phone,
+          phone_verified: saved.changedPhone ? false : profile.phone_verified,
+          ...(saved.businessPhone && profile.businessProfile
+            ? { businessProfile: { ...profile.businessProfile, phone: saved.businessPhone } }
+            : {}),
+        };
+      };
+      setCurrentUser((prev) => (prev ? apply(prev) : prev));
+      setFirestoreUsers((prev) => prev.map(apply));
+    },
+    [currentUser]
   );
 
   const isFavorite = useCallback((listingId: string) => favorites.includes(listingId), [favorites]);
@@ -3803,6 +3874,7 @@ export function MarketplaceProvider({
       getUserById,
       getListingById,
       updateUserProfile,
+      rememberListingPhone,
       refreshListings,
       markFirstListingPromoUsed,
       toggleFavorite,
@@ -3888,6 +3960,7 @@ export function MarketplaceProvider({
       getUserById,
       getListingById,
       updateUserProfile,
+      rememberListingPhone,
       refreshListings,
       markFirstListingPromoUsed,
       toggleFavorite,

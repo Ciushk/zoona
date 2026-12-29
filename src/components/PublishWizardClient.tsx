@@ -141,6 +141,29 @@ function isValidRomanianPhone(raw: string): boolean {
   return /^07\d{8}$/.test(digits);
 }
 
+const LAST_USED_PHONE_PREFIX = 'zoona_publish_last_phone_';
+
+function cleanPhone(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function getProfilePhone(user: UserProfile | null, mode: AccountType): string {
+  if (!user) return '';
+  const personal = cleanPhone(user.phone);
+  const business = cleanPhone(user.businessProfile?.phone);
+  return mode === 'business' ? business || personal : personal || business;
+}
+
+function readLastUsedPhone(userId: string): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const value = cleanPhone(localStorage.getItem(LAST_USED_PHONE_PREFIX + userId));
+    return value && isValidRomanianPhone(value) ? value : '';
+  } catch {
+    return '';
+  }
+}
+
 function resolveDefaultsForMode(
   user: UserProfile | null,
   mode: AccountType,
@@ -179,7 +202,7 @@ function resolveDefaultsForMode(
     return {
       contactName: bp.companyName || user.name || '',
       contactEmail: bp.email || user.email || '',
-      phone: bp.phone || user.phone || '',
+      phone: getProfilePhone(user, mode),
       county,
       city,
       streetAddress: bp.address || '',
@@ -201,7 +224,7 @@ function resolveDefaultsForMode(
   return {
     contactName: user?.name || '',
     contactEmail: user?.contactEmail || user?.email || '',
-    phone: user?.phone || '',
+    phone: getProfilePhone(user, mode),
     county,
     city,
     streetAddress: user?.savedAddress?.streetAddress || '',
@@ -216,6 +239,7 @@ export function PublishWizardClient() {
     addListing,
     updateListing,
     updateUserProfile,
+    rememberListingPhone,
     selectedCity,
     selectedLocation,
     showToast,
@@ -367,6 +391,30 @@ export function PublishWizardClient() {
         (d.attributes && Object.keys(d.attributes).length > 0)
     );
 
+  const phoneEditedRef = useRef(false);
+
+  const resolvePublishPhone = (mode: AccountType): string => {
+    if (!currentUser) return '';
+    const profilePhone = getProfilePhone(currentUser, mode);
+    if (profilePhone) return profilePhone;
+    const localPhone = readLastUsedPhone(currentUser.id);
+    if (localPhone) return localPhone;
+
+    let latestPhone = '';
+    let latestDate = '';
+    for (const listing of listings) {
+      if (listing.user_id !== currentUser.id || listing.hidePhone || listing.hideSellerProfile) continue;
+      const phone = cleanPhone(listing.contact_phone) || cleanPhone(listing.whatsapp_phone);
+      if (!phone || !isValidRomanianPhone(phone)) continue;
+      const date = listing.created_at || '';
+      if (!latestPhone || date > latestDate) {
+        latestPhone = phone;
+        latestDate = date;
+      }
+    }
+    return latestPhone;
+  };
+
   const [prefilledForUserKey, setPrefilledForUserKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -375,7 +423,6 @@ export function PublishWizardClient() {
       if (cancelled) return;
       let restored = false;
       let hasSavedLocation = false;
-      let hasSavedPhone = false;
       let hasSavedEmail = false;
       let hasSavedName = false;
       let hasSavedStreet = false;
@@ -396,11 +443,28 @@ export function PublishWizardClient() {
           if (hasMeaningfulDraft(parsed)) {
             restored = true;
             hasSavedLocation = Boolean(parsed.county && parsed.city);
-            hasSavedPhone = Boolean(parsed.phone);
             hasSavedEmail = Boolean(parsed.contactEmail);
             hasSavedName = Boolean(parsed.contactName);
             hasSavedStreet = Boolean(parsed.streetAddress);
-            setDraft((prev) => ({ ...prev, ...parsed }));
+            const restoredPhone = cleanPhone(parsed.phone);
+            if (restoredPhone) phoneEditedRef.current = true;
+            const restoredMode: AccountType =
+              currentUser?.accountType === 'business' &&
+              (parsed.postAs ?? draft.postAs) === 'business'
+                ? 'business'
+                : 'individual';
+            setDraft((prev) => ({
+              ...prev,
+              ...parsed,
+              phone:
+                restoredPhone ||
+                resolvePublishPhone(restoredMode) ||
+                cleanPhone(prev.phone),
+              whatsappSameAsPhone:
+                typeof parsed.whatsappSameAsPhone === 'boolean'
+                  ? parsed.whatsappSameAsPhone
+                  : true,
+            }));
           } else {
             localStorage.removeItem(draftKey);
           }
@@ -420,7 +484,9 @@ export function PublishWizardClient() {
             county: hasSavedLocation ? prev.county : defs.county,
             city: hasSavedLocation ? prev.city : defs.city,
             streetAddress: hasSavedStreet ? prev.streetAddress : defs.streetAddress,
-            phone: hasSavedPhone ? prev.phone : defs.phone,
+            phone: phoneEditedRef.current
+              ? prev.phone
+              : resolvePublishPhone(mode) || cleanPhone(prev.phone),
             contactEmail: hasSavedEmail ? prev.contactEmail : defs.contactEmail,
             contactName: hasSavedName ? prev.contactName : defs.contactName,
           }));
@@ -465,7 +531,9 @@ export function PublishWizardClient() {
         sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
         contactName: defs.contactName,
         contactEmail: defs.contactEmail,
-        phone: defs.phone,
+        phone: phoneEditedRef.current
+          ? prev.phone
+          : resolvePublishPhone(mode) || cleanPhone(prev.phone),
         county: defs.county,
         city: defs.city,
         streetAddress: defs.streetAddress,
@@ -478,19 +546,30 @@ export function PublishWizardClient() {
     };
   }, [hydrated, currentUser, draftRestored, prefilledForUserKey, selectedCity]);
 
+  // MarketplaceProvider setează inițial un profil temporar din Firebase Auth.
+  // Sincronizează telefonul și când sosește profilul complet, inclusiv pentru ciorne goale.
   useEffect(() => {
-    if (!hydrated || !currentUser || draftRestored) return;
-    if (!draft.phone && currentUser.phone) {
-      let cancelled = false;
-      queueMicrotask(() => {
-        if (cancelled) return;
-        setDraft((prev) => (prev.phone ? prev : { ...prev, phone: currentUser.phone }));
+    if (!hydrated || !currentUser || publishedId || phoneEditedRef.current) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setDraft((prev) => {
+        if (phoneEditedRef.current) return prev;
+        const mode: AccountType =
+          currentUser.accountType === 'business' && prev.postAs === 'business'
+            ? 'business'
+            : 'individual';
+        const phone = resolvePublishPhone(mode);
+        if (!phone || prev.phone === phone) return prev;
+        return { ...prev, phone };
       });
-      return () => {
-        cancelled = true;
-      };
-    }
-  }, [hydrated, currentUser, draftRestored, draft.phone]);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // The helper reads only the current user, listings and that user's local storage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, currentUser, listings, draftRestored, draft.phone, draft.postAs, publishedId]);
 
   useEffect(() => {
     if (!hydrated || publishedId) return;
@@ -513,13 +592,14 @@ export function PublishWizardClient() {
       sellerType: mode === 'business' ? 'firma' : 'persoana_fizica',
       contactName: defs.contactName,
       contactEmail: defs.contactEmail,
-      phone: defs.phone,
+      phone: resolvePublishPhone(mode) || cleanPhone(prev.phone),
       county: defs.county,
       city: defs.city,
       customCity: '',
       streetAddress: defs.streetAddress,
       hideSellerProfile: mode === 'business' ? false : prev.hideSellerProfile,
     }));
+    if (resolvePublishPhone(mode)) phoneEditedRef.current = false;
     setPhoneError(null);
   };
 
@@ -588,7 +668,8 @@ export function PublishWizardClient() {
     const mode: AccountType =
       currentUser?.accountType === 'business' ? 'business' : 'individual';
     const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
-    setDraft({
+    phoneEditedRef.current = false;
+    setDraft((prev) => ({
       title: '',
       categorySlug: 'electronice-telefoane',
       subcategorySlug: 'telefoane',
@@ -617,12 +698,12 @@ export function PublishWizardClient() {
       shipsByCourier: false,
     hasStock: false,
     stock: '2',
-      phone: defs.phone,
+      phone: resolvePublishPhone(mode) || cleanPhone(prev.phone),
       whatsappSameAsPhone: true,
       whatsappPhone: '',
       hidePhone: false,
       hideSellerProfile: false,
-    });
+    }));
     setDraftRestored(false);
     setActiveSection(1);
     setStepError(null);
@@ -1143,14 +1224,31 @@ export function PublishWizardClient() {
       // ignore storage errors
     }
 
+    // Păstrează telefonul privat pentru următoarele anunțuri, fără a schimba vizibilitatea anunțului.
+    if (currentUser && currentUser.id === ownerId) {
+      const enteredPhone = cleanPhone(draft.phone);
+      const separateWhatsappPhone =
+        draft.whatsappSameAsPhone === false ? cleanPhone(draft.whatsappPhone) : '';
+      const rememberedPhone =
+        enteredPhone && isValidRomanianPhone(enteredPhone)
+          ? enteredPhone
+          : !enteredPhone && separateWhatsappPhone && isValidRomanianPhone(separateWhatsappPhone)
+            ? separateWhatsappPhone
+            : '';
+      if (rememberedPhone) {
+        try {
+          localStorage.setItem(LAST_USED_PHONE_PREFIX + currentUser.id, rememberedPhone);
+        } catch {
+          // ignore storage errors
+        }
+      }
+    }
+
     // Operații secundare non-critice izolate în propriile try/catch
     if (currentUser) {
       try {
         const profilePatch: Partial<UserProfile> = {};
         if (!isPostingAsBusiness) {
-          if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
-            profilePatch.phone = contactPhoneSnapshot;
-          }
           if (
             !currentUser.contactEmail?.trim() &&
             contactEmailSnapshot &&
@@ -1174,7 +1272,6 @@ export function PublishWizardClient() {
         } else if (currentUser.businessProfile) {
           const bp = currentUser.businessProfile;
           const bpUpdates: Partial<typeof bp> = {};
-          if (!bp.phone?.trim() && contactPhoneSnapshot) bpUpdates.phone = contactPhoneSnapshot;
           if (!bp.email?.trim() && contactEmailSnapshot) bpUpdates.email = contactEmailSnapshot;
           if (!bp.county?.trim() && draft.county) bpUpdates.county = draft.county;
           if (!bp.city?.trim() && finalCity) bpUpdates.city = finalCity;
@@ -1182,9 +1279,6 @@ export function PublishWizardClient() {
 
           if (Object.keys(bpUpdates).length > 0) {
             profilePatch.businessProfile = { ...bp, ...bpUpdates };
-          }
-          if (!currentUser.phone?.trim() && contactPhoneSnapshot) {
-            profilePatch.phone = contactPhoneSnapshot;
           }
           if (
             (!currentUser.savedAddress?.county || !currentUser.savedAddress?.city) &&
@@ -1204,6 +1298,26 @@ export function PublishWizardClient() {
         }
       } catch (profileErr) {
         console.warn('Non-critical profile auto-save failed:', profileErr);
+      }
+    }
+
+    // După celelalte actualizări de profil, pentru ca un profil local vechi să nu suprascrie telefonul.
+    if (currentUser && currentUser.id === ownerId) {
+      const enteredPhone = cleanPhone(draft.phone);
+      const separateWhatsappPhone =
+        draft.whatsappSameAsPhone === false ? cleanPhone(draft.whatsappPhone) : '';
+      const rememberedPhone =
+        enteredPhone && isValidRomanianPhone(enteredPhone)
+          ? enteredPhone
+          : !enteredPhone && separateWhatsappPhone && isValidRomanianPhone(separateWhatsappPhone)
+            ? separateWhatsappPhone
+            : '';
+      if (rememberedPhone) {
+        try {
+          await rememberListingPhone(rememberedPhone, isPostingAsBusiness);
+        } catch (phoneErr) {
+          console.warn('Non-critical phone auto-save failed:', phoneErr);
+        }
       }
     }
 
@@ -3270,6 +3384,7 @@ export function PublishWizardClient() {
                         value={draft.phone}
                         onChange={(e) => {
                           const val = e.target.value;
+                          phoneEditedRef.current = true;
                           updateDraft({ phone: val });
                           clearFieldError('phone');
                           if (phoneError && isValidRomanianPhone(val)) {
