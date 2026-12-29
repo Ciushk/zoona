@@ -281,7 +281,7 @@ export function AuthPanel({
       className={
         isModal
           ? 'max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:rounded-3xl'
-          : 'w-full rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-8'
+          : 'w-full'
       }
     >
       <div className="mb-4 flex items-start justify-between gap-3">

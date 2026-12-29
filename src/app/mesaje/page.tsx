@@ -601,48 +601,48 @@ function MessagesContent() {
 
   if (!currentUser) {
     return (
-      <div className="mx-auto max-w-[560px] px-4 py-10 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:py-16 lg:pb-[104px]">
-        <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
-            <MessageCircle className="h-7 w-7" />
+      <div className="mx-auto max-w-[480px] px-4 py-12 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:py-16 lg:pb-[104px]">
+        <div className="text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[#2563EB] dark:text-[#60A5FA]">
+            <MessageCircle className="h-5 w-5" />
           </div>
-          <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
-            Mesajele tale pe Zoona
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--text)]">
+            Mesaje
           </h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">
+          <p className="mt-1.5 text-sm text-[var(--text-muted)]">
             Conectează-te pentru a vorbi direct cu vânzătorii și cumpărătorii.
           </p>
+        </div>
 
-          <ul className="mt-6 space-y-3 text-left text-sm text-[var(--text)]">
-            <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>Răspunzi instant la întrebări și negociezi în siguranță</span>
-            </li>
-            <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
-              <Package className="h-5 w-5 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
-              <span>Toate discuțiile sunt grupate clar pe fiecare anunț</span>
-            </li>
-            <li className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)]/70 px-3.5 py-2.5">
-              <Shield className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>Protecție anti-spam, blocare și raportare rapidă</span>
-            </li>
-          </ul>
+        <ul className="mt-7 divide-y divide-[var(--border)] border-y border-[var(--border)] text-sm text-[var(--text)]">
+          <li className="flex items-center gap-3 py-3.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            <span>Răspunzi instant la întrebări și negociezi în siguranță</span>
+          </li>
+          <li className="flex items-center gap-3 py-3.5">
+            <Package className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            <span>Discuțiile sunt grupate clar pe fiecare anunț</span>
+          </li>
+          <li className="flex items-center gap-3 py-3.5">
+            <Shield className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            <span>Protecție anti-spam, blocare și raportare rapidă</span>
+          </li>
+        </ul>
 
-          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => openAuthModal()}
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[#2563EB] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8]"
-            >
-              Intră în cont
-            </button>
-            <Link
-              href="/anunturi"
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-6 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[#2563EB]/50"
-            >
-              Explorează anunțuri
-            </Link>
-          </div>
+        <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => openAuthModal()}
+            className="flex min-h-[48px] flex-1 items-center justify-center rounded-full bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]"
+          >
+            Intră în cont
+          </button>
+          <Link
+            href="/anunturi"
+            className="flex min-h-[48px] flex-1 items-center justify-center rounded-full border border-[var(--border)] px-6 py-3 text-sm font-semibold text-[var(--text)] transition hover:border-[#2563EB]"
+          >
+            Explorează anunțuri
+          </Link>
         </div>
       </div>
     );
@@ -684,20 +684,20 @@ function MessagesContent() {
   // Render Level 1: Grouped by listing
   const renderLevel1 = () => (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 space-y-3 border-b border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] bg-[var(--bg)] px-4 pt-4 pb-2 lg:bg-transparent">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-xl font-extrabold text-[var(--text)]">
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--text)]">
               Mesaje
             </h1>
             {totalUnreadCount > 0 && (
-              <span className="inline-flex min-h-[26px] items-center rounded-full bg-[#2563EB] px-2.5 py-0.5 text-xs font-bold tabular-nums text-white">
-                {totalUnreadCount} necitite
+              <span className="inline-flex min-h-[24px] items-center rounded-full bg-[#2563EB] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-white">
+                {totalUnreadCount}
               </span>
             )}
           </div>
           {visibleListingGroups.length > 0 && (
-            <span className="text-xs font-semibold text-[var(--text-subtle)]">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
               {visibleListingGroups.length} {visibleListingGroups.length === 1 ? 'anunț' : 'anunțuri'}
             </span>
           )}
@@ -710,9 +710,9 @@ function MessagesContent() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Caută după anunț, nume sau mesaj..."
+            placeholder="Caută conversații..."
             aria-label="Caută conversații"
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] pl-10 pr-3.5 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)]"
+            className="min-h-[44px] w-full rounded-full border border-[var(--border)] bg-[var(--surface)] pl-10 pr-4 text-base text-[var(--text)] placeholder:text-[var(--text-subtle)]"
           />
         </div>
 
@@ -1070,7 +1070,7 @@ function MessagesContent() {
 
     return (
       <div
-        className="fixed inset-x-0 z-50 flex flex-col overflow-hidden bg-[var(--surface)] lg:static lg:inset-auto lg:z-auto lg:h-full lg:min-h-0"
+        className="fixed inset-x-0 z-50 flex flex-col overflow-hidden bg-[var(--bg)] lg:static lg:inset-auto lg:z-auto lg:h-full lg:min-h-0"
         style={
           !isDesktop && activeConv
             ? vvStyle
@@ -1762,10 +1762,10 @@ function MessagesContent() {
 
   return (
     <div className="mx-auto max-w-[1240px] px-0 py-0 lg:px-6 lg:py-4 lg:pb-[104px]">
-      <div className="grid min-h-[calc(100dvh-4rem)] bg-[var(--surface)] lg:h-[calc(100dvh-11.5rem)] lg:min-h-[500px] lg:grid-cols-[368px_minmax(0,1fr)] lg:gap-4 lg:bg-transparent">
+      <div className="grid min-h-[calc(100dvh-4rem)] bg-[var(--bg)] lg:h-[calc(100dvh-11.5rem)] lg:min-h-[500px] lg:grid-cols-[368px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-[var(--border)] lg:bg-[var(--bg)]">
         {/* Left column on desktop; active screen on mobile when not in Level 3 */}
         <div
-          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[18px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
+          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--bg)] lg:border-r lg:border-[var(--border)] ${
             activeConv ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -1776,7 +1776,7 @@ function MessagesContent() {
 
         {/* Right column on desktop; active screen on mobile when in Level 3 */}
         <div
-          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[18px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
+          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--bg)] ${
             activeConv ? 'flex' : 'hidden lg:flex'
           }`}
         >

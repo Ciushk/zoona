@@ -345,7 +345,7 @@ export function PublishWizardClient() {
   const [autoAppliedCategory, setAutoAppliedCategory] = useState(false);
   const [maxVisitedStep, setMaxVisitedStep] = useState<1 | 2 | 3 | 4>(1);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
-  const [specsOpen, setSpecsOpen] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(true);
 
   const isAndroid = useSyncExternalStore(
     () => () => {},
@@ -375,7 +375,7 @@ export function PublishWizardClient() {
 
   const focusFirstError = (elementIds: string[]) => {
     if (typeof document === 'undefined') return;
-    requestAnimationFrame(() => {
+    const tryFocus = (attempt = 0) => {
       for (const id of elementIds) {
         const el = document.getElementById(id);
         if (!el) continue;
@@ -390,9 +390,13 @@ export function PublishWizardClient() {
           const focusable = el.querySelector<HTMLElement>('input, textarea, select, button');
           focusable?.focus({ preventScroll: true });
         }
-        break;
+        return;
       }
-    });
+      if (attempt < 2) {
+        setTimeout(() => tryFocus(attempt + 1), 60);
+      }
+    };
+    requestAnimationFrame(() => tryFocus(0));
   };
 
   const initialAccountMode: AccountType =
@@ -1166,6 +1170,9 @@ export function PublishWizardClient() {
       const firstErr = Object.values(errors)[0];
       setStepError(firstErr);
       showToast(firstErr);
+      if (Object.keys(errors).some((k) => k.startsWith('attr_'))) {
+        setSpecsOpen(true);
+      }
       focusFirstError(errorIds);
       return false;
     }
@@ -1897,7 +1904,7 @@ export function PublishWizardClient() {
               );
             })}
           </div>
-          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{attrError}</p>}
         </div>
       );
     }
@@ -1936,7 +1943,7 @@ export function PublishWizardClient() {
               );
             })}
           </div>
-          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{attrError}</p>}
         </div>
       );
     }
@@ -1957,7 +1964,7 @@ export function PublishWizardClient() {
             />
             <span>{field.label}</span>
           </label>
-          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{attrError}</p>}
         </div>
       );
     }
@@ -1984,7 +1991,7 @@ export function PublishWizardClient() {
               </option>
             ))}
           </select>
-          {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+          {attrError && <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{attrError}</p>}
         </div>
       );
     }
@@ -2013,7 +2020,7 @@ export function PublishWizardClient() {
             </span>
           )}
         </div>
-        {attrError && <p className="mt-1 text-xs font-medium text-red-600">{attrError}</p>}
+        {attrError && <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{attrError}</p>}
       </div>
     );
   };
@@ -2328,7 +2335,7 @@ export function PublishWizardClient() {
                         </span>
                       </label>
                       {fieldErrors.acceptWaiver && (
-                        <p className="text-xs font-medium text-red-600">{fieldErrors.acceptWaiver}</p>
+                        <p className="text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.acceptWaiver}</p>
                       )}
                       <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                         <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -2698,7 +2705,7 @@ export function PublishWizardClient() {
                   }`}
                 />
                 {fieldErrors.title && (
-                  <p className="text-xs font-medium text-red-600">{fieldErrors.title}</p>
+                  <p className="text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.title}</p>
                 )}
 
                 {/* Auto-detected Monochrome Category Pill */}
@@ -2916,7 +2923,7 @@ export function PublishWizardClient() {
                       </div>
                     </div>
                     {fieldErrors.salary && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.salary}</p>
+                      <p className="text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.salary}</p>
                     )}
                   </div>
                 ) : (
@@ -2974,7 +2981,7 @@ export function PublishWizardClient() {
                             </div>
                           </div>
                           {fieldErrors.price && (
-                            <p className="mt-1.5 text-xs font-medium text-red-600">{fieldErrors.price}</p>
+                            <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.price}</p>
                           )}
                         </div>
                       )}
@@ -3096,11 +3103,11 @@ export function PublishWizardClient() {
                   }`}
                 />
                 {fieldErrors.description && (
-                  <p className="text-xs font-medium text-red-600">{fieldErrors.description}</p>
+                  <p className="text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.description}</p>
                 )}
               </div>
 
-              {/* Collapsed-by-default Accordion: + Detalii tehnice (opțional) */}
+              {/* Expanded-by-default Accordion: Detalii tehnice */}
               {(dynamicFields.length > 0 || !isJobCategory) && (
                 <div className="border-t border-[var(--border)] pt-3">
                   <button
@@ -3419,7 +3426,7 @@ export function PublishWizardClient() {
                       className="h-[48px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)]"
                     />
                     {fieldErrors.customCity && (
-                      <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.customCity}</p>
+                      <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.customCity}</p>
                     )}
                   </div>
                 )}
@@ -3540,7 +3547,7 @@ export function PublishWizardClient() {
                           }`}
                         />
                         {fieldErrors.phone && (
-                          <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.phone}</p>
+                          <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.phone}</p>
                         )}
                       </div>
 
@@ -3805,7 +3812,7 @@ export function PublishWizardClient() {
                       </span>
                     </label>
                     {fieldErrors.acceptWaiver && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.acceptWaiver}</p>
+                      <p className="text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.acceptWaiver}</p>
                     )}
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                       <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />

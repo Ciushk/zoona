@@ -10,7 +10,9 @@ import {
   Bookmark,
   Briefcase,
   Building2,
+  Camera,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Edit3,
   Eye,
@@ -33,7 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { getCategoryById } from '@/lib/categories';
-import { formatListingPriceText, getInitials } from '@/lib/diacritics';
+import { formatListingPriceText, formatMemberSinceRo, getInitials } from '@/lib/diacritics';
 import {
   getDaysRemaining,
   getEffectiveListingStatus,
@@ -325,66 +327,61 @@ export default function AccountPage() {
 
   if (!currentUser) {
     return (
-      <div className="mx-auto max-w-[1040px] px-4 py-8 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-12 lg:pb-[104px]">
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]">
-          <AuthPanel
-            variant="inline"
-            subtitle="Gestionează anunțurile tale gratuite, mesajele și alertele salvate."
-          />
+      <div className="mx-auto max-w-[460px] px-4 py-8 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-12 lg:pb-[104px]">
+        <AuthPanel
+          variant="inline"
+          subtitle="Gestionează anunțurile tale gratuite, mesajele și alertele salvate."
+        />
 
-          {/* Preferințe rapide fără cont */}
-          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-            <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
-              Preferințe rapide fără cont
-            </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Personalizează modul în care vezi anunțurile pe acest dispozitiv.
-            </p>
-            <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-bold text-[var(--text)]">Monedă</span>
-                <div className="flex gap-1.5">
-                  {(['RON', 'EUR'] as const).map((curr) => (
-                    <button
-                      key={curr}
-                      type="button"
-                      onClick={() => setCurrency(curr)}
-                      className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                        currency === curr
-                          ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                          : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
-                      }`}
-                    >
-                      {curr === 'RON' ? 'lei' : '€'}
-                    </button>
-                  ))}
-                </div>
+        {/* Preferințe rapide fără cont — listă aerisită pe linii fine 1px */}
+        <div className="mt-8 border-t border-[var(--border)] pt-5">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            Preferințe dispozitiv
+          </p>
+          <div className="divide-y divide-[var(--border)]">
+            <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+              <span className="text-sm font-medium text-[var(--text)]">Monedă</span>
+              <div className="flex gap-1.5">
+                {(['RON', 'EUR'] as const).map((curr) => (
+                  <button
+                    key={curr}
+                    type="button"
+                    onClick={() => setCurrency(curr)}
+                    className={`min-h-[44px] rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                      currency === curr
+                        ? 'border-[var(--text)] bg-[var(--text)] text-[var(--bg)]'
+                        : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {curr === 'RON' ? 'lei' : '€'}
+                  </button>
+                ))}
               </div>
-              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
-                <span className="text-xs font-bold text-[var(--text)]">Aspect</span>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB]"
-                >
-                  {theme === 'dark' ? 'Noapte' : 'Zi'}
-                </button>
-              </div>
-              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
-                <span className="text-xs font-bold text-[var(--text)]">Text mare</span>
-                <button
-                  type="button"
-                  onClick={toggleLargeText}
-                  aria-pressed={largeText}
-                  className={`min-h-[44px] rounded-xl border px-4 py-2 text-xs font-bold transition ${
-                    largeText
-                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
-                  }`}
-                >
-                  A+
-                </button>
-              </div>
+            </div>
+            <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+              <span className="text-sm font-medium text-[var(--text)]">Aspect</span>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="min-h-[44px] rounded-full border border-[var(--border)] px-4 py-1.5 text-xs font-semibold text-[var(--text)] transition hover:border-[#2563EB]"
+              >
+                {theme === 'dark' ? 'Mod noapte' : 'Mod zi'}
+              </button>
+            </div>
+            <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+              <span className="text-sm font-medium text-[var(--text)]">Text mare</span>
+              <button
+                type="button"
+                onClick={toggleLargeText}
+                aria-pressed={largeText}
+                className={`min-h-[44px] rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                  largeText
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                A+
+              </button>
             </div>
           </div>
         </div>
@@ -446,120 +443,8 @@ export default function AccountPage() {
 
   return (
     <div className="mx-auto max-w-[1240px] px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-8 lg:pb-[104px]">
-      {/* Compact „Min FINN” Profile Header */}
-      <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <div className="relative shrink-0">
-              {currentUser.avatar_url && !avatarError ? (
-                <img
-                  src={currentUser.avatar_url}
-                  alt={currentUser.name}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarError(true)}
-                  className="h-[52px] w-[52px] rounded-full border border-[var(--border)] object-cover sm:h-[58px] sm:w-[58px]"
-                />
-              ) : (
-                <div className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--primary-soft)] font-heading text-lg font-extrabold text-[#2563EB] dark:text-[#60A5FA] sm:h-[58px] sm:w-[58px] sm:text-xl">
-                  {getInitials(currentUser.name)}
-                </div>
-              )}
-              {isVerifiedAccount && (
-                <span
-                  title="Cont verificat"
-                  className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-[var(--surface)] bg-emerald-500"
-                />
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl">
-                  {currentUser.name}
-                </h1>
-                {isVerifiedAccount && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                    <BadgeCheck className="h-3.5 w-3.5" />
-                    Cont verificat
-                  </span>
-                )}
-              </div>
-
-              {metaParts.length > 0 && (
-                <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
-                  {metaParts.join(' · ')}
-                </p>
-              )}
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 font-bold text-[var(--text)]">
-                  <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                  {stats.count > 0 ? (
-                    <span>
-                      {formatScore10(stats.avg)} / 10 · {stats.count}{' '}
-                      {stats.count === 1 ? 'evaluare' : 'evaluări'}
-                    </span>
-                  ) : (
-                    <span className="font-medium text-[var(--text-muted)]">
-                      Momentan fără evaluare
-                    </span>
-                  )}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 3 Quick Indicators + Actions */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:gap-4">
-            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-2 text-center sm:min-w-[270px]">
-              <div className="px-2 py-1">
-                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
-                  {counts.active}
-                </p>
-                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
-                  Anunțuri active
-                </p>
-              </div>
-              <div className="border-x border-[var(--border)] px-2 py-1">
-                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
-                  {totalViewsCount}
-                </p>
-                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
-                  Vizualizări
-                </p>
-              </div>
-              <div className="px-2 py-1">
-                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
-                  {totalSavesCount}
-                </p>
-                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
-                  Salvări
-                </p>
-              </div>
-            </div>
-
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <Link
-                href="/publica"
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)] sm:flex-none"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Anunț nou gratuit</span>
-              </Link>
-              <button
-                type="button"
-                onClick={logout}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--danger)]"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Ieși</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Email verification reminder banner (for email/password accounts with emailVerified === false) */}
+{/* Minimalist 2-Column Layout: Mobile = Hero -> Active Section -> Settings; Desktop = Left (Hero + Settings) | Right (Active Section) */}
+      <div className="mb-5">{/* Email verification reminder banner (for email/password accounts with emailVerified === false) */}
       {currentUser.auth_provider !== 'google' &&
         currentUser.auth_provider !== 'facebook' &&
         Boolean(currentUser.email) &&
@@ -639,178 +524,141 @@ export default function AccountPage() {
           </div>
         )}
 
-      {/* Discreet upgrade card for individual accounts */}
-      {(() => {
-        const hasBusinessAccount =
-          currentUser.accountType === 'business' ||
-          Boolean(
-            currentUser.businessProfile?.companyName?.trim() ||
-              currentUser.businessProfile?.cui?.trim()
-          );
-        if (hasBusinessAccount) return null;
-        return (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
-              <Building2 className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-[var(--text)]">
-                Vinzi în numele unei firme?
+      {/* Discreet upgrade card for individual accounts */}</div>
+
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-10">
+        {/* Block 1: Friendly Boxless Profile Hero + 3 Calm Stats + Quick CTAs */}
+        <section className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <div className="flex items-center gap-3.5">
+            <div className="relative shrink-0">
+              {currentUser.avatar_url && !avatarError ? (
+                <img
+                  src={currentUser.avatar_url}
+                  alt={currentUser.name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
+                  className="h-16 w-16 rounded-full border border-[var(--border)] object-cover"
+                />
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#DBEAFE] to-[#BFDBFE] font-heading text-[22px] font-bold tracking-tight text-[#1E3A8A] shadow-sm dark:from-[#1E3A8A] dark:to-[#1D4ED8] dark:text-[#EFF6FF]">
+                  {getInitials(currentUser.name)}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('settings');
+                  document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                aria-label="Editează poza și datele de profil"
+                title="Editează profilul"
+                className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--bg)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[#2563EB] hover:text-[#2563EB]"
+              >
+                <Camera className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-heading text-[22px] font-bold leading-7 tracking-tight text-[var(--text)]">
+                Salut, {(currentUser.name || 'Utilizator').trim().split(/\s+/)[0]}
+              </h1>
+              <p className="mt-0.5 truncate text-[13.5px] text-[var(--text-muted)]">
+                Membru din {formatMemberSinceRo(currentUser.created_at)}
+                {locationStr ? ` · ${locationStr}` : ''}
               </p>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Activează contul de firmă cu verificare automată CUI la ANAF.
-              </p>
+
+              {(stats.count > 0 || isVerifiedAccount) && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {stats.count > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab('reviews');
+                        document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-500/10 px-2.5 text-xs font-semibold text-[var(--text)] transition hover:bg-amber-500/20"
+                    >
+                      <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                      <span className="tabular-nums">{formatScore10(stats.avg)}</span>
+                      <span className="font-normal text-[var(--text-muted)]">
+                        · {stats.count} {stats.count === 1 ? 'recenzie' : 'recenzii'}
+                      </span>
+                    </button>
+                  )}
+                  {isVerifiedAccount && (
+                    <span className="inline-flex h-7 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      <BadgeCheck className="h-3.5 w-3.5" />
+                      Verificat
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
-          <button
-            type="button"
-            id="cont-upgrade-business-btn"
-            onClick={() => setUpgradeBusinessOpen(true)}
-            className="rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-3.5 py-1.5 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
-          >
-            Treci la cont de firmă
-          </button>
-        </div>
-        );
-      })()}
 
-      {/* Tabs */}
-      <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto border-b border-[var(--border)] pb-2.5 md:flex-wrap md:gap-2">
-        <button
-          type="button"
-          onClick={() => setTab('listings')}
-          className={`min-h-[44px] shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-            tab === 'listings'
-              ? 'bg-[#2563EB] text-white shadow-sm'
-              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-          }`}
-        >
-          Anunțurile mele ({myListings.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('salvari')}
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-            tab === 'salvari'
-              ? 'bg-[#2563EB] text-white shadow-sm'
-              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-          }`}
-        >
-          <Bookmark className="h-3.5 w-3.5" />
-          <span>Salvări ({favorites.length + savedSearches.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('reviews')}
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-            tab === 'reviews'
-              ? 'bg-[#2563EB] text-white shadow-sm'
-              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-          }`}
-        >
-          <span>Evaluările mele ({myReviews.length})</span>
-          {pendingToRateCount > 0 && (
-            <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--accent-fg)]">
-              {pendingToRateCount}
-            </span>
-          )}
-        </button>
-        {(currentUser.accountType === 'business' ||
-          Boolean(
-            currentUser.businessProfile?.companyName?.trim() ||
-              currentUser.businessProfile?.cui?.trim()
-          )) && (
-          <button
-            type="button"
-            onClick={() => setTab('business')}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === 'business'
-                ? 'bg-[#2563EB] text-white shadow-sm'
-                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-            }`}
-          >
-            <Building2 className="h-3.5 w-3.5" />
-            <span>Date firmă</span>
-          </button>
-        )}
-        {isBusinessUser(currentUser) && (
-          <button
-            type="button"
-            onClick={() => setTab('employer_jobs')}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === 'employer_jobs'
-                ? 'bg-[#2563EB] text-white shadow-sm'
-                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            <span>Joburi & Candidați</span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setTab('notifications')}
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-            tab === 'notifications'
-              ? 'bg-[#2563EB] text-white shadow-sm'
-              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-          }`}
-        >
-          <Bell className="h-3.5 w-3.5" />
-          <span>Notificări</span>
-        </button>
-        {!isBusinessUser(currentUser) && (
-          <button
-            type="button"
-            onClick={() => setTab('jobs')}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === 'jobs'
-                ? 'bg-[#2563EB] text-white shadow-sm'
-                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-            }`}
-          >
-            <Briefcase className="h-3.5 w-3.5" />
-            <span>Joburi</span>
-          </button>
-        )}
-        {(currentUser.role === 'admin' ||
-          currentUser.email?.toLowerCase() === 'eu.andrei89@gmail.com') && (
-          <button
-            type="button"
-            onClick={() => setTab('admin')}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-              tab === 'admin'
-                ? 'bg-[#2563EB] text-white shadow-sm'
-                : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-            }`}
-          >
-            <Shield className="h-3.5 w-3.5" />
-            <span>Admin</span>
-            {openAdminReportsCount > 0 && (
-              <span className="rounded-full bg-[var(--danger)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                {openAdminReportsCount}
+          {/* 3 Calm Clickable Stats separated by fine 1px hairlines */}
+          <div className="mt-5 grid grid-cols-3 divide-x divide-[var(--border)] border-y border-[var(--border)] py-3.5">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('listings');
+                setStatusFilter('active');
+                document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 transition hover:opacity-75"
+            >
+              <span className="font-heading text-xl font-bold tabular-nums leading-6 tracking-tight text-[var(--text)]">
+                {counts.active}
               </span>
-            )}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setTab('settings')}
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-            tab === 'settings'
-              ? 'bg-[#2563EB] text-white shadow-sm'
-              : 'text-[var(--text-muted)] hover:bg-[var(--surface)]'
-          }`}
-        >
-          <Settings className="h-3.5 w-3.5" />
-          <span>Setări</span>
-        </button>
-      </div>
+              <span className="text-xs font-medium text-[var(--text-muted)]">Active</span>
+            </button>
 
-      {/* 2-Column Desktop Grid: Left = Active Tab, Right = Preferințe rapide + Favorite & Alerte preview */}
-      <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.72fr)_minmax(310px,1fr)]">
-        <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('listings');
+                setStatusFilter('all');
+                document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 transition hover:opacity-75"
+            >
+              <span className="font-heading text-xl font-bold tabular-nums leading-6 tracking-tight text-[var(--text)]">
+                {totalViewsCount}
+              </span>
+              <span className="text-xs font-medium text-[var(--text-muted)]">Vizualizări</span>
+            </button>
+
+            <Link
+              href="/favorite"
+              className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 transition hover:opacity-75"
+            >
+              <span className="font-heading text-xl font-bold tabular-nums leading-6 tracking-tight text-[var(--text)]">
+                {favorites.length}
+              </span>
+              <span className="text-xs font-medium text-[var(--text-muted)]">Favorite</span>
+            </Link>
+          </div>
+
+          {/* Quick CTAs */}
+          <div className="mt-4 flex items-center gap-2.5">
+            <Link
+              href="/publica"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Publică anunț nou</span>
+            </Link>
+            <Link
+              href={`/profil/${currentUser.id}`}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full border border-[var(--border)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] transition hover:border-[#2563EB]"
+            >
+              Profil public
+            </Link>
+          </div>
+        </section>
+
+        {/* Block 2: Active Section („Anunțurile mele” or selected settings panel) */}
+        <div id="cont-active-section" className="min-w-0 scroll-mt-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {tab === 'listings' && (
           <div className="space-y-4">
             {/* FINN.no inspired header + search toggle */}
@@ -841,25 +689,25 @@ export default function AccountPage() {
               </div>
             )}
 
-            {/* Segmented status bar */}
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+            {/* Underlined status tabs */}
+            <div className="no-scrollbar flex items-center gap-5 overflow-x-auto border-b border-[var(--border)]">
               {(
                 [
-                  { id: 'all', label: `Toate (${counts.all})` },
                   { id: 'active', label: `Active (${counts.active})` },
-                  { id: 'pending_review', label: `În verificare (${counts.pending_review})` },
-                  { id: 'expired', label: `Expirate (${counts.expired})` },
-                  { id: 'closed', label: `Încheiate (${counts.closed})` },
+                  { id: 'closed', label: `Vândute (${counts.closed})` },
+                  { id: 'all', label: `Toate (${counts.all})` },
+                  ...(counts.pending_review > 0 ? [{ id: 'pending_review', label: `În verificare (${counts.pending_review})` }] : []),
+                  ...(counts.expired > 0 ? [{ id: 'expired', label: `Expirate (${counts.expired})` }] : []),
                 ] as { id: MyListingsFilter; label: string }[]
               ).map((seg) => (
                 <button
                   key={seg.id}
                   type="button"
                   onClick={() => setStatusFilter(seg.id)}
-                  className={`min-h-[44px] shrink-0 rounded-full border px-4 py-2 text-xs font-bold transition ${
+                  className={`relative -mb-px min-h-[44px] shrink-0 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-sm font-semibold transition ${
                     statusFilter === seg.id
-                      ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]'
+                      ? 'border-[var(--text)] text-[var(--text)]'
+                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   {seg.label}
@@ -869,7 +717,7 @@ export default function AccountPage() {
 
             {/* Listings list */}
             {filteredListings.length === 0 ? (
-              <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm">
+              <div className="py-10 text-center">
                 <p className="font-heading text-base font-bold text-[var(--text)]">
                   {myListings.length === 0
                     ? 'Nu ai niciun anunț publicat'
@@ -886,7 +734,7 @@ export default function AccountPage() {
                 </Link>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-[var(--border)]">
                 {filteredListings.map((item) => {
                   const effStatus = getEffectiveListingStatus(item);
                   const daysLeft = getDaysRemaining(item);
@@ -939,7 +787,7 @@ export default function AccountPage() {
                   return (
                     <div
                       key={item.id}
-                      className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm"
+                      className="py-4 first:pt-2"
                     >
                       <Link
                         href={`/anunt/${item.slug}-${item.id}`}
@@ -2025,148 +1873,253 @@ export default function AccountPage() {
           )}
         </div>
 
-        {/* Right Column: Preferințe rapide + Favorite & Alerte preview */}
-        <aside className="min-w-0 space-y-4 lg:sticky lg:top-[82px] lg:self-start">
-          {/* Preferințe rapide */}
-          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-            <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
-              Preferințe rapide
-            </h2>
-            <div className="mt-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--text-muted)]">Monedă</span>
-                <div className="flex gap-1.5">
-                  {(['RON', 'EUR'] as const).map((curr) => (
-                    <button
-                      key={curr}
-                      type="button"
-                      onClick={() => setCurrency(curr)}
-                      className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                        currency === curr
-                          ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                          : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
-                      }`}
-                    >
-                      {curr === 'RON' ? 'lei' : '€'}
-                    </button>
-                  ))}
-                </div>
-              </div>
+        {/* Block 3: Apple/FINN-style Settings List (Left column on desktop, below listings on mobile) */}
+        <aside className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <nav aria-label="Meniu cont" className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('listings');
+                document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                tab === 'listings' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+              }`}
+            >
+              <span className="flex items-center gap-3 text-[15px] font-medium">
+                <TrendingUp className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                <span>Anunțurile mele</span>
+              </span>
+              <span className="flex items-center gap-2 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+                <span>{myListings.length}</span>
+                <ChevronRight className="h-4 w-4" />
+              </span>
+            </button>
 
-              <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-                <span className="text-xs font-semibold text-[var(--text-muted)]">Aspect</span>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('reviews');
+                document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                tab === 'reviews' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+              }`}
+            >
+              <span className="flex items-center gap-3 text-[15px] font-medium">
+                <Star className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                <span>Recenziile mele</span>
+              </span>
+              <span className="flex items-center gap-2 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+                {pendingToRateCount > 0 && (
+                  <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-[11px] font-semibold text-white">
+                    {pendingToRateCount}
+                  </span>
+                )}
+                <span>{myReviews.length}</span>
+                <ChevronRight className="h-4 w-4" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab('salvari');
+                document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                tab === 'salvari' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+              }`}
+            >
+              <span className="flex items-center gap-3 text-[15px] font-medium">
+                <Bookmark className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                <span>Căutări salvate & alerte</span>
+              </span>
+              <span className="flex items-center gap-2 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+                <span>{savedSearches.length}</span>
+                <ChevronRight className="h-4 w-4" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab('notifications');
+                document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                tab === 'notifications' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+              }`}
+            >
+              <span className="flex items-center gap-3 text-[15px] font-medium">
+                <Bell className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                <span>Notificări</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+            </button>
+
+            {(currentUser.accountType === 'business' ||
+              Boolean(
+                currentUser.businessProfile?.companyName?.trim() ||
+                  currentUser.businessProfile?.cui?.trim()
+              )) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('business');
+                  document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                  tab === 'business' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+                }`}
+              >
+                <span className="flex items-center gap-3 text-[15px] font-medium">
+                  <Building2 className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                  <span>Date firmă</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                id="cont-upgrade-business-btn"
+                onClick={() => setUpgradeBusinessOpen(true)}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left text-[var(--text)] transition hover:opacity-80"
+              >
+                <span className="flex items-center gap-3 text-[15px] font-medium">
+                  <Building2 className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                  <span>Treci la cont de firmă</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+              </button>
+            )}
+
+            {isBusinessUser(currentUser) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('employer_jobs');
+                  document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                  tab === 'employer_jobs' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+                }`}
+              >
+                <span className="flex items-center gap-3 text-[15px] font-medium">
+                  <Users className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                  <span>Joburi & Candidați</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('jobs');
+                  document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                  tab === 'jobs' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+                }`}
+              >
+                <span className="flex items-center gap-3 text-[15px] font-medium">
+                  <Briefcase className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                  <span>Joburile mele</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab('settings');
+                document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                tab === 'settings' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+              }`}
+            >
+              <span className="flex items-center gap-3 text-[15px] font-medium">
+                <Settings className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                <span>Date profil & confidențialitate</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+            </button>
+
+            {(currentUser.role === 'admin' ||
+              currentUser.email?.toLowerCase() === 'eu.andrei89@gmail.com') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('admin');
+                  document.getElementById('cont-active-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`flex min-h-[52px] w-full items-center justify-between gap-3 py-3 text-left transition hover:opacity-80 ${
+                  tab === 'admin' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[var(--text)]'
+                }`}
+              >
+                <span className="flex items-center gap-3 text-[15px] font-medium">
+                  <Shield className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                  <span>Admin</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  {openAdminReportsCount > 0 && (
+                    <span className="rounded-full bg-[var(--danger)] px-2 py-0.5 text-[11px] font-bold text-white">
+                      {openAdminReportsCount}
+                    </span>
+                  )}
+                  <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                </span>
+              </button>
+            )}
+
+            {/* Inline Aspect, Monedă & Text mare */}
+            <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-2 py-3">
+              <span className="text-[15px] font-medium text-[var(--text)]">Aspect & Text mare</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCurrency(currency === 'RON' ? 'EUR' : 'RON')}
+                  aria-label="Schimbă moneda"
+                  className="min-h-[36px] rounded-full border border-[var(--border)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[#2563EB]"
+                >
+                  {currency === 'RON' ? 'lei' : '€'}
+                </button>
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB]"
+                  aria-label="Schimbă tema"
+                  className="min-h-[36px] rounded-full border border-[var(--border)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[#2563EB]"
                 >
                   {theme === 'dark' ? 'Noapte' : 'Zi'}
                 </button>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-                <span className="text-xs font-semibold text-[var(--text-muted)]">Text mare</span>
                 <button
                   type="button"
                   onClick={toggleLargeText}
                   aria-pressed={largeText}
-                  className={`min-h-[44px] rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                  aria-label="Comută text mare"
+                  className={`min-h-[36px] rounded-full border px-3 text-xs font-semibold transition ${
                     largeText
-                      ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                      : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                      : 'border-[var(--border)] text-[var(--text)] hover:border-[#2563EB]'
                   }`}
                 >
                   A+
                 </button>
               </div>
             </div>
-          </div>
 
-          {/* Favorite & Alerte preview */}
-          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
-                Favorite & Alerte
-              </h2>
-              <Link
-                href="/favorite"
-                className="text-xs font-bold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
-              >
-                Vezi toate →
-              </Link>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <Link
-                href="/favorite"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 transition hover:border-[#2563EB]/50"
-              >
-                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
-                  {favorites.length}
-                </p>
-                <p className="text-[11px] font-semibold text-[var(--text-muted)]">
-                  Anunțuri salvate
-                </p>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setTab('salvari')}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3 text-left transition hover:border-[#2563EB]/50"
-              >
-                <p className="font-heading text-base font-extrabold tabular-nums text-[var(--text)]">
-                  {savedSearches.length}
-                </p>
-                <p className="text-[11px] font-semibold text-[var(--text-muted)]">
-                  Căutări salvate
-                </p>
-              </button>
-            </div>
-
-            {(() => {
-              const previewFavs = listings
-                .filter((l) => favorites.includes(l.id))
-                .slice(0, 2);
-              if (previewFavs.length === 0) return null;
-              return (
-                <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3">
-                  {previewFavs.map((fav) => (
-                    <Link
-                      key={fav.id}
-                      href={`/anunt/${fav.slug}-${fav.id}`}
-                      className="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-[var(--surface-muted)]"
-                    >
-                      <img
-                        src={
-                          fav.thumbnailUrl ||
-                          fav.imageThumbs?.[0] ||
-                          fav.images[0]?.thumbUrl ||
-                          fav.images[0]?.url ||
-                          '/images/iphone_14_pro.jpg'
-                        }
-                        alt={fav.title}
-                        className="h-11 w-11 shrink-0 rounded-lg object-cover"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-bold text-[var(--text)]">{fav.title}</p>
-                        <p className="text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                          {formatListingPriceText(fav, currency)}
-                        </p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              );
-            })()}
-
+            {/* Discrete logout at bottom */}
             <button
               type="button"
-              onClick={() => setTab('notifications')}
-              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB]"
+              onClick={logout}
+              className="flex min-h-[52px] w-full items-center gap-3 py-3 text-left text-[15px] font-medium text-[var(--text-muted)] transition hover:text-[var(--danger)]"
             >
-              <Bell className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
-              <span>Gestionează alertele</span>
+              <LogOut className="h-[18px] w-[18px] shrink-0" />
+              <span>Ieșire din cont</span>
             </button>
-          </div>
+          </nav>
         </aside>
       </div>
 

@@ -114,13 +114,13 @@ export function MobileBottomNav() {
             aria-label="Vinde"
             aria-current={isPublish ? 'page' : undefined}
             onClick={() => triggerTapBurst()}
-            className="group relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full bg-[var(--accent)] px-1.5 py-1 text-[0.6875rem] font-bold leading-tight text-[var(--accent-fg)] shadow-sm transition-transform duration-75 hover:bg-[var(--accent-hover)] active:scale-95"
+            className="group relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full bg-[#FF643C] px-1.5 py-1 text-[0.6875rem] font-bold leading-tight text-white shadow-sm transition-transform duration-75 hover:bg-[#E8542E] active:scale-95"
           >
             {isBursting && (
               <span
                 key={tapBurstKey}
                 aria-hidden="true"
-                className="zoona-vinde-ripple pointer-events-none absolute inset-0 rounded-full border-2 border-[var(--accent)]"
+                className="zoona-vinde-ripple pointer-events-none absolute inset-0 rounded-full border-2 border-[#FF643C]"
               />
             )}
             <Plus
@@ -220,8 +220,8 @@ export function MobileBottomNav() {
           aria-label="Vinde"
           aria-current={isPublish ? 'page' : undefined}
           onClick={() => triggerTapBurst()}
-          className={`group mx-0.5 flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.9375rem] font-semibold text-[var(--accent-fg)] shadow-sm transition-transform duration-75 hover:bg-[var(--accent-hover)] active:scale-95 ${
-            isPublish ? 'ring-2 ring-[var(--accent)]/40' : ''
+          className={`group mx-0.5 flex min-h-[44px] items-center gap-2 rounded-full bg-[#FF643C] px-5 py-2 text-[0.9375rem] font-semibold text-white shadow-sm transition-transform duration-75 hover:bg-[#E8542E] active:scale-95 ${
+            isPublish ? 'ring-2 ring-[#FF643C]/40' : ''
           }`}
         >
           <Plus
