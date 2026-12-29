@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -12,7 +13,13 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   EyeOff,
+  Heart,
+  Home,
+  Lightbulb,
+  MessageCircle,
+  Phone,
   Loader2,
   LocateFixed,
   Lock,
@@ -336,6 +343,9 @@ export function PublishWizardClient() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [manualCategoryChosen, setManualCategoryChosen] = useState(false);
   const [autoAppliedCategory, setAutoAppliedCategory] = useState(false);
+  const [maxVisitedStep, setMaxVisitedStep] = useState<1 | 2 | 3 | 4>(1);
+  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(false);
 
   const isAndroid = useSyncExternalStore(
     () => () => {},
@@ -1088,6 +1098,9 @@ export function PublishWizardClient() {
       const firstErr = Object.values(errors)[0];
       setStepError(firstErr);
       showToast(firstErr);
+      if (Object.keys(errors).some((k) => k.startsWith('attr_'))) {
+        setSpecsOpen(true);
+      }
       focusFirstError(errorIds);
       return false;
     }
@@ -1579,7 +1592,7 @@ export function PublishWizardClient() {
       return;
     }
     if (!validateStep2()) {
-      setActiveSection(2);
+      setActiveSection(1);
       return;
     }
 
@@ -2351,503 +2364,492 @@ export function PublishWizardClient() {
     );
   }
 
+  const goToStep = (nextStep: 1 | 2 | 3 | 4) => {
+    setActiveSection(nextStep);
+    setMaxVisitedStep((prev) => (nextStep > prev ? nextStep : prev));
+    setStepError(null);
+    if (typeof window !== 'undefined') {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    }
+  };
+
+  const handleExitHome = () => {
+    try {
+      if (hasMeaningfulDraft(draft)) {
+        localStorage.setItem(draftKey, JSON.stringify(draft));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    router.push('/');
+  };
+
+  const validateStep3Contact = (): boolean => {
+    const errors: Record<string, string> = {};
+    const errorIds: string[] = [];
+
+    if (draft.city === '__custom__' && !draft.customCity.trim()) {
+      errors.customCity = 'Introdu numele localității sau alege un oraș din listă.';
+      errorIds.push('pub-custom-city');
+    }
+
+    if (!draft.hidePhone && !draft.hideSellerProfile) {
+      const callVal = draft.phone.trim();
+      const waVal = (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim();
+
+      if (!callVal && !waVal) {
+        const msg = 'Introdu un număr de telefon sau dezactivează comutatorul „Telefon”.';
+        errors.phone = msg;
+        errorIds.push('pub-phone');
+        setPhoneError(msg);
+        showToast(msg);
+      } else {
+        if (callVal && !isValidRomanianPhone(callVal)) {
+          errors.phone = 'Numărul de telefon trebuie să fie în format românesc valid (07xx xxx xxx).';
+          errorIds.push('pub-phone');
+        }
+        if (waVal && !isValidRomanianPhone(waVal)) {
+          const targetKey = draft.whatsappSameAsPhone ? 'phone' : 'whatsappPhone';
+          const targetId = draft.whatsappSameAsPhone ? 'pub-phone' : 'pub-whatsapp';
+          errors[targetKey] = 'Numărul de WhatsApp trebuie să fie în format românesc valid (07xx xxx xxx).';
+          if (!errorIds.includes(targetId)) {
+            errorIds.push(targetId);
+          }
+        }
+        if (errors.phone || errors.whatsappPhone) {
+          setPhoneError(errors.phone || errors.whatsappPhone);
+          showToast('Verifică formatul numărului de telefon (07xx xxx xxx).');
+        }
+      }
+    }
+
+    if (errorIds.length > 0) {
+      setFieldErrors((prev) => ({ ...prev, ...errors }));
+      if (!errors.phone && !errors.whatsappPhone && errors.customCity) {
+        setPhoneError(errors.customCity);
+      }
+      focusFirstError(errorIds);
+      return false;
+    }
+
+    setPhoneError(null);
+    return true;
+  };
+
+  const handleNextStep = () => {
+    if (activeSection === 1) {
+      if (!validateStep1()) return;
+      if (!validateStep2()) return;
+      goToStep(2);
+      return;
+    }
+    if (activeSection === 2) {
+      if (uploadingFiles.length > 0) {
+        const msg = 'Se încarcă fotografiile… așteaptă câteva secunde.';
+        setStepError(msg);
+        showToast(msg);
+        return;
+      }
+      goToStep(3);
+      return;
+    }
+    if (activeSection === 3) {
+      if (!validateStep3Contact()) return;
+      goToStep(4);
+      return;
+    }
+    handlePublishAll();
+  };
+
+  const handleBackStep = () => {
+    if (activeSection === 1) {
+      handleExitHome();
+      return;
+    }
+    goToStep((activeSection - 1) as 1 | 2 | 3);
+  };
+
+  const photoTip = (() => {
+    if (draft.categorySlug === 'auto-moto') {
+      return { prefix: 'Pentru Auto:', text: 'arată exteriorul din 4 unghiuri, bordul și kilometrajul.' };
+    }
+    if (draft.categorySlug === 'imobiliare') {
+      return { prefix: 'Pentru Imobiliare:', text: 'fotografiază camerele la lumină naturală, bucătăria și baia.' };
+    }
+    if (activeSubcategory.slug === 'telefoane') {
+      return { prefix: 'Pentru Telefoane:', text: 'arată ecranul aprins, spatele și sănătatea bateriei.' };
+    }
+    if (draft.categorySlug === 'sport-timp-liber') {
+      return { prefix: 'Pentru Sport:', text: 'arată produsul întreg și detaliile de uzură.' };
+    }
+    if (draft.categorySlug === 'locuri-de-munca') {
+      return { prefix: 'Pentru Joburi:', text: 'poți adăuga logo-ul firmei sau o imagine din sediu (opțional).' };
+    }
+    return { prefix: 'Sfat foto:', text: 'arată produsul din mai multe unghiuri, la lumină naturală.' };
+  })();
+
+  const isJobCategory = draft.categorySlug === 'locuri-de-munca';
+  const showPhoneEnabled = !draft.hidePhone && !draft.hideSellerProfile;
+  const whatsappEnabled = draft.whatsappSameAsPhone || Boolean(draft.whatsappPhone.trim());
+
+  const dynamicFields = activeSubcategory.attributes_schema || [];
+  const requiredDynamicCount = dynamicFields.filter((f) => {
+    if (!f.required) return false;
+    if (f.conditionalOn) {
+      const parentVal = draft.attributes[f.conditionalOn.key];
+      if (!f.conditionalOn.values.includes(String(parentVal || ''))) return false;
+    }
+    return true;
+  }).length;
+  const filledDynamicCount = dynamicFields.filter((f) => {
+    const val = draft.attributes[f.key];
+    return val !== undefined && val !== '' && (!Array.isArray(val) || val.length > 0);
+  }).length + (!isJobCategory && draft.hasStock ? 1 : 0);
+
+  const stepLabels: Record<1 | 2 | 3 | 4, string> = {
+    1: 'Ce vinzi',
+    2: 'Poze',
+    3: 'Contact',
+    4: 'Promovare',
+  };
+
+  const previewCityDisplay =
+    draft.city === '__custom__'
+      ? draft.customCity.trim() || draft.county || 'România'
+      : draft.city || draft.county || 'România';
+
+  const previewFirstImg = draft.images[0] ? resolveImagePreviewUrl(draft.images[0], 0) : '';
+  const previewStockBadge =
+    !isJobCategory && draft.hasStock && Number(draft.stock) > 0
+      ? `În stoc: ${Math.max(1, Math.round(Number(draft.stock)))} buc.`
+      : null;
+
+  const isPaidPromoSelected = selectedPromo !== 'none';
+  const paidPriceLabel = chosenPromoPkg ? getPromoDisplayPrice(chosenPromoPkg) : '0 lei';
+  const step4CtaLabel = isSubmittingStep4
+    ? 'Se publică...'
+    : uploadingFiles.length > 0
+    ? 'Se încarcă...'
+    : isPaidPromoSelected
+    ? `Publică & Promovează · ${paidPriceLabel}`
+    : 'Publică gratuit';
+
   return (
-    <div className="mx-auto max-w-[1240px] px-4 pb-28 pt-5 sm:px-6 lg:pb-16 lg:pt-8">
-      {/* Compact Top Bar */}
-      <div className="mb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
-              Publică un anunț gratuit
-            </h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-muted)] sm:text-sm">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                100% gratuit în toate categoriile
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>Predare personală</span>
-              <span aria-hidden="true">·</span>
-              <span>Fără comisioane</span>
-            </div>
-          </div>
-          <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#2563EB]/25 bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
-            <Sparkles className="h-3.5 w-3.5" />
-            Publici în sub 60 sec
-          </span>
-        </div>
-
-        {/* Restored Draft Banner */}
-        {draftRestored && (
-          <div
-            id="draft-restored-banner"
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2563EB]/30 bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs text-[var(--text)]"
-          >
-            <span className="font-semibold">Am recuperat draftul tău salvat.</span>
-            <button
-              type="button"
-              id="reset-draft-btn"
-              onClick={handleResetDraft}
-              className="min-h-[36px] rounded-lg bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--primary)] shadow-sm transition hover:bg-[#2563EB] hover:text-white"
-            >
-              Începe un anunț nou
-            </button>
-          </div>
-        )}
-
-        {/* Business Account Mode Banner */}
-        {isBusinessUser(currentUser) && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2563EB]/25 bg-[var(--primary-soft)]/60 px-3.5 py-2.5 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-bold text-[var(--text)]">
-              {draft.postAs === 'business' ? (
-                <>
-                  <Building2 className="h-4 w-4 text-[var(--primary)]" />
-                  <span>
-                    Postezi ca Firmă ({currentUser?.businessProfile?.companyName || currentUser?.name})
-                  </span>
-                </>
-              ) : (
-                <>
-                  <User className="h-4 w-4 text-[var(--accent)]" />
-                  <span>Postezi ca Persoană fizică (doar pentru acest anunț)</span>
-                </>
-              )}
-            </span>
-            {draft.categorySlug !== 'locuri-de-munca' && (
-              <button
-                type="button"
-                id="pub-top-post-as-toggle"
-                onClick={() =>
-                  handleSwitchPostAs(draft.postAs === 'business' ? 'individual' : 'business')
-                }
-                className="min-h-[36px] rounded-lg bg-[var(--surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--primary)] shadow-sm transition hover:bg-[#2563EB] hover:text-white"
-              >
-                {draft.postAs === 'business'
-                  ? 'Schimbă pe Persoană fizică'
-                  : 'Revino la modul Firmă'}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Bonus primul anunț = 7 zile promovare gratuită */}
-        {(!currentUser || !currentUser.firstListingPromoUsed) && (
-          <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 sm:text-sm">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
-            <span>
-              <strong>Ai 1 promovare gratuită de 7 zile — o activezi când vrei pe orice anunț</strong>
-              <span className="mt-0.5 block text-[11px] font-medium text-emerald-700/80 dark:text-emerald-200/80">
-                Din butonul Promovează, fără card
-              </span>
-            </span>
-          </div>
-        )}
-
-        {/* 4 Quick Navigation Pills (single row, horizontal scroll on mobile) */}
-        <nav
-          aria-label="Navigare secțiuni formular"
-          className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-1"
-        >
-          {[
-            { num: 1 as const, label: '1. Poze & Categorie' },
-            { num: 2 as const, label: '2. Titlu, Preț & Detalii' },
-            { num: 3 as const, label: '3. Localitate & Contact' },
-            { num: 4 as const, label: '4. Promovare' },
-          ].map((sec) => {
-            const isActive = activeSection === sec.num;
-            return (
-              <button
-                key={sec.num}
-                type="button"
-                onClick={() => scrollToSection(sec.num)}
-                className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold transition sm:text-sm ${
-                  isActive
-                    ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB]/50 hover:text-[var(--text)]'
-                }`}
-              >
-                {sec.label}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Global Alerts */}
-      {stepError && (
-        <div className="mb-4 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-xs font-semibold text-[var(--danger)] sm:text-sm">
-          {stepError}
-        </div>
-      )}
-      {profanityWarning && (
-        <div className="mb-4 flex items-start justify-between gap-2 rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-4 py-3 text-xs font-semibold text-[#92400E] dark:text-amber-200 sm:text-sm">
-          <span>{profanityWarning}</span>
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--text)]">
+      {/* Minimalist 1-row /publica Header + 2px Tricolor Hairline */}
+      <header className="sticky top-0 z-30 bg-[var(--bg)]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-[54px] max-w-[1200px] items-center justify-between px-4 sm:px-6 lg:h-[64px]">
           <button
             type="button"
-            onClick={() => setProfanityWarning(null)}
-            className="shrink-0 font-bold underline"
+            onClick={handleExitHome}
+            aria-label="Zoona — Acasă"
+            className="flex min-h-[44px] items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
-            Am înțeles
+            <Image
+              src="/logo/zoona-logo-horizontal.png"
+              alt="Zoona"
+              width={126}
+              height={32}
+              priority
+              className="block h-[26px] w-auto object-contain lg:h-[30px] dark:hidden"
+            />
+            <Image
+              src="/logo/zoona-logo-horizontal-dark.png"
+              alt="Zoona"
+              width={126}
+              height={32}
+              priority
+              className="hidden h-[26px] w-auto object-contain lg:h-[30px] dark:block"
+            />
           </button>
+
+          <div className="flex items-center gap-1">
+            <span className="inline-flex items-center gap-1.5 pr-1 text-[13px] font-medium text-[var(--text-muted)]">
+              <span className="h-[7px] w-[7px] rounded-full bg-emerald-500 dark:bg-emerald-400" />
+              <span>Ciornă salvată</span>
+            </span>
+            <button
+              type="button"
+              onClick={handleExitHome}
+              aria-label="Închide și salvează ciorna"
+              className="flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[var(--text)] transition hover:bg-[var(--surface-muted)] active:scale-95"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
-      )}
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full"
+          style={{
+            background:
+              'linear-gradient(90deg, #002B7F 0% 33.33%, #FCD116 33.33% 66.66%, #CE1126 66.66% 100%)',
+          }}
+        />
+      </header>
 
-      {/* 2-Column Desktop Grid */}
-      <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,1fr)]">
-        {/* LEFT COLUMN: 3 Airy Section Cards */}
-        <div className="min-w-0 space-y-6">
-          {/* SECTION 1: Poze și categorie */}
-          <section
-            id="pub-sec-1"
-            onFocus={() => setActiveSection(1)}
-            className="scroll-mt-24 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
-          >
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl">
-                1. Poze și categorie
-              </h2>
-              <span className="rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-bold text-[var(--text-muted)]">
-                {draft.images.length} / 8 poze
-              </span>
+      {/* Main Content Area: Single column on mobile, Form (640px) + Sticky Live Preview (316px) on Desktop */}
+      <main className="mx-auto max-w-[1080px] px-4 pb-[112px] pt-5 sm:px-6 lg:grid lg:grid-cols-[minmax(0,640px)_316px] lg:items-start lg:justify-center lg:gap-16 lg:pb-[124px] lg:pt-9">
+        <div className="min-w-0">
+          {/* Discrete Draft Restored Notice */}
+          {draftRestored && (
+            <div
+              id="draft-restored-banner"
+              className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]"
+            >
+              <span>Am restaurat ciorna salvată anterior.</span>
+              <button
+                type="button"
+                id="reset-draft-btn"
+                onClick={handleResetDraft}
+                className="min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+              >
+                Începe de la zero
+              </button>
             </div>
+          )}
 
-            <div className="space-y-5">
-              {/* Photo-first Grid */}
+          {/* Global Alerts */}
+          {profanityWarning && (
+            <div className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+              <span>{profanityWarning}</span>
+              <button
+                type="button"
+                onClick={() => setProfanityWarning(null)}
+                aria-label="Închide avertismentul"
+                className="shrink-0 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {stepError && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-800 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+              <p>{stepError}</p>
+            </div>
+          )}
+
+          {/* ============================================================
+              PAS 1 — CE VINZI?
+             ============================================================ */}
+          {activeSection === 1 && (
+            <section className="space-y-5">
               <div>
-                <p className="mb-2.5 text-xs font-semibold text-[var(--text-muted)]">
-                  {categoryUx.photosSectionTitle} · trage pentru a reordona (prima poză este coperta)
-                </p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {draft.images.map((url, idx) => (
-                    <div
-                      key={`${idx}-${url.slice(-10)}`}
-                      draggable
-                      onDragStart={() => setDraggedImageIdx(idx)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (draggedImageIdx !== null && draggedImageIdx !== idx) {
-                          reorderImages(draggedImageIdx, idx);
-                        }
-                        setDraggedImageIdx(null);
-                      }}
-                      onDragEnd={() => setDraggedImageIdx(null)}
-                      className={`group relative aspect-[4/3] cursor-grab overflow-hidden rounded-[14px] border bg-[var(--surface-muted)] active:cursor-grabbing ${
-                        draggedImageIdx === idx
-                          ? 'border-[#2563EB] opacity-60 ring-2 ring-[#2563EB]/30'
-                          : 'border-[var(--border)]'
-                      }`}
-                    >
-                      <img
-                        src={resolveImagePreviewUrl(url, idx) || url}
-                        alt={`Fotografie produs ${idx + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                      {idx === 0 && (
-                        <span className="absolute left-1.5 top-1.5 rounded-md bg-[#2563EB] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm">
-                          COPERTĂ
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => removeImage(idx)}
-                        aria-label="Șterge poza"
-                        className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-[var(--danger)]"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                      {idx > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => moveImageLeft(idx)}
-                          aria-label="Mută poza la stânga"
-                          className="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white transition hover:bg-black/85"
-                        >
-                          ← Mută
-                        </button>
-                      )}
-                    </div>
-                  ))}
-
-                  {uploadingFiles.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-[#2563EB]/50 bg-[var(--primary-soft)]/50 p-2 text-center"
-                    >
-                      <Loader2 className="h-5 w-5 animate-spin text-[var(--primary)]" />
-                      <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--primary)]">
-                        Se încarcă...
-                      </span>
-                    </div>
-                  ))}
-
-                  {draft.images.length + uploadingFiles.length < 8 && (
-                    <label
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setIsDragging(true);
-                      }}
-                      onDragLeave={() => setIsDragging(false)}
-                      onDrop={handleDrop}
-                      className={`flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[14px] border-2 border-dashed p-3 text-center transition ${
-                        draft.images.length === 0 ? 'col-span-2 sm:col-span-4 py-7' : ''
-                      } ${
-                        isDragging
-                          ? 'border-[#2563EB] bg-[var(--primary-soft)]'
-                          : 'border-[var(--border)] bg-[var(--surface-muted)] hover:border-[#2563EB]'
-                      }`}
-                    >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
-                        <Plus className="h-5 w-5" />
-                      </span>
-                      <span className="text-xs font-bold text-[var(--text)] sm:text-sm">
-                        + Adaugă poze
-                      </span>
-                      {draft.images.length === 0 && (
-                        <span className="text-[11px] text-[var(--text-subtle)]">
-                          JPG, PNG, WebP · max 8 poze · optimizare automată
-                        </span>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
-                        multiple
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  )}
-                </div>
-
-                {isAndroid && (
-                  <label className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2563EB]/40 bg-[var(--primary-soft)] px-4 py-2.5 text-sm font-bold text-[var(--primary)] transition hover:bg-[#2563EB] hover:text-white">
-                    <Camera className="h-4 w-4 shrink-0" />
-                    <span>Fă o poză</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      disabled={draft.images.length + uploadingFiles.length >= 8}
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                )}
-
-                {uploadError && (
-                  <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger)]">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{uploadError}</span>
-                  </div>
-                )}
+                <p className="text-[13px] font-semibold text-[var(--text-muted)]">Pasul 1 din 4</p>
+                <h1 className="mt-1 font-heading text-[26px] font-bold leading-[32px] tracking-[-0.03em] text-[var(--text)] lg:text-[32px] lg:leading-[38px]">
+                  Ce vinzi?
+                </h1>
               </div>
 
-              {/* Title with live X / 70 counter */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label htmlFor="pub-title" className="text-sm font-bold text-[var(--text)]">
-                    Titlu anunț *
-                  </label>
-                  <span className="text-xs font-semibold tabular-nums text-[var(--text-subtle)]">
-                    {draft.title.length} / 70
+              {/* Verified Business Mode Switch (clean monochrome 1-row bar) */}
+              {isBusinessUser(currentUser) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                    <Building2 className="h-4 w-4 text-[var(--primary)]" />
+                    <span>
+                      {draft.postAs === 'business'
+                        ? `Publici ca firmă: ${currentUser?.businessProfile?.companyName || 'Firmă / PFA'}`
+                        : 'Publici ca persoană fizică'}
+                    </span>
+                  </div>
+                  {!isJobCategory && (
+                    <button
+                      type="button"
+                      id="pub-top-post-as-toggle"
+                      onClick={() =>
+                        handleSwitchPostAs(draft.postAs === 'business' ? 'individual' : 'business')
+                      }
+                      className="min-h-[36px] rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--text)]"
+                    >
+                      {draft.postAs === 'business' ? 'Treci pe personal' : 'Treci pe firmă'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Title + Auto-detected Category Pill */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-sm font-semibold text-[var(--text)]">
+                  <label htmlFor="pub-title">Titlu anunț</label>
+                  <span className="text-[13px] font-medium tabular-nums text-[var(--text-muted)]">
+                    {draft.title.length} / 80
                   </span>
                 </div>
                 <input
                   id="pub-title"
                   type="text"
-                  maxLength={70}
+                  maxLength={80}
                   value={draft.title}
                   onChange={(e) => {
                     updateDraft({ title: e.target.value });
                     clearFieldError('title');
                     if (stepError) setStepError(null);
                   }}
-                  placeholder={categoryUx.titlePlaceholder}
+                  placeholder="Ex: iPhone 15 Pro 256GB, stare impecabilă"
                   aria-invalid={Boolean(fieldErrors.title)}
-                  className={`min-h-[48px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 py-3 text-base text-[var(--text)] ${
+                  className={`h-[52px] w-full rounded-[14px] border bg-[var(--surface)] px-3.5 text-base font-medium text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 ${
                     fieldErrors.title ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
                   }`}
                 />
                 {fieldErrors.title && (
-                  <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.title}</p>
+                  <p className="text-xs font-medium text-red-600">{fieldErrors.title}</p>
                 )}
-              </div>
 
-              {/* Smart Category + Subcategory Suggestion / Auto-Applied Chip */}
-              {autoAppliedCategory ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-3.5 py-2 text-xs">
-                  <span className="text-[var(--text)]">
-                    Categorie aleasă automat:{' '}
-                    <strong>
-                      {activeCategory.name} › {activeSubcategory.name}
-                    </strong>
-                  </span>
+                {/* Auto-detected Monochrome Category Pill */}
+                <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface-muted)]/80 px-3.5 py-2">
+                  <div className="flex min-w-0 items-center gap-2 text-[13px]">
+                    <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                    <span className="truncate font-semibold text-[var(--text)]">
+                      {activeCategory.name}
+                      <span className="mx-1 font-normal text-[var(--text-muted)]">›</span>
+                      {activeSubcategory.name}
+                    </span>
+                    {autoAppliedCategory && (
+                      <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+                        · aleasă automat
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setManualCategoryChosen(true);
-                      setAutoAppliedCategory(false);
-                      const el = document.getElementById('pub-category');
-                      if (el) {
-                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        el.focus();
-                      }
-                    }}
-                    className="min-h-[32px] rounded-lg px-2.5 py-1 font-bold text-[var(--primary)] underline transition hover:bg-[var(--surface)]"
+                    onClick={() => setCategoryPickerOpen((o) => !o)}
+                    className="min-h-[36px] shrink-0 rounded-full px-2.5 text-[13px] font-semibold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
                   >
-                    Schimbă
+                    {categoryPickerOpen ? 'Ascunde' : 'Schimbă'}
                   </button>
                 </div>
-              ) : (
-                titleSuggestion && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs">
-                    <span className="text-[var(--text)]">
-                      Sugestie: <strong>{titleSuggestion.categoryName} › {titleSuggestion.subcategoryName}</strong>
+
+                {/* Live suggestion if title suggests another category */}
+                {titleSuggestion && !categoryPickerOpen && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs">
+                    <span className="truncate text-[var(--text-muted)]">
+                      Sugestie din titlu:{' '}
+                      <strong className="text-[var(--text)]">
+                        {getCategoryBySlug(titleSuggestion.categorySlug)?.name} ›{' '}
+                        {getSubcategoryBySlug(titleSuggestion.categorySlug, titleSuggestion.subcategorySlug)?.name}
+                      </strong>
                     </span>
                     <button
                       type="button"
                       onClick={() =>
                         selectCategoryAndSub(
                           titleSuggestion.categorySlug,
-                          titleSuggestion.subcategorySlug
+                          titleSuggestion.subcategorySlug,
+                          { isAuto: true }
                         )
                       }
-                      className="min-h-[36px] rounded-lg bg-[#2563EB] px-3 py-1 font-bold text-white transition hover:bg-[#1D4ED8]"
+                      className="min-h-[32px] shrink-0 rounded-full bg-[#0F172A] px-3 text-xs font-semibold text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]"
                     >
                       Aplică
                     </button>
                   </div>
-                )
-              )}
+                )}
 
-              {/* Popular Quick Category Pills */}
-              <div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-                  Categorii populare
-                </p>
-                <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap">
-                  {popularQuickCategories.map((qc) => {
-                    const selected = activeCategory.slug === qc.slug;
-                    return (
-                      <button
-                        key={qc.slug}
-                        type="button"
-                        onClick={() => {
-                          selectCategoryAndSub(qc.slug);
-                          clearFieldError('category');
-                        }}
-                        className={`min-h-[44px] shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
-                          selected
-                            ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                            : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[#2563EB]/50'
-                        }`}
-                      >
-                        {qc.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                {/* Collapsible Full Category & Subcategory Picker */}
+                {categoryPickerOpen && (
+                  <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {popularQuickCategories.map((qc) => {
+                        const isActive = draft.categorySlug === qc.slug;
+                        return (
+                          <button
+                            key={qc.slug}
+                            type="button"
+                            onClick={() => selectCategoryAndSub(qc.slug)}
+                            className={`min-h-[38px] rounded-full px-3 text-xs font-semibold transition ${
+                              isActive
+                                ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                                : 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] hover:border-[var(--text)]'
+                            }`}
+                          >
+                            {qc.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="pub-category" className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
+                          Categorie
+                        </label>
+                        <select
+                          id="pub-category"
+                          value={draft.categorySlug}
+                          onChange={(e) => selectCategoryAndSub(e.target.value)}
+                          className="h-[46px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                        >
+                          {CATEGORIES.map((cat) => (
+                            <option key={cat.slug} value={cat.slug}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="pub-subcategory" className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
+                          Subcategorie
+                        </label>
+                        <select
+                          id="pub-subcategory"
+                          value={activeSubcategory.slug}
+                          onChange={(e) => selectCategoryAndSub(draft.categorySlug, e.target.value)}
+                          className="h-[46px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                        >
+                          {activeCategory.subcategories.map((sub) => (
+                            <option key={sub.slug} value={sub.slug}>
+                              {sub.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
-              {/* 2-Column Category & Subcategory Selectors */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="pub-category" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                    Categorie *
-                  </label>
-                  <select
-                    id="pub-category"
-                    value={activeCategory.slug}
-                    onChange={(e) => {
-                      selectCategoryAndSub(e.target.value);
-                      clearFieldError('category');
-                    }}
-                    aria-invalid={Boolean(fieldErrors.category)}
-                    className={`min-h-[48px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 py-2.5 text-base text-[var(--text)] ${
-                      fieldErrors.category ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
-                    }`}
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat.id} value={cat.slug}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.category && (
-                    <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.category}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="pub-subcategory" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                    Subcategorie *
-                  </label>
-                  <select
-                    id="pub-subcategory"
-                    value={activeSubcategory.slug}
-                    onChange={(e) => selectCategoryAndSub(activeCategory.slug, e.target.value)}
-                    className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-base text-[var(--text)]"
-                  >
-                    {activeCategory.subcategories.map((sub) => (
-                      <option key={sub.slug} value={sub.slug}>
-                        {sub.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {draft.categorySlug === 'locuri-de-munca' && !isBusinessUser(currentUser) && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 text-xs dark:border-amber-800 dark:bg-amber-950/50">
-                  <div className="min-w-0 flex-1 text-amber-950 dark:text-amber-200">
+                {/* Business-only warning ONLY for non-business accounts on locuri-de-munca */}
+                {isJobCategory && !isBusinessUser(currentUser) && (
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
                     <p className="font-bold">
-                      Anunțurile de angajare pot fi publicate doar de firme verificate
+                      Anunțurile de angajare pot fi publicate doar de firme verificate.
                     </p>
-                    <p className="mt-0.5 text-[11px] opacity-90">
-                      Activează contul de firmă gratuit cu CUI-ul ANAF pentru a publica oferte de job și a primi CV-uri.
+                    <p className="mt-1">
+                      Activează gratuit profilul de Firmă / PFA cu CUI-ul ANAF din{' '}
+                      <Link href="/cont?tab=firma" className="font-bold underline">
+                        Contul meu
+                      </Link>
+                      .
                     </p>
                   </div>
-                  <Link
-                    href="/cont"
-                    className="flex min-h-[44px] shrink-0 items-center rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D4ED8]"
-                  >
-                    Treci la cont de firmă →
-                  </Link>
-                </div>
-              )}
-            </div>
-          </section>
+                )}
+              </div>
 
-          {/* SECTION 2: Preț și detalii */}
-          <section
-            id="pub-sec-2"
-            onFocus={() => setActiveSection(2)}
-            className="scroll-mt-24 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
-          >
-            <h2 className="mb-4 font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl">
-              2. Preț și detalii
-            </h2>
-
-            <div className="space-y-5">
-              {draft.categorySlug === 'locuri-de-munca' && (
-                <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs leading-relaxed text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
-                  <strong>Notă legală (OUG nr. 137/2000):</strong> Anunțurile de angajare nu trebuie să conțină criterii discriminatorii (vârstă, sex, etnie, religie, orientare sau stare civilă) și trebuie să respecte legislația muncii din România.
+              {/* Legal notes for jobs / animals */}
+              {isJobCategory && (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  <strong className="text-[var(--text)]">Notă legală (OUG nr. 137/2000):</strong> Anunțurile de angajare nu trebuie să conțină criterii discriminatorii și trebuie să respecte legislația muncii.
                 </div>
               )}
               {draft.categorySlug === 'animale' && (
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs leading-relaxed text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-                  <strong>Notă legală (OUG nr. 155/2001 & CITES):</strong> Sunt interzise anunțurile cu specii protejate sau sălbatice fără documente CITES, animale bolnave sau câini de luptă/agresivi fără respectarea legislației în vigoare (microcipare/sterilizare, după caz).
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  <strong className="text-[var(--text)]">Notă legală (OUG nr. 155/2001 &amp; CITES):</strong> Sunt interzise speciile protejate fără acte CITES sau animalele bolnave.
                 </div>
               )}
 
-              {/* Offer Type & Price */}
-              <div className="space-y-3">
+              {/* Price Block */}
+              <div className="space-y-3 border-t border-[var(--border)] pt-5">
                 {priceMode === 'adoption' ? (
-                  <div className="rounded-2xl border border-[var(--success)]/30 bg-[var(--success-bg)] p-3.5 text-xs font-semibold text-[#065F46]">
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                     Adopțiile responsabile pe Zoona sunt gratuite (0 lei).
                   </div>
                 ) : priceMode === 'salary' ? (
                   <div id="pub-salary-section" className="space-y-3 scroll-mt-24">
+                    <div className="text-sm font-semibold text-[var(--text)]">Salariu</div>
                     <div className="flex flex-wrap gap-2">
                       {[
                         { id: 'fixed' as PriceType, label: 'Salariu fix / interval' },
@@ -2861,69 +2863,56 @@ export function PublishWizardClient() {
                             clearFieldError('salary');
                             if (stepError) setStepError(null);
                           }}
-                          className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                          className={`min-h-[44px] rounded-full px-4 text-sm font-semibold transition ${
                             draft.priceType === opt.id
-                              ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                              : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                              ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                              : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
                           }`}
                         >
                           {opt.label}
                         </button>
                       ))}
                     </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div>
-                        <label className="mb-1 block text-xs font-bold text-[var(--text)]">
-                          Salariu de la
-                        </label>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min="0"
-                          value={draft.salaryFrom}
-                          onChange={(e) => {
-                            updateDraft({ salaryFrom: e.target.value });
-                            clearFieldError('salary');
-                            if (stepError) setStepError(null);
-                          }}
-                          placeholder="ex. 4000"
-                          className={`min-h-[48px] w-full rounded-xl border bg-[var(--surface-muted)] px-3 py-2 text-base text-[var(--text)] ${
-                            fieldErrors.salary ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-bold text-[var(--text)]">
-                          Până la
-                        </label>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min="0"
-                          value={draft.salaryTo}
-                          onChange={(e) => {
-                            updateDraft({ salaryTo: e.target.value });
-                            clearFieldError('salary');
-                            if (stepError) setStepError(null);
-                          }}
-                          placeholder="ex. 6500"
-                          className={`min-h-[48px] w-full rounded-xl border bg-[var(--surface-muted)] px-3 py-2 text-base text-[var(--text)] ${
-                            fieldErrors.salary ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-bold text-[var(--text)]">
-                          Monedă
-                        </label>
-                        <select
-                          value={draft.currency}
-                          onChange={(e) => updateDraft({ currency: e.target.value as Currency })}
-                          className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-base font-semibold text-[var(--text)]"
-                        >
-                          <option value="RON">RON</option>
-                          <option value="EUR">EUR</option>
-                        </select>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        value={draft.salaryFrom}
+                        onChange={(e) => {
+                          updateDraft({ salaryFrom: e.target.value });
+                          clearFieldError('salary');
+                        }}
+                        placeholder="De la (ex. 4000)"
+                        className="h-[52px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base font-semibold tabular-nums text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                      />
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        value={draft.salaryTo}
+                        onChange={(e) => {
+                          updateDraft({ salaryTo: e.target.value });
+                          clearFieldError('salary');
+                        }}
+                        placeholder="Până la (ex. 6500)"
+                        className="h-[52px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base font-semibold tabular-nums text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                      />
+                      <div className="inline-flex h-[52px] items-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-1">
+                        {(['RON', 'EUR'] as Currency[]).map((cur) => (
+                          <button
+                            key={cur}
+                            type="button"
+                            onClick={() => updateDraft({ currency: cur })}
+                            className={`h-[44px] flex-1 rounded-[10px] text-sm font-bold transition ${
+                              draft.currency === cur
+                                ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {cur === 'RON' ? 'lei' : '€'}
+                          </button>
+                        ))}
                       </div>
                     </div>
                     {fieldErrors.salary && (
@@ -2932,10 +2921,69 @@ export function PublishWizardClient() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="flex flex-wrap gap-2">
+                    {draft.priceType !== 'free' &&
+                      draft.priceType !== 'on_request' &&
+                      draft.priceType !== 'exchange' && (
+                        <div>
+                          <label htmlFor="pub-price" className="mb-2 block text-sm font-semibold text-[var(--text)]">
+                            {priceMode === 'rent'
+                              ? 'Chirie / lună'
+                              : priceMode === 'stay'
+                              ? 'Preț / noapte'
+                              : priceMode === 'service'
+                              ? 'Tarif orientativ'
+                              : 'Preț'}
+                          </label>
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
+                            <input
+                              id="pub-price"
+                              type="number"
+                              inputMode="numeric"
+                              min="0"
+                              value={draft.price}
+                              onChange={(e) => {
+                                updateDraft({ price: e.target.value });
+                                clearFieldError('price');
+                                if (stepError) setStepError(null);
+                              }}
+                              placeholder="0"
+                              aria-invalid={Boolean(fieldErrors.price)}
+                              className={`h-[56px] w-full rounded-[14px] border bg-[var(--surface)] px-4 text-[22px] font-bold tabular-nums tracking-[-0.02em] text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 ${
+                                fieldErrors.price ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
+                              }`}
+                            />
+                            <div
+                              role="group"
+                              aria-label="Monedă"
+                              className="inline-flex h-[56px] items-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-1"
+                            >
+                              {(['RON', 'EUR'] as Currency[]).map((cur) => (
+                                <button
+                                  key={cur}
+                                  type="button"
+                                  onClick={() => updateDraft({ currency: cur })}
+                                  className={`h-[46px] min-w-[52px] rounded-[10px] px-3 text-sm font-bold transition ${
+                                    draft.currency === cur
+                                      ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                                      : 'text-[var(--text-muted)]'
+                                  }`}
+                                >
+                                  {cur === 'RON' ? 'lei' : '€'}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          {fieldErrors.price && (
+                            <p className="mt-1.5 text-xs font-medium text-red-600">{fieldErrors.price}</p>
+                          )}
+                        </div>
+                      )}
+
+                    {/* 1-row Monochrome Price Type Pills */}
+                    <div className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       {(
                         [
-                          { id: 'negotiable', label: priceMode === 'rent' ? 'Chirie negociabilă' : 'Negociabil' },
+                          { id: 'negotiable', label: priceMode === 'rent' ? 'Negociabilă' : 'Negociabil' },
                           { id: 'fixed', label: 'Preț fix' },
                           ...(priceMode === 'sale' ||
                           priceMode === 'sale_or_free' ||
@@ -2948,7 +2996,7 @@ export function PublishWizardClient() {
                               ]
                             : []),
                           ...(priceMode === 'service'
-                            ? [{ id: 'on_request' as PriceType, label: 'Preț la cerere' }]
+                            ? [{ id: 'on_request' as PriceType, label: 'La cerere' }]
                             : []),
                         ] as { id: PriceType; label: string }[]
                       ).map((opt) => (
@@ -2963,10 +3011,10 @@ export function PublishWizardClient() {
                             clearFieldError('price');
                             if (stepError) setStepError(null);
                           }}
-                          className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                          className={`min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold transition ${
                             draft.priceType === opt.id
-                              ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                              : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
+                              ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                              : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--text-muted)]'
                           }`}
                         >
                           {opt.label}
@@ -2975,147 +3023,55 @@ export function PublishWizardClient() {
                     </div>
 
                     {draft.priceType === 'exchange' && (
-                      <div>
-                        <label htmlFor="pub-exchange-for" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                          Cu ce ai dori să schimbi?{' '}
-                          <span className="font-normal text-[var(--text-muted)]">(opțional)</span>
-                        </label>
-                        <input
-                          id="pub-exchange-for"
-                          type="text"
-                          maxLength={120}
-                          value={draft.exchangeFor}
-                          onChange={(e) => updateDraft({ exchangeFor: e.target.value })}
-                          placeholder="Ex: alt telefon, bicicletă, laptop sau diferență"
-                          className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-base text-[var(--text)]"
-                        />
-                      </div>
+                      <input
+                        id="pub-exchange-for"
+                        type="text"
+                        maxLength={120}
+                        value={draft.exchangeFor}
+                        onChange={(e) => updateDraft({ exchangeFor: e.target.value })}
+                        placeholder="Cu ce ai dori să schimbi? (opțional)"
+                        className="h-[48px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                      />
                     )}
-
-                    {draft.priceType !== 'free' &&
-                      draft.priceType !== 'on_request' &&
-                      draft.priceType !== 'exchange' && (
-                        <div>
-                          <div className="grid grid-cols-[1fr_110px] gap-3">
-                            <div>
-                              <label htmlFor="pub-price" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                                {priceMode === 'rent'
-                                  ? 'Chirie / lună *'
-                                  : priceMode === 'stay'
-                                  ? 'Preț / noapte *'
-                                  : priceMode === 'service'
-                                  ? 'Tarif orientativ'
-                                  : 'Preț *'}
-                              </label>
-                              <input
-                                id="pub-price"
-                                type="number"
-                                inputMode="numeric"
-                                min="0"
-                                value={draft.price}
-                                onChange={(e) => {
-                                  updateDraft({ price: e.target.value });
-                                  clearFieldError('price');
-                                  if (stepError) setStepError(null);
-                                }}
-                                placeholder="ex. 2500"
-                                aria-invalid={Boolean(fieldErrors.price)}
-                                className={`min-h-[48px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 py-2.5 text-base font-semibold text-[var(--text)] ${
-                                  fieldErrors.price ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
-                                }`}
-                              />
-                              {fieldErrors.price && (
-                                <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.price}</p>
-                              )}
-                            </div>
-                            <div>
-                              <label className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                                Monedă
-                              </label>
-                              <select
-                                value={draft.currency}
-                                onChange={(e) => updateDraft({ currency: e.target.value as Currency })}
-                                className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-base font-semibold text-[var(--text)]"
-                              >
-                                <option value="RON">RON</option>
-                                <option value="EUR">EUR</option>
-                              </select>
-                            </div>
-                          </div>
-                          {(approxEur !== null || approxRon !== null) && (
-                            <p className="mt-1.5 text-xs font-medium text-[var(--text-muted)]">
-                              {approxEur !== null
-                                ? `≈ ${approxEur.toLocaleString('ro-RO')} EUR (curs orientativ 1 EUR = 4,97 lei)`
-                                : `≈ ${approxRon?.toLocaleString('ro-RO')} lei (curs orientativ 1 EUR = 4,97 lei)`}
-                            </p>
-                          )}
-                        </div>
-                      )}
                   </div>
                 )}
               </div>
 
-              {/* Stoc disponibil (opțional) */}
-              {draft.categorySlug !== 'locuri-de-munca' && (
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/55 p-4">
-                <label className="flex cursor-pointer items-center justify-between gap-3">
-                  <div>
-                    <span className="block text-sm font-bold text-[var(--text)]">
-                      Am mai multe bucăți (stoc)
-                    </span>
-                    <span className="block text-xs text-[var(--text-muted)]">
-                      Opțional: setează stocul disponibil și scade automat când marchezi bucăți vândute.
-                    </span>
-                  </div>
-                  <input
-                    id="pub-has-stock"
-                    type="checkbox"
-                    checked={draft.hasStock}
-                    onChange={(e) => updateDraft({ hasStock: e.target.checked })}
-                    className="h-5 w-5 shrink-0 accent-[var(--primary)]"
-                  />
-                </label>
-                {draft.hasStock && (
-                  <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--border)]/70 pt-3">
-                    <label
-                      htmlFor="pub-stock-qty"
-                      className="text-xs font-bold text-[var(--text)] sm:text-sm"
-                    >
-                      Stoc disponibil (buc.)
-                    </label>
-                    <input
-                      id="pub-stock-qty"
-                      type="number"
-                      min={1}
-                      max={9999}
-                      value={draft.stock}
-                      onChange={(e) => updateDraft({ stock: e.target.value })}
-                      className="min-h-[44px] w-28 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-bold text-[var(--text)] outline-none focus:border-[var(--primary)]"
-                    />
-                  </div>
-                )}
-              </div>
-              )}
-
-              {/* Dynamic Subcategory Attributes (2-col grid) */}
-              {activeSubcategory.attributes_schema.length > 0 && (
-                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-4">
-                  <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
-                    Detalii specifice pentru {activeSubcategory.name}
-                  </p>
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                    {activeSubcategory.attributes_schema.map((field) => renderDynamicField(field))}
+              {/* Condition on 1 row */}
+              {categoryUx.showGenericCondition && (
+                <div className="space-y-2.5 border-t border-[var(--border)] pt-5">
+                  <div className="text-sm font-semibold text-[var(--text)]">Stare</div>
+                  <div className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {(
+                      [
+                        { id: 'nou', label: 'Nou' },
+                        { id: 'ca_nou', label: 'Ca nou' },
+                        { id: 'buna', label: 'Bună' },
+                        { id: 'folosit', label: 'Folosit' },
+                      ] as { id: ListingCondition; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateDraft({ condition: opt.id })}
+                        className={`min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold transition ${
+                          draft.condition === opt.id
+                            ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                            : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--text-muted)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
 
-              {/* Description with live counter */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label htmlFor="pub-desc" className="text-sm font-bold text-[var(--text)]">
-                    Descriere
-                  </label>
-                  <span className="text-xs font-semibold tabular-nums text-[var(--text-subtle)]">
+              {/* Description */}
+              <div className="space-y-2 border-t border-[var(--border)] pt-5">
+                <div className="flex items-center justify-between text-sm font-semibold text-[var(--text)]">
+                  <label htmlFor="pub-desc">Descriere</label>
+                  <span className="text-[13px] font-medium tabular-nums text-[var(--text-muted)]">
                     {draft.description.length} / 2000
                   </span>
                 </div>
@@ -3129,141 +3085,322 @@ export function PublishWizardClient() {
                     clearFieldError('description');
                     if (stepError) setStepError(null);
                   }}
-                  placeholder={categoryUx.descriptionPlaceholder}
-                  className={`min-h-[120px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] p-3.5 text-base text-[var(--text)] ${
-                    fieldErrors.description
-                      ? 'border-red-500 ring-2 ring-red-500/20'
-                      : 'border-[var(--border)]'
+                  placeholder={
+                    isJobCategory
+                      ? 'Descrie rolul, programul, cerințele și beneficiile...'
+                      : 'Descrie pe scurt produsul: stare, accesorii incluse, motivul vânzării...'
+                  }
+                  aria-invalid={Boolean(fieldErrors.description)}
+                  className={`min-h-[104px] w-full resize-y rounded-[14px] border bg-[var(--surface)] px-3.5 py-3 text-base leading-relaxed text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 ${
+                    fieldErrors.description ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
                   }`}
                 />
                 {fieldErrors.description && (
-                  <p className="mt-1 text-xs font-semibold text-red-600">{fieldErrors.description}</p>
+                  <p className="text-xs font-medium text-red-600">{fieldErrors.description}</p>
                 )}
               </div>
-            </div>
-          </section>
 
-          {/* SECTION 3: Localitate și contact */}
-          <section
-            id="pub-sec-3"
-            onFocus={() => setActiveSection(3)}
-            className="scroll-mt-24 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
-          >
-            <h2 className="mb-4 font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl">
-              3. Localitate și contact
-            </h2>
-
-            <div className="space-y-4">
-              {/* Switch Firmă / Persoană fizică pentru conturile de firmă */}
-              {isBusinessUser(currentUser) && (
-                <div className="space-y-2.5 rounded-2xl border border-[#2563EB]/30 bg-[var(--primary-soft)]/50 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
-                    Cum vrei să publici acest anunț?
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      id="pub-post-as-business-btn"
-                      onClick={() => handleSwitchPostAs('business')}
-                      className={`flex min-h-[48px] items-center gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition ${
-                        draft.postAs === 'business'
-                          ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[#2563EB]'
-                      }`}
-                    >
-                      <Building2 className="h-4 w-4 shrink-0" />
-                      <span className="truncate">
-                        Postează ca Firmă ({currentUser?.businessProfile?.companyName || 'Firmă'})
+              {/* Collapsed-by-default Accordion: + Detalii tehnice (opțional) */}
+              {(dynamicFields.length > 0 || !isJobCategory) && (
+                <div className="border-t border-[var(--border)] pt-3">
+                  <button
+                    type="button"
+                    aria-expanded={specsOpen}
+                    onClick={() => setSpecsOpen((v) => !v)}
+                    className="flex min-h-[48px] w-full items-center justify-between gap-3 py-1 text-left"
+                  >
+                    <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                      <span>
+                        {specsOpen ? '−' : '+'} Detalii tehnice{' '}
+                        <span className="font-normal text-[var(--text-muted)]">
+                          {requiredDynamicCount > 0 ? `(${requiredDynamicCount} obligatorii)` : '(opțional)'}
+                        </span>
                       </span>
-                    </button>
-                    <button
-                      type="button"
-                      id="pub-post-as-individual-btn"
-                      onClick={() => handleSwitchPostAs('individual')}
-                      className={`flex min-h-[48px] items-center gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition ${
-                        draft.postAs === 'individual'
-                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
-                          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]'
+                      {filledDynamicCount > 0 && (
+                        <span className="rounded-full bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
+                          {filledDynamicCount}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${
+                        specsOpen ? 'rotate-180' : ''
                       }`}
-                    >
-                      <User className="h-4 w-4 shrink-0" />
-                      <span>Postează ca Persoană fizică (doar pentru acest anunț)</span>
-                    </button>
-                  </div>
-                  {draft.postAs === 'individual' && (
-                    <p className="rounded-xl bg-[var(--surface)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                      Acest anunț va apărea ca persoană fizică, fără numele și insigna firmei.
-                      Următorul anunț va reveni automat la modul Firmă.
-                    </p>
+                    />
+                  </button>
+
+                  {specsOpen && (
+                    <div className="mt-3 space-y-4 pb-2">
+                      {dynamicFields.length > 0 && (
+                        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                          {dynamicFields.map((field) => renderDynamicField(field))}
+                        </div>
+                      )}
+
+                      {/* Stock toggle (hidden on locuri-de-munca) */}
+                      {!isJobCategory && (
+                        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+                          <label className="flex min-h-[36px] cursor-pointer items-center justify-between gap-3">
+                            <div>
+                              <p className="text-sm font-semibold text-[var(--text)]">
+                                Ai mai multe bucăți în stoc?
+                              </p>
+                              <p className="text-xs text-[var(--text-muted)]">
+                                Afișează badge-ul „În stoc” și scade automat cantitatea la vânzare.
+                              </p>
+                            </div>
+                            <input
+                              id="pub-has-stock"
+                              type="checkbox"
+                              checked={draft.hasStock}
+                              onChange={(e) => updateDraft({ hasStock: e.target.checked })}
+                              className="h-5 w-5 shrink-0 accent-[#0F172A] dark:accent-[#F8FAFC]"
+                            />
+                          </label>
+                          {draft.hasStock && (
+                            <div className="mt-3 flex items-center gap-3 border-t border-[var(--border)] pt-3">
+                              <label htmlFor="pub-stock-qty" className="text-xs font-semibold text-[var(--text-muted)]">
+                                Cantitate disponibilă
+                              </label>
+                              <input
+                                id="pub-stock-qty"
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={9999}
+                                value={draft.stock}
+                                onChange={(e) => updateDraft({ stock: e.target.value })}
+                                className="h-[44px] w-28 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-base font-bold tabular-nums text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                              />
+                              <span className="text-xs text-[var(--text-muted)]">buc.</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
+            </section>
+          )}
 
-              {/* Location + "Locația mea" */}
-              <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-[var(--primary)]" />
-                    <p className="text-sm font-bold text-[var(--text)]">Locație în România</p>
-                  </div>
+          {/* ============================================================
+              PAS 2 — POZE
+             ============================================================ */}
+          {activeSection === 2 && (
+            <section className="space-y-5">
+              <div>
+                <p className="text-[13px] font-semibold text-[var(--text-muted)]">Pasul 2 din 4</p>
+                <div className="mt-1 flex items-baseline justify-between gap-3">
+                  <h1 className="font-heading text-[26px] font-bold leading-[32px] tracking-[-0.03em] text-[var(--text)] lg:text-[32px] lg:leading-[38px]">
+                    Adaugă poze
+                  </h1>
+                  <span className="text-sm font-medium tabular-nums text-[var(--text-muted)]">
+                    {draft.images.length} / 8 poze
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[15px] text-[var(--text-muted)]">
+                  Anunțurile cu poze clare primesc mult mai multe mesaje.
+                </p>
+              </div>
+
+              {/* 1-line Category-adapted Photo Tip */}
+              <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-muted)]/80 px-3.5 py-3 text-[13px] leading-snug text-[var(--text-muted)]">
+                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
+                <span>
+                  <strong className="font-semibold text-[var(--text)]">{photoTip.prefix}</strong> {photoTip.text}
+                </span>
+              </div>
+
+              {uploadError && (
+                <div className="flex items-start gap-2 rounded-2xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+
+              {/* Tactile Add Photos + Rounded-[16px] Thumbnails */}
+              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                {draft.images.length < 8 && (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                    className={`flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-[16px] border-[1.5px] border-dashed transition ${
+                      isDragging
+                        ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleFileUpload}
+                      className="sr-only"
+                    />
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--text)]">
+                      {uploadingFiles.length > 0 ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-[var(--primary)]" />
+                      ) : (
+                        <Plus className="h-5 w-5" />
+                      )}
+                    </span>
+                    <span className="px-2 text-center text-xs font-semibold text-[var(--text)]">
+                      {uploadingFiles.length > 0 ? 'Se încarcă...' : 'Adaugă poze'}
+                    </span>
+                  </label>
+                )}
+
+                {draft.images.map((imgUrl, idx) => {
+                  const previewSrc = resolveImagePreviewUrl(imgUrl, idx);
+                  return (
+                    <div
+                      key={`${imgUrl}-${idx}`}
+                      draggable
+                      onDragStart={() => setDraggedImageIdx(idx)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedImageIdx !== null && draggedImageIdx !== idx) {
+                          reorderImages(draggedImageIdx, idx);
+                        }
+                        setDraggedImageIdx(null);
+                      }}
+                      className="group relative aspect-square overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)]"
+                    >
+                      {previewSrc ? (
+                        <img
+                          src={previewSrc}
+                          alt={`Poză ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[var(--text-subtle)]">
+                          <Camera className="h-6 w-6" />
+                        </div>
+                      )}
+
+                      {idx === 0 && (
+                        <span className="absolute bottom-2 left-2 rounded-full bg-[#0F172A]/85 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                          Copertă
+                        </span>
+                      )}
+
+                      {idx > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => moveImageLeft(idx)}
+                          aria-label={`Mută poza ${idx + 1} la stânga`}
+                          className="absolute bottom-2 left-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#0F172A]/75 text-white opacity-90 transition hover:bg-[#0F172A]"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        aria-label={`Șterge poza ${idx + 1}`}
+                        className="absolute right-1 top-1 flex h-[44px] w-[44px] items-start justify-end p-1.5"
+                      >
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0F172A]/80 text-white backdrop-blur-sm transition hover:bg-red-600">
+                          <X className="h-3.5 w-3.5" />
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs text-[var(--text-muted)]">
+                Prima poză este coperta anunțului · Poți schimba ordinea cu săgeata sau prin tragere.
+              </p>
+            </section>
+          )}
+
+          {/* ============================================================
+              PAS 3 — CONTACT & LOCALITATE
+             ============================================================ */}
+          {activeSection === 3 && (
+            <section className="space-y-6">
+              <div>
+                <p className="text-[13px] font-semibold text-[var(--text-muted)]">Pasul 3 din 4</p>
+                <h1 className="mt-1 font-heading text-[26px] font-bold leading-[32px] tracking-[-0.03em] text-[var(--text)] lg:text-[32px] lg:leading-[38px]">
+                  Unde și cum te contactează?
+                </h1>
+              </div>
+
+              {/* Locality + GPS */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-[var(--text)]">Localitate</span>
                   <button
                     type="button"
                     onClick={handleUseMyLocation}
                     disabled={isLocating}
-                    className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border border-[#2563EB]/30 bg-[var(--primary-soft)] px-3.5 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[#2563EB] hover:text-white disabled:opacity-60"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-60"
                   >
                     {isLocating ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <LocateFixed className="h-4 w-4" />
+                      <LocateFixed className="h-3.5 w-3.5 text-[var(--primary)]" />
                     )}
-                    <span>Locația mea</span>
+                    <span>{isLocating ? 'Se detectează...' : 'Locația mea'}</span>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="pub-county" className="mb-1 block text-xs font-bold text-[var(--text)]">
-                      1. Județ *
+                    <label htmlFor="pub-county" className="mb-1 block text-xs font-medium text-[var(--text-muted)]">
+                      Județ
                     </label>
-                    <LocationCombobox
+                    <select
                       id="pub-county"
-                      title="Alege județul"
                       value={draft.county}
-                      placeholder="Alege județul..."
-                      searchPlaceholder="Caută județul..."
-                      triggerClassName="min-h-[48px] text-base"
-                      options={ROMANIAN_COUNTIES.map((c) => ({ value: c, label: c }))}
-                      onChange={(nextCounty) => {
-                        const nextCities = getCitiesByCounty(nextCounty);
+                      onChange={(e) => {
+                        const nextCounty = e.target.value;
+                        const countyCities = getCitiesByCounty(nextCounty);
                         updateDraft({
                           county: nextCounty,
-                          city: nextCities[0]?.name || nextCounty,
+                          city: countyCities[0]?.name || '',
                           customCity: '',
                         });
+                        clearFieldError('customCity');
                       }}
-                    />
+                      className="h-[52px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                    >
+                      {ROMANIAN_COUNTIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
-                    <label htmlFor="pub-city" className="mb-1 block text-xs font-bold text-[var(--text)]">
-                      2. {draft.county === 'București' ? 'Sector *' : 'Oraș / Sat / Localitate *'}
+                    <label htmlFor="pub-city" className="mb-1 block text-xs font-medium text-[var(--text-muted)]">
+                      Oraș / Comună / Sat
                     </label>
                     <LocationCombobox
                       id="pub-city"
-                      title={draft.county === 'București' ? 'Alege sectorul (București)' : `Alege orașul / satul (${draft.county})`}
+                      title={`Alege localitatea (${draft.county})`}
                       value={draft.city}
-                      placeholder="Alege orașul / satul..."
-                      searchPlaceholder="Caută oraș, comună sau sat..."
                       loading={citiesLoading}
-                      triggerClassName="min-h-[48px] text-base"
+                      placeholder="Alege oraș, comună sau sat"
+                      searchPlaceholder="Caută localitate..."
+                      triggerClassName="h-[52px] rounded-[14px] border-[var(--border)] bg-[var(--surface)] text-base"
                       options={[
                         ...citiesInCounty.map((c) => ({ value: c.name, label: c.name })),
-                        ...(draft.county !== 'București'
-                          ? [{ value: '__custom__', label: 'Altă localitate / comună...' }]
-                          : []),
+                        { value: '__custom__', label: 'Altă localitate (introduc manual)...' },
                       ]}
-                      onChange={(val) => updateDraft({ city: val })}
+                      onChange={(val) => {
+                        updateDraft({ city: val, ...(val !== '__custom__' ? { customCity: '' } : {}) });
+                        clearFieldError('customCity');
+                      }}
                     />
                   </div>
                 </div>
@@ -3278,11 +3415,8 @@ export function PublishWizardClient() {
                         updateDraft({ customCity: e.target.value });
                         clearFieldError('customCity');
                       }}
-                      placeholder="Scrie numele localității / comunei"
-                      aria-invalid={Boolean(fieldErrors.customCity)}
-                      className={`min-h-[48px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)] ${
-                        fieldErrors.customCity ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
-                      }`}
+                      placeholder="Introdu numele localității"
+                      className="h-[48px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)]"
                     />
                     {fieldErrors.customCity && (
                       <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.customCity}</p>
@@ -3290,466 +3424,345 @@ export function PublishWizardClient() {
                   </div>
                 )}
 
-                <div>
-                  <label htmlFor="pub-street" className="mb-1 block text-xs font-bold text-[var(--text)]">
-                    3. Adresă (stradă, bl., nr.) — opțional
-                  </label>
-                  <input
-                    id="pub-street"
-                    type="text"
-                    value={draft.streetAddress}
-                    onChange={(e) => updateDraft({ streetAddress: e.target.value })}
-                    placeholder="ex. Str. Unirii, bl. B2, nr. 14"
-                    className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-base text-[var(--text)]"
-                  />
-                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                    Opțional. Dacă o completezi, te ajută să poziționezi anunțul mai precis — implicit
-                    pe hartă arătăm doar o zonă aproximativă (~700 m) pentru siguranța ta.
-                  </p>
-                </div>
-
-                <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]">
-                  <input
-                    type="checkbox"
-                    checked={draft.approximateOnly}
-                    onChange={(e) => updateDraft({ approximateOnly: e.target.checked })}
-                    className="h-4 w-4 accent-[var(--primary)]"
-                  />
-                  <span>Arată doar zona aproximativă (~700 m) pe hartă (recomandat)</span>
-                </label>
+                {/* Delivery options (hidden on locuri-de-munca) */}
+                {categoryUx.showCourierOption && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => updateDraft({ personalHandover: !draft.personalHandover })}
+                      className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-xs font-semibold transition ${
+                        draft.personalHandover
+                          ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                          : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                      }`}
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>Predare personală</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateDraft({ shipsByCourier: !draft.shipsByCourier })}
+                      className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-xs font-semibold transition ${
+                        draft.shipsByCourier
+                          ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                          : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                      }`}
+                    >
+                      <Truck className="h-3.5 w-3.5" />
+                      <span>Trimit și prin curier</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {/* Personal handover card toggle */}
-              {draft.categorySlug !== 'locuri-de-munca' && (
-              <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-                <input
-                  type="checkbox"
-                  checked={draft.personalHandover ?? true}
-                  onChange={(e) => updateDraft({ personalHandover: e.target.checked })}
-                  className="mt-1 h-4 w-4 accent-emerald-600"
-                />
-                <div>
-                  <p className="text-sm font-bold text-[var(--text)]">
-                    Predare personală disponibilă
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Întâlnire directă în {finalCity} pentru verificare și predare fără intermediari.
-                  </p>
-                </div>
-              </label>
-              )}
-
-              {/* Honest courier option */}
-              {categoryUx.showCourierOption && draft.categorySlug !== 'locuri-de-munca' && (
-                <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
-                  <input
-                    type="checkbox"
-                    checked={draft.shipsByCourier}
-                    onChange={(e) => updateDraft({ shipsByCourier: e.target.checked })}
-                    className="mt-1 h-4 w-4 accent-[var(--primary)]"
-                  />
-                  <div>
-                    <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
-                      <Truck className="h-4 w-4 text-[var(--primary)]" />
-                      {categoryUx.courierOptionLabel}
-                    </p>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Zoona nu are contract cu curieri și nu oferă plată escrow integrată.
-                    </p>
-                  </div>
-                </label>
-              )}
-
-              {/* Seller type */}
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-[var(--text)]">
-                  {categoryUx.sellerTypeSectionLabel}
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'persoana_fizica' as SellerType, label: 'Persoană fizică' },
-                    { id: 'firma' as SellerType, label: 'Firmă / PFA' },
-                  ].map((opt) => {
-                    const isSelected =
-                      isBusinessUser(currentUser)
-                        ? (draft.postAs === 'business' || draft.sellerType === 'firma' ? 'firma' : 'persoana_fizica') === opt.id
-                        : draft.sellerType === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          if (isBusinessUser(currentUser)) {
-                            handleSwitchPostAs(opt.id === 'firma' ? 'business' : 'individual');
-                          } else {
-                            updateDraft({ sellerType: opt.id });
-                          }
-                        }}
-                        className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                          isSelected
-                            ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                            : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Hidden Seller Profile */}
-              {isBusinessUser(currentUser) && draft.postAs === 'business' ? (
-                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-4 py-3 text-xs text-[var(--text-muted)]">
-                  <strong className="text-[var(--text)]">Anunț de firmă:</strong> Afișează denumirea și
-                  CUI-ul conform legislației ANPC / UE. Pentru un anunț personal punctual, comută mai
-                  sus pe „Postează ca Persoană fizică”.
-                </div>
-              ) : (
-                <label className="flex min-h-[48px] cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
-                  <input
-                    id="pub-hide-seller-profile"
-                    type="checkbox"
-                    checked={draft.hideSellerProfile}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      updateDraft({
-                        hideSellerProfile: checked,
-                        ...(checked ? { hidePhone: true } : {}),
-                      });
-                      if (checked) setPhoneError(null);
-                    }}
-                    className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-[var(--text)] sm:text-sm">
-                      Ascunde profilul meu pe anunț
-                    </span>
-                    <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--text-muted)]">
-                      Numele tău, numărul de telefon și celelalte anunțuri rămân ascunse public.
-                      Cumpărătorul îți vede profilul doar după ce îi răspunzi în chat.
-                    </span>
-                  </div>
-                </label>
-              )}
-
-              {/* Contact Name, Email, Phone & WhatsApp */}
-              <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="pub-contact-name" className="mb-1.5 block text-xs font-bold text-[var(--text)]">
-                      {draft.postAs === 'business' && isBusinessUser(currentUser)
-                        ? 'Denumire firmă afișată'
-                        : 'Nume afișat pe anunț'}
-                    </label>
-                    <input
-                      id="pub-contact-name"
-                      type="text"
-                      value={draft.contactName}
-                      onChange={(e) => updateDraft({ contactName: e.target.value })}
-                      placeholder={
-                        draft.postAs === 'business' && isBusinessUser(currentUser)
-                          ? 'ex. SC Exemplu SRL'
-                          : 'ex. Andrei Popescu'
-                      }
-                      className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-base text-[var(--text)]"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="pub-contact-email" className="mb-1.5 block text-xs font-bold text-[var(--text)]">
-                      Email de contact (opțional)
-                    </label>
-                    <input
-                      id="pub-contact-email"
-                      type="email"
-                      value={draft.contactEmail}
-                      onChange={(e) => updateDraft({ contactEmail: e.target.value })}
-                      placeholder="nume@exemplu.ro"
-                      className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-base text-[var(--text)]"
-                    />
-                  </div>
-                </div>
-
-                <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--text)]">
-                  <input
-                    type="checkbox"
-                    checked={draft.hidePhone || draft.hideSellerProfile}
-                    disabled={draft.hideSellerProfile}
-                    onChange={(e) => {
-                      updateDraft({ hidePhone: e.target.checked });
-                      if (e.target.checked) {
-                        setPhoneError(null);
-                        clearFieldError('phone');
-                        clearFieldError('whatsappPhone');
-                      }
-                    }}
-                    className="h-4 w-4 accent-[var(--primary)]"
-                  />
-                  <EyeOff className="h-4 w-4 text-[var(--text-muted)]" />
-                  <span>Ascunde numărul de telefon — contact doar prin chat Zoona</span>
-                </label>
-
-                {!draft.hidePhone && !draft.hideSellerProfile && (
-                  <>
+              {/* Clean Contact Switches */}
+              <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+                {/* 1. Mesaje pe Zoona — always active, free */}
+                <div className="flex min-h-[64px] items-center justify-between gap-3 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <MessageCircle className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
                     <div>
-                      <label htmlFor="pub-phone" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                        Telefon pentru apeluri
-                      </label>
-                      <input
-                        id="pub-phone"
-                        type="tel"
-                        inputMode="tel"
-                        value={draft.phone}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          phoneEditedRef.current = true;
-                          updateDraft({ phone: val });
+                      <p className="text-[15px] font-semibold text-[var(--text)]">Mesaje pe Zoona</p>
+                      <p className="text-xs text-[var(--text-muted)]">Chat direct în aplicație, mereu activ</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    Gratuit
+                  </span>
+                </div>
+
+                {/* 2. Telefon switch + WhatsApp sub-switch */}
+                <div className="py-3.5">
+                  <div className="flex min-h-[48px] items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Phone className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+                      <div>
+                        <p className="text-[15px] font-semibold text-[var(--text)]">Telefon</p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {showPhoneEnabled ? 'Afișat pe anunț pentru apeluri rapide' : 'Ascuns pe anunț'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showPhoneEnabled}
+                      aria-label="Afișează numărul de telefon"
+                      onClick={() => {
+                        const nextEnable = !showPhoneEnabled;
+                        updateDraft({
+                          hidePhone: !nextEnable,
+                          ...(nextEnable ? { hideSellerProfile: false } : {}),
+                        });
+                        if (!nextEnable) {
+                          setPhoneError(null);
                           clearFieldError('phone');
-                          if (phoneError && isValidRomanianPhone(val)) {
-                            setPhoneError(null);
-                          }
-                        }}
-                        placeholder="07xx xxx xxx"
-                        aria-invalid={Boolean(fieldErrors.phone || phoneError)}
-                        className={`min-h-[48px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-base text-[var(--text)] ${
-                          fieldErrors.phone || phoneError
-                            ? 'border-red-500 ring-2 ring-red-500/20'
-                            : 'border-[var(--border)]'
+                          clearFieldError('whatsappPhone');
+                        }
+                      }}
+                      className={`relative inline-flex h-[30px] w-[52px] shrink-0 items-center rounded-full p-[3px] transition-colors ${
+                        showPhoneEnabled
+                          ? 'bg-[#0F172A] dark:bg-[#F8FAFC]'
+                          : 'bg-[var(--border)]'
+                      }`}
+                    >
+                      <span
+                        className={`h-[24px] w-[24px] rounded-full transition-transform ${
+                          showPhoneEnabled
+                            ? 'translate-x-[22px] bg-white dark:bg-[#0B1120]'
+                            : 'translate-x-0 bg-white dark:bg-[#0B1120]'
                         }`}
                       />
-                      {fieldErrors.phone && (
-                        <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.phone}</p>
-                      )}
-                    </div>
+                    </button>
+                  </div>
 
-                    <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-[var(--text)]">
-                      <input
-                        type="checkbox"
-                        checked={draft.whatsappSameAsPhone}
-                        onChange={(e) => updateDraft({ whatsappSameAsPhone: e.target.checked })}
-                        className="h-4 w-4 accent-[#16A34A]"
-                      />
-                      <span>
-                        Folosește același număr și pentru <strong>WhatsApp</strong>
-                      </span>
-                    </label>
-
-                    {!draft.whatsappSameAsPhone && (
+                  {showPhoneEnabled ? (
+                    <div className="mt-4 space-y-3.5 pl-0 sm:pl-8">
                       <div>
-                        <label htmlFor="pub-whatsapp" className="mb-1.5 block text-sm font-bold text-[var(--text)]">
-                          Număr WhatsApp
+                        <label htmlFor="pub-phone" className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
+                          Număr de telefon
                         </label>
                         <input
-                          id="pub-whatsapp"
+                          id="pub-phone"
                           type="tel"
                           inputMode="tel"
-                          value={draft.whatsappPhone}
+                          autoComplete="tel"
+                          value={draft.phone}
                           onChange={(e) => {
-                            const val = e.target.value;
-                            updateDraft({ whatsappPhone: val });
-                            clearFieldError('whatsappPhone');
-                            if (phoneError && isValidRomanianPhone(val)) {
-                              setPhoneError(null);
-                            }
+                            updateDraft({ phone: e.target.value });
+                            setPhoneError(null);
+                            clearFieldError('phone');
                           }}
                           placeholder="07xx xxx xxx"
-                          aria-invalid={Boolean(fieldErrors.whatsappPhone)}
-                          className={`min-h-[48px] w-full scroll-mt-24 rounded-xl border bg-[var(--surface)] px-3.5 py-3 text-base text-[var(--text)] ${
-                            fieldErrors.whatsappPhone
-                              ? 'border-red-500 ring-2 ring-red-500/20'
-                              : 'border-[var(--border)]'
+                          aria-invalid={Boolean(fieldErrors.phone)}
+                          className={`h-[52px] w-full rounded-[14px] border bg-[var(--surface)] px-3.5 text-base font-medium tabular-nums text-[var(--text)] outline-none focus:border-[var(--primary)] ${
+                            fieldErrors.phone ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
                           }`}
                         />
-                        {fieldErrors.whatsappPhone && (
-                          <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.whatsappPhone}</p>
+                        {fieldErrors.phone && (
+                          <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.phone}</p>
                         )}
                       </div>
-                    )}
 
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Completează cel puțin un număr (pentru apeluri și/sau WhatsApp) ca să poți fi contactat.
-                    </p>
-                  </>
-                )}
+                      {/* Sub-switch: Accept și WhatsApp */}
+                      <div className="flex min-h-[44px] items-center justify-between gap-3">
+                        <span className="text-sm font-medium text-[var(--text)]">Accept și WhatsApp</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={whatsappEnabled}
+                          aria-label="Accept și WhatsApp"
+                          onClick={() => {
+                            if (whatsappEnabled) {
+                              updateDraft({ whatsappSameAsPhone: false, whatsappPhone: '' });
+                            } else {
+                              updateDraft({ whatsappSameAsPhone: true, whatsappPhone: '' });
+                            }
+                            clearFieldError('whatsappPhone');
+                          }}
+                          className={`relative inline-flex h-[28px] w-[48px] shrink-0 items-center rounded-full p-[3px] transition-colors ${
+                            whatsappEnabled
+                              ? 'bg-[#0F172A] dark:bg-[#F8FAFC]'
+                              : 'bg-[var(--border)]'
+                          }`}
+                        >
+                          <span
+                            className={`h-[22px] w-[22px] rounded-full transition-transform ${
+                              whatsappEnabled
+                                ? 'translate-x-[20px] bg-white dark:bg-[#0B1120]'
+                                : 'translate-x-0 bg-white dark:bg-[#0B1120]'
+                            }`}
+                          />
+                        </button>
+                      </div>
 
-                <p className="border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-subtle)]">
-                  Modificările de aici se aplică doar acestui anunț. Datele implicite se editează din{' '}
-                  <Link href="/cont?tab=setari" className="font-semibold text-[var(--primary)] hover:underline">
-                    Cont → Setări
-                  </Link>
-                  .
-                </p>
-
-                {phoneError && (
-                  <p className="text-xs font-medium text-[var(--danger)]">{phoneError}</p>
-                )}
-              </div>
-
-              {/* Unmodified legal note */}
-              <p className="text-[11px] leading-relaxed text-[var(--text-subtle)]">
-                Prin publicare confirmi că respecți{' '}
-                <Link href="/termeni" target="_blank" className="font-semibold text-[var(--primary)] underline">
-                  Termenii și condițiile
-                </Link>{' '}
-                și{' '}
-                <Link href="/reguli" target="_blank" className="font-semibold text-[var(--primary)] underline">
-                  Regulile de publicare
-                </Link>
-                .
-              </p>
-
-            </div>
-          </section>
-
-          {/* SECTION 4: Promovare (opțional) */}
-          <section
-            id="pub-sec-4"
-            className="scroll-mt-24 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
-          >
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2563EB] text-xs font-extrabold text-white">
-                  4
-                </span>
-                <div>
-                  <h2 className="font-heading text-lg font-extrabold text-[var(--text)]">
-                    Promovare (opțional)
-                  </h2>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Publicarea este 100% gratuită. Poți adăuga promovare dacă vrei mai multă vizibilitate.
-                  </p>
+                      {/* Contact Name */}
+                      <div>
+                        <label htmlFor="pub-contact-name" className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
+                          {draft.postAs === 'business' && isBusinessUser(currentUser)
+                            ? 'Nume firmă afișat'
+                            : 'Nume afișat pe anunț'}
+                        </label>
+                        <input
+                          id="pub-contact-name"
+                          type="text"
+                          maxLength={60}
+                          value={draft.contactName}
+                          readOnly={draft.postAs === 'business' && isBusinessUser(currentUser)}
+                          onChange={(e) => updateDraft({ contactName: e.target.value })}
+                          placeholder="Ex: Andrei"
+                          className="h-[48px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)] read-only:opacity-80"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex items-start gap-2.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-muted)]/80 px-3.5 py-3 text-[13px] text-[var(--text-muted)]">
+                      <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                      <span>Numărul tău rămâne ascuns. Cumpărătorii îți scriu doar pe Mesaje.</span>
+                    </div>
+                  )}
                 </div>
-              </div>
-            </div>
 
-            <div className="space-y-4">
-              {/* Default Free Card */}
-              <button
-                type="button"
-                id="promo-option-none"
-                onClick={() => {
-                  setSelectedPromo('none');
-                  setCheckoutNotice(null);
-                  setBillingError(null);
-                  clearFieldError('acceptWaiver');
-                }}
-                className={`flex w-full items-start justify-between gap-3 rounded-2xl border-2 p-4 text-left transition ${
-                  selectedPromo === 'none'
-                    ? 'border-[#2563EB] bg-[#2563EB]/5 shadow-sm'
-                    : 'border-[var(--border)] bg-[var(--surface)] hover:border-[#2563EB]/40'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                      selectedPromo === 'none'
-                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                        : 'border-[var(--border)] bg-[var(--surface)]'
-                    }`}
-                  >
-                    {selectedPromo === 'none' && <Check className="h-3 w-3" />}
-                  </span>
-                  <div>
-                    <p className="font-heading text-sm font-bold text-[var(--text)]">
-                      Publicare gratuită — 0 lei
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                      Activ 30 de zile, fără comisioane, predare personală.
-                    </p>
-                  </div>
-                </div>
-                <span className="shrink-0 font-heading text-base font-extrabold text-emerald-600 dark:text-emerald-400">
-                  0 lei
-                </span>
-              </button>
-
-              {isFreeOrDonation && !showFreeSecondaryPromo ? (
-                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setShowFreeSecondaryPromo(true)}
-                    className="text-xs font-semibold text-[var(--primary)] underline hover:opacity-80"
-                  >
-                    Vrei totuși să promovezi acest anunț? Vezi pachetele opționale
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 p-3.5">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+                {/* Optional: Hide business profile for verified business accounts */}
+                {isBusinessUser(currentUser) && draft.postAs === 'business' && !isJobCategory && (
+                  <div className="flex min-h-[56px] items-center justify-between gap-3 py-3.5">
                     <div>
-                      <p className="text-xs font-bold text-[var(--text)]">
-                        {promoRecommendation.headline}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                        {promoRecommendation.description}
-                      </p>
+                      <p className="text-sm font-semibold text-[var(--text)]">Ascunde profilul public al firmei</p>
+                      <p className="text-xs text-[var(--text-muted)]">Ascunde telefonul și linkul către pagina firmei.</p>
+                    </div>
+                    <input
+                      id="pub-hide-seller-profile"
+                      type="checkbox"
+                      checked={draft.hideSellerProfile}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        updateDraft({
+                          hideSellerProfile: checked,
+                          ...(checked ? { hidePhone: true } : {}),
+                        });
+                      }}
+                      className="h-5 w-5 shrink-0 accent-[#0F172A] dark:accent-[#F8FAFC]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {phoneError && (
+                <div className="flex items-start gap-2 rounded-2xl border border-red-300 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-800 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{phoneError}</span>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* ============================================================
+              PAS 4 — PROMOVARE & PUBLICĂ
+             ============================================================ */}
+          {activeSection === 4 && (
+            <section className="space-y-5">
+              <div>
+                <p className="text-[13px] font-semibold text-[var(--text-muted)]">Pasul 4 din 4</p>
+                <h1 className="mt-1 font-heading text-[26px] font-bold leading-[32px] tracking-[-0.03em] text-[var(--text)] lg:text-[32px] lg:leading-[38px]">
+                  Promovează anunțul
+                </h1>
+                <p className="mt-1.5 text-[15px] text-[var(--text-muted)]">
+                  Publicarea este 100% gratuită. Opțional, poți crește vizibilitatea.
+                </p>
+              </div>
+
+              {(!currentUser || !currentUser.firstListingPromoUsed) && (
+                <div className="flex items-center gap-2.5 rounded-[14px] border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span>Ai 1 promovare gratuită de 7 zile inclusă — o poți activa oricând din Contul meu.</span>
+                </div>
+              )}
+
+              {/* Minimalist Radio-Selectable Package Rows */}
+              <div className="space-y-2.5">
+                {/* Free 0 lei row */}
+                <button
+                  type="button"
+                  id="promo-option-none"
+                  onClick={() => {
+                    setSelectedPromo('none');
+                    setCheckoutNotice(null);
+                    setBillingError(null);
+                    clearFieldError('acceptWaiver');
+                  }}
+                  className={`flex min-h-[68px] w-full items-center justify-between gap-3 rounded-[16px] border px-4 py-3.5 text-left transition ${
+                    selectedPromo === 'none'
+                      ? 'border-[#0F172A] bg-[var(--surface)] ring-1 ring-[#0F172A] dark:border-[#F8FAFC] dark:ring-[#F8FAFC]'
+                      : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--text-muted)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                        selectedPromo === 'none'
+                          ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-[#F8FAFC] dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                          : 'border-[var(--border)]'
+                      }`}
+                    >
+                      {selectedPromo === 'none' && <Check className="h-3 w-3 stroke-[3]" />}
+                    </span>
+                    <div>
+                      <p className="text-[15px] font-bold text-[var(--text)]">Publicare gratuită</p>
+                      <p className="text-xs text-[var(--text-muted)]">Activ 30 de zile · fără comisioane</p>
                     </div>
                   </div>
+                  <span className="shrink-0 text-[15px] font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                    0 lei
+                  </span>
+                </button>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {/* Real Paid Promotion Packages */}
+                {(!isFreeOrDonation || showFreeSecondaryPromo) ? (
+                  <>
                     {promoPackages.map((pkg) => {
                       const isSelected = selectedPromo === pkg.id;
-                      const isRecommended = pkg.id === promoRecommendation.recommendedPackageId;
+                      const isRecommended = promoRecommendation.recommendedPackageId === pkg.id;
                       return (
                         <button
                           key={pkg.id}
                           type="button"
-                          id={`step4-promo-option-${pkg.id}`}
                           onClick={() => {
-                            setSelectedPromo(isSelected ? 'none' : pkg.id);
+                            setSelectedPromo(pkg.id);
                             setCheckoutNotice(null);
-                            setBillingError(null);
-                            clearFieldError('acceptWaiver');
                           }}
-                          className={`relative flex flex-col rounded-2xl border-2 p-3.5 text-left transition ${
+                          className={`flex min-h-[68px] w-full items-center justify-between gap-3 rounded-[16px] border px-4 py-3.5 text-left transition ${
                             isSelected
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]/60 shadow-sm'
-                              : isRecommended
-                              ? 'border-[var(--accent)]/50 bg-[var(--surface)] hover:border-[var(--accent)]'
-                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[#2563EB]/40'
+                              ? 'border-[#0F172A] bg-[var(--surface)] ring-1 ring-[#0F172A] dark:border-[#F8FAFC] dark:ring-[#F8FAFC]'
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--text-muted)]'
                           }`}
                         >
-                          {isRecommended && (
-                            <span className="mb-2 inline-flex w-fit items-center rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-fg)]">
-                              {promoRecommendation.badge}
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                                isSelected
+                                  ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-[#F8FAFC] dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                                  : 'border-[var(--border)]'
+                              }`}
+                            >
+                              {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
                             </span>
-                          )}
-                          <div className="flex w-full items-baseline justify-between gap-2">
-                            <span className="font-heading text-sm font-bold text-[var(--text)]">
-                              {pkg.shortName}
-                            </span>
-                            <span className="font-heading text-lg font-extrabold text-[var(--text)]">
-                              {getPromoDisplayPrice(pkg)}
-                            </span>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[15px] font-bold text-[var(--text)]">{pkg.shortName}</span>
+                                {isRecommended && (
+                                  <span className="rounded-full bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                                    Recomandat
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-[var(--text-muted)]">{pkg.tagline}</p>
+                            </div>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                            {pkg.tagline}
-                          </p>
-                          <ul className="mt-2 space-y-1">
-                            {pkg.features.slice(0, 3).map((feat) => (
-                              <li
-                                key={feat}
-                                className="flex items-start gap-1.5 text-[11px] text-[var(--text-muted)]"
-                              >
-                                <Check className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent)]" />
-                                <span>{feat}</span>
-                              </li>
-                            ))}
-                          </ul>
+                          <span className="shrink-0 text-[15px] font-bold tabular-nums text-[var(--text)]">
+                            {getPromoDisplayPrice(pkg)}
+                          </span>
                         </button>
                       );
                     })}
-                  </div>
 
-                  <p className="text-[11px] text-[var(--text-subtle)]">
-                    Preț final în RON (PIXEL WEBAPP S.R.L. – Neînregistrată în scopuri de TVA).
-                  </p>
-                </>
-              )}
+                    <p className="pt-1 text-[11px] text-[var(--text-subtle)]">
+                      Preț final în RON (PIXEL WEBAPP S.R.L. – Neînregistrată în scopuri de TVA).
+                    </p>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowFreeSecondaryPromo(true)}
+                    className="w-full py-2 text-center text-xs font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Vrei să promovezi acest anunț gratuit? Vezi pachetele opționale
+                  </button>
+                )}
+              </div>
 
+              {/* Billing & OUG 34 Waiver (only when paid package selected) */}
               {selectedPromo !== 'none' && (
-                <>
+                <div className="space-y-4 border-t border-[var(--border)] pt-5">
                   <div id="step4-billing-box" className="scroll-mt-24">
                     <BillingInfoFields
                       value={billingInfo}
@@ -3763,7 +3776,7 @@ export function PublishWizardClient() {
 
                   <div
                     id="step4-waiver-box"
-                    className={`space-y-3 scroll-mt-24 rounded-2xl border bg-[var(--surface-muted)]/60 p-3.5 ${
+                    className={`space-y-3 scroll-mt-24 rounded-2xl border bg-[var(--surface)] p-3.5 ${
                       fieldErrors.acceptWaiver
                         ? 'border-red-500 ring-2 ring-red-500/20'
                         : 'border-[var(--border)]'
@@ -3796,223 +3809,306 @@ export function PublishWizardClient() {
                     )}
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                       <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      <span>{isNativeApp ? 'Plată securizată prin Google Play' : 'Plată securizată cu cardul prin Stripe'}</span>
+                      <span>
+                        {isNativeApp
+                          ? 'Plată securizată prin Google Play'
+                          : 'Plată securizată cu cardul prin Stripe'}
+                      </span>
                     </div>
                   </div>
-                </>
+                </div>
               )}
 
-              {(stepError || phoneError || billingError || checkoutNotice) && (
+              {(billingError || checkoutNotice) && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-xs font-medium text-red-800 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-200"
+                  className="flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-xs font-medium text-red-800 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-200"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-                  <p>{stepError || phoneError || billingError || checkoutNotice}</p>
+                  <p>{billingError || checkoutNotice}</p>
                 </div>
               )}
 
-              {/* Desktop Action Bar */}
-              <div className="hidden items-center justify-between gap-3 border-t border-[var(--border)] pt-4 lg:flex">
-                <button
-                  type="button"
-                  onClick={handleSaveDraftManual}
-                  className="flex min-h-[50px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
-                >
-                  Salvează ciornă
-                </button>
-                <button
-                  type="button"
-                  id="publish-final-btn"
-                  onClick={handlePublishAll}
-                  disabled={isSubmittingStep4 || uploadingFiles.length > 0}
-                  className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmittingStep4 ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Se publică...</span>
-                    </>
-                  ) : uploadingFiles.length > 0 ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Se încarcă pozele...</span>
-                    </>
-                  ) : selectedPromo !== 'none' ? (
-                    <>
-                      <span>
-                        Publică și promovează ·{' '}
-                        {chosenPromoPkg ? getPromoDisplayPrice(chosenPromoPkg) : '0 lei'}
-                      </span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  ) : (
-                    <>
-                      <span>Publică gratuit acum</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </section>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Prin publicare confirmi că respecți{' '}
+                <Link href="/reguli-publicare" target="_blank" className="underline hover:text-[var(--text)]">
+                  Regulile de publicare
+                </Link>{' '}
+                și{' '}
+                <Link href="/termeni" target="_blank" className="underline hover:text-[var(--text)]">
+                  Termenii și condițiile
+                </Link>{' '}
+                Zoona.
+              </p>
+            </section>
+          )}
         </div>
 
-        {/* RIGHT COLUMN: Sticky Live Preview Card + Checklist „Sub 60 sec” */}
-        <aside className="hidden space-y-5 lg:sticky lg:top-[82px] lg:block">
-          {/* Live Preview Card */}
-          <div className="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-sm">
-            <div className="border-b border-[var(--border)] px-4 py-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-subtle)]">
-                Previzualizare live
-              </p>
-            </div>
-            <div className="p-4">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-[var(--surface-muted)]">
-                {draft.images[0] ? (
-                  <img
-                    src={(draft.imageThumbs && draft.imageThumbs[0]) || draft.images[0]}
-                    alt={draft.title || 'Previzualizare anunț'}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--text-subtle)]">
-                    <CategoryIcon name={activeCategory.icon} className="h-10 w-10 text-[var(--primary)]/60" />
-                    <span className="text-xs font-medium">Adaugă prima poză</span>
-                  </div>
-                )}
-                {draft.categorySlug !== 'locuri-de-munca' && (draft.personalHandover ?? true) && (
-                  <span className="absolute left-2.5 top-2.5 rounded-full bg-emerald-600/95 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm">
-                    Predare personală
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-3.5 space-y-1.5">
-                <p className="text-[11px] font-semibold text-[var(--text-muted)]">
-                  {activeCategory.name} › {activeSubcategory.name}
-                </p>
-                <h3 className="line-clamp-2 font-heading text-base font-extrabold text-[var(--text)]">
-                  {draft.title.trim() || 'Titlul anunțului tău'}
-                </h3>
-                <div className="flex flex-wrap items-baseline gap-2 pt-0.5">
-                  <span className="font-heading text-lg font-extrabold text-[var(--text)]">
-                    {previewPriceDisplay}
-                  </span>
-                  {approxEur !== null &&
-                    draft.priceType !== 'free' &&
-                    draft.priceType !== 'exchange' &&
-                    draft.priceType !== 'on_request' && (
-                      <span className="text-xs font-medium text-[var(--text-muted)]">
-                        ~{approxEur.toLocaleString('ro-RO')} €
-                      </span>
-                    )}
-                </div>
-                <p className="inline-flex items-center gap-1 pt-1 text-xs text-[var(--text-subtle)]">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    {finalCity}, {draft.county}
-                  </span>
-                </p>
-              </div>
-            </div>
+        {/* ============================================================
+            DESKTOP STICKY LIVE PREVIEW (Nordic Clean 4:5 Card)
+           ============================================================ */}
+        <aside className="hidden lg:sticky lg:top-[88px] lg:block">
+          <div className="mb-3 flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
+            <span>Previzualizare live</span>
+            <span className="tabular-nums text-[var(--text-subtle)]">{progressPct}% completat</span>
           </div>
 
-          {/* Checklist „Sub 60 sec” */}
-          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-heading text-sm font-extrabold text-[var(--text)]">
-                Checklist „Sub 60 sec”
-              </p>
-              <span className="text-xs font-extrabold tabular-nums text-[var(--primary)]">
-                {progressPct}%
+          <div className="w-[316px]">
+            {/* 4:5 Nordic Clean Image Frame */}
+            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-[#ECEEF2] dark:bg-[#111827]">
+              {previewFirstImg ? (
+                <img
+                  src={previewFirstImg}
+                  alt={draft.title || 'Previzualizare anunț'}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-[var(--text-subtle)]">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--text-muted)] shadow-sm">
+                    <Camera className="h-6 w-6" />
+                  </span>
+                  <span className="text-xs font-medium">
+                    Poza de copertă va apărea aici
+                  </span>
+                </div>
+              )}
+
+              <span
+                aria-hidden="true"
+                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#0F172A] shadow-sm backdrop-blur-md dark:bg-[#0B1120]/75 dark:text-white"
+              >
+                <Heart className="h-4 w-4" />
               </span>
+
+              {draft.images.length >= 2 && (
+                <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2 py-1 backdrop-blur-sm">
+                  {draft.images.slice(0, 5).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className={`h-1.5 rounded-full ${
+                        idx === 0 ? 'w-3 bg-white' : 'w-1.5 bg-white/55'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
-              <div
-                className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
+
+            {/* 3 Clean Lines Directly on Background */}
+            <div className="mt-3 space-y-1 px-0.5">
+              <p className="truncate text-[15px] font-medium text-[var(--text)]">
+                {draft.title.trim() || 'Titlul anunțului tău'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[17px] font-bold tabular-nums text-[var(--text)]">
+                  {previewPriceDisplay}
+                </p>
+                {previewStockBadge && (
+                  <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    {previewStockBadge}
+                  </span>
+                )}
+              </div>
+              <p className="truncate text-[13px] text-[var(--text-muted)]">
+                {previewCityDisplay} · acum
+              </p>
             </div>
-            <ul className="mt-4 space-y-2.5">
+
+            {/* Subtle completeness checklist */}
+            <div className="mt-5 flex flex-wrap gap-1.5 border-t border-[var(--border)] pt-4">
               {checklistItems.map((item) => (
-                <li key={item.id} className="flex items-center gap-2.5 text-xs font-semibold">
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                      item.done
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-transparent'
-                    }`}
-                  >
-                    <Check className="h-3 w-3" />
-                  </span>
-                  <span className={item.done ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'}>
-                    {item.label}
-                  </span>
-                </li>
+                <span
+                  key={item.id}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    item.done
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {item.done && <Check className="h-3 w-3" />}
+                  {item.label}
+                </span>
               ))}
-            </ul>
+            </div>
           </div>
         </aside>
-      </div>
+      </main>
 
-      {/* Mobile Floating GLASS Bottom Bar (< 1024px) */}
-      <div className="zoona-glass-dock fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-3 right-3 z-40 flex items-center justify-between gap-2.5 rounded-full p-1.5 backdrop-blur-[18px] lg:hidden">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            aria-label="Înapoi"
-            onClick={() => {
-              if (typeof window !== 'undefined' && window.history.length > 1) {
-                router.back();
-              } else {
-                router.push('/');
-              }
-            }}
-            className="flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] transition active:scale-95"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div className="flex flex-col leading-tight">
-            <span className="text-[11px] font-bold text-[var(--text)]">
-              {completedCount}/4 gata
-            </span>
-            <span className="text-[10px] font-semibold tabular-nums text-[var(--text-muted)]">
-              {progressPct}% completat
-            </span>
-          </div>
-        </div>
-
+      {/* ============================================================
+          MOBILE (< 1024px) FLOATING GLASS 4-STEP BAR
+         ============================================================ */}
+      <nav
+        aria-label="Pași publicare anunț"
+        className="zoona-glass-dock fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-3 right-3 z-40 mx-auto flex h-[64px] max-w-[440px] items-center justify-between gap-1.5 rounded-full p-1.5 backdrop-blur-[18px] lg:hidden"
+      >
+        {/* Left: Home on Step 1, Back arrow on Steps 2-4 */}
         <button
           type="button"
-          onClick={handlePublishAll}
-          disabled={isSubmittingStep4 || uploadingFiles.length > 0}
-          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={handleBackStep}
+          aria-label={activeSection === 1 ? 'Acasă (salvează ciorna)' : 'Pasul anterior'}
+          className="flex h-[48px] w-[48px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/90 text-[var(--text)] transition active:scale-95"
         >
-          {isSubmittingStep4 ? (
+          {activeSection === 1 ? <Home className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
+        </button>
+
+        {/* Middle: Clickable dots 1..4 + Active step label (hidden on Step 4 paid CTA to avoid overlap) */}
+        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5">
+          <div className="flex items-center gap-1">
+            {([1, 2, 3, 4] as const).map((s) => {
+              const isCur = s === activeSection;
+              const isDone = s < activeSection;
+              const canClick = s <= maxVisitedStep && s !== activeSection;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={!canClick}
+                  onClick={() => canClick && goToStep(s)}
+                  aria-label={`Pasul ${s}: ${stepLabels[s]}`}
+                  aria-current={isCur ? 'step' : undefined}
+                  className="flex h-[24px] w-[20px] items-center justify-center disabled:cursor-default"
+                >
+                  <span
+                    className={`block h-[6px] rounded-full transition-all duration-200 ${
+                      isCur
+                        ? 'w-[18px] bg-[#0F172A] dark:bg-[#F8FAFC]'
+                        : isDone
+                        ? 'w-[6px] bg-emerald-500 dark:bg-emerald-400'
+                        : 'w-[6px] bg-[var(--border)]'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          {!(activeSection === 4 && isPaidPromoSelected) && (
+            <span className="truncate text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
+              {activeSection}/4 · {stepLabels[activeSection]}
+            </span>
+          )}
+        </div>
+
+        {/* Right: Primary CTA */}
+        <button
+          type="button"
+          id="publish-mobile-cta"
+          onClick={handleNextStep}
+          disabled={isSubmittingStep4 || (activeSection === 2 && uploadingFiles.length > 0)}
+          className={`inline-flex h-[52px] min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full font-bold whitespace-nowrap transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
+            activeSection === 4
+              ? isPaidPromoSelected
+                ? 'bg-[var(--accent)] px-3.5 text-[13px] text-[var(--accent-fg)]'
+                : 'bg-[var(--accent)] px-4 text-[14px] text-[var(--accent-fg)]'
+              : 'bg-[#0F172A] px-4 text-[15px] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+          }`}
+        >
+          {activeSection < 4 ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Se publică...</span>
-            </>
-          ) : uploadingFiles.length > 0 ? (
-            <span>Se încarcă...</span>
-          ) : selectedPromo !== 'none' ? (
-            <>
-              <span>
-                Publică și promovează ·{' '}
-                {chosenPromoPkg ? getPromoDisplayPrice(chosenPromoPkg) : '0 lei'}
-              </span>
+              <span>Continuă</span>
               <ArrowRight className="h-4 w-4" />
             </>
           ) : (
             <>
-              <span>Publică gratuit</span>
-              <ArrowRight className="h-4 w-4" />
+              {isSubmittingStep4 && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{step4CtaLabel}</span>
             </>
           )}
         </button>
-      </div>
+      </nav>
+
+      {/* ============================================================
+          DESKTOP (>= 1024px) FLOATING GLASS 4-STEP DOCK
+         ============================================================ */}
+      <nav
+        aria-label="Pași publicare anunț desktop"
+        className="zoona-glass-dock fixed bottom-5 left-1/2 z-40 hidden h-[60px] w-max -translate-x-1/2 items-center gap-1 rounded-full p-1.5 pl-2 backdrop-blur-[18px] lg:flex"
+      >
+        <button
+          type="button"
+          onClick={handleExitHome}
+          aria-label="Acasă (salvează ciorna)"
+          className="inline-flex h-[46px] items-center gap-2 rounded-full px-3.5 text-sm font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+        >
+          <Home className="h-4 w-4" />
+          <span>Acasă</span>
+        </button>
+
+        <span aria-hidden="true" className="mx-1 h-7 w-px bg-[var(--border)]" />
+
+        <div className="flex items-center gap-1">
+          {([1, 2, 3, 4] as const).map((s) => {
+            const isCur = s === activeSection;
+            const isDone = s < activeSection;
+            const canClick = s <= maxVisitedStep && s !== activeSection;
+            return (
+              <button
+                key={s}
+                type="button"
+                disabled={!canClick}
+                onClick={() => canClick && goToStep(s)}
+                aria-current={isCur ? 'step' : undefined}
+                className={`inline-flex h-[46px] items-center gap-2 rounded-full px-3 text-sm font-semibold whitespace-nowrap transition ${
+                  isCur
+                    ? 'bg-[var(--surface-muted)] text-[var(--text)]'
+                    : isDone
+                    ? 'text-[var(--text)] hover:bg-[var(--surface-muted)]/60'
+                    : 'cursor-default text-[var(--text-muted)]'
+                }`}
+              >
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                    isCur
+                      ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                      : isDone
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'border border-[var(--border)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {isDone ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : s}
+                </span>
+                <span>{stepLabels[s]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <span aria-hidden="true" className="mx-1.5 h-7 w-px bg-[var(--border)]" />
+
+        {activeSection > 1 && (
+          <button
+            type="button"
+            onClick={handleBackStep}
+            className="inline-flex h-[46px] items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Înapoi</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          id="publish-final-btn"
+          onClick={handleNextStep}
+          disabled={isSubmittingStep4 || uploadingFiles.length > 0}
+          className={`inline-flex h-[48px] items-center justify-center gap-2 rounded-full px-5 text-sm font-bold whitespace-nowrap transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
+            activeSection === 4
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]'
+              : 'bg-[#0F172A] text-white hover:opacity-90 dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+          }`}
+        >
+          {activeSection < 4 ? (
+            <>
+              <span>Continuă</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
+          ) : (
+            <>
+              {isSubmittingStep4 && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{step4CtaLabel}</span>
+            </>
+          )}
+        </button>
+      </nav>
     </div>
   );
 }
-

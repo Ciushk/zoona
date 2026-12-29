@@ -177,7 +177,7 @@ export function MobileBottomNav() {
       {/* Desktop (>= 1024px) Centered Floating Glass Dock */}
       <nav
         aria-label="Navigare rapidă desktop"
-        className={`zoona-glass-dock fixed bottom-4 left-1/2 z-40 hidden min-h-[56px] w-max -translate-x-1/2 items-center gap-1 rounded-full p-1.5 transition-all duration-200 ease-out lg:flex ${dockVisibilityClass}`}
+        className={`${isPublish ? 'hidden ' : 'hidden lg:flex '}zoona-glass-dock fixed bottom-4 left-1/2 z-40 min-h-[56px] w-max -translate-x-1/2 items-center gap-1 rounded-full p-1.5 transition-all duration-200 ease-out ${dockVisibilityClass}`}
       >
         <Link
           href="/"

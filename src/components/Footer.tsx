@@ -58,7 +58,7 @@ export function Footer() {
     };
   }, []);
 
-  if (pathname?.startsWith('/mesaje')) {
+  if (pathname?.startsWith('/mesaje') || pathname?.startsWith('/publica')) {
     return null;
   }
 

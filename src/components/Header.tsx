@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Bell,
   ChevronDown,
@@ -73,6 +74,7 @@ function renderNotifIcon(n: AppNotification) {
 }
 
 export function Header() {
+  const pathname = usePathname();
   const {
     currency,
     setCurrency,
@@ -148,6 +150,10 @@ export function Header() {
     ? notifications.filter((n) => n.user_id === currentUser.id)
     : [];
   const unreadNotifCount = myNotifications.filter((n) => !n.read).length;
+
+  if (pathname?.startsWith('/publica')) {
+    return null;
+  }
 
   return (
     <>
