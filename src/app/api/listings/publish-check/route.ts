@@ -158,13 +158,37 @@ export async function POST(req: Request) {
   }
 
   const { emitAdminBotWebhook } = await import('@/lib/admin-bot-webhook');
+  const webhookTimestamp = new Date().toISOString();
+  const listingTitle = String(listingData.title || '');
+  const moderationReasons =
+    nextStatus === 'pending_review' && moderationNote ? [moderationNote] : [];
   emitAdminBotWebhook({
     event: 'listing.created',
     id: listingId,
     listingId,
     userId: uid,
-    timestamp: new Date().toISOString(),
+    sellerId: uid,
+    title: listingTitle,
+    status: nextStatus,
+    moderationReasons,
+    ...(moderationNote ? { moderationNote } : {}),
+    timestamp: webhookTimestamp,
   });
+  if (nextStatus === 'pending_review') {
+    emitAdminBotWebhook({
+      event: 'listing.pending_review',
+      id: listingId,
+      listingId,
+      userId: uid,
+      sellerId: uid,
+      title: listingTitle,
+      status: 'pending_review',
+      moderationReasons,
+      ...(moderationNote ? { moderationNote } : {}),
+      source: 'publish',
+      timestamp: webhookTimestamp,
+    });
+  }
 
   // Auto-salvare date lipsă în profil la primul anunț (NU suprascrie niciodată datele deja salvate!)
   if (userProfile) {

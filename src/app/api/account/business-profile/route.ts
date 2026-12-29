@@ -39,9 +39,11 @@ export async function POST(req: Request) {
   }
 
   let uid: string;
+  let authEmail = '';
   try {
     const decoded = await adminAuth.verifyIdToken(idToken);
     uid = decoded.uid;
+    authEmail = (decoded.email || '').trim();
   } catch {
     return NextResponse.json(
       { error: 'Sesiunea de autentificare este invalidă.' },
@@ -160,6 +162,27 @@ export async function POST(req: Request) {
       { merge: true }
     );
 
+    if (
+      updatedBp.verificationStatus === 'pending' &&
+      currentBp.verificationStatus !== 'pending'
+    ) {
+      const { emitAdminBotWebhook } = await import('@/lib/admin-bot-webhook');
+      emitAdminBotWebhook({
+        event: 'business.verification_requested',
+        id: uid,
+        uid,
+        userId: uid,
+        email: authEmail || String(existingData?.email || updatedBp.email || ''),
+        companyName: updatedBp.companyName,
+        cui: updatedBp.cui,
+        phone: updatedBp.phone || '',
+        verificationStatus: 'pending',
+        previousVerificationStatus: currentBp.verificationStatus || null,
+        source: 'update_details',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     return NextResponse.json({ ok: true, businessProfile: updatedBp });
   }
 
@@ -237,6 +260,25 @@ export async function POST(req: Request) {
     },
     { merge: true }
   );
+
+  {
+    const previousBp = existingData?.businessProfile as BusinessProfile | undefined;
+    const { emitAdminBotWebhook } = await import('@/lib/admin-bot-webhook');
+    emitAdminBotWebhook({
+      event: 'business.verification_requested',
+      id: uid,
+      uid,
+      userId: uid,
+      email: authEmail || String(existingData?.email || body.email || ''),
+      companyName: businessProfile.companyName,
+      cui: businessProfile.cui,
+      phone: businessProfile.phone || '',
+      verificationStatus: 'pending',
+      previousVerificationStatus: previousBp?.verificationStatus || null,
+      source: 'register',
+      timestamp: nowIso,
+    });
+  }
 
   return NextResponse.json({
     ok: true,

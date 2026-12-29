@@ -1034,6 +1034,18 @@ export function PublishWizardClient() {
             },
             body: JSON.stringify({ listingId: created.id }),
           });
+          if (!checkRes.ok) {
+            // publish-check did not run: the listing stays pending_review, so notify the admin bot.
+            void fetch('/api/listings/review-notify', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ listingId: created.id, source: 'publish_fallback' }),
+              keepalive: true,
+            }).catch(() => {});
+          }
           if (checkRes.ok) {
             const checkData = (await checkRes.json()) as {
               status: 'active' | 'pending_review';

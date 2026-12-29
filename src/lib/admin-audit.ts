@@ -1,7 +1,14 @@
 import { randomBytes } from 'crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 
-export type AdminAuditTargetType = 'listing' | 'user' | 'report';
+export type AdminAuditTargetType =
+  | 'listing'
+  | 'user'
+  | 'report'
+  | 'business'
+  | 'ad_campaign'
+  | 'ad_promo'
+  | 'ads_config';
 
 export interface AdminAuditLogEntry {
   actor?: string;

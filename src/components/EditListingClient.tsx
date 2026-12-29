@@ -606,6 +606,25 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
 
       updateListing(listing.id, patch);
 
+      if (listing.status === 'rejected' && isFirebaseConfigured && auth?.currentUser) {
+        // Re-submitted rejected listing goes back to pending_review: notify the admin bot.
+        const resubmittedId = listing.id;
+        auth.currentUser
+          .getIdToken()
+          .then((token) =>
+            fetch('/api/listings/review-notify', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ listingId: resubmittedId, source: 'resubmit_rejected' }),
+              keepalive: true,
+            })
+          )
+          .catch(() => {});
+      }
+
       const finalNewPrice = patch.price ?? 0;
       if (
         listing.price > 0 &&

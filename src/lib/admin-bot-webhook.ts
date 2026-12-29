@@ -1,11 +1,32 @@
 import { createHmac } from 'crypto';
 
+export type AdminBotWebhookEvent =
+  | 'listing.created'
+  | 'listing.updated'
+  | 'listing.pending_review'
+  | 'report.created'
+  | 'business.verification_requested';
+
 export interface AdminBotWebhookPayload {
-  event: 'listing.created' | 'listing.updated' | 'report.created';
+  event: AdminBotWebhookEvent;
   id: string;
   listingId?: string;
   userId?: string;
   timestamp: string;
+  // Optional context fields (additive; existing consumers can ignore them).
+  status?: string;
+  title?: string;
+  sellerId?: string;
+  moderationReasons?: string[];
+  moderationNote?: string;
+  source?: string;
+  uid?: string;
+  email?: string;
+  companyName?: string;
+  cui?: string;
+  phone?: string;
+  verificationStatus?: string;
+  previousVerificationStatus?: string | null;
 }
 
 export function emitAdminBotWebhook(payload: AdminBotWebhookPayload): void {
