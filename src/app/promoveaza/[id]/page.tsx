@@ -58,12 +58,14 @@ export default function PromoteListingPage({
     openAuthModal,
     getListingById,
     refreshListings,
+    markFirstListingPromoUsed,
     showToast,
   } = useMarketplace();
   const listing = getListingById(id);
   const [selectedTier, setSelectedTier] = useState<ActivePromotionTier>(initialTier);
   const [acceptWaiver, setAcceptWaiver] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [freeClaimDone, setFreeClaimDone] = useState(false);
   const [stripeNotice, setStripeNotice] = useState<string | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
   const [billingInfo, setBillingInfo] = useState<BillingInfo>(() =>
@@ -100,6 +102,41 @@ export default function PromoteListingPage({
       refreshListings();
     }
   }, [paymentStatus, refreshListings]);
+
+  if (freeClaimDone) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12 text-center">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-bg)] text-[var(--success)]">
+            <CheckCircle2 className="h-8 w-8" />
+          </span>
+          <h1 className="mt-4 font-heading text-2xl font-extrabold text-[var(--text)]">
+            Promovarea gratuită de 7 zile a fost activată!
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            Anunțul tău are acum eticheta „Promovat” timp de 7 zile, cu 3 reactualizări automate.
+            Fără card și fără reînnoire automată.
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+            {listing && (
+              <Link
+                href={`/anunt/${listing.slug}-${listing.id}`}
+                className="rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-bold text-white"
+              >
+                Vezi anunțul promovat
+              </Link>
+            )}
+            <Link
+              href="/cont"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-6 py-3 text-sm font-bold text-[var(--text)]"
+            >
+              Anunțurile mele
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (paymentStatus === 'succes') {
     return (
@@ -154,6 +191,48 @@ export default function PromoteListingPage({
   const categoryTier = getCategoryPriceTier(listing.category_id);
   const packages = getPromotionPackagesForCategory(listing.category_id);
   const chosen = packages.find((p) => p.id === selectedTier) || packages[2];
+
+  const freePromoAvailable = Boolean(currentUser && !currentUser.firstListingPromoUsed);
+  const claimingFree = freePromoAvailable && selectedTier === 'standard_7d';
+
+  const handleClaimFree = async () => {
+    if (!currentUser) {
+      openAuthModal();
+      return;
+    }
+    setLoading(true);
+    try {
+      const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+      const res = await fetch('/api/promotions/claim-free', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({ listingId: listing.id }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        promoted_until?: string;
+      };
+      if (!res.ok || !data.ok) {
+        if (res.status === 409 && data.error?.includes('folosit deja')) {
+          markFirstListingPromoUsed();
+        }
+        showToast(data.error || 'Nu am putut activa promovarea gratuită.');
+        return;
+      }
+      markFirstListingPromoUsed();
+      await refreshListings({ fresh: true });
+      showToast('Promovarea gratuită de 7 zile a fost activată!');
+      setFreeClaimDone(true);
+    } catch {
+      showToast('Eroare de rețea. Încearcă din nou.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleCheckout = async () => {
     if (!currentUser) {
@@ -343,8 +422,23 @@ export default function PromoteListingPage({
                 ) : null}
               </div>
 
+              {freePromoAvailable && pkg.id === 'standard_7d' && (
+                <span className="mt-3 inline-flex w-fit items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  1 activare gratuită
+                </span>
+              )}
+
               <p className="mt-3 font-heading text-3xl font-extrabold text-[var(--text)]">
-                {isNativeApp ? (
+                {freePromoAvailable && pkg.id === 'standard_7d' ? (
+                  <span className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-lg font-semibold text-[var(--text-muted)] line-through">
+                      {isNativeApp
+                        ? storePrice || `${playPriceRon} RON`
+                        : `${pkg.priceRon} RON`}
+                    </span>
+                    <span className="text-emerald-600 dark:text-emerald-400">GRATUIT</span>
+                  </span>
+                ) : isNativeApp ? (
                   storePrice || (
                     <>
                       {playPriceRon}{' '}
@@ -375,6 +469,8 @@ export default function PromoteListingPage({
 
       {/* Consent & Checkout bar */}
       <div className="mt-6 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        {!claimingFree && (
+        <>
         <BillingInfoFields
           value={billingInfo}
           onChange={(next) => {
@@ -401,15 +497,20 @@ export default function PromoteListingPage({
           </span>
         </label>
 
+        </>
+        )}
+
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-start gap-2.5 text-xs text-[var(--text-muted)]">
             <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
             <div>
               <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
                 <ShieldCheck className="h-4 w-4 text-[var(--success)]" />
-                {isNativeApp
-                  ? 'Plată securizată prin Google Play · Fără abonament'
-                  : 'Plată securizată cu cardul prin Stripe · Fără abonament'}
+                {claimingFree
+                  ? 'Activare gratuită · Fără card · Fără reînnoire automată'
+                  : isNativeApp
+                    ? 'Plată securizată prin Google Play · Fără abonament'
+                    : 'Plată securizată cu cardul prin Stripe · Fără abonament'}
               </p>
               <p className="mt-0.5">
                 Preț final ({LEGAL_CONFIG.companyName} – {LEGAL_CONFIG.vatStatus}).
@@ -427,8 +528,8 @@ export default function PromoteListingPage({
             <button
               type="button"
               id="promote-submit-btn"
-              disabled={loading || !acceptWaiver}
-              onClick={handleCheckout}
+              disabled={loading || (!claimingFree && !acceptWaiver)}
+              onClick={claimingFree ? handleClaimFree : handleCheckout}
               className="flex-1 rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
             >
               {(() => {
@@ -437,6 +538,9 @@ export default function PromoteListingPage({
                   ? playProducts[chosenSku]?.priceString ||
                     `${GOOGLE_PLAY_SKU_PRICES_RON[chosenSku] || getGooglePlayPriceRon(chosen.priceRon)} RON`
                   : `${chosen.priceRon} RON`;
+                if (claimingFree) {
+                  return loading ? 'Se activează...' : 'Activează gratuit 7 zile';
+                }
                 if (loading) {
                   return isNativeApp ? 'Se procesează plata...' : 'Se deschide Stripe...';
                 }

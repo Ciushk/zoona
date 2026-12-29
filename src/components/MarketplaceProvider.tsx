@@ -190,6 +190,7 @@ interface MarketplaceState {
   getListingById: (id: string) => Listing | undefined;
   updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
   refreshListings: (options?: { fresh?: boolean }) => Promise<void>;
+  markFirstListingPromoUsed: () => void;
   toggleFavorite: (listingId: string) => void;
   isFavorite: (listingId: string) => boolean;
   saveSearch: (search: Omit<SavedSearch, 'id' | 'user_id' | 'created_at'>) => void;
@@ -2803,6 +2804,10 @@ export function MarketplaceProvider({
     [broadcastListingsSync, deletedListingIds, listings, showToast, startListingExit]
   );
 
+  const markFirstListingPromoUsed = useCallback(() => {
+    setCurrentUser((prev) => (prev ? { ...prev, firstListingPromoUsed: true } : prev));
+  }, []);
+
   const promoteListing = useCallback(
     (listingId: string, tier: Exclude<PromotionTier, 'none'>) => {
       if (deletedListingIds.includes(listingId) || deletingListingIdsRef.current.has(listingId)) {
@@ -3799,6 +3804,7 @@ export function MarketplaceProvider({
       getListingById,
       updateUserProfile,
       refreshListings,
+      markFirstListingPromoUsed,
       toggleFavorite,
       isFavorite,
       saveSearch,
@@ -3883,6 +3889,7 @@ export function MarketplaceProvider({
       getListingById,
       updateUserProfile,
       refreshListings,
+      markFirstListingPromoUsed,
       toggleFavorite,
       isFavorite,
       saveSearch,

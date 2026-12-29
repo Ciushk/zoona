@@ -86,7 +86,6 @@ import {
 import type {
   AccountType,
   AttributeField,
-  PromotionTier,
   Currency,
   ListingCondition,
   PriceType,
@@ -228,7 +227,6 @@ export function PublishWizardClient() {
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const [publishedDone, setPublishedDone] = useState(false);
   const [publishedPendingNote, setPublishedPendingNote] = useState<string | null>(null);
-  const [firstListingPromoGranted, setFirstListingPromoGranted] = useState(false);
   const [guestPhotoPreviews, setGuestPhotoPreviews] = useState<Record<string, string>>({});
   const guestPhotoPreviewsRef = useRef<Record<string, string>>({});
   const autoPublishConsumedRef = useRef(false);
@@ -1243,9 +1241,6 @@ export function PublishWizardClient() {
               hideSellerProfile?: boolean;
               company_name?: string;
               company_cui?: string;
-              firstListingPromoGranted?: boolean;
-              promotion_tier?: PromotionTier;
-              promoted_until?: string | null;
             };
             updateListing(created.id, {
               status: checkData.status,
@@ -1256,17 +1251,7 @@ export function PublishWizardClient() {
               hideSellerProfile: checkData.hideSellerProfile,
               company_name: checkData.company_name,
               company_cui: checkData.company_cui,
-              ...(checkData.firstListingPromoGranted && checkData.promotion_tier
-                ? {
-                    promotion_tier: checkData.promotion_tier,
-                    promoted_until: checkData.promoted_until ?? null,
-                  }
-                : {}),
             });
-            if (checkData.firstListingPromoGranted) {
-              setFirstListingPromoGranted(true);
-              showToast('Cadou activat: anunțul tău e promovat gratuit 7 zile!');
-            }
             if (checkData.status === 'pending_review') {
               setPublishedPendingNote(
                 checkData.moderationNote ||
@@ -1953,13 +1938,6 @@ export function PublishWizardClient() {
               : `„${draft.title}” este acum ${categoryUx.audienceLabel.replace('…', '')} ${finalCity}, ${draft.county}.`}
           </p>
 
-          {firstListingPromoGranted && !publishedPendingNote && (
-            <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-4 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-              <Sparkles className="h-4 w-4 shrink-0" />
-              <span>Cadou activat: anunțul tău e promovat gratuit 7 zile!</span>
-            </div>
-          )}
-
           <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <Link
               href={`/anunt/${publishedSlug}-${publishedId}`}
@@ -2225,13 +2203,14 @@ export function PublishWizardClient() {
         )}
 
         {/* Bonus primul anunț = 7 zile promovare gratuită */}
-        {(!currentUser ||
-          (!currentUser.firstListingPromoUsed &&
-            !listings.some((l) => l.user_id === currentUser.id && l.status !== 'deleted'))) && (
-          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 sm:text-sm">
-            <Sparkles className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
+        {(!currentUser || !currentUser.firstListingPromoUsed) && (
+          <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 sm:text-sm">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
             <span>
-              <strong>Primul tău anunț primește 7 zile de promovare gratuită</strong> — se activează automat la publicare.
+              <strong>Ai 1 promovare gratuită de 7 zile — o activezi când vrei pe orice anunț</strong>
+              <span className="mt-0.5 block text-[11px] font-medium text-emerald-700/80 dark:text-emerald-200/80">
+                Din butonul Promovează, fără card
+              </span>
             </span>
           </div>
         )}
