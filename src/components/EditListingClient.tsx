@@ -234,6 +234,11 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
         : undefined,
     [activeCategory, subcategorySlug]
   );
+  const isJobListing =
+    categorySlug === 'locuri-de-munca' ||
+    activeCategory?.slug === 'locuri-de-munca' ||
+    listing?.category_id === 'locuri-de-munca' ||
+    listing?.category_id === 'cat-munca';
   const categoryUx = useMemo(
     () => getCategoryUx(activeCategory?.slug || categorySlug, activeSubcategory?.slug || subcategorySlug),
     [activeCategory?.slug, categorySlug, activeSubcategory?.slug, subcategorySlug]
@@ -594,7 +599,9 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
         negotiable: priceType === 'negotiable',
         ships_by_courier: nextShipsByCourier,
         local_pickup_only: !nextShipsByCourier,
-        stock: hasStock ? Math.max(1, Math.min(9999, Math.round(Number(stock) || 1))) : null,
+        ...(isJobListing
+          ? {}
+          : { stock: hasStock ? Math.max(1, Math.min(9999, Math.round(Number(stock) || 1))) : null }),
         county,
         city,
         streetAddress: streetAddress.trim() || undefined,
@@ -1111,7 +1118,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
             </>
           )}
 
-          {categoryUx.showCourierOption && (
+          {categoryUx.showCourierOption && !isJobListing && (
             <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[var(--text)]">
               <input
                 type="checkbox"
@@ -1136,6 +1143,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
             </div>
 
           {/* Stoc disponibil */}
+          {!isJobListing && (
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
             <label className="flex cursor-pointer items-center justify-between gap-3">
               <div>
@@ -1173,6 +1181,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
               </div>
             )}
           </div>
+          )}
           </section>
         )}
 

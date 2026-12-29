@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { fetchReviewsForUser, fetchUsersByIds } from '@/lib/firestore-service';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
+import { isBusinessUser, isVerifiedBusinessUser, safeWebsiteUrl } from '@/lib/business-account';
 import type { Review, UserProfile } from '@/lib/types';
 import { ListingCard } from './ListingCard';
 import { useMarketplace } from './MarketplaceProvider';
@@ -104,9 +105,10 @@ export function SellerPublicProfileClient({
     );
   }
 
-  const isBusiness = seller.accountType === 'business' && Boolean(seller.businessProfile);
+  const isBusiness = isBusinessUser(seller) && Boolean(seller.businessProfile);
   const bp = seller.businessProfile;
-  const isVerifiedBiz = isBusiness && bp?.verificationStatus === 'verified';
+  const isVerifiedBiz = isBusiness && isVerifiedBusinessUser(seller);
+  const businessWebsite = isBusiness ? safeWebsiteUrl(bp?.website) : null;
   const displayName = isBusiness && bp ? bp.companyName : seller.name;
   const avatarSrc = isBusiness && bp?.logoUrl ? bp.logoUrl : seller.avatar_url;
 
@@ -247,9 +249,9 @@ export function SellerPublicProfileClient({
                 <span>{bp?.phone || seller.phone}</span>
               </a>
             )}
-            {isBusiness && bp?.website && (
+            {businessWebsite && (
               <a
-                href={bp.website.startsWith('http') ? bp.website : `https://${bp.website}`}
+                href={businessWebsite}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"

@@ -95,6 +95,7 @@ import type {
 import { CategoryIcon } from './CategoryIcon';
 import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
+import { isBusinessUser } from '@/lib/business-account';
 
 const DRAFT_KEY_PREFIX = 'zoona_publish_draft_';
 
@@ -275,7 +276,7 @@ export function PublishWizardClient() {
         : currentUser?.city
           ? `${currentUser.city}${currentUser.county ? `, jud. ${currentUser.county}` : ''}`
           : '',
-      isBusiness: currentUser?.accountType === 'business',
+      isBusiness: isBusinessUser(currentUser),
     })
   );
   const [showFreeSecondaryPromo, setShowFreeSecondaryPromo] = useState(false);
@@ -343,7 +344,7 @@ export function PublishWizardClient() {
   };
 
   const initialAccountMode: AccountType =
-    currentUser?.accountType === 'business' ? 'business' : 'individual';
+    isBusinessUser(currentUser) ? 'business' : 'individual';
   const initialDefaults = resolveDefaultsForMode(currentUser, initialAccountMode, selectedCity, selectedLocation);
 
   const [draft, setDraft] = useState<DraftData>({
@@ -449,7 +450,7 @@ export function PublishWizardClient() {
             const restoredPhone = cleanPhone(parsed.phone);
             if (restoredPhone) phoneEditedRef.current = true;
             const restoredMode: AccountType =
-              currentUser?.accountType === 'business' &&
+              isBusinessUser(currentUser) &&
               (parsed.postAs ?? draft.postAs) === 'business'
                 ? 'business'
                 : 'individual';
@@ -475,7 +476,7 @@ export function PublishWizardClient() {
         setDraftRestored(restored);
         if (!restored) {
           const mode: AccountType =
-            currentUser?.accountType === 'business' ? 'business' : 'individual';
+            isBusinessUser(currentUser) ? 'business' : 'individual';
           const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
           setDraft((prev) => ({
             ...prev,
@@ -523,7 +524,7 @@ export function PublishWizardClient() {
     queueMicrotask(() => {
       if (cancelled) return;
       const mode: AccountType =
-        currentUser.accountType === 'business' ? 'business' : 'individual';
+        isBusinessUser(currentUser) ? 'business' : 'individual';
       const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
       setDraft((prev) => ({
         ...prev,
@@ -556,7 +557,7 @@ export function PublishWizardClient() {
       setDraft((prev) => {
         if (phoneEditedRef.current) return prev;
         const mode: AccountType =
-          currentUser.accountType === 'business' && prev.postAs === 'business'
+          isBusinessUser(currentUser) && prev.postAs === 'business'
             ? 'business'
             : 'individual';
         const phone = resolvePublishPhone(mode);
@@ -570,6 +571,18 @@ export function PublishWizardClient() {
     // The helper reads only the current user, listings and that user's local storage.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, currentUser, listings, draftRestored, draft.phone, draft.postAs, publishedId]);
+
+  // Firmele (inclusiv cele verificate ANAF) publică joburile întotdeauna ca Firmă / PFA.
+  useEffect(() => {
+    if (!hydrated || !currentUser || publishedId) return;
+    if (draft.categorySlug !== 'locuri-de-munca' || !isBusinessUser(currentUser)) return;
+    if (draft.postAs === 'business' && draft.sellerType === 'firma') return;
+    setDraft((prev) =>
+      prev.categorySlug === 'locuri-de-munca' && (prev.postAs !== 'business' || prev.sellerType !== 'firma')
+        ? { ...prev, postAs: 'business', sellerType: 'firma', hideSellerProfile: false }
+        : prev
+    );
+  }, [hydrated, currentUser, publishedId, draft.categorySlug, draft.postAs, draft.sellerType]);
 
   useEffect(() => {
     if (!hydrated || publishedId) return;
@@ -666,7 +679,7 @@ export function PublishWizardClient() {
       // ignore
     }
     const mode: AccountType =
-      currentUser?.accountType === 'business' ? 'business' : 'individual';
+      isBusinessUser(currentUser) ? 'business' : 'individual';
     const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
     phoneEditedRef.current = false;
     setDraft((prev) => ({
@@ -961,7 +974,7 @@ export function PublishWizardClient() {
     const errors: Record<string, string> = {};
     const errorIds: string[] = [];
 
-    if (draft.categorySlug === 'locuri-de-munca' && currentUser?.accountType !== 'business') {
+    if (draft.categorySlug === 'locuri-de-munca' && !isBusinessUser(currentUser)) {
       errors.category =
         'Anunțurile de angajare pot fi publicate doar de firme verificate. Treci la cont de firmă din Contul meu.';
       errorIds.push('pub-category');
@@ -1084,8 +1097,13 @@ export function PublishWizardClient() {
         ? Number(draft.salaryFrom || draft.salaryTo || 0)
         : Number(draft.price || 0);
 
-    const isBusinessAccount = currentUser?.accountType === 'business';
-    const isPostingAsBusiness = isBusinessAccount && draft.postAs === 'business';
+    const isBusinessAccount = isBusinessUser(currentUser);
+    const isJobDraft = draft.categorySlug === 'locuri-de-munca';
+    // Conturile de firmă (inclusiv cele verificate ANAF rămase cu accountType 'individual')
+    // pot posta ca Firmă / PFA; joburile se publică întotdeauna ca firmă.
+    const wantsBusinessPost =
+      isJobDraft || draft.postAs === 'business' || draft.sellerType === 'firma';
+    const isPostingAsBusiness = isBusinessAccount && wantsBusinessPost;
     const effectiveSellerType: AccountType = isPostingAsBusiness ? 'business' : 'individual';
     const effectiveHideSellerProfile = isPostingAsBusiness ? false : Boolean(draft.hideSellerProfile);
     const effectiveHidePhone = effectiveHideSellerProfile ? true : draft.hidePhone;
@@ -1141,7 +1159,7 @@ export function PublishWizardClient() {
       }));
     }
 
-    const parsedStock = draft.hasStock
+    const parsedStock = !isJobDraft && draft.hasStock
       ? Math.max(1, Math.min(9999, Math.round(Number(draft.stock) || 1)))
       : undefined;
 
@@ -2282,14 +2300,14 @@ export function PublishWizardClient() {
         )}
 
         {/* Business Account Mode Banner */}
-        {currentUser?.accountType === 'business' && (
+        {isBusinessUser(currentUser) && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2563EB]/25 bg-[var(--primary-soft)]/60 px-3.5 py-2.5 text-xs">
             <span className="inline-flex items-center gap-1.5 font-bold text-[var(--text)]">
               {draft.postAs === 'business' ? (
                 <>
                   <Building2 className="h-4 w-4 text-[var(--primary)]" />
                   <span>
-                    Postezi ca Firmă ({currentUser.businessProfile?.companyName || currentUser.name})
+                    Postezi ca Firmă ({currentUser?.businessProfile?.companyName || currentUser?.name})
                   </span>
                 </>
               ) : (
@@ -2683,7 +2701,7 @@ export function PublishWizardClient() {
                 </div>
               </div>
 
-              {draft.categorySlug === 'locuri-de-munca' && currentUser?.accountType !== 'business' && (
+              {draft.categorySlug === 'locuri-de-munca' && !isBusinessUser(currentUser) && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 text-xs dark:border-amber-800 dark:bg-amber-950/50">
                   <div className="min-w-0 flex-1 text-amber-950 dark:text-amber-200">
                     <p className="font-bold">
@@ -2942,6 +2960,7 @@ export function PublishWizardClient() {
               </div>
 
               {/* Stoc disponibil (opțional) */}
+              {draft.categorySlug !== 'locuri-de-munca' && (
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/55 p-4">
                 <label className="flex cursor-pointer items-center justify-between gap-3">
                   <div>
@@ -2980,6 +2999,7 @@ export function PublishWizardClient() {
                   </div>
                 )}
               </div>
+              )}
 
               {/* Dynamic Subcategory Attributes (2-col grid) */}
               {activeSubcategory.attributes_schema.length > 0 && (
@@ -3039,7 +3059,7 @@ export function PublishWizardClient() {
 
             <div className="space-y-4">
               {/* Switch Firmă / Persoană fizică pentru conturile de firmă */}
-              {currentUser?.accountType === 'business' && (
+              {isBusinessUser(currentUser) && (
                 <div className="space-y-2.5 rounded-2xl border border-[#2563EB]/30 bg-[var(--primary-soft)]/50 p-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
                     Cum vrei să publici acest anunț?
@@ -3057,7 +3077,7 @@ export function PublishWizardClient() {
                     >
                       <Building2 className="h-4 w-4 shrink-0" />
                       <span className="truncate">
-                        Postează ca Firmă ({currentUser.businessProfile?.companyName || 'Firmă'})
+                        Postează ca Firmă ({currentUser?.businessProfile?.companyName || 'Firmă'})
                       </span>
                     </button>
                     <button
@@ -3204,6 +3224,7 @@ export function PublishWizardClient() {
               </div>
 
               {/* Personal handover card toggle */}
+              {draft.categorySlug !== 'locuri-de-munca' && (
               <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
                 <input
                   type="checkbox"
@@ -3220,9 +3241,10 @@ export function PublishWizardClient() {
                   </p>
                 </div>
               </label>
+              )}
 
               {/* Honest courier option */}
-              {categoryUx.showCourierOption && (
+              {categoryUx.showCourierOption && draft.categorySlug !== 'locuri-de-munca' && (
                 <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
                   <input
                     type="checkbox"
@@ -3253,15 +3275,15 @@ export function PublishWizardClient() {
                     { id: 'firma' as SellerType, label: 'Firmă / PFA' },
                   ].map((opt) => {
                     const isSelected =
-                      currentUser?.accountType === 'business'
-                        ? (draft.postAs === 'business' ? 'firma' : 'persoana_fizica') === opt.id
+                      isBusinessUser(currentUser)
+                        ? (draft.postAs === 'business' || draft.sellerType === 'firma' ? 'firma' : 'persoana_fizica') === opt.id
                         : draft.sellerType === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => {
-                          if (currentUser?.accountType === 'business') {
+                          if (isBusinessUser(currentUser)) {
                             handleSwitchPostAs(opt.id === 'firma' ? 'business' : 'individual');
                           } else {
                             updateDraft({ sellerType: opt.id });
@@ -3281,7 +3303,7 @@ export function PublishWizardClient() {
               </div>
 
               {/* Hidden Seller Profile */}
-              {currentUser?.accountType === 'business' && draft.postAs === 'business' ? (
+              {isBusinessUser(currentUser) && draft.postAs === 'business' ? (
                 <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 px-4 py-3 text-xs text-[var(--text-muted)]">
                   <strong className="text-[var(--text)]">Anunț de firmă:</strong> Afișează denumirea și
                   CUI-ul conform legislației ANPC / UE. Pentru un anunț personal punctual, comută mai
@@ -3320,7 +3342,7 @@ export function PublishWizardClient() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="pub-contact-name" className="mb-1.5 block text-xs font-bold text-[var(--text)]">
-                      {draft.postAs === 'business' && currentUser?.accountType === 'business'
+                      {draft.postAs === 'business' && isBusinessUser(currentUser)
                         ? 'Denumire firmă afișată'
                         : 'Nume afișat pe anunț'}
                     </label>
@@ -3330,7 +3352,7 @@ export function PublishWizardClient() {
                       value={draft.contactName}
                       onChange={(e) => updateDraft({ contactName: e.target.value })}
                       placeholder={
-                        draft.postAs === 'business' && currentUser?.accountType === 'business'
+                        draft.postAs === 'business' && isBusinessUser(currentUser)
                           ? 'ex. SC Exemplu SRL'
                           : 'ex. Andrei Popescu'
                       }
@@ -3763,7 +3785,7 @@ export function PublishWizardClient() {
                     <span className="text-xs font-medium">Adaugă prima poză</span>
                   </div>
                 )}
-                {(draft.personalHandover ?? true) && (
+                {draft.categorySlug !== 'locuri-de-munca' && (draft.personalHandover ?? true) && (
                   <span className="absolute left-2.5 top-2.5 rounded-full bg-emerald-600/95 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm">
                     Predare personală
                   </span>

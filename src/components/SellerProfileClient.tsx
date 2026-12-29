@@ -4,7 +4,10 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck,
+  Building2,
   Clock,
+  Globe,
+  ShieldCheck,
   Flag,
   MapPin,
   MessageSquareReply,
@@ -18,6 +21,7 @@ import {
 } from '@/lib/diacritics';
 import { fetchReviewsForUser, fetchUsersByIds } from '@/lib/firestore-service';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
+import { isBusinessUser, isVerifiedBusinessUser, safeWebsiteUrl } from '@/lib/business-account';
 import {
   computeUserRatingStats,
   formatScore10,
@@ -144,6 +148,11 @@ export function SellerProfileClient({
   );
   const stats = computeUserRatingStats(seller, effectiveReviews, transactions);
   const isOwnProfile = Boolean(currentUser && currentUser.id === seller.id);
+  const isBusiness = isBusinessUser(seller) && Boolean(seller.businessProfile);
+  const bp = isBusiness ? seller.businessProfile : undefined;
+  const isVerifiedBiz = isBusiness && isVerifiedBusinessUser(seller);
+  const displayName = (isBusiness && bp?.companyName?.trim()) || seller.name;
+  const businessWebsite = isBusiness ? safeWebsiteUrl(bp?.website) : null;
 
   const handleReplySubmit = (reviewId: string) => {
     const res = replyToReview(reviewId, replyDrafts[reviewId] || '');
@@ -157,13 +166,39 @@ export function SellerProfileClient({
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-8">
       <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-[var(--primary-soft)] font-heading text-2xl font-extrabold text-[var(--primary)]">
-            {getInitials(seller.name)}
-          </div>
+          {isBusiness && bp?.logoUrl ? (
+            <img
+              src={bp.logoUrl}
+              alt={displayName}
+              referrerPolicy="no-referrer"
+              className="h-20 w-20 shrink-0 rounded-3xl border border-[var(--border)] object-cover"
+            />
+          ) : (
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-[var(--primary-soft)] font-heading text-2xl font-extrabold text-[var(--primary)]">
+              {isBusiness ? <Building2 className="h-9 w-9" /> : getInitials(seller.name)}
+            </div>
+          )}
           <div className="flex-1">
-            <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
-              {seller.name}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-heading text-2xl font-extrabold text-[var(--text)]">
+                {displayName}
+              </h1>
+              {isVerifiedBiz && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Firmă verificată
+                </span>
+              )}
+              {isBusiness && !isVerifiedBiz && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--primary)]">
+                  <Building2 className="h-3.5 w-3.5" />
+                  Cont firmă
+                </span>
+              )}
+            </div>
+            {isBusiness && bp?.companyName?.trim() && seller.name && seller.name !== bp.companyName && (
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">Persoană de contact: {seller.name}</p>
+            )}
             <p className="mt-0.5 text-sm text-[var(--text-muted)]">
               Pe Zoona din {formatMemberSinceRo(seller.created_at)}
             </p>
@@ -264,6 +299,39 @@ export function SellerProfileClient({
 
             {seller.bio && (
               <p className="mt-3 max-w-2xl text-sm text-[var(--text-muted)]">{seller.bio}</p>
+            )}
+
+            {isBusiness && bp && (
+              <div className="mt-4 space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-3.5 text-xs text-[var(--text-muted)]">
+                {bp.cui && (
+                  <p className="font-semibold text-[var(--text)]">
+                    CUI: {bp.vatPayer ? `RO${bp.cui}` : bp.cui}
+                    {bp.regCom ? ` · ${bp.regCom}` : ''}
+                  </p>
+                )}
+                {bp.description && (
+                  <p className="max-w-2xl text-sm leading-relaxed">{bp.description}</p>
+                )}
+                {bp.schedule && (
+                  <p className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-[var(--primary)]" />
+                    <span>
+                      <strong>Program:</strong> {bp.schedule}
+                    </span>
+                  </p>
+                )}
+                {businessWebsite && (
+                  <a
+                    href={businessWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-semibold text-[var(--text)] hover:border-[var(--primary)]"
+                  >
+                    <Globe className="h-3.5 w-3.5 text-[var(--primary)]" />
+                    <span>Website firmă</span>
+                  </a>
+                )}
+              </div>
             )}
           </div>
         </div>

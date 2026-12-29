@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMarketplace } from '@/components/MarketplaceProvider';
+import { isBusinessUser } from '@/lib/business-account';
 import { auth } from '@/lib/firebase';
 import { exportJobProfileToPdf } from '@/lib/cv-pdf-export';
 import {
@@ -231,8 +232,32 @@ export function EmployerJobsTab() {
     router.push(res.conversationId ? `/mesaje?c=${encodeURIComponent(res.conversationId)}` : '/mesaje');
   };
 
-  if (!currentUser || currentUser.accountType !== 'business') {
+  if (!currentUser) {
     return null;
+  }
+
+  if (!isBusinessUser(currentUser)) {
+    return (
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
+          <Building2 className="h-6 w-6" />
+        </div>
+        <h2 className="mt-4 font-heading text-lg font-extrabold text-[var(--text)]">
+          Panoul de angajator este disponibil pentru firme și PFA
+        </h2>
+        <p className="mx-auto mt-2 max-w-lg text-sm text-[var(--text-muted)]">
+          Activează gratuit profilul de Firmă / PFA cu CUI-ul verificat la ANAF pentru a publica
+          anunțuri de angajare și a gestiona candidații.
+        </p>
+        <Link
+          href="/cont?tab=firma"
+          className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
+        >
+          <Briefcase className="h-4 w-4" />
+          Activează profilul Firmă / PFA
+        </Link>
+      </div>
+    );
   }
 
   return (

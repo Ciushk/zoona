@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { checkListingModeration } from '@/lib/moderation';
 import { correctedListingCoords } from '@/lib/localities-server';
+import { isBusinessUser } from '@/lib/business-account';
 import type { AccountType, Listing, ListingStatus, UserProfile } from '@/lib/types';
 
 export async function POST(req: Request) {
@@ -87,13 +88,15 @@ export async function POST(req: Request) {
     );
   }
 
-  const isBusinessAccount = userProfile?.accountType === 'business';
+  const isBusinessAccount = isBusinessUser(userProfile);
   const requestedIndividual =
     listingData.sellerType === 'individual' || listingData.seller_type === 'persoana_fizica';
 
   // Contul de firmă postează implicit ca 'business', dar poate alege punctual 'individual'
+  const isJobListing =
+    listingData.category_id === 'locuri-de-munca' || listingData.category_id === 'cat-munca';
   const effectiveSellerType: AccountType =
-    isBusinessAccount && !requestedIndividual ? 'business' : 'individual';
+    isBusinessAccount && (isJobListing || !requestedIndividual) ? 'business' : 'individual';
   const isPostingAsBusiness = effectiveSellerType === 'business';
   const isVerifiedBusiness = Boolean(
     isPostingAsBusiness && userProfile?.businessProfile?.verificationStatus === 'verified'

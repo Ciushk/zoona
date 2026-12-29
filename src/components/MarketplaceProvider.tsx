@@ -98,6 +98,7 @@ import {
 } from '@/lib/seed-data';
 import { getPromotionPackage } from '@/lib/pricing';
 import { computeExpiresAt } from '@/lib/listing-lifecycle';
+import { isBusinessUser } from '@/lib/business-account';
 import {
   computeOverallScore,
   isTransactionWindowOpen,
@@ -2569,7 +2570,7 @@ export function MarketplaceProvider({
         }`;
       const sanitizedTitle = sanitizeProfanity(data.title).sanitized;
       const sanitizedDescription = sanitizeProfanity(data.description).sanitized;
-      const isBusinessPost = data.sellerType === 'business' && currentUser?.accountType === 'business';
+      const isBusinessPost = data.sellerType === 'business' && isBusinessUser(currentUser);
       const sellerSummary =
         data.sellerSummary ||
         (currentUser && !data.hideSellerProfile

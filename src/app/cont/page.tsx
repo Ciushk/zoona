@@ -57,6 +57,7 @@ import { BusinessAccountTab } from '@/components/BusinessAccountTab';
 import { BusinessRegistrationForm } from '@/components/BusinessRegistrationForm';
 import { DeleteListingModal } from '@/components/DeleteListingModal';
 import { EmployerJobsTab } from '@/components/EmployerJobsTab';
+import { isBusinessUser } from '@/lib/business-account';
 import { ListingCard } from '@/components/ListingCard';
 import { LocationCombobox, useCountyCities } from '@/components/LocationCombobox';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
@@ -720,7 +721,7 @@ export default function AccountPage() {
             <span>Date firmă</span>
           </button>
         )}
-        {currentUser.accountType === 'business' && (
+        {isBusinessUser(currentUser) && (
           <button
             type="button"
             onClick={() => setTab('employer_jobs')}
@@ -746,7 +747,7 @@ export default function AccountPage() {
           <Bell className="h-3.5 w-3.5" />
           <span>Notificări</span>
         </button>
-        {currentUser.accountType !== 'business' && (
+        {!isBusinessUser(currentUser) && (
           <button
             type="button"
             onClick={() => setTab('jobs')}

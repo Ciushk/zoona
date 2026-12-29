@@ -1,4 +1,5 @@
 import type { UserProfile } from './types';
+import { isBusinessUser } from './business-account';
 
 /**
  * Strict allowlist sanitizer for public seller/user profiles.
@@ -18,7 +19,7 @@ export function toPublicSellerProfile(user: UserProfile): UserProfile {
     phone_verified: Boolean(user.phone_verified),
     id_verified: Boolean(user.id_verified),
     email_verified: Boolean(user.email_verified),
-    accountType: user.accountType,
+    accountType: isBusinessUser(user) ? 'business' : user.accountType,
     bio: user.bio,
     avg_response_minutes: user.avg_response_minutes ?? null,
     response_sample_count: user.response_sample_count ?? 0,
@@ -27,7 +28,7 @@ export function toPublicSellerProfile(user: UserProfile): UserProfile {
     city: safeCity,
     county: safeCounty,
     created_at: user.created_at,
-    ...(user.accountType === 'business' && user.businessProfile
+    ...(isBusinessUser(user) && user.businessProfile
       ? {
           businessProfile: {
             companyName: user.businessProfile.companyName,

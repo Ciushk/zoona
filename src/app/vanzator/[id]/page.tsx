@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { toPublicSellerProfile } from '@/lib/public-profile';
 import { SEED_USERS } from '@/lib/seed-data';
 import type { UserProfile } from '@/lib/types';
+import { isBusinessUser } from '@/lib/business-account';
 import { SellerPublicProfileClient } from '@/components/SellerPublicProfileClient';
 
 async function loadSeller(id: string): Promise<UserProfile | null> {
@@ -30,7 +31,7 @@ export async function generateMetadata({
     return { title: 'Profil negăsit' };
   }
   const name =
-    seller.accountType === 'business' && seller.businessProfile?.companyName
+    isBusinessUser(seller) && seller.businessProfile?.companyName
       ? seller.businessProfile.companyName
       : seller.name || 'Profil vânzător';
   return {
