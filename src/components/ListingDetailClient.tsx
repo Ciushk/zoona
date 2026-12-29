@@ -1232,6 +1232,11 @@ export function ListingDetailClient({
                   Negociabil
                 </span>
               )}
+              {listing.status === 'active' && typeof listing.stock === 'number' && listing.stock > 0 && (
+                <span className="rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  {listing.stock === 1 ? 'Ultima bucată' : `În stoc: ${listing.stock} buc.`}
+                </span>
+              )}
               {priceDisplay.acceptsExchange && (
                 <span className="inline-flex items-center rounded-full bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)]">
                   Acceptă schimb
@@ -1537,8 +1542,14 @@ export function ListingDetailClient({
 
               {(listing.negotiable ||
                 priceDisplay.acceptsExchange ||
-                listing.market_price_hint === 'pret_bun') && (
+                listing.market_price_hint === 'pret_bun' ||
+                (listing.status === 'active' && typeof listing.stock === 'number' && listing.stock > 0)) && (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {listing.status === 'active' && typeof listing.stock === 'number' && listing.stock > 0 && (
+                    <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      {listing.stock === 1 ? 'Ultima bucată' : `În stoc: ${listing.stock} buc.`}
+                    </span>
+                  )}
                   {listing.negotiable && (
                     <span className="rounded-full bg-[var(--warning-bg)] px-2.5 py-0.5 text-xs font-bold text-[#B45309] dark:text-[#FCD34D]">
                       Negociabil

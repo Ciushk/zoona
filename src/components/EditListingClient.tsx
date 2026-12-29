@@ -134,6 +134,8 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
   const [priceType, setPriceType] = useState<PriceType>('fixed');
   const [exchangeFor, setExchangeFor] = useState('');
   const [shipsByCourier, setShipsByCourier] = useState(false);
+  const [hasStock, setHasStock] = useState(false);
+  const [stock, setStock] = useState('2');
   const [county, setCounty] = useState('Constanța');
   const [city, setCity] = useState('Constanța');
   const [streetAddress, setStreetAddress] = useState('');
@@ -205,6 +207,9 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
       setPriceType(listing.priceType || (listing.negotiable ? 'negotiable' : 'fixed'));
       setExchangeFor(listing.exchange_for || '');
       setShipsByCourier(Boolean(listing.ships_by_courier));
+      const initialHasStock = typeof listing.stock === 'number' && listing.stock > 0;
+      setHasStock(initialHasStock);
+      setStock(initialHasStock ? String(listing.stock) : '2');
       setCounty(listing.county || 'Constanța');
       setCity(listing.city || 'Constanța');
       setStreetAddress(listing.streetAddress || '');
@@ -589,6 +594,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
         negotiable: priceType === 'negotiable',
         ships_by_courier: nextShipsByCourier,
         local_pickup_only: !nextShipsByCourier,
+        stock: hasStock ? Math.max(1, Math.min(9999, Math.round(Number(stock) || 1))) : null,
         county,
         city,
         streetAddress: streetAddress.trim() || undefined,
@@ -1128,6 +1134,45 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {activeSubcategory.attributes_schema.map((field) => renderDynamicField(field))}
             </div>
+
+          {/* Stoc disponibil */}
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <div>
+                <span className="block text-sm font-semibold text-[var(--text)]">
+                  Am mai multe bucăți (stoc)
+                </span>
+                <span className="block text-xs text-[var(--text-muted)]">
+                  Stocul scade automat când marchezi bucăți vândute.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={hasStock}
+                onChange={(e) => setHasStock(e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+            </label>
+            {hasStock && (
+              <div className="mt-3 flex items-center gap-3">
+                <label
+                  htmlFor="edit-listing-stock"
+                  className="text-xs font-semibold text-[var(--text-muted)]"
+                >
+                  Stoc disponibil (buc.)
+                </label>
+                <input
+                  id="edit-listing-stock"
+                  type="number"
+                  min={1}
+                  max={9999}
+                  value={stock}
+                  onChange={(e) => setStock(e.target.value)}
+                  className="w-28 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-semibold text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                />
+              </div>
+            )}
+          </div>
           </section>
         )}
 

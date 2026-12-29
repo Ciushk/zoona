@@ -73,12 +73,19 @@ async function uploadToFirebaseStorage(
   return { fullUrl, thumbUrl };
 }
 
-export async function uploadCompressedImage(
-  file: File,
+export interface CompressedImageBlobs {
+  fullBlob: Blob;
+  thumbBlob: Blob;
+  contentType: 'image/webp' | 'image/jpeg';
+  fullSizeBytes: number;
+  thumbSizeBytes: number;
+}
+
+export async function uploadCompressedBlobs(
+  compressed: CompressedImageBlobs,
   options?: { kind?: 'listing' | 'avatar' }
 ): Promise<UploadedImageResult> {
   const kind = options?.kind ?? 'listing';
-  const compressed = await compressListingImage(file);
 
   const currentUser = auth?.currentUser;
   const idToken = currentUser ? await currentUser.getIdToken().catch(() => null) : null;
@@ -220,4 +227,12 @@ export async function deleteUploadedImages(urls: Array<string | null | undefined
   } catch {
     // Best-effort cleanup; never block UI deletion
   }
+}
+
+export async function uploadCompressedImage(
+  file: File,
+  options?: { kind?: 'listing' | 'avatar' }
+): Promise<UploadedImageResult> {
+  const compressed = await compressListingImage(file);
+  return uploadCompressedBlobs(compressed, options);
 }

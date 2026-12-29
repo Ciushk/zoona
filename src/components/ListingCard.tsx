@@ -55,6 +55,12 @@ export function ListingCard({
       ? 'zoona-card-entering'
       : '';
   const promoted = isListingPromoted(listing);
+  const stockLabel =
+    listing.status === 'active' && typeof listing.stock === 'number' && listing.stock > 0
+      ? listing.stock === 1
+        ? 'Ultima bucată'
+        : `În stoc: ${listing.stock} buc.`
+      : null;
   const boosted = isListingTopBadge(listing);
   const promoBadgeLabel = boosted ? 'Top' : 'Promovat';
   const fav = isFavorite(listing.id);
@@ -261,6 +267,11 @@ export function ListingCard({
               {listing.market_price_hint === 'pret_bun' && !isExchange && (
                 <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">
                   Preț bun
+                </span>
+              )}
+              {stockLabel && (
+                <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  {stockLabel}
                 </span>
               )}
             </div>

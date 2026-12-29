@@ -157,7 +157,13 @@ interface MarketplaceState {
   logout: () => void;
   authModalOpen: boolean;
   authModalMode: AuthMode;
-  openAuthModal: (onSuccess?: (user: UserProfile) => void, initialMode?: AuthMode) => void;
+  authModalTitle: string | null;
+  authModalSubtitle: string | null;
+  openAuthModal: (
+    onSuccess?: (user: UserProfile) => void,
+    initialMode?: AuthMode,
+    options?: { title?: string; subtitle?: string }
+  ) => void;
   closeAuthModal: () => void;
   appReady: boolean;
   authResolved: boolean;
@@ -201,7 +207,7 @@ interface MarketplaceState {
   markListingAsSold: (
     listingId: string,
     buyerId: string | null,
-    options?: { soldOnZoona?: boolean; skipToast?: boolean }
+    options?: { soldOnZoona?: boolean; skipToast?: boolean; quantitySold?: number }
   ) => Transaction | null;
   assignTransactionBuyer: (transactionId: string, buyerId: string) => void;
   submitReview: (
@@ -342,6 +348,8 @@ export function MarketplaceProvider({
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthMode>('options');
+  const [authModalTitle, setAuthModalTitle] = useState<string | null>(null);
+  const [authModalSubtitle, setAuthModalSubtitle] = useState<string | null>(null);
   const [authCallback, setAuthCallback] = useState<((user: UserProfile) => void) | null>(null);
 
   const [firestoreListings, setFirestoreListings] = useState<Listing[]>(
@@ -1392,9 +1400,15 @@ export function MarketplaceProvider({
   }, [largeText, showToast]);
 
   const openAuthModal = useCallback(
-    (onSuccess?: (user: UserProfile) => void, initialMode: AuthMode = 'options') => {
+    (
+      onSuccess?: (user: UserProfile) => void,
+      initialMode: AuthMode = 'options',
+      options?: { title?: string; subtitle?: string }
+    ) => {
       setAuthCallback(() => onSuccess || null);
       setAuthModalMode(initialMode);
+      setAuthModalTitle(options?.title ?? null);
+      setAuthModalSubtitle(options?.subtitle ?? null);
       setAuthModalOpen(true);
     },
     []
@@ -1403,6 +1417,8 @@ export function MarketplaceProvider({
   const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
     setAuthModalMode('options');
+    setAuthModalTitle(null);
+    setAuthModalSubtitle(null);
     setAuthCallback(null);
   }, []);
 
@@ -1441,6 +1457,7 @@ export function MarketplaceProvider({
         profile = buildProfileFromFirebaseUser(fbUser, selectedCity);
         if (explicitName) profile.name = explicitName;
         await upsertUserProfile(profile).catch(() => {});
+        trackSignUp(profile.auth_provider || 'email');
       }
       finishAuthSuccess(profile);
       return profile;
@@ -1730,7 +1747,6 @@ export function MarketplaceProvider({
           await updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
         }
         const profile = await syncFirebaseUser(cred.user, name.trim() || undefined);
-        trackSignUp('email');
 
         // Trimite automat emailul de confirmare prin Resend (non-blocking)
         cred.user
@@ -3252,14 +3268,22 @@ export function MarketplaceProvider({
     (
       listingId: string,
       buyerId: string | null,
-      options?: { soldOnZoona?: boolean; skipToast?: boolean }
+      options?: { soldOnZoona?: boolean; skipToast?: boolean; quantitySold?: number }
     ): Transaction | null => {
       if (deletedListingIds.includes(listingId) || deletingListingIdsRef.current.has(listingId)) {
         return null;
       }
       const listing = listings.find((l) => l.id === listingId);
       if (!listing) return null;
-      if (listing.status === 'active') {
+
+      const hasStockTracking = typeof listing.stock === 'number' && listing.stock > 0;
+      const qtySold = hasStockTracking
+        ? Math.max(1, Math.min(listing.stock!, Math.round(options?.quantitySold ?? 1)))
+        : 1;
+      const nextStock = hasStockTracking ? Math.max(0, listing.stock! - qtySold) : 0;
+      const fullySold = !hasStockTracking || nextStock === 0;
+
+      if (fullySold && listing.status === 'active') {
         startListingExit(listing);
         liveSyncBaselineRef.current?.delete(listingId);
       }
@@ -3268,11 +3292,17 @@ export function MarketplaceProvider({
         now.getTime() + REVIEW_WINDOW_DAYS * 86400 * 1000
       ).toISOString();
 
-      const updatedPatch: Partial<Listing> = {
-        status: 'sold',
-        ...(options?.soldOnZoona !== undefined ? { sold_on_zoona: options.soldOnZoona } : {}),
-        updated_at: now.toISOString(),
-      };
+      const updatedPatch: Partial<Listing> = fullySold
+        ? {
+            status: 'sold',
+            ...(hasStockTracking ? { stock: 0 } : {}),
+            ...(options?.soldOnZoona !== undefined ? { sold_on_zoona: options.soldOnZoona } : {}),
+            updated_at: now.toISOString(),
+          }
+        : {
+            stock: nextStock,
+            updated_at: now.toISOString(),
+          };
       setListingPatches((prev) => ({
         ...prev,
         [listingId]: { ...prev[listingId], ...updatedPatch },
@@ -3292,6 +3322,7 @@ export function MarketplaceProvider({
         listing_title: listing.title,
         seller_id: listing.user_id,
         buyer_id: buyerId,
+        ...(hasStockTracking ? { quantity: qtySold } : {}),
         marked_sold_at: now.toISOString(),
         review_window_ends_at: windowEnd,
         status: 'completed',
@@ -3402,7 +3433,11 @@ export function MarketplaceProvider({
       }
 
       if (!options?.skipToast) {
-        showToast('Anunțul a fost marcat ca vândut ✓');
+        showToast(
+          fullySold
+            ? 'Anunțul a fost marcat ca vândut ✓'
+            : `Vândut ${qtySold} buc. Stoc rămas: ${nextStock} buc.`
+        );
       }
 
       return tx;
@@ -3743,6 +3778,8 @@ export function MarketplaceProvider({
       logout,
       authModalOpen,
       authModalMode,
+      authModalTitle,
+      authModalSubtitle,
       openAuthModal,
       closeAuthModal,
       hydrateInitialListings,
@@ -3825,6 +3862,8 @@ export function MarketplaceProvider({
       logout,
       authModalOpen,
       authModalMode,
+      authModalTitle,
+      authModalSubtitle,
       openAuthModal,
       closeAuthModal,
       hydrateInitialListings,

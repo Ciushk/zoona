@@ -151,6 +151,77 @@ export async function POST(req: Request) {
   }
 
   await listingRef.update(listingUpdate);
+
+  // Bonus „Primul anunț = 7 zile promovare gratuită” (o singură dată per cont, atomic în tranzacție Firestore)
+  let firstListingPromoGranted = false;
+  let grantedPromoTier: string | undefined;
+  let grantedPromotedUntil: string | null | undefined;
+  if (nextStatus === 'active') {
+    try {
+      const existingListingsSnap = await adminDb
+        .collection('listings')
+        .where('user_id', '==', uid)
+        .limit(2)
+        .get();
+      const hasOtherListing = existingListingsSnap.docs.some((docSnap) => docSnap.id !== listingId);
+
+      if (!hasOtherListing) {
+        const promoRes = await adminDb.runTransaction(async (tx) => {
+          const [uSnap, lSnap] = await Promise.all([tx.get(userRef), tx.get(listingRef)]);
+          const uData = uSnap.exists ? (uSnap.data() as Record<string, unknown>) : {};
+          const lData = lSnap.exists ? (lSnap.data() as Record<string, unknown>) : {};
+          if (uData.firstListingPromoUsed === true) {
+            return null;
+          }
+          const nowMs = Date.now();
+          const hasActivePromo =
+            typeof lData.promoted_until === 'string' &&
+            new Date(lData.promoted_until).getTime() > nowMs &&
+            lData.promotion_tier &&
+            lData.promotion_tier !== 'none';
+          if (hasActivePromo) {
+            return null;
+          }
+          const nowIso = new Date(nowMs).toISOString();
+          const promotedUntilIso = new Date(nowMs + 7 * 86400 * 1000).toISOString();
+          const nextBumpIso = new Date(nowMs + 2 * 86400 * 1000).toISOString();
+
+          tx.set(
+            userRef,
+            {
+              firstListingPromoUsed: true,
+              firstListingPromoListingId: listingId,
+              firstListingPromoGrantedAt: nowIso,
+            },
+            { merge: true }
+          );
+          tx.update(listingRef, {
+            promotion_tier: 'standard_7d',
+            promoted_until: promotedUntilIso,
+            homepage_promoted_until: null,
+            auto_bumps_remaining: 3,
+            next_bump_at: nextBumpIso,
+            bumped_at: nowIso,
+            firstListingFreePromo: true,
+            updated_at: nowIso,
+          });
+          return {
+            promotion_tier: 'standard_7d',
+            promoted_until: promotedUntilIso,
+          };
+        });
+
+        if (promoRes) {
+          firstListingPromoGranted = true;
+          grantedPromoTier = promoRes.promotion_tier;
+          grantedPromotedUntil = promoRes.promoted_until;
+        }
+      }
+    } catch (promoErr) {
+      console.warn('[publish-check] First-listing free promo transaction skipped:', promoErr);
+    }
+  }
+
   if (nextStatus === 'active') {
     await touchListingsMeta(listingId, 'published');
   } else if (listingData.status && ['active', 'sold', 'expired', 'paused'].includes(String(listingData.status))) {
@@ -285,5 +356,12 @@ export async function POST(req: Request) {
     hideSellerProfile,
     company_name: companyName,
     company_cui: companyCui,
+    firstListingPromoGranted,
+    ...(firstListingPromoGranted
+      ? {
+          promotion_tier: grantedPromoTier,
+          promoted_until: grantedPromotedUntil,
+        }
+      : {}),
   });
 }

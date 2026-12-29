@@ -50,6 +50,8 @@ export function AuthPanel({
     currentUser,
     authModalOpen,
     authModalMode,
+    authModalTitle,
+    authModalSubtitle,
     closeAuthModal,
     loginWithGoogle,
     loginWithFacebook,
@@ -308,7 +310,7 @@ export function AuthPanel({
                 ? 'Creează cont pe Zoona'
                 : mode === 'reset'
                 ? 'Resetează parola'
-                : 'Intră rapid în contul Zoona'}
+                : authModalTitle || 'Intră rapid în contul Zoona'}
             </h2>
           ) : (
             <h1 className="font-heading text-xl font-extrabold text-[var(--text)] sm:text-2xl">
@@ -319,7 +321,7 @@ export function AuthPanel({
                 : 'Intră rapid în contul Zoona'}
             </h1>
           )}
-          <p className="mt-1 text-sm text-[var(--text-muted)]">{subtitle}</p>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{isModal && authModalSubtitle ? authModalSubtitle : subtitle}</p>
         </div>
         {isModal && (
           <button

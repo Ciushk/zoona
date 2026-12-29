@@ -120,6 +120,9 @@ export interface UserProfile {
   city: string;
   county: string;
   bio?: string;
+  firstListingPromoUsed?: boolean;
+  firstListingPromoListingId?: string;
+  firstListingPromoGrantedAt?: string;
   created_at: string;
 }
 
@@ -250,6 +253,7 @@ export interface Listing {
   hideSellerProfile?: boolean;
   moderationNote?: string;
   status: ListingStatus;
+  stock?: number | null;
   sold_on_zoona?: boolean;
   expires_at?: string;
   expiryReminderSentAt?: string | null;
@@ -388,6 +392,7 @@ export interface Transaction {
   listing_title?: string;
   seller_id: string;
   buyer_id: string | null;
+  quantity?: number;
   marked_sold_at: string;
   review_window_ends_at: string;
   status: TransactionStatus;

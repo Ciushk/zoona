@@ -100,7 +100,9 @@ export function AnalyticsScripts() {
         ensureGtagInitialized();
         updateGoogleConsent(prefs);
 
-        if ((prefs?.analytics || prefs?.marketing) && !googleConfiguredRef.current) {
+        // Configurează GA4/Google Ads întotdeauna cu Consent Mode v2:
+        // fără consimțământ trimite doar ping-uri cookieless (gcs=G100) pentru atribuire (ex. trafic fb / paid).
+        if (!googleConfiguredRef.current) {
           if (GA_ID) {
             window.gtag?.('config', GA_ID, { anonymize_ip: true });
           }
@@ -126,11 +128,16 @@ export function AnalyticsScripts() {
 
   useEffect(() => {
     if (!HAS_ANY_TRACKING || !pathname || isNativeAndroidApp()) return;
+    if (!lastTrackedPathRef.current) {
+      // Primul mount este deja raportat de gtag('config') și fbq('init') + fbq('track', 'PageView')
+      lastTrackedPathRef.current = pathname;
+      return;
+    }
     if (lastTrackedPathRef.current === pathname) return;
     lastTrackedPathRef.current = pathname;
 
     const prefs = readCookieConsent();
-    if (HAS_GOOGLE_TAG && googleConfiguredRef.current && (prefs?.analytics || prefs?.marketing)) {
+    if (HAS_GOOGLE_TAG && googleConfiguredRef.current) {
       window.gtag?.('event', 'page_view', { page_path: pathname });
     }
     if (HAS_META_PIXEL && prefs?.marketing && typeof window.fbq === 'function') {

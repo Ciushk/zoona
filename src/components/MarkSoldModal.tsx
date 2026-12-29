@@ -137,6 +137,7 @@ export function MarkSoldModal({
   const [selectedBuyerId, setSelectedBuyerId] = useState<string | null>(
     preselectedBuyerId || null
   );
+  const [quantitySold, setQuantitySold] = useState<number>(1);
   const [stars, setStars] = useState<number>(0);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [comment, setComment] = useState('');
@@ -149,6 +150,7 @@ export function MarkSoldModal({
     queueMicrotask(() => {
       setStep(preselectedBuyerId ? 'rate-buyer' : 'select-buyer');
       setSelectedBuyerId(preselectedBuyerId || null);
+      setQuantitySold(1);
       setStars(0);
       setSelectedTags([]);
       setComment('');
@@ -171,6 +173,10 @@ export function MarkSoldModal({
     listing.images?.[0]?.url ||
     '';
   const listingPriceText = formatListingPriceText(listing);
+  const hasStockTracking = !transactionId && typeof listing.stock === 'number' && listing.stock > 0;
+  const maxStock = hasStockTracking ? listing.stock! : 1;
+  const safeQtySold = hasStockTracking ? Math.max(1, Math.min(maxStock, quantitySold)) : 1;
+  const remainingStockAfterSale = hasStockTracking ? Math.max(0, maxStock - safeQtySold) : 0;
 
   const resolveBuyerName = (buyerId: string | null) => {
     if (!buyerId) return 'Cumpărător Zoona';
@@ -201,13 +207,13 @@ export function MarkSoldModal({
   };
 
   const handleSoldOutside = () => {
-    const tx = markListingAsSold(listing.id, null, { soldOnZoona: false });
+    const tx = markListingAsSold(listing.id, null, { soldOnZoona: false, ...(hasStockTracking ? { quantitySold: safeQtySold } : {}) });
     if (tx) onCompleted?.(tx.id, null);
     onClose();
   };
 
   const handleSoldNoConvs = (soldOnZoona: boolean) => {
-    const tx = markListingAsSold(listing.id, null, { soldOnZoona });
+    const tx = markListingAsSold(listing.id, null, { soldOnZoona, ...(hasStockTracking ? { quantitySold: safeQtySold } : {}) });
     if (tx) onCompleted?.(tx.id, null);
     onClose();
   };
@@ -219,7 +225,7 @@ export function MarkSoldModal({
       onClose();
       return;
     }
-    const tx = markListingAsSold(listing.id, selectedBuyerId, { soldOnZoona: true });
+    const tx = markListingAsSold(listing.id, selectedBuyerId, { soldOnZoona: true, ...(hasStockTracking ? { quantitySold: safeQtySold } : {}) });
     if (tx) onCompleted?.(tx.id, selectedBuyerId);
     onClose();
   };
@@ -240,6 +246,7 @@ export function MarkSoldModal({
       } else {
         const tx = markListingAsSold(listing.id, selectedBuyerId, {
           soldOnZoona: true,
+          ...(hasStockTracking ? { quantitySold: safeQtySold } : {}),
           skipToast: true,
         });
         targetTxId = tx?.id || null;
@@ -301,6 +308,61 @@ export function MarkSoldModal({
   const selectedBuyerName = resolveBuyerName(selectedBuyerId);
   const selectedBuyerAvatar = resolveBuyerAvatar(selectedBuyerId);
 
+  const renderStockQuantityPicker = () => {
+    if (!hasStockTracking) return null;
+    return (
+      <div className="mb-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-[var(--text)]">Câte bucăți ai vândut?</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Stoc actual: <strong className="text-[var(--text)]">{maxStock} buc.</strong>
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setQuantitySold((q) => Math.max(1, q - 1))}
+              disabled={safeQtySold <= 1}
+              aria-label="Scade cantitatea"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-base font-bold text-[var(--text)] transition hover:border-[var(--primary)] disabled:opacity-40"
+            >
+              −
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={maxStock}
+              value={safeQtySold}
+              onChange={(e) => {
+                const parsed = parseInt(e.target.value, 10);
+                if (Number.isFinite(parsed)) {
+                  setQuantitySold(Math.max(1, Math.min(maxStock, parsed)));
+                }
+              }}
+              aria-label="Cantitate vândută"
+              className="h-9 w-16 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-center text-sm font-bold text-[var(--text)] outline-none focus:border-[var(--primary)]"
+            />
+            <button
+              type="button"
+              onClick={() => setQuantitySold((q) => Math.min(maxStock, q + 1))}
+              disabled={safeQtySold >= maxStock}
+              aria-label="Crește cantitatea"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-base font-bold text-[var(--text)] transition hover:border-[var(--primary)] disabled:opacity-40"
+            >
+              +
+            </button>
+          </div>
+        </div>
+        <p className="mt-2 text-xs font-medium text-[var(--text-muted)]">
+          {remainingStockAfterSale > 0
+            ? `Anunțul rămâne activ cu stoc actualizat: ${remainingStockAfterSale} buc.`
+            : 'Stocul ajunge la 0 — anunțul va fi marcat automat ca Vândut.'}
+        </p>
+      </div>
+    );
+  };
+
   return (
     <div
       className="fixed inset-0 z-[120] flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] md:items-center md:p-4"
@@ -350,6 +412,8 @@ export function MarkSoldModal({
                 <p className="text-sm font-semibold text-[var(--primary)]">{listingPriceText}</p>
               </div>
             </div>
+
+            {renderStockQuantityPicker()}
 
             <div className="text-center">
               <h3 className="font-heading text-lg font-extrabold text-[var(--text)]">
@@ -415,6 +479,8 @@ export function MarkSoldModal({
                 <p className="text-sm font-semibold text-[var(--primary)]">{listingPriceText}</p>
               </div>
             </div>
+
+            {renderStockQuantityPicker()}
 
             {loadingBuyers ? (
               <div className="space-y-2">

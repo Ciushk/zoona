@@ -62,11 +62,8 @@ export function updateGoogleConsent(prefs: CookiePreferences | null): void {
 }
 
 function canSendGoogle(): boolean {
-  if (typeof window === 'undefined' || !HAS_GOOGLE_TAG || typeof window.gtag !== 'function') {
-    return false;
-  }
-  const consent = readCookieConsent();
-  return Boolean(consent?.analytics || consent?.marketing);
+  // Google Consent Mode v2: gtag respectă automat analytics_storage/ad_storage ('denied' = cookieless pings).
+  return typeof window !== 'undefined' && HAS_GOOGLE_TAG && typeof window.gtag === 'function';
 }
 
 function canSendGoogleAdsConversion(): boolean {
@@ -140,10 +137,12 @@ export function trackListingPublished(params: {
       });
     }
     if (canSendMeta()) {
-      window.fbq!('track', 'Lead', {
+      const metaPayload = {
         ...(params.category ? { content_category: params.category } : {}),
         ...(cleanValue !== undefined ? { value: cleanValue, currency: cleanCurrency } : {}),
-      });
+      };
+      window.fbq!('trackCustom', 'PublishListing', metaPayload);
+      window.fbq!('track', 'Lead', metaPayload);
     }
   } catch {
     // Non-blocking

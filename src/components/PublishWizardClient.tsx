@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -47,7 +47,20 @@ import {
 } from '@/lib/content-safety';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import { trackListingPublished } from '@/lib/analytics';
-import { deleteUploadedImages, uploadCompressedImage } from '@/lib/imageUpload';
+import { compressListingImage } from '@/lib/imageCompression';
+import { deleteUploadedImages, uploadCompressedBlobs, uploadCompressedImage } from '@/lib/imageUpload';
+import {
+  clearGuestAutoPublishDraft,
+  clearGuestPhotos,
+  deleteGuestPhoto,
+  getGuestPhoto,
+  getLocalPhotoId,
+  isLocalPhotoRef,
+  loadGuestAutoPublishDraft,
+  saveGuestAutoPublishDraft,
+  saveGuestPhoto,
+  toLocalPhotoRef,
+} from '@/lib/guest-publish-draft';
 import {
   findCityByNameOrSlug,
   getCitiesByCounty,
@@ -73,6 +86,7 @@ import {
 import type {
   AccountType,
   AttributeField,
+  PromotionTier,
   Currency,
   ListingCondition,
   PriceType,
@@ -114,6 +128,8 @@ interface DraftData {
   approximateOnly: boolean;
   personalHandover?: boolean;
   shipsByCourier: boolean;
+  hasStock: boolean;
+  stock: string;
   phone: string;
   whatsappSameAsPhone: boolean;
   whatsappPhone: string;
@@ -196,6 +212,7 @@ function resolveDefaultsForMode(
 export function PublishWizardClient() {
   const {
     currentUser,
+    listings,
     openAuthModal,
     addListing,
     updateListing,
@@ -211,6 +228,10 @@ export function PublishWizardClient() {
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const [publishedDone, setPublishedDone] = useState(false);
   const [publishedPendingNote, setPublishedPendingNote] = useState<string | null>(null);
+  const [firstListingPromoGranted, setFirstListingPromoGranted] = useState(false);
+  const [guestPhotoPreviews, setGuestPhotoPreviews] = useState<Record<string, string>>({});
+  const guestPhotoPreviewsRef = useRef<Record<string, string>>({});
+  const autoPublishConsumedRef = useRef(false);
   const [createdListing, setCreatedListing] = useState<{ id: string; slug: string } | null>(null);
   const [draftListingId] = useState<string>(() => {
     const uuid =
@@ -330,6 +351,8 @@ export function PublishWizardClient() {
     approximateOnly: true,
     personalHandover: true,
     shipsByCourier: false,
+    hasStock: false,
+    stock: '2',
     phone: initialDefaults.phone,
     whatsappSameAsPhone: true,
     whatsappPhone: '',
@@ -359,9 +382,19 @@ export function PublishWizardClient() {
       let hasSavedName = false;
       let hasSavedStreet = false;
       try {
-        const raw = localStorage.getItem(draftKey);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<DraftData>;
+        const guestAuto = loadGuestAutoPublishDraft<Partial<DraftData>>();
+        const raw =
+          localStorage.getItem(draftKey) ||
+          (currentUser ? localStorage.getItem(`${DRAFT_KEY_PREFIX}guest`) : null);
+        const parsed: Partial<DraftData> | null = guestAuto?.draft
+          ? guestAuto.draft
+          : raw
+            ? (JSON.parse(raw) as Partial<DraftData>)
+            : null;
+        if (guestAuto?.selectedPromo && guestAuto.selectedPromo !== 'none') {
+          setSelectedPromo(guestAuto.selectedPromo as 'none' | ActivePromotionTier);
+        }
+        if (parsed) {
           if (hasMeaningfulDraft(parsed)) {
             restored = true;
             hasSavedLocation = Boolean(parsed.county && parsed.city);
@@ -492,9 +525,65 @@ export function PublishWizardClient() {
     setPhoneError(null);
   };
 
+  useEffect(() => {
+    const localIds = draft.images
+      .filter((u) => isLocalPhotoRef(u))
+      .map((u) => getLocalPhotoId(u))
+      .filter((id) => !guestPhotoPreviewsRef.current[id]);
+    if (localIds.length === 0) return;
+    let active = true;
+    Promise.all(
+      localIds.map(async (id) => {
+        const rec = await getGuestPhoto(id);
+        if (!rec) return null;
+        return { id, url: URL.createObjectURL(rec.thumbBlob || rec.fullBlob) };
+      })
+    )
+      .then((entries) => {
+        if (!active) return;
+        const additions: Record<string, string> = {};
+        for (const entry of entries) {
+          if (entry) additions[entry.id] = entry.url;
+        }
+        if (Object.keys(additions).length > 0) {
+          guestPhotoPreviewsRef.current = { ...guestPhotoPreviewsRef.current, ...additions };
+          setGuestPhotoPreviews((prev) => ({ ...prev, ...additions }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [draft.images]);
+
+  useEffect(() => {
+    return () => {
+      for (const url of Object.values(guestPhotoPreviewsRef.current) as string[]) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  const resolveImagePreviewUrl = (url: string, idx: number): string => {
+    const thumb = draft.imageThumbs && draft.imageThumbs[idx];
+    const candidate = thumb || url;
+    if (isLocalPhotoRef(candidate)) {
+      const id = getLocalPhotoId(candidate);
+      return guestPhotoPreviews[id] || '';
+    }
+    return candidate;
+  };
+
   const handleResetDraft = () => {
     try {
       localStorage.removeItem(draftKey);
+      localStorage.removeItem(`${DRAFT_KEY_PREFIX}guest`);
+      clearGuestAutoPublishDraft();
+      void clearGuestPhotos();
     } catch {
       // ignore
     }
@@ -528,6 +617,8 @@ export function PublishWizardClient() {
       approximateOnly: true,
       personalHandover: true,
       shipsByCourier: false,
+    hasStock: false,
+    stock: '2',
       phone: defs.phone,
       whatsappSameAsPhone: true,
       whatsappPhone: '',
@@ -664,6 +755,38 @@ export function PublishWizardClient() {
     await Promise.all(
       batchItems.map(async ({ id, file }) => {
         try {
+          if (!currentUser || !auth?.currentUser) {
+            const compressed = await compressListingImage(file);
+            const photoId = `gp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            const saved = await saveGuestPhoto({
+              id: photoId,
+              fullBlob: compressed.fullBlob,
+              thumbBlob: compressed.thumbBlob,
+              contentType: compressed.contentType,
+              fullSizeBytes: compressed.fullSizeBytes,
+              thumbSizeBytes: compressed.thumbSizeBytes,
+              createdAt: Date.now(),
+            });
+            if (saved) {
+              const previewUrl = URL.createObjectURL(compressed.thumbBlob || compressed.fullBlob);
+              guestPhotoPreviewsRef.current = {
+                ...guestPhotoPreviewsRef.current,
+                [photoId]: previewUrl,
+              };
+              setGuestPhotoPreviews((prev) => ({ ...prev, [photoId]: previewUrl }));
+              const localRef = toLocalPhotoRef(photoId);
+              setDraft((prev) => {
+                if (prev.images.length >= 8) return prev;
+                const prevThumbs = Array.isArray(prev.imageThumbs) ? prev.imageThumbs : [];
+                return {
+                  ...prev,
+                  images: [...prev.images, localRef].slice(0, 8),
+                  imageThumbs: [...prevThumbs, localRef].slice(0, 8),
+                };
+              });
+              return;
+            }
+          }
           const uploaded = await uploadCompressedImage(file, { kind: 'listing' });
           setDraft((prev) => {
             if (prev.images.length >= 8) return prev;
@@ -726,6 +849,25 @@ export function PublishWizardClient() {
         ? draft.imageThumbs.filter((_, i) => i !== idx)
         : [],
     });
+    if (isLocalPhotoRef(removedFull)) {
+      const id = getLocalPhotoId(removedFull);
+      void deleteGuestPhoto(id);
+      const previewUrl = guestPhotoPreviewsRef.current[id];
+      if (previewUrl) {
+        try {
+          URL.revokeObjectURL(previewUrl);
+        } catch {
+          // ignore
+        }
+        delete guestPhotoPreviewsRef.current[id];
+        setGuestPhotoPreviews((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
+      return;
+    }
     void deleteUploadedImages([removedFull, removedThumb]);
   };
 
@@ -883,6 +1025,47 @@ export function PublishWizardClient() {
     const contactPhoneSnapshot = effectiveHidePhone ? undefined : draft.phone.trim() || undefined;
     const streetSnapshot = draft.streetAddress.trim() || undefined;
 
+    // Încarcă pe R2 eventualele fotografii salvate local (IndexedDB) din modul vizitator (fără cont)
+    let resolvedImages = [...draft.images];
+    let resolvedThumbs = Array.isArray(draft.imageThumbs) ? [...draft.imageThumbs] : [];
+    const hasLocalPhotos = resolvedImages.some((u) => isLocalPhotoRef(u));
+    if (hasLocalPhotos) {
+      const uploadedPairs = await Promise.all(
+        resolvedImages.map(async (url, idx) => {
+          if (!isLocalPhotoRef(url)) {
+            return { fullUrl: url, thumbUrl: resolvedThumbs[idx] || url };
+          }
+          const rec = await getGuestPhoto(getLocalPhotoId(url));
+          if (!rec) return null;
+          const uploaded = await uploadCompressedBlobs(
+            {
+              fullBlob: rec.fullBlob,
+              thumbBlob: rec.thumbBlob,
+              contentType: rec.contentType,
+              fullSizeBytes: rec.fullSizeBytes,
+              thumbSizeBytes: rec.thumbSizeBytes,
+            },
+            { kind: 'listing' }
+          );
+          return { fullUrl: uploaded.fullUrl, thumbUrl: uploaded.thumbUrl };
+        })
+      );
+      const validPairs = uploadedPairs.filter(
+        (pair): pair is { fullUrl: string; thumbUrl: string } => pair !== null
+      );
+      resolvedImages = validPairs.map((p) => p.fullUrl);
+      resolvedThumbs = validPairs.map((p) => p.thumbUrl);
+      setDraft((prev) => ({
+        ...prev,
+        images: resolvedImages,
+        imageThumbs: resolvedThumbs,
+      }));
+    }
+
+    const parsedStock = draft.hasStock
+      ? Math.max(1, Math.min(9999, Math.round(Number(draft.stock) || 1)))
+      : undefined;
+
     const created = await addListing({
       id: draftListingId,
       user_id: ownerId,
@@ -928,20 +1111,21 @@ export function PublishWizardClient() {
         : (draft.whatsappSameAsPhone ? draft.phone : draft.whatsappPhone).trim() || undefined,
       hidePhone: effectiveHidePhone,
       status: initialStatus,
+      ...(parsedStock !== undefined ? { stock: parsedStock } : {}),
       promoted_until: null,
       promotion_tier: 'none',
       market_price_hint: null,
       thumbnailUrl:
-        (draft.imageThumbs && draft.imageThumbs[0]) ||
-        draft.images[0] ||
+        (resolvedThumbs && resolvedThumbs[0]) ||
+        resolvedImages[0] ||
         undefined,
       imageThumbs:
-        draft.imageThumbs && draft.imageThumbs.length > 0 ? draft.imageThumbs : undefined,
-      images: draft.images.map((url, i) => ({
+        resolvedThumbs && resolvedThumbs.length > 0 ? resolvedThumbs : undefined,
+      images: resolvedImages.map((url, i) => ({
         id: `img-new-${Date.now()}-${i}`,
         listing_id: draftListingId,
         url,
-        ...(draft.imageThumbs?.[i] ? { thumbUrl: draft.imageThumbs[i] } : {}),
+        ...(resolvedThumbs?.[i] ? { thumbUrl: resolvedThumbs[i] } : {}),
         alt: draft.title,
         position: i,
       })),
@@ -954,6 +1138,9 @@ export function PublishWizardClient() {
     setPublishedSlug(created.slug);
     try {
       localStorage.removeItem(draftKey);
+      localStorage.removeItem(`${DRAFT_KEY_PREFIX}guest`);
+      clearGuestAutoPublishDraft();
+      void clearGuestPhotos();
     } catch {
       // ignore storage errors
     }
@@ -1056,6 +1243,9 @@ export function PublishWizardClient() {
               hideSellerProfile?: boolean;
               company_name?: string;
               company_cui?: string;
+              firstListingPromoGranted?: boolean;
+              promotion_tier?: PromotionTier;
+              promoted_until?: string | null;
             };
             updateListing(created.id, {
               status: checkData.status,
@@ -1066,7 +1256,17 @@ export function PublishWizardClient() {
               hideSellerProfile: checkData.hideSellerProfile,
               company_name: checkData.company_name,
               company_cui: checkData.company_cui,
+              ...(checkData.firstListingPromoGranted && checkData.promotion_tier
+                ? {
+                    promotion_tier: checkData.promotion_tier,
+                    promoted_until: checkData.promoted_until ?? null,
+                  }
+                : {}),
             });
+            if (checkData.firstListingPromoGranted) {
+              setFirstListingPromoGranted(true);
+              showToast('Cadou activat: anunțul tău e promovat gratuit 7 zile!');
+            }
             if (checkData.status === 'pending_review') {
               setPublishedPendingNote(
                 checkData.moderationNote ||
@@ -1133,6 +1333,26 @@ export function PublishWizardClient() {
       showToast('Nu am putut salva ciorna în acest browser.');
     }
   };
+
+  // Auto-publicare imediată după revenirea din signInWithRedirect (mobil) cu ciorna salvată
+  useEffect(() => {
+    if (!hydrated || !currentUser || publishedDone || isSubmittingStep4 || autoPublishConsumedRef.current) {
+      return;
+    }
+    const pending = loadGuestAutoPublishDraft<Partial<DraftData>>();
+    if (!pending?.pendingAutoPublish) return;
+    autoPublishConsumedRef.current = true;
+    clearGuestAutoPublishDraft();
+    const timer = setTimeout(() => {
+      if (pending.selectedPromo && pending.selectedPromo !== 'none') {
+        void executePublishAndPay(currentUser.id);
+      } else {
+        void executePublishFree(currentUser.id);
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, currentUser, publishedDone, isSubmittingStep4]);
 
   const handlePublishAll = () => {
     if (uploadingFiles.length > 0) {
@@ -1236,9 +1456,24 @@ export function PublishWizardClient() {
 
   const handlePublishFree = () => {
     if (!currentUser) {
-      openAuthModal((user) => {
-        void executePublishFree(user.id);
+      saveGuestAutoPublishDraft({
+        draft,
+        selectedPromo: 'none',
+        pendingAutoPublish: true,
       });
+      autoPublishConsumedRef.current = false;
+      openAuthModal(
+        (user) => {
+          autoPublishConsumedRef.current = true;
+          clearGuestAutoPublishDraft();
+          void executePublishFree(user.id);
+        },
+        'options',
+        {
+          title: 'Un singur click ca să publici anunțul!',
+          subtitle: 'Pozele și detaliile sunt salvate. Imediat după conectare anunțul se publică automat.',
+        }
+      );
       return;
     }
     void executePublishFree(currentUser.id);
@@ -1373,9 +1608,24 @@ export function PublishWizardClient() {
       return;
     }
     if (!currentUser) {
-      openAuthModal((user) => {
-        void executePublishAndPay(user.id);
+      saveGuestAutoPublishDraft({
+        draft,
+        selectedPromo,
+        pendingAutoPublish: true,
       });
+      autoPublishConsumedRef.current = false;
+      openAuthModal(
+        (user) => {
+          autoPublishConsumedRef.current = true;
+          clearGuestAutoPublishDraft();
+          void executePublishAndPay(user.id);
+        },
+        'options',
+        {
+          title: 'Un singur click ca să publici anunțul!',
+          subtitle: 'Pozele și detaliile sunt salvate. Imediat după conectare continuăm automat publicarea.',
+        }
+      );
       return;
     }
     void executePublishAndPay(currentUser.id);
@@ -1703,6 +1953,13 @@ export function PublishWizardClient() {
               : `„${draft.title}” este acum ${categoryUx.audienceLabel.replace('…', '')} ${finalCity}, ${draft.county}.`}
           </p>
 
+          {firstListingPromoGranted && !publishedPendingNote && (
+            <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-4 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>Cadou activat: anunțul tău e promovat gratuit 7 zile!</span>
+            </div>
+          )}
+
           <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <Link
               href={`/anunt/${publishedSlug}-${publishedId}`}
@@ -1967,6 +2224,18 @@ export function PublishWizardClient() {
           </div>
         )}
 
+        {/* Bonus primul anunț = 7 zile promovare gratuită */}
+        {(!currentUser ||
+          (!currentUser.firstListingPromoUsed &&
+            !listings.some((l) => l.user_id === currentUser.id && l.status !== 'deleted'))) && (
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 sm:text-sm">
+            <Sparkles className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
+            <span>
+              <strong>Primul tău anunț primește 7 zile de promovare gratuită</strong> — se activează automat la publicare.
+            </span>
+          </div>
+        )}
+
         {/* 4 Quick Navigation Pills (single row, horizontal scroll on mobile) */}
         <nav
           aria-label="Navigare secțiuni formular"
@@ -2063,7 +2332,7 @@ export function PublishWizardClient() {
                       }`}
                     >
                       <img
-                        src={(draft.imageThumbs && draft.imageThumbs[idx]) || url}
+                        src={resolveImagePreviewUrl(url, idx) || url}
                         alt={`Fotografie produs ${idx + 1}`}
                         className="h-full w-full object-cover"
                       />
@@ -2575,6 +2844,46 @@ export function PublishWizardClient() {
                           )}
                         </div>
                       )}
+                  </div>
+                )}
+              </div>
+
+              {/* Stoc disponibil (opțional) */}
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/55 p-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <div>
+                    <span className="block text-sm font-bold text-[var(--text)]">
+                      Am mai multe bucăți (stoc)
+                    </span>
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Opțional: setează stocul disponibil și scade automat când marchezi bucăți vândute.
+                    </span>
+                  </div>
+                  <input
+                    id="pub-has-stock"
+                    type="checkbox"
+                    checked={draft.hasStock}
+                    onChange={(e) => updateDraft({ hasStock: e.target.checked })}
+                    className="h-5 w-5 shrink-0 accent-[var(--primary)]"
+                  />
+                </label>
+                {draft.hasStock && (
+                  <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--border)]/70 pt-3">
+                    <label
+                      htmlFor="pub-stock-qty"
+                      className="text-xs font-bold text-[var(--text)] sm:text-sm"
+                    >
+                      Stoc disponibil (buc.)
+                    </label>
+                    <input
+                      id="pub-stock-qty"
+                      type="number"
+                      min={1}
+                      max={9999}
+                      value={draft.stock}
+                      onChange={(e) => updateDraft({ stock: e.target.value })}
+                      className="min-h-[44px] w-28 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-bold text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                    />
                   </div>
                 )}
               </div>
