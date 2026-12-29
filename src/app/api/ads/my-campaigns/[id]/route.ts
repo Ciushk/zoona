@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import type { AdCampaign, AdCtaType } from '@/lib/ads';
+import { extractYoutubeVideoId, type AdCampaign, type AdCtaType, type AdVideoSource } from '@/lib/ads';
 import { verifyUserRequest } from '@/lib/ads-server';
 import { getAdminDb } from '@/lib/firebase-admin';
 
@@ -43,6 +43,11 @@ export async function POST(
     bgStyle?: unknown;
     ctaColor?: unknown;
     logoUrl?: unknown;
+    videoSource?: unknown;
+    videoUrl?: unknown;
+    youtubeUrl?: unknown;
+    youtubeVideoId?: unknown;
+    videoPosterUrl?: unknown;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -98,6 +103,31 @@ export async function POST(
         typeof body.logoUrl === 'string'
           ? body.logoUrl.trim()
           : existing.logoUrl,
+      ...(existing.displayMode === 'video'
+        ? (() => {
+            const nextSource: AdVideoSource =
+              body.videoSource === 'youtube' || body.videoSource === 'upload'
+                ? body.videoSource
+                : existing.videoSource || 'upload';
+            const nextYoutubeUrl =
+              typeof body.youtubeUrl === 'string' ? body.youtubeUrl.trim() : existing.youtubeUrl || '';
+            const nextYoutubeId =
+              extractYoutubeVideoId(nextYoutubeUrl || String(body.youtubeVideoId || existing.youtubeVideoId || '')) || '';
+            return {
+              videoSource: nextSource,
+              videoUrl:
+                typeof body.videoUrl === 'string'
+                  ? body.videoUrl.trim()
+                  : existing.videoUrl || '',
+              youtubeUrl: nextYoutubeUrl,
+              youtubeVideoId: nextYoutubeId,
+              videoPosterUrl:
+                typeof body.videoPosterUrl === 'string'
+                  ? body.videoPosterUrl.trim()
+                  : existing.videoPosterUrl || '',
+            };
+          })()
+        : {}),
       bgStyle,
       ctaColor,
       ctaType: (body.ctaType as AdCtaType) || existing.ctaType,

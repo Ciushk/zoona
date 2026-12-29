@@ -1,17 +1,21 @@
 'use client';
 
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { ExternalLink, MessageCircle, Phone, Sparkles } from 'lucide-react';
+import { ExternalLink, MessageCircle, Phone, Play, Sparkles, Video, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   AD_CTA_OPTIONS,
   buildAdCtaHref,
+  extractYoutubeVideoId,
+  getYoutubeEmbedUrl,
+  getYoutubeThumbnailUrl,
   getReadableCtaTextColor,
   hexToRgba,
   sanitizeHexColor,
   type AdCtaType,
   type AdDisplayMode,
   type AdNativeBgStyle,
+  type AdVideoSource,
   type SingleAdSlotId,
 } from '@/lib/ads';
 import { auth } from '@/lib/firebase';
@@ -27,6 +31,10 @@ export interface ServedAdCampaign {
   desktopImageUrl?: string;
   mobileImageUrl?: string;
   logoUrl?: string;
+  videoSource?: AdVideoSource;
+  videoUrl?: string;
+  youtubeVideoId?: string;
+  videoPosterUrl?: string;
   bgStyle?: AdNativeBgStyle;
   ctaColor?: string;
   ctaType: AdCtaType;
@@ -168,6 +176,295 @@ function BrandLogoBox({
   );
 }
 
+
+function VideoAdRenderer({
+  campaign,
+  slot,
+  viewportOverride,
+  href,
+  isExternal,
+  ctaMeta,
+  ctaColor,
+  ctaTextColor,
+  onClickTrack,
+  className = '',
+}: {
+  campaign: ServedAdCampaign;
+  slot: SingleAdSlotId;
+  viewportOverride?: 'desktop' | 'mobile';
+  href: string;
+  isExternal: boolean;
+  ctaMeta: { label: string; isWhatsapp: boolean; isPhone: boolean };
+  ctaColor: string;
+  ctaTextColor: '#FFFFFF' | '#0F172A';
+  onClickTrack?: () => void;
+  className?: string;
+}) {
+  const [isMuted, setIsMuted] = useState(true);
+  const [ytPlaying, setYtPlaying] = useState(false);
+  const [thumbFallback, setThumbFallback] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const youtubeId = extractYoutubeVideoId(campaign.youtubeVideoId);
+  const isYoutube = campaign.videoSource === 'youtube' && Boolean(youtubeId);
+  const isUpload = !isYoutube && Boolean(campaign.videoUrl);
+  const isStacked = slot === 'in_feed' || viewportOverride === 'mobile';
+
+  useEffect(() => {
+    setYtPlaying(false);
+    setThumbFallback(false);
+  }, [youtubeId, campaign.videoSource]);
+
+  const toggleMute = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    if (videoRef.current) {
+      videoRef.current.muted = nextMuted;
+    }
+  };
+
+  const renderCtaContent = () => (
+    <>
+      {ctaMeta.isWhatsapp ? (
+        <MessageCircle className="h-4 w-4 shrink-0" />
+      ) : ctaMeta.isPhone ? (
+        <Phone className="h-4 w-4 shrink-0" />
+      ) : (
+        <ExternalLink className="h-4 w-4 shrink-0" />
+      )}
+      <span className="truncate">{ctaMeta.label}</span>
+    </>
+  );
+
+  // Sub-option 1: Uploaded MP4 / WebM short video (R2)
+  if (isUpload && campaign.videoUrl) {
+    return (
+      <a
+        href={href}
+        target={isExternal ? '_blank' : undefined}
+        rel={isExternal ? 'sponsored noopener noreferrer' : 'sponsored'}
+        onClick={onClickTrack}
+        aria-label={`${campaign.brandName} — ${campaign.title} (Sponsorizat)`}
+        className={`group relative flex overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[var(--surface)] shadow-sm transition hover:shadow-md dark:border-[#1F2937] ${
+          isStacked ? 'flex-col' : 'flex-col sm:flex-row sm:items-stretch'
+        } ${className}`}
+      >
+        <div
+          className={`relative overflow-hidden bg-[#0B1120] ${
+            slot === 'in_feed'
+              ? 'aspect-[4/5] w-full'
+              : viewportOverride === 'mobile'
+                ? 'aspect-video w-full'
+                : 'aspect-video w-full sm:w-[240px] md:w-[280px] sm:shrink-0'
+          }`}
+        >
+          <video
+            ref={videoRef}
+            src={campaign.videoUrl}
+            poster={campaign.videoPosterUrl || undefined}
+            autoPlay
+            muted={isMuted}
+            loop
+            playsInline
+            preload="metadata"
+            className="h-full w-full object-cover"
+          />
+          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#0F172A]/80 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+            <Sparkles className="h-3 w-3" />
+            {campaign.badgeText || 'Sponsorizat'}
+          </span>
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-label={isMuted ? 'Activează sunetul' : 'Dezactivează sunetul'}
+            title={isMuted ? 'Activează sunetul' : 'Dezactivează sunetul'}
+            className="absolute right-2.5 top-2.5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0F172A]/75 text-white backdrop-blur-sm transition hover:bg-[#0F172A]/95"
+          >
+            {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              {campaign.brandName}
+            </p>
+            <h3 className="mt-0.5 line-clamp-2 font-heading text-sm font-extrabold leading-snug text-[var(--text)] sm:text-base">
+              {campaign.title}
+            </h3>
+            {campaign.subtitle && (
+              <p className="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
+                {campaign.subtitle}
+              </p>
+            )}
+          </div>
+          <span
+            className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold shadow-xs transition duration-150 group-hover:brightness-95 ${
+              isStacked ? 'w-full' : 'self-start sm:px-5'
+            }`}
+            style={{ backgroundColor: ctaColor, color: ctaTextColor }}
+          >
+            {renderCtaContent()}
+          </span>
+        </div>
+      </a>
+    );
+  }
+
+  // Sub-option 2: Lazy YouTube Embed (youtube-nocookie.com)
+  if (isYoutube && youtubeId) {
+    const thumbSrc = thumbFallback
+      ? '/ads-demo/in-feed-desktop.svg'
+      : getYoutubeThumbnailUrl(youtubeId);
+
+    return (
+      <article
+        className={`relative flex overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[var(--surface)] shadow-sm transition hover:shadow-md dark:border-[#1F2937] ${
+          isStacked ? 'flex-col' : 'flex-col sm:flex-row sm:items-stretch'
+        } ${className}`}
+      >
+        <div
+          className={`relative overflow-hidden bg-[#0B1120] ${
+            slot === 'in_feed'
+              ? 'aspect-video w-full'
+              : viewportOverride === 'mobile'
+                ? 'aspect-video w-full'
+                : 'aspect-video w-full sm:w-[260px] md:w-[300px] sm:shrink-0'
+          }`}
+        >
+          {ytPlaying ? (
+            <iframe
+              src={getYoutubeEmbedUrl(youtubeId)}
+              title={campaign.title}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          ) : (
+            <>
+              <img
+                src={thumbSrc}
+                alt={campaign.title}
+                loading="lazy"
+                onError={() => setThumbFallback(true)}
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
+              <button
+                type="button"
+                onClick={() => setYtPlaying(true)}
+                aria-label="Redă video YouTube"
+                className="absolute inset-0 m-auto flex h-12 w-12 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/95 text-[#0F172A] shadow-lg backdrop-blur-sm transition hover:scale-105 active:scale-95"
+              >
+                <Play className="ml-0.5 h-5 w-5 fill-current" />
+              </button>
+              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#0F172A]/80 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+                <Sparkles className="h-3 w-3" />
+                {campaign.badgeText || 'Sponsorizat'}
+              </span>
+              <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
+                YouTube
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="truncate text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                {campaign.brandName}
+              </p>
+              {ytPlaying && (
+                <span className="inline-flex shrink-0 items-center rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-semibold text-white dark:bg-slate-700">
+                  {campaign.badgeText || 'Sponsorizat'}
+                </span>
+              )}
+            </div>
+            <h3 className="mt-0.5 line-clamp-2 font-heading text-sm font-extrabold leading-snug text-[var(--text)] sm:text-base">
+              {campaign.title}
+            </h3>
+            {campaign.subtitle && (
+              <p className="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
+                {campaign.subtitle}
+              </p>
+            )}
+          </div>
+
+          <a
+            href={href}
+            target={isExternal ? '_blank' : undefined}
+            rel={isExternal ? 'sponsored noopener noreferrer' : 'sponsored'}
+            onClick={onClickTrack}
+            className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold shadow-xs transition duration-150 hover:brightness-95 active:scale-[0.99] ${
+              isStacked ? 'w-full' : 'self-start sm:px-5'
+            }`}
+            style={{ backgroundColor: ctaColor, color: ctaTextColor }}
+          >
+            {renderCtaContent()}
+          </a>
+        </div>
+      </article>
+    );
+  }
+
+  // Empty preview state (while configuring in wizard/admin before uploading or pasting YouTube link)
+  return (
+    <div
+      className={`relative flex overflow-hidden rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] shadow-xs ${
+        isStacked ? 'flex-col' : 'flex-col sm:flex-row sm:items-stretch'
+      } ${className}`}
+    >
+      <div
+        className={`relative flex flex-col items-center justify-center gap-2 bg-[#0F172A] px-4 py-6 text-center text-white ${
+          slot === 'in_feed'
+            ? 'aspect-[4/5] w-full'
+            : viewportOverride === 'mobile'
+              ? 'aspect-video w-full'
+              : 'aspect-video w-full sm:w-[240px] md:w-[280px] sm:shrink-0'
+        }`}
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
+          <Video className="h-6 w-6 text-sky-400" />
+        </div>
+        <p className="text-xs font-semibold text-slate-200">
+          {campaign.videoSource === 'youtube'
+            ? 'Lipește un link YouTube valid'
+            : 'Încarcă un video MP4 / WebM (max 8 MB)'}
+        </p>
+        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+          {campaign.badgeText || 'Sponsorizat'}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            {campaign.brandName}
+          </p>
+          <h3 className="mt-0.5 line-clamp-2 font-heading text-sm font-extrabold leading-snug text-[var(--text)] sm:text-base">
+            {campaign.title}
+          </h3>
+          {campaign.subtitle && (
+            <p className="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
+              {campaign.subtitle}
+            </p>
+          )}
+        </div>
+        <span
+          className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold opacity-90 ${
+            isStacked ? 'w-full' : 'self-start sm:px-5'
+          }`}
+          style={{ backgroundColor: ctaColor, color: ctaTextColor }}
+        >
+          {renderCtaContent()}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function AdCreativeRenderer({
   campaign,
   slot,
@@ -261,6 +558,24 @@ export function AdCreativeRenderer({
           {campaign.badgeText || 'Sponsorizat'}
         </span>
       </a>
+    );
+  }
+
+  // Mode C: Video (Uploaded R2 MP4/WebM or Lazy YouTube)
+  if (campaign.displayMode === 'video') {
+    return (
+      <VideoAdRenderer
+        campaign={campaign}
+        slot={slot}
+        viewportOverride={viewportOverride}
+        href={href}
+        isExternal={isExternal}
+        ctaMeta={ctaMeta}
+        ctaColor={ctaColor}
+        ctaTextColor={ctaTextColor}
+        onClickTrack={onClickTrack}
+        className={className}
+      />
     );
   }
 

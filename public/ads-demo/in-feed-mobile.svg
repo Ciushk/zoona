@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 900" width="540" height="900" role="img" aria-label="AutoHaus România — Finanțare 0% avans">
+  <defs>
+    <linearGradient id="mBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#111C36"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <radialGradient id="mGlow" cx="80%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mCar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="50%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+  </defs>
+  <rect width="540" height="900" fill="url(#mBg)"/>
+  <rect width="540" height="900" fill="url(#mGlow)"/>
+  <rect x="0" y="0" width="540" height="6" fill="#2563EB"/>
+
+  <rect x="34" y="48" width="220" height="38" rx="19" fill="rgba(255,255,255,0.1)" stroke="rgba(148,163,184,0.3)"/>
+  <circle cx="56" cy="67" r="6" fill="#38BDF8"/>
+  <text x="72" y="72" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" letter-spacing="1.4" fill="#F8FAFC">AUTOHAUS ROMÂNIA</text>
+
+  <text x="34" y="152" font-family="system-ui, -apple-system, sans-serif" font-size="44" font-weight="900" fill="#FFFFFF">Finanțare 0%</text>
+  <text x="34" y="206" font-family="system-ui, -apple-system, sans-serif" font-size="44" font-weight="900" fill="#38BDF8">avans auto</text>
+  <text x="34" y="252" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="500" fill="#CBD5E1">Mașini rulate verificate tehnic</text>
+  <text x="34" y="284" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="500" fill="#94A3B8">Garanție 24 luni · Istoric complet</text>
+
+  <g transform="translate(34, 340)">
+    <rect x="0" y="0" width="472" height="250" rx="26" fill="rgba(15,23,42,0.68)" stroke="rgba(148,163,184,0.22)"/>
+    <ellipse cx="236" cy="204" rx="185" ry="18" fill="rgba(56,189,248,0.22)"/>
+    <path d="M58 172 L86 122 Q104 96 146 94 L280 94 Q326 94 358 122 L404 142 Q420 150 420 172 L420 186 Q420 194 408 194 L70 194 Q58 194 58 184 Z" fill="url(#mCar)"/>
+    <path d="M120 128 L146 105 L268 105 L314 128 Z" fill="#0F172A" opacity="0.85"/>
+    <rect x="386" y="154" width="28" height="10" rx="5" fill="#38BDF8"/>
+    <rect x="64" y="156" width="20" height="8" rx="4" fill="#EF4444"/>
+    <circle cx="132" cy="192" r="29" fill="#0F172A" stroke="#CBD5E1" stroke-width="7"/>
+    <circle cx="132" cy="192" r="11" fill="#38BDF8"/>
+    <circle cx="348" cy="192" r="29" fill="#0F172A" stroke="#CBD5E1" stroke-width="7"/>
+    <circle cx="348" cy="192" r="11" fill="#38BDF8"/>
+    <rect x="24" y="22" width="174" height="32" rx="16" fill="#2563EB"/>
+    <text x="111" y="43" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">GARANȚIE 24 LUNI</text>
+  </g>
+
+  <g transform="translate(34, 628)">
+    <rect x="0" y="0" width="472" height="58" rx="16" fill="rgba(255,255,255,0.08)" stroke="rgba(148,163,184,0.2)"/>
+    <text x="236" y="36" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#F8FAFC">✓ Livrare oriunde în România</text>
+    <rect x="0" y="74" width="472" height="58" rx="16" fill="rgba(255,255,255,0.08)" stroke="rgba(148,163,184,0.2)"/>
+    <text x="236" y="110" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#F8FAFC">✓ Aprobare online în 2 ore</text>
+  </g>
+
+  <rect x="34" y="790" width="472" height="72" rx="20" fill="#15803D"/>
+  <text x="270" y="834" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">Cere ofertă pe WhatsApp →</text>
+</svg>

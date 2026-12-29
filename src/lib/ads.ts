@@ -21,7 +21,9 @@ export type AdBillingModel = 'fixed' | 'cpm' | 'cpc';
 
 export type AdTargetingScope = 'local_single' | 'local_multi' | 'national';
 
-export type AdDisplayMode = 'banner' | 'native';
+export type AdDisplayMode = 'banner' | 'native' | 'video';
+
+export type AdVideoSource = 'upload' | 'youtube';
 
 export type AdCtaType =
   | 'site'
@@ -427,6 +429,11 @@ export interface AdCampaign {
   desktopImageUrl?: string;
   mobileImageUrl?: string;
   logoUrl?: string;
+  videoSource?: AdVideoSource;
+  videoUrl?: string;
+  youtubeUrl?: string;
+  youtubeVideoId?: string;
+  videoPosterUrl?: string;
   bgStyle?: AdNativeBgStyle;
   ctaColor?: string;
   ctaType: AdCtaType;
@@ -853,4 +860,51 @@ export async function fetchActiveSponsoredAds(options?: {
   } catch {
     return [];
   }
+}
+
+export const MAX_AD_VIDEO_BYTES = 8 * 1024 * 1024; // 8 MB
+export const ALLOWED_AD_VIDEO_MIMES = ['video/mp4', 'video/webm'] as const;
+export const YOUTUBE_VIDEO_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
+
+export function normalizeAdDisplayMode(raw: unknown): AdDisplayMode {
+  if (raw === 'banner' || raw === 'video') return raw;
+  return 'native';
+}
+
+export function extractYoutubeVideoId(rawUrl?: string | null): string | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+  if (YOUTUBE_VIDEO_ID_REGEX.test(trimmed)) return trimmed;
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const url = new URL(withProtocol);
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    let candidate = '';
+    if (host === 'youtu.be') {
+      candidate = url.pathname.replace(/^\/+/, '').split('/')[0] || '';
+    } else if (
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'youtube-nocookie.com'
+    ) {
+      if (url.pathname === '/watch') {
+        candidate = url.searchParams.get('v') || '';
+      } else if (url.pathname.startsWith('/shorts/')) {
+        candidate = url.pathname.slice('/shorts/'.length).split('/')[0] || '';
+      } else if (url.pathname.startsWith('/embed/')) {
+        candidate = url.pathname.slice('/embed/'.length).split('/')[0] || '';
+      }
+    }
+    return YOUTUBE_VIDEO_ID_REGEX.test(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getYoutubeThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+}
+
+export function getYoutubeEmbedUrl(videoId: string): string {
+  return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
 }

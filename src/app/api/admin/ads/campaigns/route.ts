@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
-import type {
+import {
+  extractYoutubeVideoId,
+  normalizeAdDisplayMode,
+  type AdVideoSource,
   AdBillingModel,
   AdCampaign,
   AdCtaType,
@@ -60,6 +63,11 @@ export async function POST(req: Request) {
     brandName?: unknown;
     desktopImageUrl?: unknown;
     mobileImageUrl?: unknown;
+    videoSource?: unknown;
+    videoUrl?: unknown;
+    youtubeUrl?: unknown;
+    youtubeVideoId?: unknown;
+    videoPosterUrl?: unknown;
     ctaType?: unknown;
     ctaValue?: unknown;
     ctaButtonText?: unknown;
@@ -102,6 +110,26 @@ export async function POST(req: Request) {
   const campaignId = `adc-man-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
   const nowIso = now.toISOString();
 
+  const displayMode = normalizeAdDisplayMode(body.displayMode);
+  const videoSource: AdVideoSource = body.videoSource === 'youtube' ? 'youtube' : 'upload';
+  const videoUrl = String(body.videoUrl || '').trim();
+  const youtubeUrl = String(body.youtubeUrl || '').trim();
+  const youtubeVideoId = extractYoutubeVideoId(youtubeUrl || String(body.youtubeVideoId || '')) || '';
+  const videoPosterUrl = String(body.videoPosterUrl || '').trim();
+  if (displayMode === 'video') {
+    if (videoSource === 'youtube' && !youtubeVideoId) {
+      return NextResponse.json(
+        { error: 'Link YouTube invalid (youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/...).' },
+        { status: 400 }
+      );
+    }
+    if (videoSource === 'upload' && !videoUrl) {
+      return NextResponse.json(
+        { error: 'Încarcă un videoclip MP4/WebM (max 8 MB) pentru modul Video.' },
+        { status: 400 }
+      );
+    }
+  }
   const bgStyle =
     body.bgStyle === 'accent' || body.bgStyle === 'dark' ? body.bgStyle : 'light';
   const rawCtaColor = typeof body.ctaColor === 'string' ? body.ctaColor.trim().toUpperCase() : '';
@@ -122,7 +150,7 @@ export async function POST(req: Request) {
       : ['all'],
     durationDays,
     bonusDays: 0,
-    displayMode: (body.displayMode === 'banner' ? 'banner' : 'native') as AdDisplayMode,
+    displayMode,
     title,
     subtitle: String(body.subtitle || '').trim(),
     brandName,
@@ -130,6 +158,15 @@ export async function POST(req: Request) {
     desktopImageUrl: String(body.desktopImageUrl || '').trim(),
     mobileImageUrl: String(body.mobileImageUrl || '').trim(),
     logoUrl: String(body.logoUrl || '').trim(),
+    ...(displayMode === 'video'
+      ? {
+          videoSource,
+          videoUrl: videoSource === 'upload' ? videoUrl : '',
+          youtubeUrl: videoSource === 'youtube' ? youtubeUrl : '',
+          youtubeVideoId: videoSource === 'youtube' ? youtubeVideoId : '',
+          videoPosterUrl,
+        }
+      : {}),
     bgStyle,
     ctaColor,
     ctaType: (body.ctaType as AdCtaType) || 'site',

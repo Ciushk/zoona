@@ -18,6 +18,8 @@ import {
   Tag,
   Trash2,
   Upload,
+  Video,
+  Play,
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -30,8 +32,10 @@ import {
   AD_NATIVE_BG_STYLES,
   AD_SLOTS_META,
   DEFAULT_TRAFFIC_ESTIMATES,
+  MAX_AD_VIDEO_BYTES,
   MIN_BUDGET_EUR,
   calculateAdQuote,
+  extractYoutubeVideoId,
   type AdBillingModel,
   type AdCtaType,
   type AdDisplayMode,
@@ -41,6 +45,7 @@ import {
   type AdSlotId,
   type AdTargetingScope,
   type AdTrafficEstimateRange,
+  type AdVideoSource,
   type SingleAdSlotId,
 } from '@/lib/ads';
 import { CATEGORIES } from '@/lib/categories';
@@ -59,6 +64,26 @@ const SLOT_ORDER: AdSlotId[] = [
 
 const ALL_COUNTIES = COUNTIES_AND_CITIES.map((c) => c.county);
 const DURATION_CHOICES = [7, 14, 30, 60];
+
+const DEMO_SLOT_IMAGES: Record<SingleAdSlotId, { desktop: string; mobile: string }> = {
+  homepage_spotlight: {
+    desktop: '/ads-demo/homepage-spotlight-desktop.svg',
+    mobile: '/ads-demo/homepage-spotlight-mobile.svg',
+  },
+  category_top: {
+    desktop: '/ads-demo/category-top-desktop.svg',
+    mobile: '/ads-demo/category-top-mobile.svg',
+  },
+  in_feed: {
+    desktop: '/ads-demo/in-feed-desktop.svg',
+    mobile: '/ads-demo/in-feed-mobile.svg',
+  },
+  listing_detail: {
+    desktop: '/ads-demo/listing-detail.svg',
+    mobile: '/ads-demo/listing-detail.svg',
+  },
+};
+
 
 export default function PublicitateClient() {
   const router = useRouter();
@@ -102,7 +127,11 @@ export default function PublicitateClient() {
   const [ctaButtonText, setCtaButtonText] = useState('');
   const [desktopImageUrl, setDesktopImageUrl] = useState('');
   const [mobileImageUrl, setMobileImageUrl] = useState('');
-  const [uploadingField, setUploadingField] = useState<'desktop' | 'mobile' | 'logo' | null>(null);
+  const [videoSource, setVideoSource] = useState<AdVideoSource>('upload');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [videoPosterUrl, setVideoPosterUrl] = useState('');
+  const [uploadingField, setUploadingField] = useState<'desktop' | 'mobile' | 'logo' | 'video' | 'poster' | null>(null);
   const [singleImageAck, setSingleImageAck] = useState(false);
   const [step2Error, setStep2Error] = useState('');
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
@@ -190,10 +219,12 @@ export default function PublicitateClient() {
     ]
   );
 
-  const gallerySampleCampaign: ServedAdCampaign = useMemo(
-    () => ({
+  const gallerySampleCampaign: ServedAdCampaign = useMemo(() => {
+    const resolvedSlot: SingleAdSlotId = gallerySlot === 'combo' ? 'in_feed' : gallerySlot;
+    const demoImgs = DEMO_SLOT_IMAGES[resolvedSlot];
+    return {
       id: 'gallery-demo',
-      slot: gallerySlot === 'combo' ? 'in_feed' : gallerySlot,
+      slot: resolvedSlot,
       displayMode: galleryMode,
       brandName: 'AutoHaus România',
       title: 'Finanțare 0% avans pentru mașini rulate verificate',
@@ -201,16 +232,16 @@ export default function PublicitateClient() {
       badgeText: 'Sponsorizat',
       bgStyle: 'accent',
       ctaColor: '#1668F3',
+      logoUrl: '/ads-demo/autohaus-logo.svg',
       ctaType: 'whatsapp',
       ctaValue: '0722123456',
       ctaButtonText: 'Cere ofertă pe WhatsApp',
-      desktopImageUrl:
-        'https://images.unsplash.com/photo-1549317661-bd82c83572c9?auto=format&fit=crop&w=1200&q=80',
-      mobileImageUrl:
-        'https://images.unsplash.com/photo-1549317661-bd82c83572c9?auto=format&fit=crop&w=800&q=80',
-    }),
-    [gallerySlot, galleryMode]
-  );
+      desktopImageUrl: demoImgs.desktop,
+      mobileImageUrl: demoImgs.mobile,
+      videoSource: 'upload',
+      videoPosterUrl: demoImgs.desktop,
+    };
+  }, [gallerySlot, galleryMode]);
 
   const livePreviewCampaign: ServedAdCampaign = useMemo(
     () => ({
@@ -230,6 +261,10 @@ export default function PublicitateClient() {
       ctaButtonText: ctaButtonText.trim() || undefined,
       desktopImageUrl: desktopImageUrl || undefined,
       mobileImageUrl: mobileImageUrl || undefined,
+      videoSource,
+      videoUrl: videoUrl || undefined,
+      youtubeVideoId: extractYoutubeVideoId(youtubeUrl) || undefined,
+      videoPosterUrl: videoPosterUrl || undefined,
     }),
     [
       slot,
@@ -245,6 +280,10 @@ export default function PublicitateClient() {
       ctaButtonText,
       desktopImageUrl,
       mobileImageUrl,
+      videoSource,
+      videoUrl,
+      youtubeUrl,
+      videoPosterUrl,
     ]
   );
 
@@ -310,7 +349,7 @@ export default function PublicitateClient() {
   }
 
   async function handleImageUpload(
-    field: 'desktop' | 'mobile' | 'logo',
+    field: 'desktop' | 'mobile' | 'logo' | 'poster',
     file: File | undefined
   ) {
     if (!file) return;
@@ -330,6 +369,8 @@ export default function PublicitateClient() {
       form.append('file', file);
       if (field === 'logo') {
         form.append('variant', 'logo');
+      } else if (field === 'poster') {
+        form.append('variant', 'poster');
       }
       const res = await fetch('/api/ads/upload', {
         method: 'POST',
@@ -345,12 +386,57 @@ export default function PublicitateClient() {
         setDesktopImageUrl(data.url);
       } else if (field === 'mobile') {
         setMobileImageUrl(data.url);
+      } else if (field === 'poster') {
+        setVideoPosterUrl(data.url);
       } else {
         setLogoUrl(data.url);
       }
-      showToast(field === 'logo' ? 'Logo încărcat cu succes.' : 'Imagine încărcată cu succes.');
+      showToast(field === 'logo' ? 'Logo încărcat cu succes.' : field === 'poster' ? 'Imagine de copertă încărcată.' : 'Imagine încărcată cu succes.');
     } catch {
       showToast('Nu am putut încărca imaginea.');
+    } finally {
+      setUploadingField(null);
+    }
+  }
+
+
+  async function handleVideoUpload(file?: File | null) {
+    if (!file) return;
+    if (!currentUser || !auth?.currentUser) {
+      openAuthModal();
+      return;
+    }
+    const mime = file.type.toLowerCase();
+    if (mime !== 'video/mp4' && mime !== 'video/webm') {
+      showToast('Format video acceptat: MP4 sau WebM.');
+      return;
+    }
+    if (file.size > MAX_AD_VIDEO_BYTES) {
+      showToast('Videoclipul depășește limita de 8 MB (recomandat 6–15 secunde).');
+      return;
+    }
+
+    setUploadingField('video');
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const form = new FormData();
+      form.append('file', file);
+      form.append('variant', 'video');
+      const res = await fetch('/api/ads/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        showToast(data.error || 'Eroare la încărcarea videoclipului.');
+        return;
+      }
+      setVideoUrl(data.url);
+      setStep2Error('');
+      showToast('Videoclip încărcat cu succes.');
+    } catch {
+      showToast('Nu am putut încărca videoclipul.');
     } finally {
       setUploadingField(null);
     }
@@ -398,6 +484,17 @@ export default function PublicitateClient() {
       setStep2Error('Încarcă cel puțin o imagine pentru modul Banner (Mod A).');
       return;
     }
+    if (displayMode === 'video') {
+      if (videoSource === 'youtube') {
+        if (!extractYoutubeVideoId(youtubeUrl)) {
+          setStep2Error('Introdu un link YouTube valid (youtube.com/watch?v=..., youtu.be/... sau youtube.com/shorts/...).');
+          return;
+        }
+      } else if (!videoUrl) {
+        setStep2Error('Încarcă un videoclip MP4 sau WebM (max 8 MB) pentru modul Video (Mod C).');
+        return;
+      }
+    }
     if (hasSingleBannerImage && !singleImageAck) {
       setStep2Error(
         'Încarcă și a doua variantă sau bifează acordul de mai sus pentru a merge mai departe.'
@@ -420,6 +517,16 @@ export default function PublicitateClient() {
     if (displayMode === 'banner' && !desktopImageUrl && !mobileImageUrl) {
       setSubmitError('Încarcă cel puțin o imagine pentru modul Banner la pasul 2.');
       return;
+    }
+    if (displayMode === 'video') {
+      if (videoSource === 'youtube' && !extractYoutubeVideoId(youtubeUrl)) {
+        setSubmitError('Link YouTube invalid la pasul 2.');
+        return;
+      }
+      if (videoSource === 'upload' && !videoUrl) {
+        setSubmitError('Încarcă un videoclip MP4 sau WebM (max 8 MB) la pasul 2.');
+        return;
+      }
     }
     if (hasSingleBannerImage && !singleImageAck) {
       setSubmitError(
@@ -456,6 +563,15 @@ export default function PublicitateClient() {
           desktopImageUrl,
           mobileImageUrl,
           logoUrl,
+          ...(displayMode === 'video'
+            ? {
+                videoSource,
+                videoUrl: videoSource === 'upload' ? videoUrl : '',
+                youtubeUrl: videoSource === 'youtube' ? youtubeUrl.trim() : '',
+                youtubeVideoId: videoSource === 'youtube' ? extractYoutubeVideoId(youtubeUrl) || '' : '',
+                videoPosterUrl,
+              }
+            : {}),
           bgStyle,
           ctaColor,
           ctaType,
@@ -610,6 +726,17 @@ export default function PublicitateClient() {
                 }`}
               >
                 Mod Banner
+              </button>
+              <button
+                type="button"
+                onClick={() => setGalleryMode('video')}
+                className={`inline-flex min-h-[38px] items-center rounded-lg px-3 text-xs font-semibold transition ${
+                  galleryMode === 'video'
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Mod Video
               </button>
             </div>
           </div>
@@ -1001,28 +1128,40 @@ export default function PublicitateClient() {
                 <h2 className="font-heading text-base font-bold text-[var(--text)]">
                   Mod de afișare & Creativ
                 </h2>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => setDisplayMode('native')}
-                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold ${
+                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition ${
                       displayMode === 'native'
                         ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-blue-400'
                     }`}
                   >
-                    Mod Nativ Zoona (recomandat)
+                    Mod B · Nativ Zoona
                   </button>
                   <button
                     type="button"
                     onClick={() => setDisplayMode('banner')}
-                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold ${
+                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition ${
                       displayMode === 'banner'
                         ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-blue-400'
                     }`}
                   >
-                    Mod Banner Imagine
+                    Mod A · Banner Poză
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMode('video')}
+                    className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      displayMode === 'video'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-blue-400'
+                    }`}
+                  >
+                    <Video className="h-3.5 w-3.5" />
+                    Mod C · Video
                   </button>
                 </div>
               </div>
@@ -1354,6 +1493,167 @@ export default function PublicitateClient() {
                       </label>
                     </div>
                   </div>
+                </div>
+              )}
+
+
+              {displayMode === 'video' && (
+                <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <div>
+                    <p className="text-xs font-bold text-[var(--text)]">
+                      Sursă video (Mod C)
+                    </p>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoSource('upload');
+                          setStep2Error('');
+                        }}
+                        className={`flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition ${
+                          videoSource === 'upload'
+                            ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:bg-blue-500/20 dark:text-blue-300'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                        }`}
+                      >
+                        <Upload className="h-4 w-4 shrink-0" />
+                        <span>
+                          Upload Video scurt (recomandat)
+                          <span className="block text-[11px] font-normal text-[var(--text-muted)]">
+                            MP4 / WebM · max 8 MB · 6–15 sec · autoplay silențios
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoSource('youtube');
+                          setStep2Error('');
+                        }}
+                        className={`flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition ${
+                          videoSource === 'youtube'
+                            ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:bg-blue-500/20 dark:text-blue-300'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                        }`}
+                      >
+                        <Play className="h-4 w-4 shrink-0 text-red-600" />
+                        <span>
+                          Link YouTube (opțiune secundară)
+                          <span className="block text-[11px] font-normal text-[var(--text-muted)]">
+                            Încărcare lazy (thumbnail + Play · youtube-nocookie)
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {videoSource === 'upload' ? (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs font-bold text-[var(--text)]">
+                          Fișier video (MP4 / WebM, max 8 MB) *
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                          Recomandat 6–15 secunde. Redare automată fără sunet cu buton Mute/Unmute.
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--text)] hover:border-blue-400">
+                            {uploadingField === 'video' ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Upload className="h-4 w-4" />
+                            )}
+                            <span>{videoUrl ? 'Schimbă videoclipul' : 'Încarcă MP4 / WebM'}</span>
+                            <input
+                              type="file"
+                              accept="video/mp4,video/webm"
+                              className="hidden"
+                              onChange={(e) => void handleVideoUpload(e.target.files?.[0])}
+                            />
+                          </label>
+                          {videoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setVideoUrl('')}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Elimină
+                            </button>
+                          )}
+                        </div>
+                        {videoUrl && (
+                          <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Video încărcat în R2 și pregătit pentru previzualizare
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-bold text-[var(--text)]">
+                          Imagine copertă / poster (opțional, max 300 KB)
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                          Afișată instant înainte ca videoclipul să pornească pe conexiuni lente.
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--text)] hover:border-blue-400">
+                            {uploadingField === 'poster' ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Upload className="h-4 w-4" />
+                            )}
+                            <span>{videoPosterUrl ? 'Schimbă coperta' : 'Încarcă poster'}</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="hidden"
+                              onChange={(e) => void handleImageUpload('poster', e.target.files?.[0])}
+                            />
+                          </label>
+                          {videoPosterUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setVideoPosterUrl('')}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Elimină
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-bold text-[var(--text)]">
+                        Link YouTube *
+                      </label>
+                      <input
+                        type="url"
+                        value={youtubeUrl}
+                        onChange={(e) => {
+                          setYoutubeUrl(e.target.value);
+                          setStep2Error('');
+                        }}
+                        placeholder="https://www.youtube.com/watch?v=... sau https://youtu.be/... sau /shorts/..."
+                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-base text-[var(--text)]"
+                      />
+                      {youtubeUrl.trim() && (
+                        extractYoutubeVideoId(youtubeUrl) ? (
+                          <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Video YouTube valid detectat (ID: {extractYoutubeVideoId(youtubeUrl)}) — randare lazy pe mobil și desktop.
+                          </p>
+                        ) : (
+                          <p className="mt-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                            Link YouTube invalid. Folosește youtube.com/watch?v=..., youtu.be/... sau youtube.com/shorts/...
+                          </p>
+                        )
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

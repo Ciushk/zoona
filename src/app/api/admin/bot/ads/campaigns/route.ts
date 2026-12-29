@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
 import { verifyAdminBotRequest } from '@/lib/admin-bot-auth';
-import type {
+import {
+  extractYoutubeVideoId,
+  normalizeAdDisplayMode,
+  type AdVideoSource,
   AdBillingModel,
   AdCampaign,
   AdCtaType,
@@ -67,6 +70,11 @@ export async function POST(req: Request) {
     brandName?: unknown;
     desktopImageUrl?: unknown;
     mobileImageUrl?: unknown;
+    videoSource?: unknown;
+    videoUrl?: unknown;
+    youtubeUrl?: unknown;
+    youtubeVideoId?: unknown;
+    videoPosterUrl?: unknown;
     ctaType?: unknown;
     ctaValue?: unknown;
     ctaButtonText?: unknown;
@@ -129,7 +137,7 @@ export async function POST(req: Request) {
       : ['all'],
     durationDays,
     bonusDays: 0,
-    displayMode: (body.displayMode === 'banner' ? 'banner' : 'native') as AdDisplayMode,
+    displayMode: normalizeAdDisplayMode(body.displayMode),
     title,
     subtitle: String(body.subtitle || '').trim(),
     brandName,
@@ -137,6 +145,16 @@ export async function POST(req: Request) {
     desktopImageUrl: String(body.desktopImageUrl || '').trim(),
     mobileImageUrl: String(body.mobileImageUrl || '').trim(),
     logoUrl: String(body.logoUrl || '').trim(),
+    ...(normalizeAdDisplayMode(body.displayMode) === 'video'
+      ? {
+          videoSource: (body.videoSource === 'youtube' ? 'youtube' : 'upload') as AdVideoSource,
+          videoUrl: String(body.videoUrl || '').trim(),
+          youtubeUrl: String(body.youtubeUrl || '').trim(),
+          youtubeVideoId:
+            extractYoutubeVideoId(String(body.youtubeUrl || body.youtubeVideoId || '')) || '',
+          videoPosterUrl: String(body.videoPosterUrl || '').trim(),
+        }
+      : {}),
     bgStyle,
     ctaColor,
     ctaType: (body.ctaType as AdCtaType) || 'site',

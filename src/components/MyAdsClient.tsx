@@ -441,6 +441,13 @@ export default function MyAdsClient() {
                 </div>
 
                 <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+                  {c.displayMode === 'video' && (
+                    <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-[var(--text-muted)]">
+                      <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                        Mod C · Video ({c.videoSource === 'youtube' ? 'YouTube lazy' : 'MP4/WebM R2'})
+                      </span>
+                    </div>
+                  )}
                   <AdCreativeRenderer
                     campaign={c}
                     slot={(c.slot === 'combo' ? 'in_feed' : c.slot) as SingleAdSlotId}

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 300" width="1080" height="300" role="img" aria-label="AutoHaus România — Pagină Anunț">
+  <defs>
+    <linearGradient id="ldBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="300" fill="url(#ldBg)"/>
+  <circle cx="910" cy="150" r="220" fill="#38BDF8" opacity="0.2"/>
+  <rect x="44" y="34" width="268" height="40" rx="20" fill="rgba(255,255,255,0.12)"/>
+  <circle cx="70" cy="54" r="7" fill="#38BDF8"/>
+  <text x="90" y="60" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="800" letter-spacing="1.4" fill="#F8FAFC">AUTOHAUS ROMÂNIA</text>
+  <text x="44" y="138" font-family="system-ui, -apple-system, sans-serif" font-size="44" font-weight="900" fill="#FFFFFF">Finanțare 0% avans auto</text>
+  <text x="44" y="184" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="500" fill="#E2E8F0">Mașini verificate · Livrare oriunde în țară</text>
+  <rect x="44" y="212" width="340" height="58" rx="16" fill="#15803D"/>
+  <text x="214" y="249" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">Cere ofertă pe WhatsApp →</text>
+  <g transform="translate(700, 96) scale(0.95)">
+    <path d="M24 126 L50 84 Q66 62 102 60 L226 60 Q270 60 298 84 L342 102 Q356 110 356 126 L356 138 Q356 146 344 146 L36 146 Q24 146 24 136 Z" fill="#F8FAFC"/>
+    <path d="M80 90 L102 70 L214 70 L258 90 Z" fill="#0F172A" opacity="0.88"/>
+    <rect x="324" y="112" width="24" height="8" rx="4" fill="#38BDF8"/>
+    <circle cx="92" cy="144" r="24" fill="#0F172A" stroke="#CBD5E1" stroke-width="6"/>
+    <circle cx="92" cy="144" r="9" fill="#38BDF8"/>
+    <circle cx="288" cy="144" r="24" fill="#0F172A" stroke="#CBD5E1" stroke-width="6"/>
+    <circle cx="288" cy="144" r="9" fill="#38BDF8"/>
+  </g>
+</svg>

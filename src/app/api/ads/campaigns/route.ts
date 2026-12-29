@@ -5,6 +5,8 @@ import Stripe from 'stripe';
 import {
   AD_SLOTS_META,
   calculateAdQuote,
+  extractYoutubeVideoId,
+  normalizeAdDisplayMode,
   type AdBillingModel,
   type AdCampaign,
   type AdCampaignBilling,
@@ -13,6 +15,7 @@ import {
   type AdPaymentMethod,
   type AdSlotId,
   type AdTargetingScope,
+  type AdVideoSource,
 } from '@/lib/ads';
 import {
   getAdsGlobalConfig,
@@ -68,6 +71,11 @@ export async function POST(req: Request) {
     brandName?: unknown;
     desktopImageUrl?: unknown;
     mobileImageUrl?: unknown;
+    videoSource?: unknown;
+    videoUrl?: unknown;
+    youtubeUrl?: unknown;
+    youtubeVideoId?: unknown;
+    videoPosterUrl?: unknown;
     ctaType?: unknown;
     ctaValue?: unknown;
     ctaButtonText?: unknown;
@@ -106,7 +114,7 @@ export async function POST(req: Request) {
 
   const durationDays = Math.max(7, Math.min(90, Number(body.durationDays) || 30));
   const budgetEur = typeof body.budgetEur === 'number' ? body.budgetEur : undefined;
-  const displayMode: AdDisplayMode = body.displayMode === 'banner' ? 'banner' : 'native';
+  const displayMode: AdDisplayMode = normalizeAdDisplayMode(body.displayMode);
 
   const title = String(body.title || '').trim();
   const subtitle = String(body.subtitle || '').trim();
@@ -119,6 +127,11 @@ export async function POST(req: Request) {
   const desktopImageUrl = String(body.desktopImageUrl || '').trim();
   const mobileImageUrl = String(body.mobileImageUrl || '').trim();
   const logoUrl = String(body.logoUrl || '').trim();
+  const videoSource: AdVideoSource = body.videoSource === 'youtube' ? 'youtube' : 'upload';
+  const videoUrl = String(body.videoUrl || '').trim();
+  const youtubeUrl = String(body.youtubeUrl || '').trim();
+  const youtubeVideoId = extractYoutubeVideoId(youtubeUrl || String(body.youtubeVideoId || '')) || '';
+  const videoPosterUrl = String(body.videoPosterUrl || '').trim();
   const bgStyle =
     body.bgStyle === 'accent' || body.bgStyle === 'dark' ? body.bgStyle : 'light';
   const rawCtaColor = typeof body.ctaColor === 'string' ? body.ctaColor.trim().toUpperCase() : '';
@@ -144,6 +157,21 @@ export async function POST(req: Request) {
       { error: 'Încarcă cel puțin o imagine pentru modul Banner.' },
       { status: 400 }
     );
+  }
+  if (displayMode === 'video') {
+    if (videoSource === 'youtube') {
+      if (!youtubeVideoId) {
+        return NextResponse.json(
+          { error: 'Link YouTube invalid. Acceptăm youtube.com/watch?v=..., youtu.be/... sau youtube.com/shorts/...' },
+          { status: 400 }
+        );
+      }
+    } else if (!videoUrl) {
+      return NextResponse.json(
+        { error: 'Încarcă un videoclip MP4 sau WebM (max 8 MB) pentru modul Video.' },
+        { status: 400 }
+      );
+    }
   }
 
   const billingInput = body.billing || {};
@@ -226,6 +254,15 @@ export async function POST(req: Request) {
     desktopImageUrl,
     mobileImageUrl,
     logoUrl,
+    ...(displayMode === 'video'
+      ? {
+          videoSource,
+          videoUrl: videoSource === 'upload' ? videoUrl : '',
+          youtubeUrl: videoSource === 'youtube' ? youtubeUrl : '',
+          youtubeVideoId: videoSource === 'youtube' ? youtubeVideoId : '',
+          videoPosterUrl,
+        }
+      : {}),
     bgStyle,
     ctaColor,
     ctaType,

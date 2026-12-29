@@ -125,6 +125,7 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'img.zoona.ro' },
       { protocol: 'https', hostname: 'cdn.zoona.ro' },
       { protocol: 'https', hostname: 'firebasestorage.googleapis.com' },
+      { protocol: 'https', hostname: 'i.ytimg.com' },
     ],
   },
   turbopack: {

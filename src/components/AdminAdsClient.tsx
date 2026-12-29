@@ -26,6 +26,8 @@ import {
   AD_NATIVE_BG_STYLES,
   AD_SLOTS_META,
   DEFAULT_ADS_CONFIG,
+  MAX_AD_VIDEO_BYTES,
+  extractYoutubeVideoId,
   getCampaignStatusLabel,
   type AdCampaign,
   type AdCtaType,
@@ -35,6 +37,7 @@ import {
   type AdSlotId,
   type AdTrafficEstimateRange,
   type AdsGlobalConfig,
+  type AdVideoSource,
   type SingleAdSlotId,
 } from '@/lib/ads';
 import { CATEGORIES } from '@/lib/categories';
@@ -73,6 +76,11 @@ export default function AdminAdsClient() {
   const [mCtaColor, setMCtaColor] = useState('#1668F3');
   const [mLogoUrl, setMLogoUrl] = useState('');
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [mVideoSource, setMVideoSource] = useState<AdVideoSource>('upload');
+  const [mVideoUrl, setMVideoUrl] = useState('');
+  const [mYoutubeUrl, setMYoutubeUrl] = useState('');
+  const [mVideoPosterUrl, setMVideoPosterUrl] = useState('');
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [mCtaType, setMCtaType] = useState<AdCtaType>('site');
   const [mCtaValue, setMCtaValue] = useState('');
   const [mDuration, setMDuration] = useState(30);
@@ -229,6 +237,41 @@ export default function AdminAdsClient() {
     }
   }
 
+
+  async function handleManualVideoUpload(file?: File | null) {
+    if (!file || !auth?.currentUser) return;
+    const mime = file.type.toLowerCase();
+    if (mime !== 'video/mp4' && mime !== 'video/webm') {
+      showToast('Format video acceptat: MP4 sau WebM.');
+      return;
+    }
+    if (file.size > MAX_AD_VIDEO_BYTES) {
+      showToast('Videoclipul trebuie să aibă maxim 8 MB.');
+      return;
+    }
+    setUploadingVideo(true);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const form = new FormData();
+      form.append('file', file);
+      form.append('variant', 'video');
+      const res = await fetch('/api/ads/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (res.ok && data.url) {
+        setMVideoUrl(data.url);
+        showToast('Videoclip încărcat în R2!');
+      } else {
+        showToast(data.error || 'Eroare la încărcare video.');
+      }
+    } finally {
+      setUploadingVideo(false);
+    }
+  }
+
   async function handleCreateManual() {
     if (!auth?.currentUser) return;
     setCreatingManual(true);
@@ -249,6 +292,16 @@ export default function AdminAdsClient() {
           bgStyle: mBgStyle,
           ctaColor: mCtaColor,
           logoUrl: mLogoUrl,
+          ...(mDisplayMode === 'video'
+            ? {
+                videoSource: mVideoSource,
+                videoUrl: mVideoSource === 'upload' ? mVideoUrl : '',
+                youtubeUrl: mVideoSource === 'youtube' ? mYoutubeUrl.trim() : '',
+                youtubeVideoId:
+                  mVideoSource === 'youtube' ? extractYoutubeVideoId(mYoutubeUrl) || '' : '',
+                videoPosterUrl: mVideoPosterUrl,
+              }
+            : {}),
           ctaType: mCtaType,
           ctaValue: mCtaValue,
           durationDays: mDuration,
@@ -263,6 +316,9 @@ export default function AdminAdsClient() {
         setMTitle('');
         setMSubtitle('');
         setMLogoUrl('');
+        setMVideoUrl('');
+        setMYoutubeUrl('');
+        setMVideoPosterUrl('');
         setMCtaValue('');
         setTab('moderation');
         setStatusFilter('active');
@@ -709,8 +765,9 @@ export default function AdminAdsClient() {
                     onChange={(e) => setMDisplayMode(e.target.value as AdDisplayMode)}
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text)]"
                   >
-                    <option value="native">Nativ Zoona</option>
-                    <option value="banner">Banner</option>
+                    <option value="native">Mod B · Nativ Zoona</option>
+                    <option value="banner">Mod A · Banner Poză</option>
+                    <option value="video">Mod C · Video (MP4/WebM sau YouTube)</option>
                   </select>
                 </div>
                 <div>
@@ -913,6 +970,108 @@ export default function AdminAdsClient() {
                         logoUrl: mLogoUrl || undefined,
                         ctaType: mCtaType,
                         ctaValue: mCtaValue.trim() || 'https://zoona.ro',
+                      }}
+                      slot={(mSlot === 'combo' ? 'in_feed' : mSlot) as SingleAdSlotId}
+                    />
+                  </div>
+                </div>
+              )}
+
+
+              {mDisplayMode === 'video' && (
+                <div className="mt-4 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-[var(--text)]">
+                        Sursă video (Mod C)
+                      </label>
+                      <select
+                        value={mVideoSource}
+                        onChange={(e) => setMVideoSource(e.target.value as AdVideoSource)}
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text)]"
+                      >
+                        <option value="upload">Upload MP4 / WebM (max 8 MB, R2)</option>
+                        <option value="youtube">Link YouTube (lazy embed)</option>
+                      </select>
+                    </div>
+                    {mVideoSource === 'upload' ? (
+                      <div>
+                        <label className="block text-xs font-semibold text-[var(--text)]">
+                          Fișier video (MP4 / WebM, max 8 MB) *
+                        </label>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--text)] hover:border-blue-400">
+                            {uploadingVideo ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Upload className="h-4 w-4" />
+                            )}
+                            <span>{mVideoUrl ? 'Schimbă video' : 'Încarcă MP4 / WebM'}</span>
+                            <input
+                              type="file"
+                              accept="video/mp4,video/webm"
+                              className="hidden"
+                              onChange={(e) => void handleManualVideoUpload(e.target.files?.[0])}
+                            />
+                          </label>
+                          {mVideoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setMVideoUrl('')}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-red-300 bg-[var(--surface)] px-3 text-xs font-semibold text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Șterge
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-xs font-semibold text-[var(--text)]">
+                          Link YouTube *
+                        </label>
+                        <input
+                          type="url"
+                          value={mYoutubeUrl}
+                          onChange={(e) => setMYoutubeUrl(e.target.value)}
+                          placeholder="https://www.youtube.com/watch?v=... sau youtu.be/..."
+                          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text)]"
+                        />
+                        {mYoutubeUrl.trim() && (
+                          <p
+                            className={`mt-1 text-[11px] font-semibold ${
+                              extractYoutubeVideoId(mYoutubeUrl)
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {extractYoutubeVideoId(mYoutubeUrl)
+                              ? `ID YouTube valid: ${extractYoutubeVideoId(mYoutubeUrl)}`
+                              : 'Link YouTube invalid'}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-xs font-bold text-[var(--text)]">Previzualizare Video</p>
+                    <AdCreativeRenderer
+                      campaign={{
+                        id: 'admin-manual-video-preview',
+                        slot: mSlot === 'combo' ? 'in_feed' : mSlot,
+                        displayMode: 'video',
+                        brandName: mBrand.trim() || 'Brand Partener',
+                        title: mTitle.trim() || 'Titlu campanie video',
+                        subtitle: mSubtitle.trim() || 'Subtitlu scurt al ofertei',
+                        ctaColor: mCtaColor,
+                        ctaType: mCtaType,
+                        ctaValue: mCtaValue.trim() || 'https://zoona.ro',
+                        videoSource: mVideoSource,
+                        videoUrl: mVideoUrl || undefined,
+                        youtubeVideoId: extractYoutubeVideoId(mYoutubeUrl) || undefined,
+                        videoPosterUrl: mVideoPosterUrl || undefined,
                       }}
                       slot={(mSlot === 'combo' ? 'in_feed' : mSlot) as SingleAdSlotId}
                     />
