@@ -70,7 +70,7 @@ export default function FavoritesPage() {
 
       {tab === 'listings' ? (
         favListings.length === 0 ? (
-          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm sm:p-12">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm sm:p-12">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
               <Heart className="h-6 w-6" />
             </span>
@@ -89,7 +89,7 @@ export default function FavoritesPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7 xl:grid-cols-5">
             {favListings.map((item) => (
               <ListingCard key={item.id} listing={item} />
             ))}
@@ -97,7 +97,7 @@ export default function FavoritesPage() {
         )
       ) : tab === 'searches' ? (
         savedSearches.length === 0 ? (
-          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm sm:p-12">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm sm:p-12">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
               <Bookmark className="h-6 w-6" />
             </span>
@@ -162,7 +162,7 @@ export default function FavoritesPage() {
           </div>
         )
       ) : priceDropListings.length === 0 ? (
-        <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm sm:p-12">
+        <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-sm sm:p-12">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
             <Bell className="h-6 w-6" />
           </span>
@@ -190,7 +190,7 @@ export default function FavoritesPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7 xl:grid-cols-5">
           {priceDropListings.map((item) => (
             <ListingCard key={item.id} listing={item} />
           ))}

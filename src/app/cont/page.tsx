@@ -293,7 +293,7 @@ export default function AccountPage() {
   if (!authResolved) {
     return (
       <div className="mx-auto max-w-[1240px] px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-8 lg:pb-[104px]">
-        <div className="mb-6 flex items-center gap-4 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+        <div className="mb-6 flex items-center gap-4 rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
           <div className="h-[58px] w-[58px] shrink-0 animate-pulse rounded-full bg-[var(--surface-muted)] motion-reduce:animate-none" />
           <div className="flex-1 space-y-2.5">
             <div className="h-5 w-44 animate-pulse rounded bg-[var(--surface-muted)] motion-reduce:animate-none" />
@@ -317,7 +317,7 @@ export default function AccountPage() {
               />
             ))}
           </div>
-          <div className="hidden h-52 animate-pulse rounded-[20px] border border-[var(--border)] bg-[var(--surface)] motion-reduce:animate-none lg:block" />
+          <div className="hidden h-52 animate-pulse rounded-[18px] border border-[var(--border)] bg-[var(--surface)] motion-reduce:animate-none lg:block" />
         </div>
       </div>
     );
@@ -333,7 +333,7 @@ export default function AccountPage() {
           />
 
           {/* Preferințe rapide fără cont */}
-          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
             <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
               Preferințe rapide fără cont
             </h2>
@@ -447,7 +447,7 @@ export default function AccountPage() {
   return (
     <div className="mx-auto max-w-[1240px] px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-8 lg:pb-[104px]">
       {/* Compact „Min FINN” Profile Header */}
-      <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+      <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3.5">
             <div className="relative shrink-0">
@@ -2028,7 +2028,7 @@ export default function AccountPage() {
         {/* Right Column: Preferințe rapide + Favorite & Alerte preview */}
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-[82px] lg:self-start">
           {/* Preferințe rapide */}
-          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
             <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
               Preferințe rapide
             </h2>
@@ -2083,7 +2083,7 @@ export default function AccountPage() {
           </div>
 
           {/* Favorite & Alerte preview */}
-          <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-heading text-sm font-extrabold text-[var(--text)]">
                 Favorite & Alerte

@@ -157,6 +157,38 @@ export function HomeClient({
   const [cityChoice, setCityChoice] = useState<string>('');
   const [radius, setRadius] = useState('25');
   const [nearRadiusKm, setNearRadiusKm] = useState(25);
+  const [locPopoverOpen, setLocPopoverOpen] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(false);
+  const locPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktopViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!locPopoverOpen) return;
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (locPopoverRef.current && !locPopoverRef.current.contains(e.target as Node)) {
+        setLocPopoverOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLocPopoverOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [locPopoverOpen]);
   // Hydration uses the server default; client navigations restore the chosen sort immediately.
   const userSortOverride = useSyncExternalStore(
     subscribeHomeSort,
@@ -817,37 +849,82 @@ export function HomeClient({
       )}
       <h1 className="sr-only">Găsește aproape de tine, pe Zoona</h1>
 
-      {/* Compact Instant Search Band */}
+      {/* Modern Glass Floating Search Pill */}
       <section ref={searchSectionRef} className="relative">
-        <p className="mb-2.5 hidden flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--text-muted)] lg:flex">
-          <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 font-semibold text-[#047857] dark:bg-[rgba(16,185,129,0.16)] dark:text-[#34D399]">
-            Predare personală
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>100% gratuit</span>
-          <span aria-hidden="true">·</span>
-          <span>Publici în sub 60 sec</span>
-          <span aria-hidden="true">·</span>
-          <span>Fără comisioane</span>
-        </p>
-
-        <form onSubmit={handleSearch} className="mx-auto max-w-[980px]">
-          <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm transition focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/20 lg:rounded-[18px]">
-            <div className="flex items-center gap-1.5 lg:grid lg:grid-cols-[1.5fr_1fr_136px_auto] lg:gap-0">
+        <div ref={locPopoverRef} className="relative mx-auto max-w-[780px] lg:mt-4">
+          <form onSubmit={handleSearch}>
+            <div className="flex h-[60px] w-full items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white/90 py-1 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.08)] backdrop-blur-md transition focus-within:border-[var(--primary)]/50 dark:border-[#1F2937] dark:bg-[#111827]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.40)] lg:h-[66px] lg:gap-3 lg:pl-6 lg:pr-2">
               <SearchInputWithSuggestions
                 id="home-search-input"
                 value={query}
                 onChange={setQuery}
                 onSelectQuery={handleSuggestionSelect}
-                placeholder="Ce cauți azi? iPhone, mașină..."
+                placeholder={isDesktopViewport ? 'Ce cauți azi? iPhone, mașină...' : 'Ce cauți azi?'}
                 ariaLabel="Caută anunțuri"
-                className="flex-1 lg:pr-2"
-                inputClassName="min-h-[42px] pl-9 pr-10 text-base lg:min-h-[44px]"
+                className="min-w-0 flex-1"
+                inputClassName="min-h-[44px] pl-8 pr-11 text-base lg:pl-9"
               />
 
-              <div className="hidden lg:flex lg:min-w-0 lg:items-center lg:border-l lg:border-[var(--border)] lg:px-2">
+              {/* Internal Location & Radius Pill (no pin icon on mobile so it fits cleanly at 390px) */}
+              <button
+                type="button"
+                id="home-location-pill"
+                aria-expanded={locPopoverOpen}
+                aria-label="Alege localitatea și raza"
+                onClick={() => {
+                  setIsAdvancedExpanded(false);
+                  setLocPopoverOpen((prev) => !prev);
+                }}
+                className="flex h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#F1F3F7] px-2.5 text-[13px] font-semibold whitespace-nowrap text-[var(--text)] transition hover:bg-[#E5E9F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] dark:bg-[#1B2436] dark:hover:bg-[#243046] lg:gap-1.5 lg:px-3.5 lg:text-[15px]"
+              >
+                <MapPin className="hidden h-4 w-4 shrink-0 text-[#2563EB] dark:text-[#60A5FA] lg:block" />
+                <span className="max-w-[138px] truncate lg:max-w-[210px]">
+                  {resolvedCity || 'Toată țara'}
+                  {radius !== '-1' ? ` · +${radius} km` : ''}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+              </button>
+
+              {/* Filter Button (44x44px) */}
+              <button
+                type="button"
+                id="home-advanced-search-btn"
+                aria-label="Filtre avansate"
+                aria-expanded={isAdvancedExpanded}
+                onClick={() => {
+                  setLocPopoverOpen(false);
+                  setIsAdvancedExpanded((prev) => !prev);
+                }}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                  isAdvancedExpanded
+                    ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                    : 'text-[var(--text)] hover:bg-[var(--surface-muted)]'
+                }`}
+              >
+                <SlidersHorizontal className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          </form>
+
+          {/* Location & Radius Popover */}
+          {locPopoverOpen && (
+            <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl">
+              <div className="flex items-center justify-between gap-2 pb-2.5">
+                <span className="font-heading text-sm font-bold text-[var(--text)]">
+                  Localitate și rază
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLocPopoverOpen(false)}
+                  aria-label="Închide"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-3">
                 <UnifiedLocationSearch
-                  id="home-location-search-desktop"
+                  id="home-location-search"
                   value={
                     countyChoice === '__gps__'
                       ? gpsCity || selectedCity
@@ -856,7 +933,7 @@ export function HomeClient({
                       : cityChoice
                   }
                   county={isManualCounty ? countyChoice : ''}
-                  placeholder="Localitate..."
+                  placeholder="Caută oraș, comună sau sat..."
                   ariaLabel="Caută oraș, comună sau sat"
                   showGpsButton
                   gpsLoading={gpsLoading}
@@ -864,150 +941,40 @@ export function HomeClient({
                   onUseGps={handleHomeUseGps}
                   onSelect={handleHomeSelectLocation}
                   onClearToCountry={handleHomeClearLocation}
-                  inputClassName="min-h-[44px] border-0 bg-transparent text-base shadow-none focus:ring-0"
+                  inputClassName="min-h-[44px] text-base"
                 />
+                <div className="flex items-center gap-2">
+                  <select
+                    id="home-radius-select"
+                    value={radius}
+                    onChange={(e) => setRadius(e.target.value)}
+                    disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
+                    aria-label="Rază kilometri"
+                    className="min-h-[44px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-medium text-[var(--text)] disabled:opacity-50"
+                  >
+                    {RADIUS_OPTIONS.map((r) => (
+                      <option key={r.value} value={String(r.value)}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocPopoverOpen(false);
+                      const syntheticEvent = { preventDefault() {} } as React.FormEvent;
+                      handleSearch(syntheticEvent);
+                    }}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]"
+                  >
+                    <Search className="h-4 w-4" />
+                    <span>Caută</span>
+                  </button>
+                </div>
               </div>
-
-              <div className="hidden lg:flex lg:items-center lg:border-l lg:border-[var(--border)] lg:px-2">
-                <select
-                  id="home-radius-select-desktop"
-                  value={radius}
-                  onChange={(e) => setRadius(e.target.value)}
-                  disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
-                  aria-label="Rază kilometri"
-                  className="min-h-[44px] w-full min-w-0 cursor-pointer rounded-xl bg-transparent px-1.5 py-2 text-sm font-semibold text-[var(--text)] focus:outline-none disabled:opacity-50"
-                >
-                  {RADIUS_OPTIONS.map((r) => (
-                    <option key={r.value} value={String(r.value)}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <button
-                type="submit"
-                id="home-search-submit"
-                className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-[#1D4ED8] lg:px-6 lg:text-base"
-              >
-                <Search className="h-4 w-4 shrink-0" />
-                <span>Caută</span>
-              </button>
             </div>
-          </div>
-
-          <div className="mt-3 space-y-2.5 lg:hidden">
-            <label
-              htmlFor="home-location-search"
-              className="block w-full border-b border-[var(--border)] pb-1.5 font-heading text-sm font-bold tracking-wide text-[var(--text)]"
-            >
-              Zonă & Rază
-            </label>
-            <div className="w-full min-w-0">
-              <UnifiedLocationSearch
-                id="home-location-search"
-                value={resolvedCity}
-                county={isManualCounty ? countyChoice : ''}
-                placeholder="Caută oraș, comună sau sat..."
-                ariaLabel="Caută oraș, comună sau sat"
-                showGpsButton
-                gpsLoading={gpsLoading}
-                gpsCity={gpsCity}
-                onUseGps={handleHomeUseGps}
-                onSelect={handleHomeSelectLocation}
-                onClearToCountry={handleHomeClearLocation}
-                inputClassName="min-h-[44px] text-base"
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                id="home-radius-select"
-                value={radius}
-                onChange={(e) => setRadius(e.target.value)}
-                disabled={countyChoice === 'Toată țara' || (isManualCounty && !cityChoice)}
-                aria-label="Rază kilometri"
-                className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base font-medium text-[var(--text)] disabled:opacity-50"
-              >
-                {RADIUS_OPTIONS.map((r) => (
-                  <option key={r.value} value={String(r.value)}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-
-            <button
-              type="button"
-              id="home-advanced-search-btn-mobile"
-              aria-label="Filtre avansate"
-              aria-expanded={isAdvancedExpanded}
-              onClick={() => setIsAdvancedExpanded((prev) => !prev)}
-              className={`flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border transition ${
-                isAdvancedExpanded
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--primary)]'
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
-            </button>
-            </div>
-          </div>
-
-          <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-[var(--text-muted)] lg:hidden">
-            <span className="inline-flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3 text-[#047857] dark:text-[#34D399]" />
-              100% gratuit
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3 text-[#047857] dark:text-[#34D399]" />
-              Predare personală
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3 text-[#047857] dark:text-[#34D399]" />
-              Sub 60 sec
-            </span>
-          </p>
-
-          <div className="mt-2.5 hidden items-center justify-between gap-2 lg:flex">
-            <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto text-xs">
-              <span className="shrink-0 font-semibold text-[var(--text-muted)]">
-                Căutări rapide:
-              </span>
-              {[
-                { label: 'iphone 14', href: '/anunturi?q=iphone+14' },
-                { label: 'masina constanta', href: '/anunturi?q=masina+constanta&oras=Constanța&raza=100' },
-                { label: 'apartament 2 camere', href: '/anunturi/imobiliare' },
-                { label: 'bicicleta mtb', href: '/anunturi/sport-timp-liber' },
-                { label: 'macbook', href: '/anunturi?q=macbook' },
-              ].map((chip) => (
-                <Link
-                  key={chip.label}
-                  href={chip.href}
-                  className="inline-flex h-8 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 font-medium text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                >
-                  {chip.label}
-                </Link>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              id="home-advanced-search-btn"
-              aria-expanded={isAdvancedExpanded}
-              onClick={() => setIsAdvancedExpanded((prev) => !prev)}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition ${
-                isAdvancedExpanded
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--primary)]" />
-              <span>Filtre avansate</span>
-            </button>
-          </div>
-        </form>
+          )}
+        </div>
 
         <AdvancedSearchModal
           inline
@@ -1025,143 +992,106 @@ export function HomeClient({
 
       <SavedSearchStories />
 
-      {/* Compact 14-Category Band (Desktop 2x7 + Inline Panel / Mobile 1-row strip + Bottom Sheets) */}
-      <section aria-label="Categorii" className="mt-4 lg:mt-5">
-        {/* Desktop >= 1024px: 2 rows x 7 pills + "Toate categoriile" card (~104px) */}
-        <div id="home-categories-grid" className="hidden lg:block">
-          <div className="flex items-stretch gap-2.5">
-            <div className="grid flex-1 grid-cols-7 gap-2">
-              {CATEGORIES.map((cat) => {
-                const isOpen = openDesktopCatSlug === cat.slug;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    aria-label={cat.name}
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenDesktopCatSlug((prev) => (prev === cat.slug ? null : cat.slug))}
-                    className={`group flex h-[48px] min-w-0 items-center gap-2 rounded-full border px-2 text-left transition duration-200 motion-reduce:transition-none ${
-                      isOpen
-                        ? 'border-[#2563EB] bg-[var(--primary-soft)] ring-2 ring-[#2563EB]/20'
-                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[#2563EB]/50 hover:shadow-xs'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-transform duration-200 motion-reduce:transition-none group-hover:scale-105 ${categoryTintClass(
-                        cat.slug
-                      )}`}
-                    >
-                      <CategoryIcon name={cat.icon} className="h-[18px] w-[18px]" />
-                    </span>
-                    <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-[var(--text)]">
-                      {cat.shortName}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setAllCatsQuery('');
-                setAllCatsModalOpen(true);
-              }}
-              className="flex w-[124px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] px-2 text-center text-xs font-bold text-[var(--text)] transition hover:border-[#2563EB] hover:text-[#2563EB]"
-            >
-              <LayoutGrid className="h-5 w-5" />
-              <span>Toate categoriile</span>
-            </button>
-          </div>
-
-          {/* Desktop Inline Subcategory Panel */}
-          {openDesktopCat && (
-            <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm transition-all duration-200 motion-reduce:transition-none">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${categoryTintClass(
-                      openDesktopCat.slug
-                    )}`}
-                  >
-                    <CategoryIcon name={openDesktopCat.icon} className="h-[18px] w-[18px]" />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="truncate font-heading text-base font-extrabold text-[var(--text)]">
-                      {openDesktopCat.name}
-                    </h2>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {openDesktopCat.subcategories.length} subcategorii
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOpenDesktopCatSlug(null)}
-                  aria-label="Închide subcategoriile"
-                  className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] transition hover:border-[#2563EB]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link
-                  href={`/anunturi/${openDesktopCat.slug}`}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
-                >
-                  <span>Toate din {openDesktopCat.name}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-                {openDesktopCat.subcategories.map((sub) => (
-                  <Link
-                    key={sub.slug}
-                    href={`/anunturi/${openDesktopCat.slug}?sub=${sub.slug}`}
-                    className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] transition hover:border-[#2563EB] hover:text-[#2563EB]"
-                  >
-                    {sub.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Mobile < 1024px: 1-row horizontal scrollable strip (~51px) */}
-        <div className="no-scrollbar -mx-3 flex snap-x snap-proximity items-center gap-2 overflow-x-auto px-3 py-1 lg:hidden">
+      {/* Nordic Clean Monochrome Categories (Single Horizontal Row) */}
+      <section aria-label="Categorii" className="mt-3.5 lg:mt-5">
+        <div
+          id="home-categories-grid"
+          role="tablist"
+          aria-label="Categorii anunțuri"
+          className="no-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 py-0.5 lg:mx-0 lg:gap-1.5 lg:px-0"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={!openDesktopCatSlug}
             onClick={() => {
               setAllCatsQuery('');
-              setMobileExpandedCatSlug(null);
-              setMobileAllCatsOpen(true);
+              if (isDesktopViewport) {
+                setAllCatsModalOpen(true);
+              } else {
+                setMobileExpandedCatSlug(null);
+                setMobileAllCatsOpen(true);
+              }
             }}
-            className="inline-flex min-h-[44px] shrink-0 snap-start items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--text)] shadow-2xs active:scale-95"
+            className={`inline-flex h-[44px] shrink-0 items-center justify-center rounded-full border px-4 text-[15px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+              !openDesktopCatSlug
+                ? 'border-[#0F172A] bg-[#0F172A] font-semibold text-white dark:border-[#F8FAFC] dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                : 'border-[#E3E6EC] bg-transparent font-medium text-[#1F2937] hover:border-[#0F172A]/40 dark:border-[#243044] dark:text-[#E2E8F0] dark:hover:border-[#F8FAFC]/40'
+            }`}
           >
-            <LayoutGrid className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
-            <span>Toate</span>
+            Toate
           </button>
 
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              aria-label={cat.name}
-              onClick={() => setMobileSheetCatSlug(cat.slug)}
-              className="inline-flex min-h-[44px] shrink-0 snap-start items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] pl-1.5 pr-2.5 text-xs font-semibold text-[var(--text)] shadow-2xs active:scale-95"
-            >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${categoryTintClass(
-                  cat.slug
-                )}`}
+          {CATEGORIES.map((cat) => {
+            const isOpen = openDesktopCatSlug === cat.slug;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-label={cat.name}
+                aria-selected={isOpen}
+                onClick={() => {
+                  if (isDesktopViewport) {
+                    setOpenDesktopCatSlug((prev) => (prev === cat.slug ? null : cat.slug));
+                  } else {
+                    setMobileSheetCatSlug(cat.slug);
+                  }
+                }}
+                className={`inline-flex h-[44px] shrink-0 items-center justify-center rounded-full border px-4 text-[15px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] lg:px-3.5 ${
+                  isOpen
+                    ? 'border-[#0F172A] bg-[#0F172A] font-semibold text-white dark:border-[#F8FAFC] dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                    : 'border-[#E3E6EC] bg-transparent font-medium text-[#1F2937] hover:border-[#0F172A]/40 dark:border-[#243044] dark:text-[#E2E8F0] dark:hover:border-[#F8FAFC]/40'
+                }`}
               >
-                <CategoryIcon name={cat.icon} className="h-4 w-4" />
-              </span>
-              <span className="whitespace-nowrap">{cat.shortName}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-            </button>
-          ))}
+                {cat.shortName}
+              </button>
+            );
+          })}
         </div>
+
+        {/* Desktop Inline Subcategory Panel */}
+        {openDesktopCat && (
+          <div className="mt-3 hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs transition-all duration-200 motion-reduce:transition-none lg:block">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate font-heading text-base font-bold text-[var(--text)]">
+                  {openDesktopCat.name}
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {openDesktopCat.subcategories.length} subcategorii
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenDesktopCatSlug(null)}
+                aria-label="Închide subcategoriile"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href={`/anunturi/${openDesktopCat.slug}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 dark:bg-[#F8FAFC] dark:text-[#0B1120]"
+              >
+                <span>Toate din {openDesktopCat.name}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              {openDesktopCat.subcategories.map((sub) => (
+                <Link
+                  key={sub.slug}
+                  href={`/anunturi/${openDesktopCat.slug}?sub=${sub.slug}`}
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border)] px-3.5 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--text)]/40"
+                >
+                  {sub.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Desktop 3-Column "Toate categoriile" Directory Modal */}
         {allCatsModalOpen && (
@@ -1507,106 +1437,69 @@ export function HomeClient({
 
       {/* Unified Hybrid Continuous Feed */}
       <section className="mt-5 lg:mt-6" aria-labelledby="home-feed-heading">
-        {/* Feed Header + GPS Pill + Sort Pills */}
-        <div className="mb-3.5 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <h2
-              id="home-feed-heading"
-              className="font-heading text-lg font-extrabold text-[var(--text)] sm:text-xl"
-            >
-              {selectedCity !== 'Toată țara' ? (
-                <>
-                  Aproape de tine · <span className="text-[var(--primary)]">{selectedCity}</span>
-                </>
-              ) : (
-                <>
-                  Anunțuri în <span className="text-[var(--primary)]">Toată țara</span>
-                </>
-              )}
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              {activeSort === 'aproape' && userCoords
-                ? 'Ordonat după distanță + prospețime'
-                : 'Predare personală, cu probă pe loc'}
-            </p>
-          </div>
+        {/* Discrete Section Title + Underline Sort Tabs */}
+        <div className="mb-2 flex flex-col lg:mb-3 lg:flex-row lg:items-baseline lg:justify-between">
+          <h2
+            id="home-feed-heading"
+            className="font-heading text-[22px] font-bold leading-[44px] tracking-[-0.02em] text-[var(--text)] lg:text-[26px]"
+          >
+            {selectedCity !== 'Toată țara' ? (
+              <>
+                Aproape de tine · <span className="text-[var(--primary)]">{selectedCity}</span>
+              </>
+            ) : (
+              'Aproape de tine'
+            )}
+          </h2>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Explicit GPS Pill (never auto-triggered on mount) */}
-            <button
-              type="button"
-              onClick={handleRequestGpsPill}
-              disabled={gpsLoading}
-              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
-                isGpsActive
-                  ? 'border-[#047857]/30 bg-[#ECFDF5] text-[#047857] dark:border-[#34D399]/30 dark:bg-[rgba(16,185,129,0.16)] dark:text-[#34D399]'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[#2563EB] hover:text-[#2563EB]'
-              }`}
-            >
-              {isGpsActive ? (
-                <LocateFixed className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-              )}
-              <span>
-                {gpsLoading
-                  ? 'Se localizează…'
-                  : isGpsActive
-                  ? `Locație GPS activă · ${gpsCity}`
-                  : 'Folosește locația mea'}
-              </span>
-            </button>
-
-            {/* Sort Pills (role="tablist") */}
-            <div
-              role="tablist"
-              aria-label="Sortare anunțuri"
-              className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto"
-            >
-              {(
-                [
-                  { id: 'aproape', label: 'Aproape de tine' },
-                  { id: 'noi', label: 'Cele mai noi' },
-                  { id: 'pret_asc', label: 'Preț crescător' },
-                ] as { id: HomeSortMode; label: string }[]
-              ).map((pill) => {
-                const selected = activeSort === pill.id;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={async () => {
-                      if (pill.id === 'aproape' && !userCoords) {
-                        await handleRequestGpsPill();
-                        return;
-                      }
-                      saveHomeSort(pill.id);
-                    }}
-                    className={`min-h-[40px] shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
-                      selected
-                        ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-xs'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                );
-              })}
-            </div>
+          <div
+            role="tablist"
+            aria-label="Sortare anunțuri"
+            className="no-scrollbar -mt-1 flex min-w-0 items-center gap-[18px] overflow-x-auto lg:mt-0 lg:gap-[22px]"
+          >
+            {(
+              [
+                { id: 'noi', label: 'Cele mai noi' },
+                { id: 'aproape', label: 'Aproape de tine' },
+                { id: 'pret_asc', label: 'Preț crescător' },
+              ] as { id: HomeSortMode; label: string }[]
+            ).map((pill) => {
+              const selected = activeSort === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={async () => {
+                    if (pill.id === 'aproape' && !userCoords) {
+                      await handleRequestGpsPill();
+                      return;
+                    }
+                    saveHomeSort(pill.id);
+                  }}
+                  className={`relative flex h-[44px] shrink-0 items-center whitespace-nowrap text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] lg:text-[15px] ${
+                    selected
+                      ? 'font-semibold text-[var(--text)] after:absolute after:bottom-2 after:left-0 after:right-0 after:h-[2px] after:rounded-full after:bg-[var(--text)] after:content-[""]'
+                      : 'font-medium text-[#64748B] hover:text-[var(--text)] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Feed Grid / States */}
         {!listingsLoaded && sortedFeed.length === 0 ? (
-          <div className="grid grid-cols-2 gap-x-[10px] gap-y-4 min-[680px]:grid-cols-3 min-[680px]:gap-x-3.5 lg:grid-cols-4 lg:gap-4">
+          <div className="grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7 xl:grid-cols-5">
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
                 className="overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)]"
               >
-                <div className="aspect-[4/3] w-full animate-pulse bg-[var(--surface-muted)] motion-reduce:animate-none" />
+                <div className="aspect-[4/5] w-full animate-pulse rounded-[18px] bg-[#ECEEF2] dark:bg-[#111827] motion-reduce:animate-none" />
                 <div className="space-y-2 p-3">
                   <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--surface-muted)] motion-reduce:animate-none" />
                   <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--surface-muted)] motion-reduce:animate-none" />
@@ -1634,7 +1527,7 @@ export function HomeClient({
           <>
             {/* Local / Primary Grid */}
             {localItems.length > 0 && (
-              <div className="grid grid-cols-2 gap-x-[10px] gap-y-4 min-[680px]:grid-cols-3 min-[680px]:gap-x-3.5 lg:grid-cols-4 lg:gap-4">
+              <div className="grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7 xl:grid-cols-5">
                 {localItems.map((item, idx) => (
                   <React.Fragment key={item.id}>
                     <ListingMotionItem id={item.id}>
@@ -1700,7 +1593,7 @@ export function HomeClient({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-x-[10px] gap-y-4 min-[680px]:grid-cols-3 min-[680px]:gap-x-3.5 lg:grid-cols-4 lg:gap-4">
+                <div className="grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7 xl:grid-cols-5">
                   {beyondItems.map((item) => (
                     <ListingMotionItem key={item.id} id={item.id}>
                       <ListingCard

@@ -106,9 +106,9 @@ export function RecentlyViewedStrip({
             <Link
               key={item.id}
               href={`/anunt/${item.slug}-${item.id}`}
-              className="group flex w-[148px] shrink-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition hover:border-[var(--primary)]/50 sm:w-[164px]"
+              className="group flex w-[148px] shrink-0 flex-col sm:w-[164px]"
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--surface-muted)]">
+              <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-[#ECEEF2] dark:bg-[#111827]">
                 {thumb ? (
                   <img
                     src={thumb}

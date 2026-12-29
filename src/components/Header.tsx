@@ -154,9 +154,9 @@ export function Header() {
       <header
         ref={headerRef}
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
-        className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-[14px]"
+        className="sticky top-0 z-40 bg-[var(--bg)]/88 backdrop-blur-[14px]"
       >
-        <div className="mx-auto flex min-h-[56px] max-w-7xl flex-wrap items-center justify-between gap-x-1.5 gap-y-1 px-2 py-1 sm:flex-nowrap sm:gap-2 sm:px-6 lg:min-h-[64px]">
+        <div className="mx-auto flex h-[54px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:h-[64px]">
           {/* Left: Logo */}
           <div className="flex shrink-0 items-center">
             <Link href="/" className="flex shrink-0 items-center" aria-label="Zoona — Acasă">
@@ -166,7 +166,7 @@ export function Header() {
                 width={140}
                 height={36}
                 priority
-                className="block h-6 w-auto max-w-[96px] object-contain object-left sm:h-9 sm:max-w-none dark:hidden"
+                className="block h-[26px] w-auto object-contain object-left lg:h-[30px] dark:hidden"
               />
               <Image
                 src="/logo/zoona-logo-horizontal-dark.png"
@@ -174,50 +174,49 @@ export function Header() {
                 width={140}
                 height={36}
                 priority
-                className="hidden h-6 w-auto max-w-[96px] object-contain object-left sm:h-9 sm:max-w-none dark:block"
+                className="hidden h-[26px] w-auto object-contain object-left lg:h-[30px] dark:block"
               />
             </Link>
           </div>
 
-          {/* Right: City selector (44px pill), [desktop: lei/€], A+, light/dark, notifications, [desktop: Publică gratuit] */}
-          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-2">
-            {/* City Selector */}
-            <div className="relative flex min-w-[84px] max-w-[145px] shrink items-center sm:max-w-[190px]">
-              <button
-                type="button"
-                title={selectedCity}
-                id="header-city-selector"
-                onClick={() => {
-                  updatePortalTop();
-                  setNotifOpen(false);
-                  setCityOpen((v) => !v);
-                }}
-                className="flex min-h-[44px] w-full min-w-[84px] max-w-[145px] items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-xs font-semibold leading-tight sm:gap-1.5 text-[var(--text)] transition hover:border-[var(--primary)] sm:max-w-[190px] sm:px-3.5"
-              >
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-                <span className="min-w-0 flex-1 whitespace-normal break-words text-left sm:truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-subtle)]" />
-              </button>
-            </div>
+          {/* Right: Mobile = ONLY lei/€ + Light/Dark; Desktop = Toată țara ▾ + lei/€ + Zoom + Light/Dark + Notifications */}
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 lg:gap-2">
+            {/* Desktop City Selector */}
+            <button
+              type="button"
+              title={selectedCity}
+              id="header-city-selector"
+              onClick={() => {
+                updatePortalTop();
+                setNotifOpen(false);
+                setCityOpen((v) => !v);
+              }}
+              className="hidden min-h-[44px] max-w-[210px] items-center gap-1.5 rounded-full px-2.5 text-[15px] font-semibold text-[var(--text)] transition hover:bg-[var(--surface-muted)]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] lg:flex"
+            >
+              <MapPin className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+              <span className="truncate">{gpsLoading ? 'Se detectează...' : selectedCity}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-subtle)]" />
+            </button>
 
-            {/* Quick Currency Switch (desktop only — accessible in /cont on mobile) */}
+            {/* Currency Switch (mobile & desktop) */}
             <button
               type="button"
               id="header-currency-toggle"
               onClick={() => setCurrency(currency === 'RON' ? 'EUR' : 'RON')}
               title="Schimbă moneda afișată"
-              className="hidden h-10 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] lg:flex"
+              aria-label={currency === 'RON' ? 'Monedă: lei. Apasă pentru euro.' : 'Monedă: euro. Apasă pentru lei.'}
+              className="flex min-h-[44px] shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--text-muted)] transition hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
             >
-              <span className={currency === 'RON' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
+              <span className={currency === 'RON' ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-subtle)]'}>
                 lei
               </span>
               <span className="mx-1 text-[var(--text-subtle)]">/</span>
-              <span className={currency === 'EUR' ? 'text-[var(--primary)]' : 'text-[var(--text-subtle)]'}>
+              <span className={currency === 'EUR' ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-subtle)]'}>
                 €
               </span>
             </button>
 
-            {/* Accessible Zoom / Large Text Toggle */}
+            {/* Accessible Zoom / Large Text Toggle (desktop) */}
             <button
               type="button"
               id="header-zoom-toggle"
@@ -225,29 +224,29 @@ export function Header() {
               aria-label={largeText ? 'Revino la dimensiunea normală a textului' : 'Mărește textul și elementele site-ului'}
               aria-pressed={largeText}
               title={largeText ? 'Dimensiune normală' : 'Mărește textul (mod ușor de citit)'}
-              className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-full transition sm:w-10 ${
+              className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] lg:flex ${
                 largeText
                   ? 'bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]/40'
                   : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
               }`}
             >
-              {largeText ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
+              {largeText ? <ZoomOut className="h-[18px] w-[18px]" /> : <ZoomIn className="h-[18px] w-[18px]" />}
             </button>
 
-            {/* Optional Dark Mode Toggle */}
+            {/* Light / Dark Mode Toggle (mobile & desktop) */}
             <button
               type="button"
               id="header-theme-toggle"
               onClick={toggleTheme}
               aria-label="Comută modul luminos / întunecat"
-              className="flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)] sm:w-10"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text)] transition hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
 
-            {/* Notification Bell for logged-in users */}
+            {/* Notification Bell for logged-in users (desktop) */}
             {currentUser && (
-              <div className="relative">
+              <div className="relative hidden lg:block">
                 <button
                   type="button"
                   id="header-notifications-btn"
@@ -258,34 +257,28 @@ export function Header() {
                   }}
                   aria-label="Notificări"
                   aria-expanded={notifOpen}
-                  className="relative flex h-10 w-8 items-center justify-center rounded-full sm:w-10 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                  className="relative flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                 >
-                  <Bell className="h-4 w-4" />
+                  <Bell className="h-[18px] w-[18px]" />
                   {unreadNotifCount > 0 && (
-                    <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-[var(--accent-fg)]">
+                    <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-[var(--accent-fg)]">
                       {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
                     </span>
                   )}
                 </button>
               </div>
             )}
-
-            {/* Desktop Publish CTA */}
-            <Link
-              href="/publica"
-              prefetch={true}
-              className="hidden min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] shadow-xs transition hover:bg-[var(--accent-hover)] lg:inline-flex"
-            >
-              <span>+ Publică gratuit</span>
-            </Link>
           </div>
         </div>
-        {/* Romanian flag tricolor bar */}
-        <div className="flex h-[4px] w-full overflow-hidden" aria-hidden="true">
-          <span className="h-full flex-1 bg-[#002B7F]" />
-          <span className="h-full flex-1 bg-[#FCD116]" />
-          <span className="h-full flex-1 bg-[#CE1126]" />
-        </div>
+        {/* 2px Romanian tricolor hairline */}
+        <div
+          className="h-[2px] w-full"
+          style={{
+            background:
+              'linear-gradient(90deg, #002B7F 0% 33.33%, #FCD116 33.33% 66.66%, #CE1126 66.66% 100%)',
+          }}
+          aria-hidden="true"
+        />
       </header>
 
       {/* Portal: City Selector Popup (avoids backdrop-blur-md containing block on mobile) */}

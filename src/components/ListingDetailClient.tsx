@@ -1044,7 +1044,7 @@ export function ListingDetailClient({
           <div>
             <div
               ref={photoContainerRef}
-              className="relative aspect-[16/10] w-full touch-pan-y overflow-hidden rounded-[22px] bg-[var(--surface-muted)] select-none"
+              className="relative aspect-[16/10] w-full touch-pan-y overflow-hidden rounded-[18px] bg-[#ECEEF2] select-none dark:bg-[#111827]"
               onTouchStart={(e) => {
                 didSwipeRef.current = false;
                 if (images.length <= 1 || e.touches.length !== 1) return;
@@ -1190,7 +1190,7 @@ export function ListingDetailClient({
           </div>
 
           {/* Mobile Title + Price Card (< 1024px) — no inline Message/Phone buttons (permanently in bottom glass bar) */}
-          <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 lg:hidden">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 lg:hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1">
@@ -1347,32 +1347,18 @@ export function ListingDetailClient({
             </div>
           </div>
 
-          {/* 2) Repere și specificații */}
-          <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-            <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
+          {/* 2) Repere și specificații — Nordic Clean 1px divider list */}
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+            <h2 className="mb-2 font-heading text-lg font-bold text-[var(--text)]">
               Repere și specificații
             </h2>
 
-            {keyHighlights.length > 0 && (
-              <div className="mb-3.5 flex flex-wrap gap-2">
-                {keyHighlights.map((pill) => (
-                  <span
-                    key={`pill-${pill.label}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)]/75 px-3 py-1.5 text-xs"
-                  >
-                    <span className="text-[var(--text-muted)]">{pill.label}:</span>
-                    <span className="font-bold text-[var(--text)]">{pill.value}</span>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {remainingSpecs.length > 0 && (
-              <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {remainingSpecs.map((row) => (
+            {(keyHighlights.length > 0 || remainingSpecs.length > 0) && (
+              <dl className="divide-y divide-[var(--border)] sm:grid sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0">
+                {[...keyHighlights, ...remainingSpecs].map((row) => (
                   <div
                     key={row.label}
-                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm"
+                    className="flex items-baseline justify-between gap-4 py-3 text-sm sm:border-b sm:border-[var(--border)]"
                   >
                     <dt className="min-w-0 text-[var(--text-muted)]">{row.label}</dt>
                     <dd className="min-w-0 max-w-full break-words [overflow-wrap:anywhere] text-right font-semibold tabular-nums tracking-tight text-[var(--text)]">
@@ -1385,7 +1371,7 @@ export function ListingDetailClient({
           </div>
 
           {/* 3) Descriere */}
-          <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
             <h2 className="mb-2.5 font-heading text-lg font-bold text-[var(--text)]">
               Descriere
             </h2>
@@ -1405,31 +1391,31 @@ export function ListingDetailClient({
               shipsByCourier: listing.ships_by_courier,
             });
             return (
-              <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-                <h2 className="mb-3 font-heading text-lg font-bold text-[var(--text)]">
+              <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+                <h2 className="mb-2 font-heading text-lg font-bold text-[var(--text)]">
                   {safety.title}
                 </h2>
-                <div className="space-y-2.5">
-                  <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-50 p-3.5 dark:bg-emerald-950/40">
-                    <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div className="divide-y divide-[var(--border)]">
+                  <div className="flex items-start gap-3 py-3 first:pt-1">
+                    <MapPin className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
                     <div>
-                      <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                      <p className="text-sm font-semibold text-[var(--text)]">
                         {safety.greenTitle}
                       </p>
-                      <p className="text-xs text-emerald-800 dark:text-emerald-300/90">
+                      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
                         {safety.greenBody}
                       </p>
                     </div>
                   </div>
 
                   {categoryUx.showCourierOption && listing.ships_by_courier && (
-                    <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
-                      <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
+                    <div className="flex items-start gap-3 py-3">
+                      <Truck className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
                       <div>
                         <p className="text-sm font-semibold text-[var(--text)]">
                           {categoryUx.courierOptionLabel}
                         </p>
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
                           {safety.courierBody ||
                             `Zoona nu intermediază transportul sau plata — stabiliți direct cu ${categoryUx.sellerLabel.toLowerCase()} condițiile de expediere.`}
                         </p>
@@ -1437,9 +1423,9 @@ export function ListingDetailClient({
                     </div>
                   )}
 
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    <ul className="space-y-1">
+                  <div className="flex items-start gap-3 py-3 last:pb-0">
+                    <ShieldAlert className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" />
+                    <ul className="space-y-1 text-xs leading-relaxed text-[var(--text-muted)]">
                       {safety.tips.map((tip, idx) => (
                         <li key={idx}>• {tip}</li>
                       ))}
@@ -1451,7 +1437,7 @@ export function ListingDetailClient({
           })()}
 
           {/* 5) Zonă aproximativă (~700 m) */}
-          <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+          <div className="overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-heading text-lg font-bold text-[var(--text)]">
                 {listing.showExactAddress ? 'Locație' : 'Zonă aproximativă (~700 m)'}
@@ -1506,7 +1492,7 @@ export function ListingDetailClient({
             {/* 1) Desktop Decision & Contact Card (>= 1024px) */}
             <div
               ref={desktopInfoCardRef}
-              className="hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:flex lg:flex-col lg:justify-between lg:gap-4"
+              className="hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm lg:flex lg:flex-col lg:justify-between lg:gap-4"
             >
               <div ref={desktopInfoTopRef}>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
@@ -1790,7 +1776,7 @@ export function ListingDetailClient({
 
             {/* 2) Card Vânzător */}
             {(seller || displaySellerName) && (
-              <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+              <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-[var(--primary-soft)] font-heading text-base font-extrabold text-[var(--primary)]">
                     {isHiddenSeller ? (

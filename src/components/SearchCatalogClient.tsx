@@ -1683,7 +1683,7 @@ export function SearchCatalogClient({
       <div className="hidden lg:block">
         <form
           onSubmit={handleSearchSubmit}
-          className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm transition focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20"
+          className="rounded-full border border-[#E5E7EB] bg-white/90 py-1.5 pl-4 pr-2 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.08)] backdrop-blur-md transition focus-within:border-[var(--primary)]/50 dark:border-[#1F2937] dark:bg-[#111827]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.40)]"
         >
           <div className="grid grid-cols-[1.45fr_1fr_140px_auto] items-center">
             <SearchInputWithSuggestions
@@ -1748,7 +1748,7 @@ export function SearchCatalogClient({
 
             <button
               type="submit"
-              className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-5 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+              className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#0F172A] px-5 py-2 text-sm font-semibold text-white transition hover:opacity-90 dark:bg-[#F8FAFC] dark:text-[#0B1120]"
             >
               <Search className="h-4 w-4 shrink-0" />
               <span>Caută</span>
@@ -1778,10 +1778,10 @@ export function SearchCatalogClient({
                       setRadiusKm(pill.value);
                     }
                   }}
-                  className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  className={`min-h-[38px] rounded-full border px-3.5 py-1 text-xs font-medium transition-colors duration-150 ${
                     active
-                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[#2563EB] hover:text-[var(--primary)]'
+                      ? 'border-[#0F172A] bg-[#0F172A] font-semibold text-white dark:border-[#F8FAFC] dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                      : 'border-[#E3E6EC] bg-transparent text-[#1F2937] hover:border-[#0F172A]/40 dark:border-[#243044] dark:text-[#E2E8F0] dark:hover:border-[#F8FAFC]/40'
                   }`}
                 >
                   {pill.label}
@@ -1820,27 +1820,47 @@ export function SearchCatalogClient({
 
       {/* MOBILE (< 1024px): Compact Above-the-Fold Header (~120px) */}
       <div className="space-y-2 lg:hidden">
-        {/* Row 1: Simple search bar (Ce cauți? + 44x44 magnifying glass) */}
+        {/* Row 1: Modern Glass Floating Search Pill */}
         <form
           onSubmit={handleSearchSubmit}
-          className="flex items-center gap-1.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xs"
+          className="flex h-[60px] items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white/90 py-1 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.08)] backdrop-blur-md transition focus-within:border-[var(--primary)]/50 dark:border-[#1F2937] dark:bg-[#111827]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.40)]"
         >
           <SearchInputWithSuggestions
             value={q}
             onChange={setQ}
             onSelectQuery={handleCatalogSuggestionSelect}
-            placeholder="Ce cauți?"
+            placeholder="Ce cauți azi?"
             ariaLabel="Caută anunțuri"
-            showLeadingIcon={false}
-            className="flex-1"
-            inputClassName="min-h-[44px] px-3 pr-10 text-base"
+            showLeadingIcon={true}
+            className="min-w-0 flex-1"
+            inputClassName="min-h-[44px] pl-8 pr-11 text-base"
           />
           <button
-            type="submit"
-            aria-label="Caută"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white transition hover:bg-[#1D4ED8]"
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Alege localitatea și raza"
+            className="flex h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#F1F3F7] px-2.5 text-[13px] font-semibold whitespace-nowrap text-[var(--text)] transition hover:bg-[#E5E9F0] dark:bg-[#1B2436] dark:hover:bg-[#243046]"
           >
-            <Search className="h-5 w-5" />
+            <span className="max-w-[130px] truncate">
+              {city !== 'Toată țara'
+                ? `${city}${radiusKm >= 0 ? ` · +${radiusKm} km` : ''}`
+                : 'Toată țara'}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+          </button>
+          <button
+            type="button"
+            id="mobile-filters-pill-btn"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Filtre"
+            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+          >
+            <SlidersHorizontal className="h-[18px] w-[18px]" />
+            {activeFilterCount > 0 && (
+              <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#2563EB] px-1 text-[10px] font-bold text-white">
+                {activeFilterCount}
+              </span>
+            )}
           </button>
         </form>
 
@@ -1850,7 +1870,7 @@ export function SearchCatalogClient({
             type="button"
             id="mobile-filters-btn"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[#0F172A] px-4 text-xs font-semibold text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
             <span>Filtre{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}</span>
@@ -2104,8 +2124,8 @@ export function SearchCatalogClient({
                 onClick={() => setProductScope('all')}
                 className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   productScope === 'all'
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                    : 'border border-[#E3E6EC] bg-transparent text-[#1F2937] hover:border-[#0F172A]/40 dark:border-[#243044] dark:text-[#E2E8F0]'
                 }`}
               >
                 Toate ({result.mainCount + result.accessoryCount})
@@ -2115,8 +2135,8 @@ export function SearchCatalogClient({
                 onClick={() => setProductScope('main')}
                 className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   productScope === 'main'
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                    : 'border border-[#E3E6EC] bg-transparent text-[#1F2937] hover:border-[#0F172A]/40 dark:border-[#243044] dark:text-[#E2E8F0]'
                 }`}
               >
                 Produse principale ({result.mainCount})
@@ -2126,8 +2146,8 @@ export function SearchCatalogClient({
                 onClick={() => setProductScope('accessory')}
                 className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   productScope === 'accessory'
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                    : 'border border-[#E3E6EC] bg-transparent text-[#1F2937] hover:border-[#0F172A]/40 dark:border-[#243044] dark:text-[#E2E8F0]'
                 }`}
               >
                 Accesorii / Piese ({result.accessoryCount})
@@ -2188,7 +2208,7 @@ export function SearchCatalogClient({
           {!isCatalogReady ? (
             <div
               aria-label="Se încarcă anunțurile"
-              className="grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-3"
+              className="grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-3 xl:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7"
             >
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div key={idx} className="animate-pulse">
@@ -2290,7 +2310,7 @@ export function SearchCatalogClient({
                       className={
                         layout === 'list'
                           ? 'flex flex-col gap-3'
-                          : 'grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-3'
+                          : 'grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-3 xl:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7'
                       }
                     >
                       {similarOtherCities.items.map((item) => (
@@ -2312,7 +2332,7 @@ export function SearchCatalogClient({
               className={
                 layout === 'list'
                   ? 'flex flex-col gap-3'
-                  : 'grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-3'
+                  : 'grid grid-cols-2 gap-x-[14px] gap-y-5 lg:grid-cols-3 xl:grid-cols-4 lg:gap-x-[18px] lg:gap-y-7'
               }
             >
               {feedItems.map((entry) => {

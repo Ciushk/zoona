@@ -572,7 +572,7 @@ function MessagesContent() {
     return (
       <div className="mx-auto max-w-[1240px] px-4 py-5 pb-[104px] lg:px-6">
         <div className="grid gap-4 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[500px] lg:grid-cols-[368px_minmax(0,1fr)]">
-          <div className="space-y-3 rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
+          <div className="space-y-3 rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
             <div className="h-7 w-40 animate-pulse rounded-lg bg-[var(--surface-muted)]" />
             <div className="h-11 w-full animate-pulse rounded-xl bg-[var(--surface-muted)]" />
             <div className="space-y-2.5 pt-2">
@@ -587,7 +587,7 @@ function MessagesContent() {
               ))}
             </div>
           </div>
-          <div className="hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm lg:flex lg:flex-col lg:justify-between">
+          <div className="hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm lg:flex lg:flex-col lg:justify-between">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 animate-pulse rounded-full bg-[var(--surface-muted)]" />
               <div className="h-4 w-44 animate-pulse rounded bg-[var(--surface-muted)]" />
@@ -602,7 +602,7 @@ function MessagesContent() {
   if (!currentUser) {
     return (
       <div className="mx-auto max-w-[560px] px-4 py-10 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:py-16 lg:pb-[104px]">
-        <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
+        <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[#2563EB] dark:text-[#60A5FA]">
             <MessageCircle className="h-7 w-7" />
           </div>
@@ -1765,7 +1765,7 @@ function MessagesContent() {
       <div className="grid min-h-[calc(100dvh-4rem)] bg-[var(--surface)] lg:h-[calc(100dvh-11.5rem)] lg:min-h-[500px] lg:grid-cols-[368px_minmax(0,1fr)] lg:gap-4 lg:bg-transparent">
         {/* Left column on desktop; active screen on mobile when not in Level 3 */}
         <div
-          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[22px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
+          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[18px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
             activeConv ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -1776,7 +1776,7 @@ function MessagesContent() {
 
         {/* Right column on desktop; active screen on mobile when in Level 3 */}
         <div
-          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[22px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
+          className={`flex min-h-0 flex-col overflow-hidden bg-[var(--surface)] lg:rounded-[18px] lg:border lg:border-[var(--border)] lg:shadow-sm ${
             activeConv ? 'flex' : 'hidden lg:flex'
           }`}
         >

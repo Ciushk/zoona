@@ -368,12 +368,12 @@ export function ListingCard({
             swipedRef.current = false;
           }
         }}
-        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[16px] border bg-[var(--surface-muted)] ${
+        className={`relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-[#ECEEF2] dark:bg-[#111827] ${
           hasRealImage && dotsCount >= 2 ? 'z-[15] touch-pan-y' : ''
         } ${
           promoted
-            ? 'boost-card-ring border-[var(--accent)]/60 ring-1 ring-[var(--accent)]/30'
-            : 'border-[var(--border)]'
+            ? 'boost-card-ring ring-1 ring-[var(--accent)]/40'
+            : ''
         }`}
       >
         {isJob && !hasRealImage ? (
@@ -466,13 +466,13 @@ export function ListingCard({
             </button>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-1.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/30 px-1.5 py-0.5 backdrop-blur-xs"
+              className="pointer-events-none absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-[8px] bg-[#0F172A]/20 px-1.5 py-1"
             >
               {Array.from({ length: dotsCount }).map((_, idx) => (
                 <span
                   key={idx}
-                  className={`h-1 rounded-full transition-all ${
-                    idx === activePhotoIdx ? 'w-2.5 bg-white' : 'w-1 bg-white/60'
+                  className={`h-[5px] rounded-full transition-all ${
+                    idx === activePhotoIdx ? 'w-3 rounded-[3px] bg-white' : 'w-[5px] bg-white/60'
                   }`}
                 />
               ))}
@@ -480,27 +480,36 @@ export function ListingCard({
           </>
         )}
         {promoted && (
-          <span className="absolute left-2.5 top-2.5 rounded-md bg-[var(--promo-bg)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--promo-fg)] shadow-sm">
+          <span className="absolute left-2.5 top-2.5 z-20 rounded-md bg-[var(--promo-bg)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--promo-fg)] shadow-xs">
             {promoBadgeLabel}
           </span>
         )}
-        {listing.is_accessory && (
-          <span className="absolute bottom-2 left-2.5 rounded-md bg-[#0F172A]/75 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
-            Accesoriu / Piesă
-          </span>
+        {(stockLabel || listing.is_accessory) && (
+          <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex flex-col items-start gap-1">
+            {stockLabel && (
+              <span className="inline-flex items-center rounded-full bg-emerald-600/90 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                {stockLabel}
+              </span>
+            )}
+            {listing.is_accessory && (
+              <span className="rounded-md bg-[#0F172A]/75 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                Accesoriu / Piesă
+              </span>
+            )}
+          </div>
         )}
         <button
           type="button"
           onClick={handleFav}
           aria-label={fav ? 'Scoate de la favorite' : 'Adaugă la favorite'}
-          className="absolute right-1 top-1 z-20 flex min-h-[44px] min-w-[44px] items-center justify-center"
+          className="absolute right-1 top-1 z-20 flex h-11 w-11 items-center justify-center"
         >
           <span
-            className={`flex h-[34px] items-center justify-center rounded-full bg-white/88 shadow-sm backdrop-blur-sm transition-transform duration-150 hover:scale-105 dark:bg-slate-900/75 ${
-              fav ? 'text-[#EF4444]' : 'text-[var(--text-muted)] hover:text-[#EF4444]'
-            } ${listing.favorites_count >= 1 ? 'gap-1 px-2.5' : 'w-[34px]'}`}
+            className={`flex h-9 items-center justify-center rounded-full bg-white/92 shadow-xs backdrop-blur-xs transition-transform duration-150 active:scale-95 hover:scale-105 dark:bg-[#0B1120]/72 ${
+              fav ? 'text-[#EF4444]' : 'text-[#0F172A] hover:text-[#EF4444] dark:text-[#F8FAFC]'
+            } ${listing.favorites_count >= 1 ? 'gap-1 px-2.5' : 'w-9'}`}
           >
-            <Heart className={`h-4 w-4 ${fav ? 'fill-[#EF4444] text-[#EF4444]' : ''}`} />
+            <Heart className={`h-[18px] w-[18px] ${fav ? 'fill-[#EF4444] text-[#EF4444]' : ''}`} />
             {listing.favorites_count >= 1 && (
               <span className={`text-[11px] font-bold tabular-nums ${fav ? 'text-[#EF4444]' : ''}`}>
                 {listing.favorites_count}
@@ -510,102 +519,35 @@ export function ListingCard({
         </button>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col px-[2px] pb-[2px] pt-[9px]">
+      {/* Nordic Clean 3-row text block directly on page background */}
+      <div className="flex min-w-0 flex-1 flex-col pt-2.5">
         <Link
           href={href}
           className="block min-w-0 after:absolute after:inset-0 after:z-10 after:content-['']"
         >
-          <h3 className="line-clamp-2 break-words font-heading text-[15px] font-semibold leading-snug text-[var(--text)] transition-colors group-hover:text-[var(--primary)]">
+          <h3 className="truncate text-[15px] font-medium leading-[20px] text-[#1F2937] transition-colors group-hover:text-[var(--primary)] dark:text-[#E2E8F0]">
             {listing.title}
           </h3>
         </Link>
 
-        <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+        <div className="mt-0.5 flex items-baseline gap-1.5">
           {isExchange ? (
-            <span className="inline-flex items-center gap-1.5 font-heading text-[17px] font-extrabold text-[var(--text)]">
+            <span className="inline-flex items-center gap-1.5 font-heading text-[17px] font-bold leading-[22px] tracking-[-0.01em] tabular-nums text-[#0F172A] lg:text-[18px] lg:leading-[24px] dark:text-[#F8FAFC]">
               <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--primary)]" />
               Schimb
             </span>
           ) : (
-            <>
-              <span className="font-heading text-[17px] font-extrabold text-[var(--text)]">
-                {priceDisplay.primary}
-              </span>
-              {priceDisplay.secondary && (
-                <span className="text-[0.78rem] text-[var(--text-subtle)]">
-                  {priceDisplay.secondary}
-                </span>
-              )}
-            </>
+            <span className="truncate font-heading text-[17px] font-bold leading-[22px] tracking-[-0.01em] tabular-nums text-[#0F172A] lg:text-[18px] lg:leading-[24px] dark:text-[#F8FAFC]">
+              {priceDisplay.primary}
+            </span>
           )}
         </div>
 
-        {stockLabel && (
-          <div className="mt-1.5 flex">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-              {stockLabel}
-            </span>
-          </div>
-        )}
-
-        {priceDisplay.subtext && (
-          <p className="mt-1 line-clamp-1 text-[11px] text-[var(--text-muted)]">
-            Schimb cu: <span className="font-medium text-[var(--text)]">{priceDisplay.subtext}</span>
-          </p>
-        )}
-
-        {(isBusinessListing ||
-          (priceDisplay.acceptsExchange && priceDisplay.kind === 'priced') ||
-          (!isExchange && listing.negotiable && priceDisplay.kind === 'priced') ||
-          (!isExchange && listing.market_price_hint === 'pret_bun')) && (
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {isBusinessListing && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary)]">
-                <Building2 className="h-2.5 w-2.5" />
-                Firmă
-              </span>
-            )}
-            {priceDisplay.acceptsExchange && priceDisplay.kind === 'priced' && (
-              <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--primary)]">
-                Acceptă schimb
-              </span>
-            )}
-            {!isExchange && listing.market_price_hint === 'pret_bun' && (
-              <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#047857] dark:text-[#34D399]">
-                Preț bun
-              </span>
-            )}
-            {!isExchange && listing.negotiable && priceDisplay.kind === 'priced' && (
-              <span className="rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-[#FCD34D]">
-                Negociabil
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="mt-auto flex flex-col gap-[3px] pt-2 text-xs text-[var(--text-muted)] min-[680px]:flex-row min-[680px]:items-center min-[680px]:justify-between min-[680px]:gap-2">
-          {distance !== undefined && distance >= 0 && distanceVariant === 'local' ? (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8] dark:bg-[rgba(59,130,246,0.18)] dark:text-[#93C5FD]">
-                {formatDistanceKmRo(distance)}
-              </span>
-              <span className="truncate font-medium text-[var(--text-muted)]">{listing.city}</span>
-            </span>
-          ) : (
-            <span className="inline-flex min-w-0 items-center gap-1 text-[var(--text-muted)]">
-              <MapPin className="h-3 w-3 shrink-0 text-[var(--primary)]" />
-              <span className="truncate">
-                {listing.city}
-                {distance !== undefined && distance >= 0
-                  ? ` · ${formatDistanceKmRo(distance)}`
-                  : ''}
-              </span>
-            </span>
-          )}
-          <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
-            {formatRelativeTimeRo(listing.bumped_at)}
-          </span>
-        </div>
+        <p className="mt-0.5 truncate text-[13px] leading-[18px] text-[#475569] dark:text-[#94A3B8]">
+          {listing.city}
+          {distance !== undefined && distance >= 0 ? ` · ${formatDistanceKmRo(distance)}` : ''}
+          {` · ${formatRelativeTimeRo(listing.bumped_at)}`}
+        </p>
       </div>
     </article>
   );
