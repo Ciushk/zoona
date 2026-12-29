@@ -39,6 +39,7 @@ import type { JobApplication, JobApplicationStatus } from '@/lib/types';
 function formatRoDate(iso: string) {
   try {
     return new Date(iso).toLocaleDateString('ro-RO', {
+      timeZone: 'Europe/Bucharest',
       day: '2-digit',
       month: 'short',
       year: 'numeric',

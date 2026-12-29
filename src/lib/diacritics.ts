@@ -206,6 +206,26 @@ export function formatListingPriceText(
   return getListingPriceDisplay(listing, preferredCurrency, options).primary;
 }
 
+const bucharestDayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Bucharest',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Numărul zilei calendaristice în ora României (comparabil între fusuri și la schimbarea orei). */
+export function getBucharestCalendarDay(date: Date): number {
+  const parts = bucharestDayFormatter.formatToParts(date);
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return Date.UTC(value('year'), value('month') - 1, value('day')) / 86400000;
+}
+
+export function getBucharestYear(date: Date): number {
+  const parts = bucharestDayFormatter.formatToParts(date);
+  return Number(parts.find((part) => part.type === 'year')?.value);
+}
+
 /**
  * Timp relativ prietenos în limba română („acum 12 min”, „azi, 14:30”, „ieri”).
  */
@@ -219,25 +239,21 @@ export function formatRelativeTimeRo(isoDate: string): string {
   if (diffMin < 2) return 'acum câteva secunde';
   if (diffMin < 60) return `acum ${diffMin} min`;
 
-  const isSameDay =
-    date.getDate() === now.getDate() &&
-    date.getMonth() === now.getMonth() &&
-    date.getFullYear() === now.getFullYear();
+  if (Number.isNaN(date.getTime())) return 'Invalid Date';
+
+  const day = getBucharestCalendarDay(date);
+  const today = getBucharestCalendarDay(now);
+  const isSameDay = day === today;
 
   const timeStr = date.toLocaleTimeString('ro-RO', {
+    timeZone: 'Europe/Bucharest',
     hour: '2-digit',
     minute: '2-digit',
   });
 
   if (isSameDay) return `azi, ${timeStr}`;
 
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const isYesterday =
-    date.getDate() === yesterday.getDate() &&
-    date.getMonth() === yesterday.getMonth() &&
-    date.getFullYear() === yesterday.getFullYear();
-
+  const isYesterday = day === today - 1;
   if (isYesterday) return `ieri, ${timeStr}`;
 
   if (diffHours < 24 * 7) {
@@ -246,6 +262,7 @@ export function formatRelativeTimeRo(isoDate: string): string {
   }
 
   return date.toLocaleDateString('ro-RO', {
+    timeZone: 'Europe/Bucharest',
     day: 'numeric',
     month: 'short',
   });
@@ -254,6 +271,7 @@ export function formatRelativeTimeRo(isoDate: string): string {
 export function formatMemberSinceRo(isoDate: string): string {
   const date = new Date(isoDate);
   return date.toLocaleDateString('ro-RO', {
+    timeZone: 'Europe/Bucharest',
     month: 'long',
     year: 'numeric',
   });

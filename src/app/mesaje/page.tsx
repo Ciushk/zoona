@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { CHAT_REPORT_REASONS, CHAT_SAFETY_WARNING_TEXT } from '@/lib/anti-spam';
-import { formatListingPriceText, formatRelativeTimeRo, getInitials, normalizeRo } from '@/lib/diacritics';
+import { formatListingPriceText, formatRelativeTimeRo, getBucharestCalendarDay, getBucharestYear, getInitials, normalizeRo } from '@/lib/diacritics';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { getEffectiveListingStatus } from '@/lib/listing-lifecycle';
 import { isTransactionWindowOpen } from '@/lib/ratings';
@@ -64,22 +64,21 @@ function formatDayLabel(isoDate: string): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return '';
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startOfMsg = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const diffDays = Math.round((startOfToday - startOfMsg) / 86400000);
+  const diffDays = getBucharestCalendarDay(now) - getBucharestCalendarDay(date);
   if (diffDays === 0) return 'Azi';
   if (diffDays === 1) return 'Ieri';
   return date.toLocaleDateString('ro-RO', {
+    timeZone: 'Europe/Bucharest',
     day: 'numeric',
     month: 'short',
-    ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+    ...(getBucharestYear(date) !== getBucharestYear(now) ? { year: 'numeric' } : {}),
   });
 }
 
 function formatMessageTime(isoDate: string): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString('ro-RO', { timeZone: 'Europe/Bucharest', hour: '2-digit', minute: '2-digit' });
 }
 
 function getListingThumb(listing: Listing | undefined): string | null {

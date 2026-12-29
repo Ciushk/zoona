@@ -10,7 +10,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { formatListingPriceText, getInitials } from '@/lib/diacritics';
+import { formatListingPriceText, getBucharestCalendarDay, getInitials } from '@/lib/diacritics';
 import { fetchUsersByIds } from '@/lib/firestore-service';
 import type { RatingStepValue, ReviewScores, UserProfile } from '@/lib/types';
 import { useMarketplace } from './MarketplaceProvider';
@@ -43,13 +43,11 @@ function formatShortConvTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startOfTarget = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const diffDays = Math.round((startOfToday - startOfTarget) / 86400000);
-  const hhmm = date.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  const diffDays = getBucharestCalendarDay(now) - getBucharestCalendarDay(date);
+  const hhmm = date.toLocaleTimeString('ro-RO', { timeZone: 'Europe/Bucharest', hour: '2-digit', minute: '2-digit' });
   if (diffDays === 0) return `Azi, ${hhmm}`;
   if (diffDays === 1) return 'Ieri';
-  return date.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString('ro-RO', { timeZone: 'Europe/Bucharest', day: 'numeric', month: 'short' });
 }
 
 function starsToReviewScores(stars: number): ReviewScores {

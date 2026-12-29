@@ -995,7 +995,7 @@ export default function AccountPage() {
                           {promoted && item.promoted_until && (
                             <p className="mt-1 text-[11px] font-medium text-[var(--accent)]">
                               Promovare activă până la{' '}
-                              {new Date(item.promoted_until).toLocaleDateString('ro-RO')}
+                              {new Date(item.promoted_until).toLocaleDateString('ro-RO', { timeZone: 'Europe/Bucharest' })}
                             </p>
                           )}
                         </div>
@@ -1172,7 +1172,7 @@ export default function AccountPage() {
                             </p>
                             <p className="truncate text-[var(--text-muted)]">
                               {targetListing?.title || 'Anunț șters'} ·{' '}
-                              {new Date(ord.created_at).toLocaleDateString('ro-RO')}
+                              {new Date(ord.created_at).toLocaleDateString('ro-RO', { timeZone: 'Europe/Bucharest' })}
                             </p>
                           </div>
                           <span

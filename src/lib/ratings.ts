@@ -45,6 +45,7 @@ export function formatScore10(score: number): string {
 
 export function formatShortDateRo(isoDate: string): string {
   return new Date(isoDate).toLocaleDateString('ro-RO', {
+    timeZone: 'Europe/Bucharest',
     day: 'numeric',
     month: 'short',
     year: 'numeric',

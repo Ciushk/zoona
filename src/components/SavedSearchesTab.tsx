@@ -54,6 +54,7 @@ function formatPublishedLabel(isoDate: string, nowMs: number): string {
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays <= 7) return diffDays === 1 ? 'ieri' : `acum ${diffDays} zile`;
   return new Date(ts).toLocaleDateString('ro-RO', {
+    timeZone: 'Europe/Bucharest',
     day: '2-digit',
     month: 'short',
     year: 'numeric',

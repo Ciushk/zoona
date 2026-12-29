@@ -101,6 +101,7 @@ function formatShortDateRo(iso?: string | null): string {
   const ts = new Date(iso).getTime();
   if (Number.isNaN(ts)) return '—';
   return new Date(ts).toLocaleDateString('ro-RO', {
+    timeZone: 'Europe/Bucharest',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

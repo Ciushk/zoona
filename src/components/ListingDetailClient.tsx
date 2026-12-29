@@ -1596,7 +1596,7 @@ export function ListingDetailClient({
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       Ai aplicat deja pe{' '}
-                      {new Date(existingApplication.createdAt).toLocaleDateString('ro-RO')}
+                      {new Date(existingApplication.createdAt).toLocaleDateString('ro-RO', { timeZone: 'Europe/Bucharest' })}
                     </Link>
                   ) : (
                     <button

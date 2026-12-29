@@ -301,7 +301,7 @@ export function UserJobsTab({ returnTo }: UserJobsTabProps) {
                   </Link>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                     {app.employerName || 'Angajator Zoona'} · Aplicat pe{' '}
-                    {new Date(app.createdAt).toLocaleDateString('ro-RO')}
+                    {new Date(app.createdAt).toLocaleDateString('ro-RO', { timeZone: 'Europe/Bucharest' })}
                   </p>
                 </div>
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${meta.badgeCls}`}>

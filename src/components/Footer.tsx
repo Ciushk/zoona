@@ -7,13 +7,14 @@ import { usePathname } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { ExternalLink, Megaphone, ShieldCheck } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
+import { getBucharestYear } from '@/lib/diacritics';
 import { auth } from '@/lib/firebase';
 import { LEGAL_CONFIG, LEGAL_PAGES } from '@/lib/legal';
 import { OpenCookieSettingsButton } from './OpenCookieSettingsButton';
 
 export function Footer() {
   const pathname = usePathname();
-  const year = new Date().getFullYear();
+  const year = getBucharestYear(new Date());
   const [showPromoLink, setShowPromoLink] = useState(false);
 
   useEffect(() => {

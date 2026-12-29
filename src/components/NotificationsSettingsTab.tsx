@@ -314,7 +314,7 @@ export function NotificationsSettingsTab() {
                       )}
                     </p>
                     <p className="text-[11px] text-[var(--text-subtle)]">
-                      Activ din {new Date(d.createdAt).toLocaleDateString('ro-RO')}
+                      Activ din {new Date(d.createdAt).toLocaleDateString('ro-RO', { timeZone: 'Europe/Bucharest' })}
                     </p>
                   </div>
                   <button
