@@ -959,6 +959,14 @@ export default function AccountPage() {
                             <strong className="text-[var(--text)]">{priceLabel}</strong>
                           </p>
 
+                          {effStatus === 'active' && typeof item.stock === 'number' && item.stock > 0 && (
+                            <div className="mt-1.5 flex">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                                {item.stock === 1 ? 'Ultima bucată' : 'În stoc: ' + item.stock + ' buc.'}
+                              </span>
+                            </div>
+                          )}
+
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                             <div className="flex items-center gap-3">
                               <span className="inline-flex items-center gap-1 tabular-nums">

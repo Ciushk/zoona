@@ -112,6 +112,7 @@ export function ListingDetailClient({
     if (contextListing && initialListing) {
       return {
         ...contextListing,
+        stock: contextListing.stock !== undefined ? contextListing.stock : initialListing.stock,
         contact_phone: contextListing.contact_phone ?? initialListing.contact_phone,
         whatsapp_phone: contextListing.whatsapp_phone ?? initialListing.whatsapp_phone,
         hidePhone: contextListing.hidePhone ?? initialListing.hidePhone,
@@ -588,6 +589,9 @@ export function ListingDetailClient({
   const specRows: { label: string; value: string }[] = [
     ...(categoryUx.showGenericCondition && listing.condition
       ? [{ label: 'Stare', value: conditionLabel(listing.condition) }]
+      : []),
+    ...(listing.status === 'active' && typeof listing.stock === 'number' && listing.stock > 0
+      ? [{ label: 'Stoc disponibil', value: listing.stock === 1 ? 'Ultima bucată' : listing.stock + ' buc.' }]
       : []),
     { label: categoryUx.sellerLabel, value: sellerTypeLabel(isBusinessSeller ? 'firma' : 'persoana_fizica') },
   ];

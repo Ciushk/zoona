@@ -121,6 +121,13 @@ export function RecentlyViewedStrip({
                   <p className="truncate text-xs font-extrabold text-[var(--primary)]">
                     {priceDisplay.primary}
                   </p>
+                  {item.status === 'active' && typeof item.stock === 'number' && item.stock > 0 && (
+                    <div className="mt-1 flex">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                        {item.stock === 1 ? 'Ultima bucată' : 'În stoc: ' + item.stock + ' buc.'}
+                      </span>
+                    </div>
+                  )}
                   {item.city && (
                     <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-[var(--text-subtle)]">
                       <MapPin className="h-2.5 w-2.5 shrink-0" />

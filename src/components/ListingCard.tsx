@@ -270,7 +270,7 @@ export function ListingCard({
                 </span>
               )}
               {stockLabel && (
-                <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                   {stockLabel}
                 </span>
               )}
@@ -539,6 +539,14 @@ export function ListingCard({
             </>
           )}
         </div>
+
+        {stockLabel && (
+          <div className="mt-1.5 flex">
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              {stockLabel}
+            </span>
+          </div>
+        )}
 
         {priceDisplay.subtext && (
           <p className="mt-1 line-clamp-1 text-[11px] text-[var(--text-muted)]">
