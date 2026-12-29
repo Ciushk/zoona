@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Building2, CheckCircle2, Mail, MapPin, ShieldCheck } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { LEGAL_CONFIG } from '@/lib/legal';
 
 export const metadata: Metadata = {
@@ -52,72 +52,106 @@ export default function DesprePage() {
         }}
       />
 
-      <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-10">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
+      <div className="py-2 sm:py-4">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
           <Building2 className="h-3.5 w-3.5" />
           Despre Zoona.ro
         </span>
 
         <h1 className="mt-4 font-heading text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
-          Totul în zoona ta — anunțuri locale rapide și gratuite
+          Despre Zoona.ro — anunțuri locale 100% gratuite în România
         </h1>
 
-        <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
-          Zoona.ro este o platformă românească de anunțuri locale construită pentru tranzacții
-          simple, transparente și aproape de casă — de la electronice, auto și imobiliare până la
-          servicii locale și locuri de muncă.
+        <p className="mt-4 text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
+          Zoona.ro este o platformă românească de anunțuri locale unde publicarea anunțurilor standard este 100% gratuită în toate categoriile, fără abonamente și fără comisioane la vânzare. Platforma este operată de PIXEL WEBAPP S.R.L. (Mangalia, România) și este gândită pentru tranzacții simple și directe, cu predare personală aproape de casă.
         </p>
 
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-4">
-            <div className="flex items-center gap-2 font-heading text-sm font-bold text-[var(--text)]">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              100% gratuit în toate categoriile
+        <section className="mt-8 border-t border-[var(--border)] pt-8">
+          <h2 className="font-heading text-xl font-extrabold text-[var(--text)]">De ce Zoona.ro</h2>
+          <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+            <div>
+              <h3 className="font-heading text-base font-bold text-[var(--text)]">Gratuit pe bune</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+                Publicarea anunțurilor standard este gratuită, fără limite artificiale sau taxe ascunse,
+                în Auto &amp; Moto, Imobiliare, Electronice, Servicii, Locuri de muncă și în restul
+                categoriilor. Anunțurile sunt publicate gratuit timp de 30 de zile.
+              </p>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
-              Publicarea anunțurilor este gratuită timp de 30 de zile, fără comisioane la vânzare
-              și fără abonamente lunare.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-4">
-            <div className="flex items-center gap-2 font-heading text-sm font-bold text-[var(--text)]">
-              <ShieldCheck className="h-4 w-4 text-[var(--primary)]" />
-              Moderare activă & predare personală
+            <div>
+              <h3 className="font-heading text-base font-bold text-[var(--text)]">Local și direct</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+                Caută anunțuri pe oraș și rază de distanță, cu prețuri în lei sau euro. Contactul este
+                direct între vânzător și cumpărător, fără curier integrat și fără intermediere de plăți.
+              </p>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
-              Fiecare anunț poate fi raportat rapid conform DSA, iar mesageria internă protejează
-              confidențialitatea utilizatorilor.
-            </p>
+            <div>
+              <h3 className="font-heading text-base font-bold text-[var(--text)]">Curat și rapid</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+                O platformă simplă și rapidă, fără reclame intruzive.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-heading text-base font-bold text-[var(--text)]">
+                Joburi fără abonament pentru firme
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+                Firmele verificate prin CUI la ANAF pot publica gratuit locuri de muncă și pot primi
+                CV-uri PDF în cont.{' '}
+                <Link href="/angajatori" className="font-semibold text-[var(--text)] underline">
+                  Pentru angajatori
+                </Link>
+              </p>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <section className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-5">
-          <h2 className="font-heading text-base font-extrabold text-[var(--text)]">
-            Operatorul platformei
+        <section className="mt-8 border-t border-[var(--border)] pt-8">
+          <h2 className="font-heading text-xl font-extrabold text-[var(--text)]">
+            Siguranță și transparență
           </h2>
-          <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+          <p className="mt-4 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+            Recomandăm întâlnirile în locuri publice și verificarea produselor înainte de plată.
+            Conținutul neconform poate fi raportat direct din pagină, iar moderarea se face conform{' '}
+            <Link href="/reguli" className="font-semibold text-[var(--text)] underline">
+              regulilor platformei
+            </Link>{' '}
+            și cadrului DSA. Mesageria internă protejează confidențialitatea utilizatorilor.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
+            <Link href="/siguranta" className="font-semibold text-[var(--text)] underline">
+              Citește recomandările de siguranță și anti-fraudă
+            </Link>
+          </p>
+        </section>
+
+        <section className="mt-8 border-t border-[var(--border)] pt-8">
+          <h2 className="font-heading text-xl font-extrabold text-[var(--text)]">
+            Cine operează Zoona.ro
+          </h2>
+          <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-xs font-semibold text-[var(--text-muted)]">Societate</dt>
-              <dd className="font-bold text-[var(--text)]">{LEGAL_CONFIG.companyName}</dd>
+              <dd className="mt-1 font-semibold text-[var(--text)]">PIXEL WEBAPP S.R.L.</dd>
             </div>
             <div>
               <dt className="text-xs font-semibold text-[var(--text-muted)]">CUI</dt>
-              <dd className="font-bold text-[var(--text)]">{LEGAL_CONFIG.cui}</dd>
+              <dd className="mt-1 font-semibold text-[var(--text)]">54870881</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold text-[var(--text-muted)]">Nr. ORC</dt>
+              <dd className="mt-1 font-semibold text-[var(--text)]">J2026038031009</dd>
             </div>
             <div>
               <dt className="text-xs font-semibold text-[var(--text-muted)]">Sediu</dt>
-              <dd className="flex items-center gap-1.5 font-semibold text-[var(--text)]">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-                <span>Mangalia, jud. Constanța, România</span>
+              <dd className="mt-1 font-semibold text-[var(--text)]">
+                Mun. Mangalia, jud. Constanța, România
               </dd>
             </div>
             <div>
               <dt className="text-xs font-semibold text-[var(--text-muted)]">Contact</dt>
-              <dd className="flex items-center gap-1.5 font-semibold text-[var(--text)]">
-                <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-                <a href={`mailto:${LEGAL_CONFIG.contactEmail}`} className="underline">
-                  {LEGAL_CONFIG.contactEmail}
+              <dd className="mt-1 font-semibold text-[var(--text)]">
+                <a href="mailto:contact@zoona.ro" className="underline">
+                  contact@zoona.ro
                 </a>
               </dd>
             </div>

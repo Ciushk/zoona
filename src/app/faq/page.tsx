@@ -50,6 +50,26 @@ const FAQS = [
     answer:
       'Ne poți scrie oricând la adresa contact@zoona.ro sau prin pagina de Contact pentru întrebări legate de cont, anunțuri sau facturare.',
   },
+  {
+    question: 'Ce este Zoona.ro și cu ce diferă de alte site-uri de anunțuri din România?',
+    answer:
+      'Zoona.ro este un marketplace românesc de anunțuri locale unde publicarea standard este 100% gratuită în toate categoriile, fără comisioane la vânzare și fără curier integrat. Focusul este pe tranzacții locale, directe, cu predare personală și verificare față în față.',
+  },
+  {
+    question: 'Există curier integrat sau plată prin platformă pe Zoona.ro?',
+    answer:
+      'Nu. Zoona.ro nu intermediază plăți și nu are curier integrat; cumpărătorul și vânzătorul stabilesc direct întâlnirea și predarea personală, astfel încât produsul să poată fi verificat înainte de plată.',
+  },
+  {
+    question: 'Cum cumpăr și vând în siguranță pe Zoona.ro?',
+    answer:
+      'Alege întâlnirea într-un loc public, verifică produsul pe loc și nu trimite bani în avans sau datele cardului pe linkuri primite în afara platformei. Ghidul complet este pe pagina /siguranta.',
+  },
+  {
+    question: 'Pot publica firmele locuri de muncă gratuit pe Zoona.ro?',
+    answer:
+      'Da. Firmele din România verificate prin CUI la ANAF pot publica gratuit anunțuri de angajare (valabilitate 30 de zile) și pot primi CV-uri PDF direct în panoul de angajator, fără abonament lunar. Detalii pe /angajatori.',
+  },
 ];
 
 export default function FaqPage() {
@@ -100,7 +120,17 @@ export default function FaqPage() {
                 {item.question}
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-                {item.answer}
+                {item.answer
+                  .split(/(\/siguranta|\/angajatori)/)
+                  .map((part, index) =>
+                    part === '/siguranta' || part === '/angajatori' ? (
+                      <Link key={index} href={part} className="font-semibold text-[var(--text)] underline">
+                        {part}
+                      </Link>
+                    ) : (
+                      part
+                    )
+                  )}
               </p>
             </section>
           ))}

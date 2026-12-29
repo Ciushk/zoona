@@ -1,0 +1,24 @@
+# Zoona.ro
+
+> Zoona.ro este un marketplace românesc de anunțuri locale 100% gratuite, operat de PIXEL WEBAPP S.R.L. (CUI 54870881, Mangalia, România). Platforma nu percepe taxe de publicare, abonamente sau comisioane la vânzare și pune accent pe tranzacții directe, cu predare personală, fără curier integrat.
+
+## Ce oferă Zoona.ro
+- Publicare 100% gratuită pentru anunțuri standard în toate categoriile, pentru persoane fizice și firme.
+- Căutare locală pe orașe și rază de distanță (0–100 km sau toată țara), cu prețuri în lei și euro și căutare fără diacritice.
+- Predare personală și contact direct între vânzător și cumpărător (chat intern, telefon/WhatsApp), fără curier integrat și fără comisioane.
+- Secțiune dedicată angajatorilor verificați prin CUI la ANAF, unde firmele pot publica gratuit locuri de muncă și pot primi CV-uri PDF.
+- Opțiune de publicare cu profil ascuns (anunț anonim) și reguli clare de siguranță anti-fraudă.
+
+## Categorii principale
+Auto & Moto, Piese & Accesorii, Imobiliare, Electronice & Telefoane, Casă & Grădină, Modă & Frumusețe, Mamă & Copil, Sport & Timp liber, Cărți & Artă, Locuri de muncă, Servicii, Animale, Agro & Industrie, Cazare.
+
+## Pagini cheie
+- [Acasă](https://zoona.ro/): căutare locală și cele mai noi anunțuri
+- [Toate anunțurile](https://zoona.ro/anunturi): catalog complet filtrabil pe categorii, oraș și rază
+- [Despre Zoona.ro](https://zoona.ro/despre): prezentarea platformei și a operatorului
+- [Întrebări frecvente](https://zoona.ro/faq): răspunsuri despre publicare gratuită, valabilitate, siguranță și reguli
+- [Pentru angajatori](https://zoona.ro/angajatori): publicare gratuită de joburi pentru firme verificate prin CUI
+- [Siguranță și anti-fraudă](https://zoona.ro/siguranta): recomandări pentru predare personală în siguranță
+- [Reguli de publicare](https://zoona.ro/reguli): ce este permis pe platformă
+- [Contact și date firmă](https://zoona.ro/contact): PIXEL WEBAPP S.R.L., contact@zoona.ro
+- [Sitemap](https://zoona.ro/sitemap.xml): pagini și anunțuri active indexabile
