@@ -902,10 +902,10 @@ export function HomeClient({
             </div>
           </div>
 
-          <div className="mt-2 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-3 lg:hidden">
+          <div className="mt-3 space-y-2.5 lg:hidden">
             <label
               htmlFor="home-location-search"
-              className="block text-xs font-bold uppercase tracking-wide text-[var(--text)]"
+              className="block w-full border-b border-[var(--border)] pb-1.5 font-heading text-sm font-bold tracking-wide text-[var(--text)]"
             >
               Zonă & Rază
             </label>

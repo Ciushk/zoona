@@ -81,7 +81,7 @@ export function MobileSelectField({
             setOpen(true);
           }
         }}
-        className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-sm font-medium text-[var(--text)] transition hover:border-[var(--primary)]/50 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-none border-0 border-b-[1.5px] border-[var(--border)] bg-transparent px-3 text-left text-sm font-medium text-[var(--text)] transition hover:border-b-[var(--primary)]/50 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
         <span className="truncate">
           {selectedOption?.label || placeholder || title}

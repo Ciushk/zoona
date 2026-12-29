@@ -388,6 +388,7 @@ export function AdCreativeRenderer({
   // Horizontal Native Banner for homepage_spotlight, category_top, listing_detail
   const isCompactTop = slot === 'category_top';
   const isCompactSpotlight = slot === 'homepage_spotlight';
+  const isListingDetail = slot === 'listing_detail';
 
   return (
     <a
@@ -396,12 +397,16 @@ export function AdCreativeRenderer({
       rel={isExternal ? 'sponsored noopener noreferrer' : 'sponsored'}
       onClick={onClickTrack}
       style={surface.style}
-      className={`group relative flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-2xl border p-4 transition sm:flex-row sm:items-center sm:justify-between sm:gap-5 ${
-        isCompactSpotlight
-          ? 'sm:px-4 sm:py-2.5 md:max-h-[100px]'
-          : isCompactTop
-            ? 'sm:py-3.5 sm:px-5'
-            : 'sm:p-5'
+      className={`group relative flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-2xl border p-4 transition ${
+        isListingDetail
+          ? 'sm:p-5'
+          : `sm:flex-row sm:items-center sm:justify-between sm:gap-5 ${
+              isCompactSpotlight
+                ? 'sm:px-4 sm:py-2.5 md:max-h-[100px]'
+                : isCompactTop
+                  ? 'sm:py-3.5 sm:px-5'
+                  : 'sm:p-5'
+            }`
       } ${surface.className} ${className}`}
     >
       {/* Subtle left accent bar */}
@@ -411,7 +416,11 @@ export function AdCreativeRenderer({
         aria-hidden="true"
       />
 
-      <div className="flex min-w-0 flex-1 items-start gap-3.5 pl-1 sm:items-center">
+      <div
+        className={`flex min-w-0 flex-1 items-start gap-3.5 pl-1 ${
+          isListingDetail ? '' : 'sm:items-center'
+        }`}
+      >
         <BrandLogoBox
           logoUrl={campaign.logoUrl}
           brandName={campaign.brandName}
@@ -458,7 +467,13 @@ export function AdCreativeRenderer({
         </div>
       </div>
 
-      <div className="flex w-full shrink-0 items-center sm:w-auto">{ctaButton(false)}</div>
+      <div
+        className={`flex shrink-0 items-center ${
+          isListingDetail ? 'w-full justify-start pl-1' : 'w-full sm:w-auto'
+        }`}
+      >
+        {ctaButton(false)}
+      </div>
     </a>
   );
 }
