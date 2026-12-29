@@ -19,6 +19,7 @@ interface MarkSoldModalProps {
   listingId: string | null;
   transactionId?: string | null;
   preselectedBuyerId?: string | null;
+  initialQuantitySold?: number;
   onClose: () => void;
   onCompleted?: (transactionId: string, buyerId: string | null) => void;
 }
@@ -63,6 +64,7 @@ export function MarkSoldModal({
   listingId,
   transactionId,
   preselectedBuyerId,
+  initialQuantitySold = 1,
   onClose,
   onCompleted,
 }: MarkSoldModalProps) {
@@ -137,20 +139,22 @@ export function MarkSoldModal({
   const [selectedBuyerId, setSelectedBuyerId] = useState<string | null>(
     preselectedBuyerId || null
   );
-  const [quantitySold, setQuantitySold] = useState<number>(1);
+  const [quantitySold, setQuantitySold] = useState<number>(initialQuantitySold);
   const [stars, setStars] = useState<number>(0);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saleWithoutBuyerSubmittedRef = useRef(false);
 
   useEffect(() => {
     if (!listingId) return;
     queueMicrotask(() => {
       setStep(preselectedBuyerId ? 'rate-buyer' : 'select-buyer');
       setSelectedBuyerId(preselectedBuyerId || null);
-      setQuantitySold(1);
+      setQuantitySold(initialQuantitySold);
+      saleWithoutBuyerSubmittedRef.current = false;
       setStars(0);
       setSelectedTags([]);
       setComment('');
@@ -162,7 +166,7 @@ export function MarkSoldModal({
         clearTimeout(autoAdvanceTimerRef.current);
       }
     };
-  }, [listingId, preselectedBuyerId]);
+  }, [listingId, preselectedBuyerId, initialQuantitySold]);
 
   if (!listingId || !listing) return null;
 
@@ -206,17 +210,29 @@ export function MarkSoldModal({
     }, 200);
   };
 
-  const handleSoldOutside = () => {
-    const tx = markListingAsSold(listing.id, null, { soldOnZoona: false, ...(hasStockTracking ? { quantitySold: safeQtySold } : {}) });
-    if (tx) onCompleted?.(tx.id, null);
+  const submitSaleWithoutBuyer = (soldOnZoona: boolean) => {
+    if (saleWithoutBuyerSubmittedRef.current) return;
+    saleWithoutBuyerSubmittedRef.current = true;
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    const tx = markListingAsSold(listing.id, null, {
+      soldOnZoona,
+      ...(hasStockTracking ? { quantitySold: safeQtySold } : {}),
+    });
+    if (!tx) {
+      saleWithoutBuyerSubmittedRef.current = false;
+      setSubmitError('Nu am putut înregistra vânzarea. Te rugăm să încerci din nou.');
+      return;
+    }
+    onCompleted?.(tx.id, null);
     onClose();
   };
 
-  const handleSoldNoConvs = (soldOnZoona: boolean) => {
-    const tx = markListingAsSold(listing.id, null, { soldOnZoona, ...(hasStockTracking ? { quantitySold: safeQtySold } : {}) });
-    if (tx) onCompleted?.(tx.id, null);
-    onClose();
-  };
+  const handleSoldOutside = () => submitSaleWithoutBuyer(false);
+
+  const handleSoldNoConvs = (soldOnZoona: boolean) => submitSaleWithoutBuyer(soldOnZoona);
 
   const handleSoldWithoutRating = () => {
     if (transactionId && selectedBuyerId) {
@@ -341,6 +357,7 @@ export function MarkSoldModal({
                 }
               }}
               aria-label="Cantitate vândută"
+              onFocus={(e) => e.currentTarget.select()}
               className="h-9 w-16 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-center text-sm font-bold text-[var(--text)] outline-none focus:border-[var(--primary)]"
             />
             <button
@@ -424,6 +441,11 @@ export function MarkSoldModal({
               </p>
             </div>
 
+            {submitError && (
+              <p role="alert" className="mt-3 text-xs font-medium text-[var(--danger)]">
+                {submitError}
+              </p>
+            )}
             <div className="mt-5 grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
               <button
                 type="button"
@@ -437,7 +459,7 @@ export function MarkSoldModal({
                 onClick={() => handleSoldNoConvs(false)}
                 className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
               >
-                Nu, în altă parte
+                {hasStockTracking ? 'Vândut în afara Zoona / alt cumpărător' : 'Nu, în altă parte'}
               </button>
             </div>
           </div>
@@ -481,6 +503,27 @@ export function MarkSoldModal({
             </div>
 
             {renderStockQuantityPicker()}
+
+            {!transactionId && hasStockTracking && (
+              <button
+                type="button"
+                onClick={handleSoldOutside}
+                className="mb-4 flex min-h-[56px] w-full flex-col items-center justify-center rounded-xl border border-[#2563EB]/30 bg-[var(--primary-soft)] px-4 py-3 text-center transition hover:border-[#2563EB]"
+              >
+                <span className="text-sm font-bold text-[#2563EB] dark:text-[#60A5FA]">
+                  Vândut în afara Zoona / alt cumpărător
+                </span>
+                <span className="mt-0.5 text-xs text-[var(--text-muted)]">
+                  Confirmă vânzarea ({safeQtySold} buc.) fără a selecta un cumpărător
+                </span>
+              </button>
+            )}
+
+            {submitError && (
+              <p role="alert" className="mb-3 text-xs font-medium text-[var(--danger)]">
+                {submitError}
+              </p>
+            )}
 
             {loadingBuyers ? (
               <div className="space-y-2">
@@ -562,7 +605,7 @@ export function MarkSoldModal({
               </div>
             )}
 
-            {!transactionId && (
+            {!transactionId && !hasStockTracking && (
               <button
                 type="button"
                 onClick={handleSoldOutside}

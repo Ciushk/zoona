@@ -60,6 +60,7 @@ import { EmployerJobsTab } from '@/components/EmployerJobsTab';
 import { ListingCard } from '@/components/ListingCard';
 import { LocationCombobox, useCountyCities } from '@/components/LocationCombobox';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
+import { QuickStockControl } from '@/components/QuickStockControl';
 import { MyReviewsPanel } from '@/components/MyReviewsPanel';
 import { NotificationsSettingsTab } from '@/components/NotificationsSettingsTab';
 import { SavedSearchesTab } from '@/components/SavedSearchesTab';
@@ -115,6 +116,7 @@ export default function AccountPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [markSoldListingId, setMarkSoldListingId] = useState<string | null>(null);
+  const [markSoldInitialQuantity, setMarkSoldInitialQuantity] = useState<number>(1);
   const [deleteConfirmListing, setDeleteConfirmListing] = useState<Listing | null>(null);
 
   const [avatarError, setAvatarError] = useState(false);
@@ -959,14 +961,6 @@ export default function AccountPage() {
                             <strong className="text-[var(--text)]">{priceLabel}</strong>
                           </p>
 
-                          {effStatus === 'active' && typeof item.stock === 'number' && item.stock > 0 && (
-                            <div className="mt-1.5 flex">
-                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                                {item.stock === 1 ? 'Ultima bucată' : 'În stoc: ' + item.stock + ' buc.'}
-                              </span>
-                            </div>
-                          )}
-
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                             <div className="flex items-center gap-3">
                               <span className="inline-flex items-center gap-1 tabular-nums">
@@ -1009,6 +1003,21 @@ export default function AccountPage() {
                         </div>
                       </Link>
 
+                      {effStatus === 'active' &&
+                        item.user_id === currentUser?.id &&
+                        typeof item.stock === 'number' &&
+                        item.stock > 0 && (
+                          <QuickStockControl
+                            stock={item.stock}
+                            title={item.title}
+                            onSave={(stock) => updateListing(item.id, { stock })}
+                            onSellLast={(remainingStock) => {
+                              setMarkSoldInitialQuantity(remainingStock);
+                              setMarkSoldListingId(item.id);
+                            }}
+                          />
+                        )}
+
                       {/* 1-tap Quick Actions (all >= 44px) */}
                       <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
                         {effStatus === 'active' && (
@@ -1028,9 +1037,12 @@ export default function AccountPage() {
                                 <Edit3 className="h-3.5 w-3.5 shrink-0" />
                                 <span>Editează</span>
                               </Link>
-                              <button
+                                <button
                                 type="button"
-                                onClick={() => setMarkSoldListingId(item.id)}
+                                onClick={() => {
+                                  setMarkSoldInitialQuantity(1);
+                                  setMarkSoldListingId(item.id);
+                                  }}
                                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#2563EB]/30 bg-[var(--primary-soft)] px-2.5 py-2 text-xs font-bold text-[#2563EB] transition hover:bg-[#2563EB] hover:text-white dark:text-[#60A5FA]"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
@@ -2313,7 +2325,11 @@ export default function AccountPage() {
 
       <MarkSoldModal
         listingId={markSoldListingId}
-        onClose={() => setMarkSoldListingId(null)}
+        initialQuantitySold={markSoldInitialQuantity}
+        onClose={() => {
+          setMarkSoldListingId(null);
+          setMarkSoldInitialQuantity(1);
+        }}
       />
     </div>
   );
