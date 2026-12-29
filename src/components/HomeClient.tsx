@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -39,10 +39,46 @@ import {
 import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 
 const HOME_SEARCH_SESSION_KEY = 'zoona_home_search_draft';
+const HOME_SORT_SESSION_KEY = 'zoona_home_sort_v1';
 const BATCH_SIZE = 12;
 const MAX_AUTO_LOADS = 2; // 12 -> 24 -> 36
 
 type HomeSortMode = 'aproape' | 'noi' | 'pret_asc';
+
+const homeSortListeners = new Set<() => void>();
+// Fallback for when browser storage is unavailable (client-side only).
+let fallbackHomeSort: HomeSortMode | null = null;
+
+function subscribeHomeSort(listener: () => void) {
+  homeSortListeners.add(listener);
+  return () => {
+    homeSortListeners.delete(listener);
+  };
+}
+
+function getHomeSortSnapshot(): HomeSortMode | null {
+  if (fallbackHomeSort) return fallbackHomeSort;
+  try {
+    const saved = window.sessionStorage.getItem(HOME_SORT_SESSION_KEY);
+    return saved === 'aproape' || saved === 'noi' || saved === 'pret_asc' ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function getHomeSortServerSnapshot(): HomeSortMode | null {
+  return null;
+}
+
+function saveHomeSort(mode: HomeSortMode) {
+  try {
+    window.sessionStorage.setItem(HOME_SORT_SESSION_KEY, mode);
+    fallbackHomeSort = null;
+  } catch {
+    fallbackHomeSort = mode;
+  }
+  homeSortListeners.forEach((listener) => listener());
+}
 
 export interface ActiveCityLink {
   catSlug: string;
@@ -87,7 +123,12 @@ export function HomeClient({
   const [cityChoice, setCityChoice] = useState<string>('');
   const [radius, setRadius] = useState('25');
   const [nearRadiusKm, setNearRadiusKm] = useState(25);
-  const [userSortOverride, setUserSortOverride] = useState<HomeSortMode | null>(null);
+  // Hydration uses the server default; client navigations restore the chosen sort immediately.
+  const userSortOverride = useSyncExternalStore(
+    subscribeHomeSort,
+    getHomeSortSnapshot,
+    getHomeSortServerSnapshot
+  );
   const searchSectionRef = useRef<HTMLElement | null>(null);
   const hydratedDraftRef = useRef(false);
 
@@ -619,7 +660,7 @@ export function HomeClient({
     if (detected) {
       setCountyChoice('__gps__');
       setCityChoice('');
-      setUserSortOverride('aproape');
+      saveHomeSort('aproape');
     }
   };
 
@@ -1497,7 +1538,7 @@ export function HomeClient({
                         await handleRequestGpsPill();
                         return;
                       }
-                      setUserSortOverride(pill.id);
+                      saveHomeSort(pill.id);
                     }}
                     className={`min-h-[40px] shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
                       selected
