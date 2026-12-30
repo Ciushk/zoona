@@ -150,9 +150,8 @@ export default function SearchMap({
       const url = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
       tileRef.current = L.tileLayer(url, {
         attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
         maxZoom: 19,
-        className: dark ? 'zoona-map-tiles-dark' : '',
       }).addTo(map);
 
       if (clusterRef.current) {
