@@ -168,7 +168,7 @@ export default function SearchMap({
           : '#334155'
         : '#334155';
 
-      const cluster = L.markerClusterGroup({
+      const cluster = new (await import('leaflet.markercluster')).MarkerClusterGroup({
         showCoverageOnHover: false,
         maxClusterRadius: 52,
         iconCreateFunction: (group) => {
@@ -234,8 +234,8 @@ export default function SearchMap({
         bounds.push([item.lat, item.lng]);
       }
 
-      map.addLayer(cluster);
-      clusterRef.current = cluster;
+      map.addLayer(cluster as unknown as import('leaflet').Layer);
+      clusterRef.current = cluster as unknown as import('leaflet').MarkerClusterGroup;
       if (bounds.length === 1) {
         map.setView(bounds[0], 12);
       } else if (bounds.length > 1) {

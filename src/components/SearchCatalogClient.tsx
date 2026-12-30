@@ -1986,6 +1986,20 @@ export function SearchCatalogClient({
             <Bookmark className="h-3.5 w-3.5 shrink-0" />
             <span>Salvează</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowMap((v) => !v)}
+            aria-pressed={showMap}
+            className={"inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold " + (
+              showMap
+                ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+            )}
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Hartă</span>
+          </button>
         </div>
 
         {/* Row 3: Title + Count (left) + Sort dropdown (right) */}
