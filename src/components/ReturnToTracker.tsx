@@ -11,6 +11,11 @@ export function ReturnToTracker() {
   const wasLoggedOutRef = useRef(false);
 
   useEffect(() => {
+    if (!pathname || pathname.startsWith('/cont')) return;
+    rememberReturnTo(window.location.pathname + window.location.search);
+  }, [pathname]);
+
+  useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       const anchor = target?.closest?.('a');

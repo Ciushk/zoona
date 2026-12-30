@@ -2190,7 +2190,7 @@ export function SearchCatalogClient({
           {/* Product vs Accessory tabs below toolbar */}
           {(!activeCategoryUx || activeCategoryUx.interactionMode === 'product') && (
             <div
-              className="no-scrollbar mb-4 flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              className="no-scrollbar mb-4 flex flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5"
               role="tablist"
               aria-label="Separare produse și accesorii"
             >
