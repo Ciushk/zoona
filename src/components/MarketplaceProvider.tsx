@@ -1,5 +1,5 @@
 'use client';
-import { readReturnTo } from '@/lib/return-to';
+import { beginLogin, clearReturnTo, readReturnTo } from '@/lib/return-to';
 import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -1419,6 +1419,7 @@ export function MarketplaceProvider({
       initialMode: AuthMode = 'options',
       options?: { title?: string; subtitle?: string }
     ) => {
+      beginLogin();
       setAuthCallback(() => onSuccess || null);
       setAuthModalMode(initialMode);
       setAuthModalTitle(options?.title ?? null);
@@ -1429,6 +1430,7 @@ export function MarketplaceProvider({
   );
 
   const closeAuthModal = useCallback(() => {
+    clearReturnTo();
     setAuthModalOpen(false);
     setAuthModalMode('options');
     setAuthModalTitle(null);
@@ -1486,6 +1488,7 @@ export function MarketplaceProvider({
   const saveOAuthRedirectMeta = (provider: 'google' | 'facebook' | 'yahoo') => {
     if (typeof window === 'undefined') return;
     try {
+      if (!(window.location.pathname === '/cont' || window.location.pathname.startsWith('/cont/'))) beginLogin();
       const here = `${window.location.pathname}${window.location.search}` || '/cont';
       const storedReturn = window.location.pathname.startsWith('/cont') ? readReturnTo() : null;
       const currentDest = storedReturn || here;
@@ -1506,6 +1509,7 @@ export function MarketplaceProvider({
   };
 
   const loginWithGoogle = useCallback(async (): Promise<UserProfile> => {
+    beginLogin();
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('google');
     }
@@ -1566,6 +1570,7 @@ export function MarketplaceProvider({
     if (facebookLoginInFlightRef.current) {
       throw new Error('Se redirecționează către Facebook...');
     }
+    beginLogin();
     facebookLoginInFlightRef.current = true;
 
     const redirectToFacebook = async (display: 'touch' | 'page'): Promise<never> => {
@@ -1704,6 +1709,7 @@ export function MarketplaceProvider({
   }, []);
 
   const loginWithYahoo = useCallback(async (): Promise<UserProfile> => {
+    beginLogin();
     if (!isFirebaseConfigured || !auth) {
       return loginDemo('yahoo');
     }
@@ -1773,6 +1779,7 @@ export function MarketplaceProvider({
 
   const loginWithEmail = useCallback(
     async (email: string, password: string): Promise<UserProfile> => {
+      beginLogin();
       if (!isFirebaseConfigured || !auth) {
         return loginDemo('email', email.split('@')[0]);
       }
@@ -1788,6 +1795,7 @@ export function MarketplaceProvider({
 
   const registerWithEmail = useCallback(
     async (name: string, email: string, password: string): Promise<UserProfile> => {
+      beginLogin();
       if (!isFirebaseConfigured || !auth) {
         return loginDemo('email', name || email.split('@')[0]);
       }
@@ -1983,6 +1991,7 @@ export function MarketplaceProvider({
   }, [currentUser, showToast]);
 
   const logout = useCallback(() => {
+    clearReturnTo();
     sessionSyncedUidRef.current = null;
     fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
     if (isFirebaseConfigured && auth) {
