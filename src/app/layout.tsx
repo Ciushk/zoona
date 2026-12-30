@@ -11,6 +11,7 @@ import { NotificationOnboardingModal } from '@/components/NotificationOnboarding
 import { PwaInstallProvider } from '@/components/PwaInstallProvider';
 import { PwaRegister } from '@/components/PwaRegister';
 import { ResumeBlankRecovery } from '@/components/ResumeBlankRecovery';
+import { NativeAppUrlListener } from '@/components/NativeAppUrlListener';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 import { GooglePlayInstallPopup } from '@/components/GooglePlayInstallPopup';
@@ -103,6 +104,7 @@ export default function RootLayout({
         <AnalyticsScripts />
         <PwaRegister />
         <ResumeBlankRecovery />
+        <NativeAppUrlListener />
         <PwaInstallProvider>
           <MarketplaceProvider>
             <SplashScreen />

@@ -38,6 +38,13 @@ const config: CapacitorConfig = {
       style: 'DEFAULT',
       backgroundColor: '#FFFFFF',
     },
+    // Native Yahoo sign-in (build 1.0.20+). skipNativeAuth stays false so the
+    // Firebase Android SDK signs in and exposes a native Firebase ID token,
+    // which the WebView exchanges for a custom token via /api/auth/native-exchange.
+    FirebaseAuthentication: {
+      skipNativeAuth: false,
+      providers: ['yahoo.com'],
+    },
   },
 };
 

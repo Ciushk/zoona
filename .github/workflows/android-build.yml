@@ -157,15 +157,27 @@ jobs:
           import android.content.res.Configuration;
           import android.graphics.Color;
           import android.os.Bundle;
+          import android.os.SystemClock;
+          import android.util.Log;
           import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.ViewParent;
+          import android.webkit.RenderProcessGoneDetail;
+          import android.webkit.WebView;
           import androidx.core.graphics.Insets;
           import androidx.core.view.ViewCompat;
           import androidx.core.view.WindowCompat;
           import androidx.core.view.WindowInsetsCompat;
           import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.BridgeWebViewClient;
 
           public class MainActivity extends BridgeActivity {
+              private static final String TAG = "ZoonaMainActivity";
+              // Limits automatic recoveries so a repeatedly crashing renderer cannot loop.
+              private static int renderGoneCount = 0;
+              private static long lastRenderGoneAt = 0L;
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
@@ -193,9 +205,109 @@ jobs:
                       controller.setAppearanceLightStatusBars(!isNight);
                       controller.setAppearanceLightNavigationBars(!isNight);
                   }
+
+                  installRenderProcessGoneRecovery();
+              }
+
+              /**
+               * If Android kills the WebView renderer (memory pressure while the app is in the
+               * background), the default client returns false and the app crashes or stays blank.
+               * Extend BridgeWebViewClient so Capacitor keeps handling navigation, then recreate
+               * the activity, which builds a fresh WebView that loads https://zoona.ro again.
+               */
+              private void installRenderProcessGoneRecovery() {
+                  if (getBridge() == null) {
+                      return;
+                  }
+                  final MainActivity activity = this;
+                  getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                      @Override
+                      public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                          // Keep Capacitor's listener notifications.
+                          super.onRenderProcessGone(view, detail);
+                          boolean crashed = detail != null && detail.didCrash();
+                          Log.w(TAG, "WebView render process gone (crashed=" + crashed + "); recovering.");
+
+                          try {
+                              if (view != null) {
+                                  ViewParent parent = view.getParent();
+                                  if (parent instanceof ViewGroup) {
+                                      ((ViewGroup) parent).removeView(view);
+                                  }
+                                  view.destroy();
+                              }
+                          } catch (Exception ignored) {
+                              // The dead WebView is discarded anyway.
+                          }
+
+                          long now = SystemClock.elapsedRealtime();
+                          if (now - lastRenderGoneAt > 60_000L) {
+                              renderGoneCount = 0;
+                          }
+                          lastRenderGoneAt = now;
+                          renderGoneCount++;
+
+                          if (renderGoneCount <= 3 && !activity.isFinishing()) {
+                              activity.runOnUiThread(new Runnable() {
+                                  @Override
+                                  public void run() {
+                                      try {
+                                          activity.recreate();
+                                      } catch (Exception e) {
+                                          Log.e(TAG, "Activity recreate failed", e);
+                                      }
+                                  }
+                              });
+                          }
+                          // true = handled; returning false would crash the app.
+                          return true;
+                      }
+                  });
               }
           }
           JAVA
+
+      - name: Configure Android App Links for https://zoona.ro
+        run: |
+          python3 - << 'EOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = manifest_path.read_text(encoding="utf-8")
+          marker = "<!-- Zoona App Links -->"
+          if marker not in manifest:
+              # Scoped on purpose: listing, search, seller and category pages plus the
+              # reserved /auth/app-return path. Account, messages, publish, admin and
+              # API paths stay in the browser / email clients.
+              paths = [
+                  '<data android:scheme="https" android:host="zoona.ro" android:pathPrefix="/auth/app-return" />',
+                  '<data android:scheme="https" android:host="zoona.ro" android:pathPrefix="/anunt/" />',
+                  '<data android:scheme="https" android:host="zoona.ro" android:pathPrefix="/anunturi" />',
+                  # Public seller profiles live at /profil/. Legacy /vanzator/ links
+                  # 308-redirect to /profil/ and are kept so old shared links still open the app.
+                  '<data android:scheme="https" android:host="zoona.ro" android:pathPrefix="/profil/" />',
+                  '<data android:scheme="https" android:host="zoona.ro" android:pathPrefix="/vanzator/" />',
+              ]
+              block = (
+                  "\n            " + marker + "\n"
+                  '            <intent-filter android:autoVerify="true">\n'
+                  '                <action android:name="android.intent.action.VIEW" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <category android:name="android.intent.category.BROWSABLE" />\n'
+                  + "".join("                " + d + "\n" for d in paths)
+                  + "            </intent-filter>\n"
+              )
+              anchor = "            </intent-filter>\n"
+              if manifest.count(anchor) != 1:
+                  raise SystemExit("Unexpected AndroidManifest.xml structure: launcher intent-filter not found once.")
+              idx = manifest.index(anchor) + len(anchor)
+              manifest = manifest[:idx] + block + manifest[idx:]
+
+          ET.fromstring(manifest)
+          manifest_path.write_text(manifest, encoding="utf-8")
+          print("Configured Android App Links for https://zoona.ro.")
+          EOF
 
       - name: Generate Android icons & splash screens from mobile/assets
         run: npm run cap:assets
@@ -246,7 +358,7 @@ jobs:
           app_gradle = Path("android/app/build.gradle")
           gtext = app_gradle.read_text(encoding="utf-8")
           run_num = int(os.environ.get("GH_RUN_NUMBER") or "2")
-          version_code = max(2, run_num)
+          version_code = max(20, run_num)  # 1.0.20 is the minimum for this release
           gtext, vcount = re.subn(r'versionCode\s+\d+', f'versionCode {version_code}', gtext, count=1)
           assert vcount > 0, "versionCode not found in android/app/build.gradle"
           gtext = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{version_code}"', gtext, count=1)

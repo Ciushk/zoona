@@ -41,6 +41,7 @@ import {
   signInWithNativeFacebook,
   setNativeFacebookAuthActive,
   signInWithNativeGoogle,
+  signInWithNativeYahoo,
   NativeAuthCancelledError,
 } from '@/lib/capacitor';
 import {
@@ -1704,9 +1705,43 @@ export function MarketplaceProvider({
       return loginDemo('yahoo');
     }
     if (isNativeAndroidApp()) {
-      saveOAuthRedirectMeta('yahoo');
-      await signInWithRedirect(auth, yahooProvider);
-      throw new Error('Se redirecționează către Yahoo...');
+      const yahooFailed =
+        'Autentificarea cu Yahoo nu a reușit. Încearcă din nou sau folosește altă metodă.';
+      const nativeRes = await signInWithNativeYahoo();
+      if (nativeRes.cancelled) {
+        throw new NativeAuthCancelledError('yahoo');
+      }
+      if (nativeRes.unavailable) {
+        // Builds older than 1.0.20 don't include the native Yahoo plugin.
+        throw new Error(
+          'Autentificarea cu Yahoo nu este disponibilă în această versiune a aplicației. Actualizează aplicația sau folosește altă metodă.'
+        );
+      }
+      if (!nativeRes.ok || !nativeRes.idToken) {
+        throw new Error(nativeRes.error || yahooFailed);
+      }
+      try {
+        const exchange = await fetch('/api/auth/native-exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: nativeRes.idToken }),
+        });
+        const data = (await exchange.json().catch(() => ({}))) as {
+          ok?: boolean;
+          customToken?: string;
+          error?: string;
+        };
+        if (!exchange.ok || !data.customToken) {
+          throw new Error(data.error || yahooFailed);
+        }
+        const cred = await signInWithCustomToken(auth, data.customToken);
+        return await syncFirebaseUser(cred.user);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        // Keep Romanian server/Firebase messages; hide raw technical errors.
+        if (msg && /[ăâîșțĂÂÎȘȚ]/.test(msg)) throw new Error(msg);
+        throw new Error(yahooFailed);
+      }
     }
     try {
       const cred = await signInWithPopup(auth, yahooProvider);

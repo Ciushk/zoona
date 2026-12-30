@@ -77,6 +77,15 @@ interface CapacitorPluginRegistry {
       cb: (data: { url?: string }) => void
     ) => Promise<{ remove: () => Promise<void> }>;
   };
+  FirebaseAuthentication?: {
+    signInWithYahoo: (opts?: {
+      skipNativeAuth?: boolean;
+      scopes?: string[];
+      customParameters?: Record<string, string>;
+    }) => Promise<unknown>;
+    getIdToken: (opts?: { forceRefresh?: boolean }) => Promise<{ token?: string | null }>;
+    signOut?: () => Promise<void>;
+  };
   SocialLogin?: {
     initialize: (opts: {
       google?: {
@@ -663,4 +672,54 @@ export function mapNativeAuthError(provider: NativeAuthProvider, err: unknown): 
     return 'Autentificarea cu Yahoo nu a reușit. Încearcă din nou sau folosește altă metodă.';
   }
   return 'Autentificarea cu ' + label + ' nu a reușit. Încearcă din nou sau folosește altă metodă.';
+}
+
+export interface NativeYahooResult {
+  ok: boolean;
+  /** Firebase ID token issued by the native Firebase Auth Android SDK. */
+  idToken?: string;
+  cancelled?: boolean;
+  unavailable?: boolean;
+  error?: string;
+}
+
+/**
+ * Native Yahoo sign-in for the Android app (build 1.0.20+), via
+ * @capacitor-firebase/authentication. The plugin signs in with the Firebase
+ * Android SDK through Custom Tabs and returns to the app, so the broken
+ * signInWithRedirect flow in Chrome is avoided. Older builds don't ship the
+ * plugin and report `unavailable`.
+ */
+export async function signInWithNativeYahoo(): Promise<NativeYahooResult> {
+  const plugin = getCapacitor()?.Plugins?.FirebaseAuthentication;
+  if (!isNativeAndroidApp() || !plugin?.signInWithYahoo || !plugin?.getIdToken) {
+    return { ok: false, unavailable: true };
+  }
+
+  try {
+    await plugin.signInWithYahoo({
+      skipNativeAuth: false,
+      scopes: ['email', 'profile'],
+    });
+  } catch (err) {
+    if (isNativeAuthCancellation(err)) {
+      console.error('[Native auth]', 'yahoo', 'cancelled');
+      return { ok: false, cancelled: true };
+    }
+    return { ok: false, error: mapNativeAuthError('yahoo', err) };
+  }
+
+  try {
+    const res = await plugin.getIdToken({ forceRefresh: false });
+    const idToken = typeof res?.token === 'string' ? res.token : '';
+    if (!idToken) {
+      return {
+        ok: false,
+        error: 'Autentificarea cu Yahoo nu a reușit. Încearcă din nou sau folosește altă metodă.',
+      };
+    }
+    return { ok: true, idToken };
+  } catch (err) {
+    return { ok: false, error: mapNativeAuthError('yahoo', err) };
+  }
 }
