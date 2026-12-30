@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -384,7 +385,7 @@ export default function PromoteListingPage({
             {listing.title}
           </p>
           <p className="text-xs text-[var(--text-muted)]">
-            {formatListingPriceText(listing)} · {listing.city}
+            {listing.priceType === 'on_request' ? <PriceDisplay priceType="on_request" size="compact" /> : formatListingPriceText(listing)} · {listing.city}
           </p>
         </div>
       </div>

@@ -2744,6 +2744,7 @@ export function MarketplaceProvider({
           .catch((err) => showToast(mapFirestoreError(err)));
         if (
           existing &&
+          patch.priceType !== 'on_request' &&
           typeof patch.price === 'number' &&
           patch.price >= 0 &&
           patch.price < existing.price &&

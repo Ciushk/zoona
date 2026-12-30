@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -898,7 +899,7 @@ function MessagesContent() {
                   <p className="truncate text-xs text-[var(--text)]">
                     {group.listing && (
                       <>
-                        <span className="font-extrabold">{formatListingPriceText(group.listing)}</span>
+                        <PriceDisplay priceType={group.listing.priceType === 'on_request' ? 'on_request' : null} size="compact"><span className="font-extrabold">{formatListingPriceText(group.listing)}</span></PriceDisplay>
                         <span className="mx-1 text-[var(--text-subtle)]">·</span>
                       </>
                     )}
@@ -1046,12 +1047,19 @@ function MessagesContent() {
     const isSellerRole = activeConv.seller_id === myId;
     const partnerRoleLabel = isSellerRole ? 'Cumpărător' : 'Vânzător';
 
-    const quickReplies = [
-      'Mai este disponibil?',
-      'Ne putem întâlni azi?',
-      'Acceptați schimb?',
-      'Care e ultimul preț?',
-    ];
+    const quickReplies = activeListing?.priceType === 'on_request'
+      ? [
+          'Care e prețul?',
+          'Mai este disponibil?',
+          'Ne putem întâlni azi?',
+          'Acceptați schimb?',
+        ]
+      : [
+          'Mai este disponibil?',
+          'Ne putem întâlni azi?',
+          'Acceptați schimb?',
+          'Care e ultimul preț?',
+        ];
 
     const displayedMessages: Message[] = [
       ...activeMessages,
@@ -1235,9 +1243,11 @@ function MessagesContent() {
                   {activeListing.title}
                 </p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-extrabold text-[var(--text)]">
-                    {formatListingPriceText(activeListing)}
-                  </span>
+                  <PriceDisplay priceType={activeListing.priceType === 'on_request' ? 'on_request' : null} size="compact">
+                    <span className="text-xs font-extrabold text-[var(--text)]">
+                      {formatListingPriceText(activeListing)}
+                    </span>
+                  </PriceDisplay>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                       activeListingStatus === 'active'
@@ -1457,7 +1467,7 @@ function MessagesContent() {
                               )}
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-bold text-[var(--text)]">
-                                  {meta.listingTitle} · {meta.listingPrice}
+                                  {meta.listingTitle} · {meta.listingPrice === 'Preț la cerere' ? <PriceDisplay priceType="on_request" size="compact" /> : meta.listingPrice}
                                 </p>
                                 <p className="truncate text-[11px] text-[var(--text-muted)]">
                                   Predare personală · {meta.listingCity}

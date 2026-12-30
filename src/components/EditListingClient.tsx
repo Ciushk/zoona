@@ -46,6 +46,10 @@ import type {
   PriceType,
 } from '@/lib/types';
 import { DeleteListingModal } from './DeleteListingModal';
+import { isBusinessUser } from '@/lib/business-account';
+import { normalizeListingWebsite, rememberListingWebsite, resolveListingWebsite } from '@/lib/listing-website';
+import { PriceOnRequestSwitch } from './PriceOnRequestSwitch';
+import { PriceEntryCollapse } from './PriceEntryCollapse';
 import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 
@@ -75,6 +79,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
     currentUser,
     listings,
     updateListing,
+    updateUserProfile,
     deleteListing,
     openAuthModal,
     showToast,
@@ -140,6 +145,8 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
   const [city, setCity] = useState('Constanța');
   const [streetAddress, setStreetAddress] = useState('');
   const [contactName, setContactName] = useState('');
+  const [website, setWebsite] = useState('');
+  const [websiteEdited, setWebsiteEdited] = useState(false);
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -214,6 +221,8 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
       setCity(listing.city || 'Constanța');
       setStreetAddress(listing.streetAddress || '');
       setContactName(listing.contact_name || '');
+      setWebsite(listing.website || '');
+      setWebsiteEdited(false);
       setContactPhone(listing.contact_phone || '');
       setContactEmail(listing.contact_email || '');
       setWhatsapp(listing.whatsapp_phone || '');
@@ -250,6 +259,28 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
         ? 'rent'
         : 'sale'
       : rawPriceMode;
+  const canEditWebsite = Boolean(
+    listing &&
+    isBusinessUser(currentUser) &&
+    (listing.sellerType === 'business' || (!listing.sellerType && listing.seller_type === 'firma'))
+  );
+
+  useEffect(() => {
+    if (!listing || initializedId !== listing.id || !canEditWebsite || websiteEdited) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const next =
+        listing.website !== undefined
+          ? listing.website
+          : resolveListingWebsite(currentUser, listings);
+      setWebsite(next || '');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [listing?.id, listing?.website, initializedId, canEditWebsite, websiteEdited, currentUser, listings]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const { cities: citiesInCounty, loading: citiesLoading } = useCountyCities(county);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -617,7 +648,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
     } else if (isPriceRequired) {
       const numPrice = Number(price);
       if (price.trim() === '' || Number.isNaN(numPrice) || numPrice <= 0) {
-        errors.price = 'Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb).';
+        errors.price = 'Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb / Preț la cerere).';
         errorIds.push('edit-listing-price');
       }
     }
@@ -650,6 +681,11 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
     if (cleanedWhatsapp && !/^(\+?4?0)?7\d{8}$/.test(cleanedWhatsapp.replace(/\s+/g, ''))) {
       errors.whatsapp = 'Introdu un număr de WhatsApp românesc valid (07xx xxx xxx).';
       errorIds.push('edit-listing-whatsapp');
+    }
+
+    if (canEditWebsite && website.trim() && !normalizeListingWebsite(website)) {
+      errors.website = 'Introdu un site web valid (ex. https://www.firma.ro).';
+      errorIds.push('edit-listing-website');
     }
 
     if (errorIds.length > 0) {
@@ -722,6 +758,46 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
         attributes: mergedAttributes,
         ...(listing.status === 'rejected' ? { status: 'pending_review' } : {}),
       };
+
+      const normalizedWebsite = canEditWebsite ? normalizeListingWebsite(website) || '' : '';
+      const websiteChanged =
+        canEditWebsite &&
+        normalizedWebsite !== (listing.website || '');
+      if (websiteChanged) {
+        if (isFirebaseConfigured) {
+          try {
+            if (!auth?.currentUser) throw new Error('Autentificare necesară.');
+            const token = await auth.currentUser.getIdToken();
+            const res = await fetch(`/api/listings/${encodeURIComponent(listing.id)}/website`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ website: normalizedWebsite }),
+            });
+            if (!res.ok) {
+              const data = (await res.json().catch(() => ({}))) as { error?: string };
+              throw new Error(data.error || 'Nu am putut salva site-ul web.');
+            }
+          } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Nu am putut salva site-ul web.');
+            return;
+          }
+        }
+        patch.website = normalizedWebsite;
+      }
+      if (canEditWebsite && normalizedWebsite && currentUser) {
+        rememberListingWebsite(currentUser.id, normalizedWebsite);
+        const bp = currentUser.businessProfile;
+        if (bp && !bp.website?.trim()) {
+          try {
+            await updateUserProfile({ businessProfile: { ...bp, website: normalizedWebsite } });
+          } catch (profileErr) {
+            console.warn('Non-critical website auto-save failed:', profileErr);
+          }
+        }
+      }
 
       updateListing(listing.id, patch);
 
@@ -944,6 +1020,12 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
                   const nextCat = getCategoryBySlug(e.target.value);
                   setCategorySlug(e.target.value);
                   setSubcategorySlug(nextCat?.subcategories[0]?.slug || '');
+                  if (
+                    priceType === 'on_request' &&
+                    (e.target.value === 'locuri-de-munca' || nextCat?.subcategories[0]?.priceMode === 'salary')
+                  ) {
+                    setPriceType('negotiable');
+                  }
                 }}
                 className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
               >
@@ -962,7 +1044,15 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
               <select
                 id="edit-listing-subcat"
                 value={activeSubcategory?.slug || subcategorySlug}
-                onChange={(e) => setSubcategorySlug(e.target.value)}
+                onChange={(e) => {
+                  setSubcategorySlug(e.target.value);
+                  if (
+                    priceType === 'on_request' &&
+                    activeCategory?.subcategories.find((s) => s.slug === e.target.value)?.priceMode === 'salary'
+                  ) {
+                    setPriceType('negotiable');
+                  }
+                }}
                 className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--text)]"
               >
                 {(activeCategory?.subcategories || []).map((sub) => (
@@ -1116,6 +1206,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
             </div>
           ) : (
             <>
+              <PriceEntryCollapse collapsed={priceType === 'on_request'} className="space-y-4">
               <div className="flex flex-wrap gap-2">
                 {(
                   [
@@ -1130,9 +1221,6 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
                             : []),
                           { id: 'exchange' as PriceType, label: 'Schimb' },
                         ]
-                      : []),
-                    ...(priceMode === 'service'
-                      ? [{ id: 'on_request' as PriceType, label: 'Preț la cerere' }]
                       : []),
                   ] as { id: PriceType; label: string }[]
                 ).map((opt) => (
@@ -1172,7 +1260,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
                 </div>
               )}
 
-              {priceType !== 'free' && priceType !== 'on_request' && (
+              {priceType !== 'free' && (
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2">
                     <label htmlFor="edit-listing-price" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
@@ -1188,6 +1276,7 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
                     </label>
                     <input
                       id="edit-listing-price"
+                    disabled={priceType === 'on_request'}
                       type="number"
                       min={0}
                       step="any"
@@ -1221,7 +1310,25 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
                   </div>
                 </div>
               )}
+              </PriceEntryCollapse>
             </>
+          )}
+
+          {!isJobListing && priceMode !== 'salary' && priceMode !== 'adoption' && !(activeSubcategory && activeSubcategory.attributes_schema.length > 0) && (
+            <div className="border-t border-[var(--border)] pt-4">
+              <PriceOnRequestSwitch
+                id="edit-price-on-request"
+                priceType={priceType}
+                price={price}
+                priceMode={rawPriceMode}
+                fallbackPriceType="fixed"
+                onChange={(next) => {
+                  setPriceType(next.priceType);
+                  setPrice(next.price);
+                  clearFieldError('price');
+                }}
+              />
+            </div>
           )}
 
           {categoryUx.showCourierOption && !isJobListing && (
@@ -1247,6 +1354,24 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {activeSubcategory.attributes_schema.map((field) => renderDynamicField(field))}
             </div>
+
+          {/* Preț la cerere */}
+          {!isJobListing && priceMode !== 'salary' && priceMode !== 'adoption' && (
+            <div className="border-t border-[var(--border)] pt-4">
+              <PriceOnRequestSwitch
+                id="edit-price-on-request"
+                priceType={priceType}
+                price={price}
+                priceMode={rawPriceMode}
+                fallbackPriceType="fixed"
+                onChange={(next) => {
+                  setPriceType(next.priceType);
+                  setPrice(next.price);
+                  clearFieldError('price');
+                }}
+              />
+            </div>
+          )}
 
           {/* Stoc disponibil */}
           {!isJobListing && (
@@ -1428,6 +1553,39 @@ export function EditListingClient({ listingId, initialListing }: EditListingClie
               )}
             </div>
           </div>
+
+          {canEditWebsite && (
+            <div>
+              <label htmlFor="edit-listing-website" className="mb-1.5 block text-xs font-bold text-[var(--text-subtle)]">
+                Site web (opțional)
+              </label>
+              <input
+                id="edit-listing-website"
+                type="text"
+                inputMode="url"
+                autoComplete="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={2048}
+                value={website}
+                onChange={(e) => {
+                  setWebsiteEdited(true);
+                  setWebsite(e.target.value);
+                  clearFieldError('website');
+                }}
+                placeholder="www.firma.ro"
+                aria-invalid={Boolean(fieldErrors.website)}
+                aria-describedby={fieldErrors.website ? 'edit-listing-website-error' : undefined}
+                className={`h-12 w-full scroll-mt-24 rounded-xl border bg-[var(--surface-muted)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)] ${fieldErrors.website ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'}`}
+              />
+              {fieldErrors.website && (
+                <p id="edit-listing-website-error" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+                  {fieldErrors.website}
+                </p>
+              )}
+            </div>
+          )}
 
           <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--text-muted)]">
             <input

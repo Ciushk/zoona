@@ -103,15 +103,21 @@ import type {
   UserProfile,
 } from '@/lib/types';
 import { CategoryIcon } from './CategoryIcon';
+import { PriceDisplay } from './PriceDisplay';
+import { PriceOnRequestSwitch } from './PriceOnRequestSwitch';
+import { PriceEntryCollapse } from './PriceEntryCollapse';
 import { LocationCombobox, useCountyCities } from './LocationCombobox';
 import { useMarketplace } from './MarketplaceProvider';
 import { isBusinessUser } from '@/lib/business-account';
+import { normalizeListingWebsite, rememberListingWebsite, resolveListingWebsite } from '@/lib/listing-website';
 
 const DRAFT_KEY_PREFIX = 'zoona_publish_draft_';
 
 type AttributeValue = string | number | boolean | string[];
 
 interface DraftData {
+  website?: string;
+  websiteEdited?: boolean;
   title: string;
   categorySlug: string;
   subcategorySlug: string;
@@ -450,6 +456,8 @@ export function PublishWizardClient() {
     );
 
   const phoneEditedRef = useRef(false);
+  const websiteEditedRef = useRef(false);
+  const [websiteResetCount, setWebsiteResetCount] = useState(0);
   const locationEditedRef = useRef(false);
 
   const resolvePublishPhone = (mode: AccountType): string => {
@@ -515,6 +523,7 @@ export function PublishWizardClient() {
             hasSavedEmail = Boolean(parsed.contactEmail);
             hasSavedName = Boolean(parsed.contactName);
             hasSavedStreet = Boolean(parsed.streetAddress);
+            if (parsed.websiteEdited === true) websiteEditedRef.current = true;
             const restoredPhone = cleanPhone(parsed.phone);
             if (restoredPhone) phoneEditedRef.current = true;
             const restoredMode: AccountType =
@@ -671,6 +680,27 @@ export function PublishWizardClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, currentUser, listings, draftRestored, draft.phone, draft.postAs, publishedId]);
 
+  useEffect(() => {
+    if (!hydrated || !currentUser || publishedId || websiteEditedRef.current) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setDraft((prev) => {
+        if (websiteEditedRef.current) return prev;
+        const business =
+          isBusinessUser(currentUser) &&
+          (prev.postAs === 'business' || prev.categorySlug === 'locuri-de-munca');
+        if (!business) return prev;
+        const website = resolveListingWebsite(currentUser, listings);
+        if ((prev.website || '') === website) return prev;
+        return { ...prev, website };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, currentUser, listings, draftRestored, draft.postAs, draft.categorySlug, publishedId, websiteResetCount]);
+
   // Firmele (inclusiv cele verificate ANAF) publică joburile întotdeauna ca Firmă / PFA.
   useEffect(() => {
     if (!hydrated || !currentUser || publishedId) return;
@@ -784,6 +814,8 @@ export function PublishWizardClient() {
       isBusinessUser(currentUser) ? 'business' : 'individual';
     const defs = resolveDefaultsForMode(currentUser, mode, selectedCity, selectedLocation);
     phoneEditedRef.current = false;
+    websiteEditedRef.current = false;
+    setWebsiteResetCount((n) => n + 1);
     locationEditedRef.current = false;
     setDraft((prev) => ({
       locationEdited: false,
@@ -1137,7 +1169,7 @@ export function PublishWizardClient() {
       draft.priceType !== 'exchange'
     ) {
       if (!draft.price || Number(draft.price) <= 0) {
-        errors.price = 'Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb).';
+        errors.price = 'Introdu un preț valid sau alege altă opțiune (Gratuit / Schimb / Preț la cerere).';
         errorIds.push('pub-price');
       }
     }
@@ -1212,6 +1244,8 @@ export function PublishWizardClient() {
         ? 0
         : priceMode === 'salary'
         ? Number(draft.salaryFrom || draft.salaryTo || 0)
+        : draft.priceType === 'on_request'
+        ? 0
         : Number(draft.price || 0);
 
     const isBusinessAccount = isBusinessUser(currentUser);
@@ -1318,6 +1352,9 @@ export function PublishWizardClient() {
         ? {
             company_name: companyNameSnapshot,
             company_cui: companyCuiSnapshot,
+            ...(normalizeListingWebsite(draft.website)
+              ? { website: normalizeListingWebsite(draft.website) as string }
+              : {}),
           }
         : {}),
       whatsapp_phone: effectiveHidePhone
@@ -1379,6 +1416,10 @@ export function PublishWizardClient() {
       }
     }
 
+    if (currentUser && currentUser.id === ownerId && isPostingAsBusiness && created.website) {
+      rememberListingWebsite(currentUser.id, created.website);
+    }
+
     // Operații secundare non-critice izolate în propriile try/catch
     if (currentUser) {
       try {
@@ -1411,6 +1452,7 @@ export function PublishWizardClient() {
           if (!bp.county?.trim() && draft.county) bpUpdates.county = draft.county;
           if (!bp.city?.trim() && finalCity) bpUpdates.city = finalCity;
           if (!bp.address?.trim() && streetSnapshot) bpUpdates.address = streetSnapshot;
+          if (!bp.website?.trim() && created.website) bpUpdates.website = created.website;
 
           if (Object.keys(bpUpdates).length > 0) {
             profilePatch.businessProfile = { ...bp, ...bpUpdates };
@@ -1643,6 +1685,16 @@ export function PublishWizardClient() {
           showToast('Verifică formatul numărului de telefon (07xx xxx xxx).');
         }
       }
+    }
+
+    if (
+      isBusinessUser(currentUser) &&
+      (draft.postAs === 'business' || draft.categorySlug === 'locuri-de-munca') &&
+      (draft.website || '').trim() &&
+      !normalizeListingWebsite(draft.website)
+    ) {
+      errors.website = 'Introdu un site web valid (ex. https://www.firma.ro).';
+      errorIds.push('pub-company-website');
     }
 
     if (errorIds.length > 0) {
@@ -2108,7 +2160,9 @@ export function PublishWizardClient() {
 
   const promoPackages = getPromotionPackagesForCategory(draft.categorySlug);
   const numericPriceForPromo =
-    priceMode === 'adoption' || draft.priceType === 'free'
+    priceMode === 'adoption' ||
+    draft.priceType === 'free' ||
+    (priceMode !== 'salary' && draft.priceType === 'on_request')
       ? 0
       : priceMode === 'salary'
       ? Number(draft.salaryFrom || draft.salaryTo || 0)
@@ -2430,6 +2484,16 @@ export function PublishWizardClient() {
           showToast('Verifică formatul numărului de telefon (07xx xxx xxx).');
         }
       }
+    }
+
+    if (
+      isBusinessUser(currentUser) &&
+      (draft.postAs === 'business' || draft.categorySlug === 'locuri-de-munca') &&
+      (draft.website || '').trim() &&
+      !normalizeListingWebsite(draft.website)
+    ) {
+      errors.website = 'Introdu un site web valid (ex. https://www.firma.ro).';
+      errorIds.push('pub-company-website');
     }
 
     if (errorIds.length > 0) {
@@ -2929,8 +2993,8 @@ export function PublishWizardClient() {
                   </div>
                 ) : (
                   <div className="space-y-3">
+                  <PriceEntryCollapse collapsed={draft.priceType === 'on_request'}>
                     {draft.priceType !== 'free' &&
-                      draft.priceType !== 'on_request' &&
                       draft.priceType !== 'exchange' && (
                         <div>
                           <label htmlFor="pub-price" className="mb-2 block text-sm font-semibold text-[var(--text)]">
@@ -2955,6 +3019,7 @@ export function PublishWizardClient() {
                                 if (stepError) setStepError(null);
                               }}
                               placeholder="0"
+                              disabled={draft.priceType === 'on_request'}
                               aria-invalid={Boolean(fieldErrors.price)}
                               className={`h-[56px] w-full rounded-[14px] border bg-[var(--surface)] px-4 text-[22px] font-bold tabular-nums tracking-[-0.02em] text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 ${
                                 fieldErrors.price ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'
@@ -3003,9 +3068,6 @@ export function PublishWizardClient() {
                                 { id: 'exchange' as PriceType, label: 'Schimb' },
                               ]
                             : []),
-                          ...(priceMode === 'service'
-                            ? [{ id: 'on_request' as PriceType, label: 'La cerere' }]
-                            : []),
                         ] as { id: PriceType; label: string }[]
                       ).map((opt) => (
                         <button
@@ -3041,9 +3103,28 @@ export function PublishWizardClient() {
                         className="h-[48px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)]"
                       />
                     )}
+                  </PriceEntryCollapse>
                   </div>
                 )}
               </div>
+
+              {/* Price on request toggle (hidden on locuri-de-munca and adoption) */}
+              {!isJobCategory && priceMode !== 'salary' && priceMode !== 'adoption' && (
+                <div className="border-t border-[var(--border)] pt-4">
+                  <PriceOnRequestSwitch
+                    id="pub-price-on-request"
+                    priceType={draft.priceType}
+                    price={draft.price}
+                    priceMode={rawPriceMode}
+                    fallbackPriceType="negotiable"
+                    onChange={(next) => {
+                      updateDraft({ priceType: next.priceType, price: next.price });
+                      clearFieldError('price');
+                      if (stepError) setStepError(null);
+                    }}
+                  />
+                </div>
+              )}
 
               {/* Stock toggle (hidden on locuri-de-munca) */}
               {!isJobCategory && (
@@ -3685,6 +3766,39 @@ export function PublishWizardClient() {
                   )}
                 </div>
 
+                {isBusinessUser(currentUser) && (draft.postAs === 'business' || isJobCategory) && (
+                  <div className="mt-3">
+                    <label htmlFor="pub-company-website" className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
+                      Site web (opțional)
+                    </label>
+                    <input
+                      id="pub-company-website"
+                      type="text"
+                      inputMode="url"
+                      autoComplete="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      maxLength={2048}
+                      value={draft.website || ''}
+                      onChange={(e) => {
+                        websiteEditedRef.current = true;
+                        updateDraft({ website: e.target.value, websiteEdited: true });
+                        clearFieldError('website');
+                      }}
+                      placeholder="www.firma.ro"
+                      aria-invalid={Boolean(fieldErrors.website)}
+                      aria-describedby={fieldErrors.website ? 'pub-company-website-error' : undefined}
+                      className={`h-[48px] w-full rounded-[14px] border bg-[var(--surface)] px-3.5 text-base text-[var(--text)] outline-none focus:border-[var(--primary)] ${fieldErrors.website ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'}`}
+                    />
+                    {fieldErrors.website && (
+                      <p id="pub-company-website-error" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                        {fieldErrors.website}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Optional: Hide business profile for verified business accounts */}
                 {isBusinessUser(currentUser) && draft.postAs === 'business' && !isJobCategory && (
                   <div className="flex min-h-[56px] items-center justify-between gap-3 py-3.5">
@@ -3982,9 +4096,13 @@ export function PublishWizardClient() {
                 {draft.title.trim() || 'Titlul anunțului tău'}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[17px] font-bold tabular-nums text-[var(--text)]">
-                  {previewPriceDisplay}
-                </p>
+                {previewPriceDisplay === 'Preț la cerere' ? (
+                  <PriceDisplay priceType="on_request" />
+                ) : (
+                  <p className="text-[17px] font-bold tabular-nums text-[var(--text)]">
+                    {previewPriceDisplay}
+                  </p>
+                )}
                 {previewStockBadge && (
                   <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                     {previewStockBadge}

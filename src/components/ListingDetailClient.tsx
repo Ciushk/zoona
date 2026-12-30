@@ -1,5 +1,8 @@
 'use client';
 
+import { Globe as CompanyGlobeIcon } from 'lucide-react';
+import { normalizeListingWebsite, websiteDomain } from '@/lib/listing-website';
+import { PriceDisplay } from '@/components/PriceDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AdSlot from './AdSlot';
 import Link from 'next/link';
@@ -566,6 +569,10 @@ export function ListingDetailClient({
       seller?.name ||
       'Firmă'
     : '';
+  const displayCompanyWebsite =
+    isBusinessSeller && !listing.hideSellerProfile
+      ? normalizeListingWebsite(listing.website || seller?.businessProfile?.website)
+      : null;
   const displayCompanyCui = isBusinessSeller
     ? listing.company_cui || seller?.businessProfile?.cui || undefined
     : undefined;
@@ -1232,9 +1239,13 @@ export function ListingDetailClient({
             ) : (
               <div className="mt-2.5 space-y-1.5">
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="font-heading text-[24px] font-extrabold leading-tight text-[var(--text)]">
-                    {priceDisplay.primary}
-                  </span>
+                  {priceDisplay.kind === 'on_request' ? (
+                    <PriceDisplay priceType="on_request" size="detail" hidePhone={Boolean(listing.hidePhone || isHiddenSeller)} />
+                  ) : (
+                    <span className="font-heading text-[24px] font-extrabold leading-tight text-[var(--text)]">
+                      {priceDisplay.primary}
+                    </span>
+                  )}
                   {!isJob && priceDisplay.secondary && (
                     <span className="text-[15px] font-semibold text-[var(--text-subtle)]">
                       {priceDisplay.secondary}
@@ -1532,9 +1543,13 @@ export function ListingDetailClient({
               ) : (
                 <div className="mt-3 space-y-2">
                   <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="font-heading text-[32px] font-extrabold leading-tight text-[var(--text)]">
-                      {priceDisplay.primary}
-                    </span>
+                    {priceDisplay.kind === 'on_request' ? (
+                      <PriceDisplay priceType="on_request" size="detail" hidePhone={Boolean(listing.hidePhone || isHiddenSeller)} />
+                    ) : (
+                      <span className="font-heading text-[32px] font-extrabold leading-tight text-[var(--text)]">
+                        {priceDisplay.primary}
+                      </span>
+                    )}
                     {!isJob && priceDisplay.secondary && (
                       <span className="text-[15px] font-semibold text-[var(--text-subtle)]">
                         {priceDisplay.secondary}
@@ -1819,6 +1834,19 @@ export function ListingDetailClient({
                       <p className="text-xs text-[var(--text-muted)]">
                         Pe Zoona din {formatMemberSinceRo(seller.created_at)}
                       </p>
+                    )}
+                    {displayCompanyWebsite && (
+                      <a
+                        href={displayCompanyWebsite}
+                        target="_blank"
+                        rel="nofollow ugc noopener noreferrer"
+                        aria-label={`Site web: ${websiteDomain(displayCompanyWebsite)}`}
+                        title="Site web"
+                        className="flex min-h-[44px] max-w-full items-center gap-1.5 rounded text-sm font-medium text-[var(--text)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                      >
+                        <CompanyGlobeIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                        <span className="min-w-0 truncate">{websiteDomain(displayCompanyWebsite)}</span>
+                      </a>
                     )}
                     {seller && (
                       <div className="mt-1 flex items-center gap-1 text-xs">
@@ -2289,9 +2317,9 @@ export function ListingDetailClient({
             )}
             <div className="no-scrollbar mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {[
-                'Mai este disponibil?',
-                'Care e ultimul preț?',
-                'Putem face predare personală azi?',
+                ...(listing.priceType === 'on_request'
+                  ? ['Care e prețul?', 'Mai este disponibil?', 'Putem face predare personală azi?']
+                  : ['Mai este disponibil?', 'Care e ultimul preț?', 'Putem face predare personală azi?']),
               ].map((preset) => (
                 <button
                   key={preset}

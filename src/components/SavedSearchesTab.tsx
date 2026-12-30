@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -269,9 +270,15 @@ export function SavedSearchesTab({ highlightNew = false }: { highlightNew?: bool
                         {listing.title}
                       </h3>
 
-                      <p className="mt-1.5 inline-flex w-fit rounded-lg bg-[var(--primary-soft)] px-2 py-0.5 text-sm font-extrabold text-[var(--primary)]">
-                        {priceLabel}
-                      </p>
+                      {listing.priceType === 'on_request' ? (
+                        <div className="mt-1.5 flex">
+                          <PriceDisplay priceType="on_request" />
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 inline-flex w-fit rounded-lg bg-[var(--primary-soft)] px-2 py-0.5 text-sm font-extrabold text-[var(--primary)]">
+                          {priceLabel}
+                        </p>
+                      )}
 
                       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 text-[11px] text-[var(--text-muted)]">
                         <span className="inline-flex items-center gap-1 truncate">

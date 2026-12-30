@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -820,7 +821,7 @@ export default function AccountPage() {
 
                           <p className="mt-1 text-xs text-[var(--text-muted)]">
                             {categoryName} ·{' '}
-                            <strong className="text-[var(--text)]">{priceLabel}</strong>
+                            <PriceDisplay priceType={item.priceType === 'on_request' ? 'on_request' : null} size="compact"><strong className="text-[var(--text)]">{priceLabel}</strong></PriceDisplay>
                           </p>
 
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">

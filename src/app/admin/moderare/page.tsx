@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -436,7 +437,7 @@ export default function AdminModerationPage() {
                         {item.title}
                       </p>
                       <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                        {catName} · {formatListingPriceText(item)} · Tip:{' '}
+                        {catName} · {item.priceType === 'on_request' ? <PriceDisplay priceType="on_request" size="compact" /> : formatListingPriceText(item)} · Tip:{' '}
                         <strong>{item.sellerType === 'business' ? 'Firmă' : 'Persoană fizică'}</strong>
                       </p>
                       {item.moderationNote && (

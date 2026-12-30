@@ -46,6 +46,7 @@ export function sanitizePublicListing(listing: Listing): Listing {
   delete sanitized.whatsapp_phone;
   delete sanitized.company_name;
   delete sanitized.company_cui;
+  delete sanitized.website;
   delete sanitized.sellerSummary;
   return sanitized;
 }

@@ -246,6 +246,7 @@ export interface Listing {
   contact_name?: string;
   company_name?: string;
   company_cui?: string;
+  website?: string;
   whatsapp_phone?: string;
   hidePhone?: boolean;
   sellerType?: AccountType;

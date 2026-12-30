@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -246,9 +247,13 @@ export function ListingCard({
                 </span>
               ) : (
                 <>
-                  <span className="font-heading text-base font-extrabold text-[var(--text)] sm:text-lg">
-                    {priceDisplay.primary}
-                  </span>
+                  {priceDisplay.kind === 'on_request' ? (
+                    <PriceDisplay priceType="on_request" />
+                  ) : (
+                    <span className="font-heading text-base font-extrabold text-[var(--text)] sm:text-lg">
+                      {priceDisplay.primary}
+                    </span>
+                  )}
                   {priceDisplay.secondary && (
                     <span className="text-xs text-[var(--text-subtle)]">{priceDisplay.secondary}</span>
                   )}
@@ -537,9 +542,15 @@ export function ListingCard({
               Schimb
             </span>
           ) : (
-            <span className="truncate font-heading text-[17px] font-bold leading-[22px] tracking-[-0.01em] tabular-nums text-[#0F172A] lg:text-[18px] lg:leading-[24px] dark:text-[#F8FAFC]">
-              {priceDisplay.primary}
-            </span>
+            <>
+            {priceDisplay.kind === 'on_request' ? (
+              <PriceDisplay priceType="on_request" />
+            ) : (
+              <span className="truncate font-heading text-[17px] font-bold leading-[22px] tracking-[-0.01em] tabular-nums text-[#0F172A] lg:text-[18px] lg:leading-[24px] dark:text-[#F8FAFC]">
+                {priceDisplay.primary}
+              </span>
+            )}
+            </>
           )}
         </div>
 

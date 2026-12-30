@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -2191,7 +2192,7 @@ export function SearchCatalogClient({
                     onClick={() => router.push(`/anunt/${item.slug}-${item.id}`)}
                     className="min-h-[36px] rounded-full bg-[var(--primary-soft)] px-3 py-1 font-medium text-[var(--primary)] hover:bg-[#2563EB] hover:text-white"
                   >
-                    {item.city} · {formatListingPriceText(item, currency)}
+                    {item.city} · {item.priceType === 'on_request' ? <PriceDisplay priceType="on_request" size="compact" /> : formatListingPriceText(item, currency)}
                   </button>
                 ))}
               </div>

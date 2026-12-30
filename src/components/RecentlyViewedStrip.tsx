@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Clock, MapPin } from 'lucide-react';
@@ -128,9 +129,13 @@ export function RecentlyViewedStrip({
                   {item.title}
                 </p>
                 <div className="mt-1.5">
-                  <p className="truncate text-xs font-extrabold text-[var(--primary)]">
-                    {priceDisplay.primary}
-                  </p>
+                  {priceDisplay.kind === 'on_request' ? (
+                    <PriceDisplay priceType="on_request" />
+                  ) : (
+                    <p className="truncate text-xs font-extrabold text-[var(--primary)]">
+                      {priceDisplay.primary}
+                    </p>
+                  )}
                   {item.status === 'active' && typeof item.stock === 'number' && item.stock > 0 && (
                     <div className="mt-1 flex">
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">

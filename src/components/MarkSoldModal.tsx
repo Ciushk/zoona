@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -426,7 +427,7 @@ export function MarkSoldModal({
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold text-[var(--text)]">{listing.title}</p>
-                <p className="text-sm font-semibold text-[var(--primary)]">{listingPriceText}</p>
+                <PriceDisplay priceType={listing.priceType === 'on_request' ? 'on_request' : null}><p className="text-sm font-semibold text-[var(--primary)]">{listingPriceText}</p></PriceDisplay>
               </div>
             </div>
 
@@ -498,7 +499,7 @@ export function MarkSoldModal({
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold text-[var(--text)]">{listing.title}</p>
-                <p className="text-sm font-semibold text-[var(--primary)]">{listingPriceText}</p>
+                <PriceDisplay priceType={listing.priceType === 'on_request' ? 'on_request' : null}><p className="text-sm font-semibold text-[var(--primary)]">{listingPriceText}</p></PriceDisplay>
               </div>
             </div>
 

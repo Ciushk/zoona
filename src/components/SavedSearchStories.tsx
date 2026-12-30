@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
@@ -525,7 +526,11 @@ export function SavedSearchStories() {
                     </span>
                   ) : (
                     <span className="font-heading text-2xl font-extrabold text-white">
-                      {activePriceDisplay.primary}
+                      {activePriceDisplay.kind === 'on_request' ? (
+                        <PriceDisplay priceType="on_request" className="!text-[#F8FAFC] [&>svg]:!text-[#CBD5E1]" />
+                      ) : (
+                        activePriceDisplay.primary
+                      )}
                       {activePriceDisplay.secondary && (
                         <span className="ml-1 text-xs font-semibold text-white/80">
                           {activePriceDisplay.secondary}

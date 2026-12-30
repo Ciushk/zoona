@@ -92,6 +92,58 @@ export async function GET(req: Request) {
       queryRef = queryRef.orderBy('created_at', 'desc');
     }
 
+    if (sort === 'price_asc' || sort === 'price_desc') {
+      // Two passes over the existing price ordering keep on-request listings last
+      // across pages, without requiring a new Firestore index.
+      const prefix = '~on_request~';
+      let phase: 1 | 2 = cursor.startsWith(prefix) ? 2 : 1;
+      const cursorId = phase === 2 ? cursor.slice(prefix.length) : cursor;
+      let after: FirebaseFirestore.DocumentSnapshot | null = null;
+      if (cursorId) {
+        const cursorSnap = await adminDb.collection('listings').doc(cursorId).get();
+        if (cursorSnap.exists) after = cursorSnap;
+      }
+
+      const collected: { listing: Listing; phase: 1 | 2 }[] = [];
+      let hasMore = false;
+      scanning: while (true) {
+        let pageQuery = queryRef;
+        if (after) pageQuery = pageQuery.startAfter(after);
+        const page = await pageQuery.limit(100).get();
+        for (const d of page.docs) {
+          after = d;
+          const item = { ...(d.data() as Listing), id: d.id };
+          const matches =
+            phase === 1 ? item.priceType !== 'on_request' : item.priceType === 'on_request';
+          if (!matches) continue;
+          if (collected.length === limitNum) {
+            hasMore = true;
+            break scanning;
+          }
+          collected.push({ listing: toFeedListing(item), phase });
+        }
+        if (page.docs.length < 100) {
+          if (phase === 1) {
+            phase = 2;
+            after = null;
+            continue;
+          }
+          break;
+        }
+      }
+
+      const listings = collected.map((entry) => entry.listing);
+      const last = collected[collected.length - 1];
+      const nextCursor =
+        hasMore && last
+          ? (last.phase === 2 ? prefix : '') + last.listing.id
+          : null;
+      return NextResponse.json(
+        { ok: true, items: listings, listings, nextCursor, hasMore },
+        { headers: responseHeaders }
+      );
+    }
+
     if (cursor) {
       const cursorSnap = await adminDb.collection('listings').doc(cursor).get();
       if (cursorSnap.exists) {

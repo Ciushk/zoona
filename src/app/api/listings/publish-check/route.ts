@@ -6,6 +6,7 @@ import { checkListingModeration } from '@/lib/moderation';
 import { correctedListingCoords } from '@/lib/localities-server';
 import { isBusinessUser } from '@/lib/business-account';
 import type { AccountType, Listing, ListingStatus, UserProfile } from '@/lib/types';
+import { normalizeListingWebsite } from '@/lib/listing-website';
 
 export async function POST(req: Request) {
   const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
@@ -139,6 +140,18 @@ export async function POST(req: Request) {
     updated_at: new Date().toISOString(),
   };
 
+  const acceptedWebsite =
+    isPostingAsBusiness && isBusinessAccount
+      ? normalizeListingWebsite(listingData.website)
+      : null;
+  if ('website' in listingData) {
+    if (acceptedWebsite) {
+      listingUpdate.website = acceptedWebsite;
+    } else {
+      listingUpdate.website = FieldValue.delete();
+    }
+  }
+
   const correctedCoords = correctedListingCoords(listingData);
   if (correctedCoords) {
     listingUpdate.lat = correctedCoords.lat;
@@ -239,6 +252,9 @@ export async function POST(req: Request) {
       if (!bp.address?.trim() && listingStreet) {
         bpPatch['businessProfile.address'] = listingStreet;
       }
+      if (!bp.website?.trim() && acceptedWebsite) {
+        bpPatch['businessProfile.website'] = acceptedWebsite;
+      }
       Object.assign(profilePatch, bpPatch);
 
       // Și pentru un cont de firmă, dacă lipsește adresa/telefonul personal complet, îl salvăm ca fallback
@@ -268,6 +284,7 @@ export async function POST(req: Request) {
     const updatedListing = {
       ...(listingData as Record<string, unknown>),
       ...(correctedCoords || {}),
+      website: acceptedWebsite || undefined,
       status: nextStatus,
       sellerType: effectiveSellerType,
       seller_type: isPostingAsBusiness ? 'firma' : 'persoana_fizica',

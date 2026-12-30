@@ -206,6 +206,13 @@ export function filterAndSortListings(
       filters.maxPrice > 0;
 
     if (hasMin || hasMax) {
+      if (
+        item.priceType === 'on_request' &&
+        item.category_id !== 'cat-munca' &&
+        item.category_id !== 'locuri-de-munca'
+      ) {
+        return false;
+      }
       const isJobItem =
         item.category_id === 'cat-munca' ||
         item.category_id === 'locuri-de-munca' ||
@@ -380,6 +387,13 @@ export function filterAndSortListings(
   // Step 3: sorting
   const sort = filters.sort || 'relevanta';
   const sorted = [...scoped].sort((a, b) => {
+    if (
+      (sort === 'pret_asc' || sort === 'pret_desc') &&
+      (a.priceType === 'on_request' || b.priceType === 'on_request')
+    ) {
+      if (a.priceType === b.priceType) return 0;
+      return a.priceType === 'on_request' ? 1 : -1;
+    }
     if (sort === 'pret_asc') {
       const aUnpriced = a.priceType === 'on_request' || (a.priceType === 'exchange' && a.price <= 0);
       const bUnpriced = b.priceType === 'on_request' || (b.priceType === 'exchange' && b.price <= 0);
