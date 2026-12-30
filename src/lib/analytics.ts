@@ -11,10 +11,12 @@ export interface CookiePreferences {
 export const GA_ID = process.env.NEXT_PUBLIC_GA_ID?.trim() || '';
 export const GOOGLE_ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID?.trim() || '';
 export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || '';
+export const TIKTOK_PIXEL_ID = process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID?.trim() || 'DCQO0V3C77U5J8LQKB1G';
 
 export const HAS_GOOGLE_TAG = Boolean(GA_ID || GOOGLE_ADS_ID);
 export const HAS_META_PIXEL = Boolean(META_PIXEL_ID);
-export const HAS_ANY_TRACKING = HAS_GOOGLE_TAG || HAS_META_PIXEL;
+export const HAS_TIKTOK_PIXEL = Boolean(TIKTOK_PIXEL_ID);
+export const HAS_ANY_TRACKING = HAS_GOOGLE_TAG || HAS_META_PIXEL || HAS_TIKTOK_PIXEL;
 
 declare global {
   interface Window {
@@ -28,6 +30,13 @@ declare global {
       push?: (...args: unknown[]) => void;
     };
     _fbq?: unknown;
+    ttq?: {
+      page: (...args: unknown[]) => void;
+      track: (...args: unknown[]) => void;
+      load?: (id: string) => void;
+      disableCookie?: () => void;
+    };
+    TiktokAnalyticsObject?: string;
   }
 }
 
@@ -82,6 +91,14 @@ function canSendMeta(): boolean {
   return Boolean(consent?.marketing);
 }
 
+export function canSendTikTok(): boolean {
+  if (typeof window === 'undefined' || !HAS_TIKTOK_PIXEL || !window.ttq || typeof window.ttq.track !== 'function') {
+    return false;
+  }
+  const consent = readCookieConsent();
+  return Boolean(consent?.marketing);
+}
+
 /**
  * Eveniment conversie 1: Cont creat
  * - GA4 / Google Ads: sign_up
@@ -102,6 +119,9 @@ export function trackSignUp(method: string = 'email'): void {
         status: true,
         content_name: method,
       });
+    }
+    if (canSendTikTok()) {
+      window.ttq!.track('CompleteRegistration', { content_name: method });
     }
   } catch {
     // Non-blocking
@@ -136,13 +156,16 @@ export function trackListingPublished(params: {
         send_to: 'AW-18567914744/zM5nCPaMrdEdEPjJ75VF',
       });
     }
-    if (canSendMeta()) {
-      const metaPayload = {
+    const metaPayload = {
         ...(params.category ? { content_category: params.category } : {}),
         ...(cleanValue !== undefined ? { value: cleanValue, currency: cleanCurrency } : {}),
-      };
+    };
+    if (canSendMeta()) {
       window.fbq!('trackCustom', 'PublishListing', metaPayload);
       window.fbq!('track', 'Lead', metaPayload);
+    }
+    if (canSendTikTok()) {
+      window.ttq!.track('PublishListing', metaPayload);
     }
   } catch {
     // Non-blocking

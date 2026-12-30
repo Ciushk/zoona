@@ -13,6 +13,7 @@ import { PwaRegister } from '@/components/PwaRegister';
 import { ResumeBlankRecovery } from '@/components/ResumeBlankRecovery';
 import { NativeAppUrlListener } from '@/components/NativeAppUrlListener';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
+import { AdLandingBeacon } from '@/components/AdLandingBeacon';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 import { GooglePlayInstallPopup } from '@/components/GooglePlayInstallPopup';
 import { ScrollToTop } from '@/components/ScrollToTop';
@@ -102,6 +103,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
         <AnalyticsScripts />
+        <AdLandingBeacon />
         <PwaRegister />
         <ResumeBlankRecovery />
         <NativeAppUrlListener />

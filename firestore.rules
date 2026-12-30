@@ -323,5 +323,11 @@ service cloud.firestore {
     match /ad_promo_codes/{code} {
       allow read, write: if false;
     }
+
+    // Contor anonim de landing-uri din reclame: citire doar admin, scriere doar Admin SDK
+    match /metrics_landing_daily/{day} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
   }
 }

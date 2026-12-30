@@ -8,7 +8,10 @@ import {
   HAS_ANY_TRACKING,
   HAS_GOOGLE_TAG,
   HAS_META_PIXEL,
+  HAS_TIKTOK_PIXEL,
   META_PIXEL_ID,
+  TIKTOK_PIXEL_ID,
+  canSendTikTok,
   readCookieConsent,
   updateGoogleConsent,
 } from '@/lib/analytics';
@@ -84,6 +87,49 @@ function ensureMetaPixelLoaded(): void {
   }
 }
 
+
+function ensureTikTokPixelLoaded(): void {
+  if (typeof window === 'undefined' || !HAS_TIKTOK_PIXEL || isNativeAndroidApp()) return;
+  if (!readCookieConsent()?.marketing) return;
+
+  if (!window.ttq) {
+    const w = window as Window & { ttq?: any; TiktokAnalyticsObject?: string };
+    w.TiktokAnalyticsObject = 'ttq';
+    const ttq: any = [];
+    w.ttq = ttq;
+    ttq.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie'];
+    ttq.setAndDefer = function (target: any, method: string) {
+      target[method] = function () {
+        // eslint-disable-next-line prefer-rest-params
+        target.push([method].concat(Array.prototype.slice.call(arguments, 0)));
+      };
+    };
+    for (let i = 0; i < ttq.methods.length; i++) ttq.setAndDefer(ttq, ttq.methods[i]);
+    ttq.load = function (id: string) {
+      const src = 'https://analytics.tiktok.com/i18n/pixel/events.js';
+      ttq._i = ttq._i || {};
+      ttq._i[id] = [];
+      ttq._i[id]._u = src;
+      ttq._t = ttq._t || {};
+      ttq._t[id] = +new Date();
+      ttq._o = ttq._o || {};
+      ttq._o[id] = {};
+      const script = document.createElement('script');
+      script.id = 'zoona-tiktok-pixel-script';
+      script.type = 'text/javascript';
+      script.async = true;
+      script.src = src + '?sdkid=' + encodeURIComponent(id) + '&lib=ttq';
+      const first = document.getElementsByTagName('script')[0];
+      first?.parentNode?.insertBefore(script, first);
+    };
+  }
+
+  if (!document.getElementById('zoona-tiktok-pixel-script')) {
+    window.ttq!.load?.(TIKTOK_PIXEL_ID);
+    window.ttq!.page();
+  }
+}
+
 export function AnalyticsScripts() {
   const pathname = usePathname();
   const googleConfiguredRef = useRef(false);
@@ -116,6 +162,12 @@ export function AnalyticsScripts() {
       if (HAS_META_PIXEL && prefs?.marketing) {
         ensureMetaPixelLoaded();
       }
+
+      if (HAS_TIKTOK_PIXEL && prefs?.marketing) {
+        ensureTikTokPixelLoaded();
+      } else if (window.ttq && typeof window.ttq.disableCookie === 'function' && !prefs?.marketing) {
+        window.ttq.disableCookie();
+      }
     };
 
     applyConsent();
@@ -142,6 +194,9 @@ export function AnalyticsScripts() {
     }
     if (HAS_META_PIXEL && prefs?.marketing && typeof window.fbq === 'function') {
       window.fbq('track', 'PageView');
+    }
+    if (canSendTikTok()) {
+      window.ttq?.page();
     }
   }, [pathname]);
 
