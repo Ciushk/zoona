@@ -12,6 +12,7 @@ import { PwaInstallProvider } from '@/components/PwaInstallProvider';
 import { PwaRegister } from '@/components/PwaRegister';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
+import { GooglePlayInstallPopup } from '@/components/GooglePlayInstallPopup';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { SplashScreen } from '@/components/SplashScreen';
 
@@ -114,6 +115,7 @@ export default function RootLayout({
             <OnboardingModal />
             <NotificationOnboardingModal />
             <CookieConsentBanner />
+            <GooglePlayInstallPopup />
           </MarketplaceProvider>
         </PwaInstallProvider>
       </body>

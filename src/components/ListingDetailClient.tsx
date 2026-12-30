@@ -1967,7 +1967,7 @@ export function ListingDetailClient({
       )}
 
       {/* Single Mobile Floating GLASS Bottom Bar (< 1024px) */}
-      <div className="fixed left-3 right-3 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-50 lg:hidden">
+      <div data-zoona-bottom-bar="true" className="fixed left-3 right-3 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-50 lg:hidden">
         {phoneAuthPrompt && !currentUser && (
           <div className="mx-auto mb-2 flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)]/95 px-3.5 py-2.5 text-xs text-[var(--text)] shadow-lg backdrop-blur-md">
             <span className="font-semibold">Autentifică-te pentru a vedea numărul de telefon</span>

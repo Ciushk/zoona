@@ -37,6 +37,7 @@ import { DEMO_CURRENT_USER_ID } from '@/lib/seed-data';
 import type { Conversation, Listing, Message, Transaction } from '@/lib/types';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
+import { setGooglePlayPopupChatOpen } from '@/components/GooglePlayInstallPopup';
 import { RatingModal } from '@/components/RatingModal';
 
 const NON_RETRYABLE_CHAT_CODES = new Set([
@@ -461,10 +462,12 @@ function MessagesContent() {
   const isMyChatRestricted = Boolean(currentUser?.banned || currentUser?.chatSuspended);
 
   useEffect(() => {
+    setGooglePlayPopupChatOpen(Boolean(activeConv));
     window.dispatchEvent(
       new CustomEvent('zoona:mesaje-chat-open', { detail: { open: Boolean(activeConv) } })
     );
     return () => {
+      setGooglePlayPopupChatOpen(false);
       window.dispatchEvent(
         new CustomEvent('zoona:mesaje-chat-open', { detail: { open: false } })
       );

@@ -1,0 +1,202 @@
+.popup,
+.popup * {
+  box-sizing: border-box;
+}
+
+.popup {
+  --gp-surface: #FFFFFF;
+  --gp-border: #E5E7EB;
+  --gp-text: #0F172A;
+  --gp-muted: #475569;
+  --gp-icon-border: #E5E7EB;
+  --gp-close-hover: #F1F5F9;
+  --gp-focus: #2563EB;
+  --gp-shadow: 0 12px 32px rgba(15, 23, 42, .16), 0 2px 6px rgba(15, 23, 42, .06);
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  max-width: 440px;
+  width: calc(100% - 24px);
+  margin-inline: auto;
+  z-index: 45;
+  background: var(--gp-surface);
+  border: 1px solid var(--gp-border);
+  border-radius: 20px;
+  box-shadow: var(--gp-shadow);
+  padding: 16px 16px 6px;
+  color: var(--gp-text);
+  font-family: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  animation: gp-in 220ms cubic-bezier(.2, .8, .2, 1) both;
+  max-height: calc(100dvh - 94px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+:global(html.dark) .popup,
+:global(html[data-theme='dark']) .popup {
+  --gp-surface: #111827;
+  --gp-border: #1F2937;
+  --gp-text: #F8FAFC;
+  --gp-muted: #CBD5E1;
+  --gp-icon-border: #334155;
+  --gp-close-hover: #1F2937;
+  --gp-focus: #93C5FD;
+  --gp-shadow: 0 16px 40px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .35);
+}
+
+@keyframes gp-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gp-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(12px); }
+}
+
+.popup.leaving {
+  animation: gp-out 180ms ease-in both;
+  pointer-events: none;
+}
+
+.head { display: flex; align-items: flex-start; gap: 12px; }
+
+.icon {
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  border: 1px solid var(--gp-icon-border);
+  display: block;
+  object-fit: cover;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: center;
+  margin: 0;
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--gp-text);
+  overflow-wrap: break-word;
+}
+
+.sub {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 400;
+  color: var(--gp-muted);
+}
+
+.close {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -10px 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gp-text);
+  cursor: pointer;
+  padding: 0;
+}
+
+.close:hover { background: var(--gp-close-hover); }
+.close svg { width: 20px; height: 20px; display: block; }
+
+.cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #2563EB;
+  color: #FFFFFF;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color 160ms ease, opacity 160ms ease;
+}
+
+.cta:hover { background: #1D4ED8; }
+.cta:active { opacity: .92; }
+
+.badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: 100%;
+  margin: 4px auto 0;
+  padding: 4px 10px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.badge img { display: block; height: 56px; width: auto; }
+
+.later {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 2px 0 0;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--gp-muted);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+.later span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.later:hover { color: var(--gp-text); }
+
+.popup .close:focus-visible,
+.popup .cta:focus-visible,
+.popup .badge:focus-visible,
+.popup .later:focus-visible {
+  outline: 2px solid var(--gp-focus);
+  outline-offset: 2px;
+}
+
+:global(html[data-zoom='large']) .title { font-size: 20px; line-height: 26px; }
+:global(html[data-zoom='large']) .sub { font-size: 17px; line-height: 23px; }
+:global(html[data-zoom='large']) .cta { font-size: 19px; }
+:global(html[data-zoom='large']) .later { font-size: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .popup,
+  .popup.leaving {
+    animation: none;
+  }
+  .cta {
+    transition: none;
+  }
+}
