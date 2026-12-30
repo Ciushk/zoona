@@ -1,0 +1,76 @@
+.zoona-map-pin-wrap,
+.zoona-map-cluster-wrap {
+  background: transparent;
+  border: 0;
+}
+.zoona-map-pin {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  margin: 6px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+}
+.zoona-map-cluster {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.35);
+}
+.zoona-map-card {
+  display: flex;
+  gap: 8px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.zoona-map-card-img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #e5e7eb;
+  flex: none;
+}
+.zoona-map-card-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.zoona-map-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.zoona-map-card-price {
+  font-size: 13px;
+  font-weight: 700;
+}
+.zoona-map-card-city {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: #111827;
+  color: #f8fafc;
+}
+.leaflet-container {
+  font: inherit;
+  background: var(--surface-muted);
+}

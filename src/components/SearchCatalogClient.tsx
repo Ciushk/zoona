@@ -1,5 +1,9 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+
+const SearchMap = dynamic(() => import('@/components/SearchMap'), { ssr: false });
+
 import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -113,6 +117,7 @@ export function SearchCatalogClient({
     listings: contextListings,
     hydrateInitialListings,
     currency,
+    theme,
     saveSearch,
     selectedCity,
     setSelectedCity,
@@ -1114,6 +1119,61 @@ export function SearchCatalogClient({
   ]);
 
   const activeFilterCount = activeChips.length;
+
+  const mapQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (!searchInDescription) params.set('desc', '0');
+    if (subcategorySlug) params.set('subcategorie', subcategorySlug);
+    if (county) params.set('judet', county);
+    if (city && city !== 'Toată țara') {
+      params.set('oras', city);
+      if (radiusKm >= 0) params.set('raza', String(radiusKm));
+    }
+    if (minPrice) params.set('min', minPrice);
+    if (maxPrice) params.set('max', maxPrice);
+    if (currency) params.set('moneda', currency);
+    if (includeFreeOrNegotiable) params.set('neg_gratuit', '1');
+    if (withPriceOnly) params.set('cu_pret', '1');
+    if (offerType !== 'all') {
+      params.set('oferta', offerType === 'exchange' ? 'schimb' : offerType === 'free' ? 'gratuit' : 'cu_pret');
+    }
+    if (conditions.length > 0) params.set('stari', conditions.join(','));
+    if (sellerType) params.set('vanzator', sellerType);
+    if (productScope !== 'all') params.set('tip', productScope);
+    if (shipsByCourier) params.set('curier', '1');
+    if (withPhotosOnly) params.set('poze', '1');
+    if (sort && sort !== 'relevanta') params.set('sort', sort);
+    Object.entries(dynamicMultiAttrs).forEach(([k, vals]) => {
+      if (vals && vals.length > 0) params.set('attr_' + k, vals.join(','));
+    });
+    Object.entries(dynamicRangeAttrs).forEach(([k, range]) => {
+      if (range?.min) params.set('attr_' + k + '_min', range.min);
+      if (range?.max) params.set('attr_' + k + '_max', range.max);
+    });
+    return params.toString();
+  }, [
+    q,
+    searchInDescription,
+    subcategorySlug,
+    county,
+    city,
+    radiusKm,
+    minPrice,
+    maxPrice,
+    currency,
+    includeFreeOrNegotiable,
+    withPriceOnly,
+    offerType,
+    conditions,
+    sellerType,
+    productScope,
+    shipsByCourier,
+    withPhotosOnly,
+    sort,
+    dynamicMultiAttrs,
+    dynamicRangeAttrs,
+  ]);
 
   const mapCenter = useMemo(() => {
     if (city && city !== 'Toată țara') {
@@ -2175,27 +2235,11 @@ export function SearchCatalogClient({
           {/* Toggleable Map View */}
           {showMap && (
             <div className="mb-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-              <div className="relative h-64 w-full overflow-hidden bg-[var(--surface-muted)]">
-                <iframe
-                  title={`Hartă aproximativă pentru ${mapCenter.name}`}
-                  className="-mt-2 h-[calc(100%+58px)] w-full border-0"
-                  loading="lazy"
-                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${mapCenter.lng - mapCenter.lngSpan}%2C${mapCenter.lat - mapCenter.latSpan}%2C${mapCenter.lng + mapCenter.lngSpan}%2C${mapCenter.lat + mapCenter.latSpan}&layer=mapnik&marker=${mapCenter.lat}%2C${mapCenter.lng}`}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 p-3 text-xs">
-                <span className="font-semibold text-[var(--text)]">Anunțuri pe Zoona:</span>
-                {paginatedItems.slice(0, 6).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => router.push(`/anunt/${item.slug}-${item.id}`)}
-                    className="min-h-[36px] rounded-full bg-[var(--primary-soft)] px-3 py-1 font-medium text-[var(--primary)] hover:bg-[#2563EB] hover:text-white"
-                  >
-                    {item.city} · {item.priceType === 'on_request' ? <PriceDisplay priceType="on_request" size="compact" /> : formatListingPriceText(item, currency)}
-                  </button>
-                ))}
-              </div>
+              <SearchMap
+                query={mapQuery}
+                categorySlug={categorySlug || ''}
+                dark={theme === 'dark'}
+              />
             </div>
           )}
 
