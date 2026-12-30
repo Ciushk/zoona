@@ -1,5 +1,10 @@
 'use client';
-import { isEligibleForFreePromo } from '@/lib/free-promo';
+import {
+  evaluateFreePromo,
+  formatFreePromoExpiry,
+  FREE_PROMO_WINDOW_MS,
+  type FreePromoEvaluation,
+} from '@/lib/free-promo';
 
 import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { use, useEffect, useState } from 'react';
@@ -23,6 +28,7 @@ import {
 } from '@/lib/capacitor';
 import { formatListingPriceText } from '@/lib/diacritics';
 import { auth } from '@/lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 import { LEGAL_CONFIG } from '@/lib/legal';
 import {
   CATEGORY_TIER_LABELS,
@@ -104,6 +110,69 @@ export default function PromoteListingPage({
       refreshListings();
     }
   }, [paymentStatus, refreshListings]);
+
+  const promoUserId = currentUser?.id || '';
+  const promoUsed = currentUser?.firstListingPromoUsed === true;
+  const [serverPromo, setServerPromo] = useState<{
+    uid: string;
+    evaluation: FreePromoEvaluation;
+  } | null>(null);
+  const [promoNow, setPromoNow] = useState(0);
+
+  useEffect(() => {
+    if (!promoUserId || !auth) return;
+    let cancelled = false;
+    let requested = false;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!user || user.uid !== promoUserId || requested) return;
+      requested = true;
+      void (async () => {
+        try {
+          const token = await user.getIdToken();
+          const res = await fetch('/api/promotions/claim-free', {
+            headers: { Authorization: 'Bearer ' + token },
+            cache: 'no-store',
+          });
+          if (!res.ok) return;
+          const data = (await res.json()) as Partial<FreePromoEvaluation> & { ok?: boolean };
+          if (
+            !cancelled &&
+            data.ok &&
+            (data.status === 'eligible' || data.status === 'used' || data.status === 'expired')
+          ) {
+            setPromoNow(Date.now());
+            setServerPromo({
+              uid: promoUserId,
+              evaluation: {
+                status: data.status,
+                eligible: data.eligible === true,
+                expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : null,
+              },
+            });
+          }
+        } catch {
+          // Keep the normal price when eligibility cannot be verified.
+        }
+      })();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [promoUserId, promoUsed]);
+
+  const authoritativePromo =
+    serverPromo && serverPromo.uid === promoUserId ? serverPromo.evaluation : null;
+  const freePromoExpiresAt = authoritativePromo?.expiresAt ?? null;
+
+  useEffect(() => {
+    if (freePromoExpiresAt === null) return;
+    const remaining = freePromoExpiresAt - Date.now();
+    const delay = remaining <= 0 ? 0 : Math.min(remaining + 50, 2147483647);
+    if (remaining <= 0 && promoNow >= freePromoExpiresAt) return;
+    const timer = window.setTimeout(() => setPromoNow(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [freePromoExpiresAt, promoNow]);
 
   if (freeClaimDone) {
     return (
@@ -194,7 +263,21 @@ export default function PromoteListingPage({
   const packages = getPromotionPackagesForCategory(listing.category_id);
   const chosen = packages.find((p) => p.id === selectedTier) || packages[2];
 
-  const freePromoAvailable = isEligibleForFreePromo(currentUser);
+  const freePromoAvailable =
+    Boolean(currentUser && authoritativePromo?.eligible) &&
+    evaluateFreePromo(
+      currentUser
+        ? {
+            firstListingPromoUsed: promoUsed,
+            createdAt:
+              freePromoExpiresAt === null ? null : freePromoExpiresAt - FREE_PROMO_WINDOW_MS,
+          }
+        : null,
+      {
+        hasServerClaim: authoritativePromo?.status === 'used',
+        now: promoNow,
+      }
+    ).eligible;
   const claimingFree = freePromoAvailable && selectedTier === 'standard_7d';
 
   const handleClaimFree = async () => {
@@ -216,11 +299,18 @@ export default function PromoteListingPage({
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
+        code?: string;
         promoted_until?: string;
       };
       if (!res.ok || !data.ok) {
         if (res.status === 409 && data.error?.includes('folosit deja')) {
           markFirstListingPromoUsed();
+        }
+        if (res.status === 409 && data.code === 'free_promo_expired') {
+          setServerPromo({
+            uid: currentUser.id,
+            evaluation: { status: 'expired', eligible: false, expiresAt: freePromoExpiresAt },
+          });
         }
         showToast(data.error || 'Nu am putut activa promovarea gratuită.');
         return;
@@ -425,9 +515,16 @@ export default function PromoteListingPage({
               </div>
 
               {freePromoAvailable && pkg.id === 'standard_7d' && (
-                <span className="mt-3 inline-flex w-fit items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                  1 activare gratuită
-                </span>
+                <>
+                  <span className="mt-3 inline-flex w-fit items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    1 activare gratuită
+                  </span>
+                  {freePromoExpiresAt !== null && (
+                    <span className="mt-1 text-xs font-normal text-[var(--text-muted)]">
+                      Valabilă până la {formatFreePromoExpiry(freePromoExpiresAt)}
+                    </span>
+                  )}
+                </>
               )}
 
               <p className="mt-3 font-heading text-3xl font-extrabold text-[var(--text)]">

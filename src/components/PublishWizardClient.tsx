@@ -1,4 +1,5 @@
 'use client';
+import { isEligibleForFreePromo } from '@/lib/free-promo';
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
 import Image from 'next/image';
@@ -3847,7 +3848,7 @@ export function PublishWizardClient() {
                 </p>
               </div>
 
-              {(!currentUser || !currentUser.firstListingPromoUsed) && (
+              {(!currentUser || isEligibleForFreePromo(currentUser)) && (
                 <div className="flex items-center gap-2.5 rounded-[14px] border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
                   <Sparkles className="h-4 w-4 shrink-0" />
                   <span>Ai 1 promovare gratuită de 7 zile inclusă — o poți activa oricând din Contul meu.</span>

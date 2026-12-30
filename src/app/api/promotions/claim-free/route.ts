@@ -1,21 +1,84 @@
-import { hasUsedFreePromo } from '@/lib/free-promo';
+import { evaluateFreePromo, formatFreePromoExpiry } from '@/lib/free-promo';
+import type { Auth } from 'firebase-admin/auth';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 
 const ALREADY_USED = 'Ai folosit deja activarea gratuită de 7 zile.';
 
+async function getAuthCreationTime(adminAuth: Auth, uid: string): Promise<string | null> {
+  try {
+    const user = await adminAuth.getUser(uid);
+    return user.metadata.creationTime || null;
+  } catch (err) {
+    if ((err as { code?: string }).code === 'auth/user-not-found') return null;
+    throw err;
+  }
+}
+
+async function evaluateForAccount(
+  adminAuth: Auth,
+  uid: string,
+  user: Record<string, unknown>,
+  hasServerClaim: boolean
+) {
+  let evaluation = evaluateFreePromo(user, { hasServerClaim });
+  if (evaluation.expiresAt === null) {
+    const fallbackCreationTime = await getAuthCreationTime(adminAuth, uid);
+    evaluation = evaluateFreePromo(user, { hasServerClaim, fallbackCreationTime });
+  }
+  return evaluation;
+}
+
+// Read-only eligibility check used by the promote page.
+export async function GET(req: Request) {
+  const headers = { 'Cache-Control': 'private, no-store, no-cache, must-revalidate, max-age=0' };
+  const authHeader = req.headers.get('authorization') || '';
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!idToken) {
+    return NextResponse.json({ ok: false, error: 'Autentifică-te pentru a folosi activarea gratuită.' }, { status: 401, headers });
+  }
+  const adminAuth = getAdminAuth();
+  const adminDb = getAdminDb();
+  if (!adminAuth || !adminDb) {
+    return NextResponse.json(
+      { ok: false, error: 'Nu am putut verifica activarea gratuită. Încearcă din nou.' },
+      { status: 500, headers }
+    );
+  }
+  let uid: string;
+  try {
+    uid = (await adminAuth.verifyIdToken(idToken)).uid;
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Sesiunea ta a expirat. Autentifică-te din nou.' }, { status: 401, headers });
+  }
+  try {
+    const [uSnap, cSnap] = await Promise.all([
+      adminDb.collection('users').doc(uid).get(),
+      adminDb.collection('free_promo_claims').doc(uid).get(),
+    ]);
+    const user = uSnap.exists ? (uSnap.data() as Record<string, unknown>) : {};
+    const evaluation = await evaluateForAccount(adminAuth, uid, user, cSnap.exists);
+    return NextResponse.json({ ok: true, ...evaluation }, { headers });
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: 'Nu am putut verifica activarea gratuită. Încearcă din nou.' },
+      { status: 500, headers }
+    );
+  }
+}
+
 export async function POST(req: Request) {
   const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
   const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!idToken) {
-    return NextResponse.json({ ok: false, error: 'Autentificare necesară.' }, { status: 401 });
+    return NextResponse.json({ ok: false, error: 'Autentifică-te pentru a folosi activarea gratuită.' }, { status: 401 });
   }
 
   const adminAuth = getAdminAuth();
   const adminDb = getAdminDb();
   if (!adminAuth || !adminDb) {
-    return NextResponse.json({ ok: false, error: 'Firebase Admin indisponibil.' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: 'Activarea gratuită nu este disponibilă momentan. Încearcă din nou.' }, { status: 500 });
   }
 
   let uid: string;
@@ -23,19 +86,19 @@ export async function POST(req: Request) {
     const decoded = await adminAuth.verifyIdToken(idToken);
     uid = decoded.uid;
   } catch {
-    return NextResponse.json({ ok: false, error: 'Sesiune invalidă.' }, { status: 401 });
+    return NextResponse.json({ ok: false, error: 'Sesiunea ta a expirat. Autentifică-te din nou.' }, { status: 401 });
   }
 
   let body: { listingId?: string };
   try {
     body = (await req.json()) as { listingId?: string };
   } catch {
-    return NextResponse.json({ ok: false, error: 'Payload invalid.' }, { status: 400 });
+    return NextResponse.json({ ok: false, error: 'Cererea este invalidă. Reîncarcă pagina și încearcă din nou.' }, { status: 400 });
   }
 
   const listingId = typeof body.listingId === 'string' ? body.listingId.trim() : '';
   if (!listingId || listingId.includes('/')) {
-    return NextResponse.json({ ok: false, error: 'listingId lipsă.' }, { status: 400 });
+    return NextResponse.json({ ok: false, error: 'Alege un anunț valid pentru activarea gratuită.' }, { status: 400 });
   }
 
   const userRef = adminDb.collection('users').doc(uid);
@@ -47,6 +110,7 @@ export async function POST(req: Request) {
   type ClaimResult =
     | { kind: 'ok'; promoted_until: string }
     | { kind: 'used' }
+    | { kind: 'expired'; error: string }
     | { kind: 'missing' }
     | { kind: 'forbidden' }
     | { kind: 'inactive' }
@@ -63,7 +127,17 @@ export async function POST(req: Request) {
       ]);
       const uData = uSnap.exists ? (uSnap.data() as Record<string, unknown>) : {};
       if (uData.banned === true) return { kind: 'banned' } as const;
-      if (hasUsedFreePromo(uData, cSnap.exists)) {
+      const eligibility = await evaluateForAccount(adminAuth!, uid, uData, cSnap.exists);
+      if (!eligibility.eligible) {
+        if (eligibility.status === 'expired' && eligibility.expiresAt !== null) {
+          return {
+            kind: 'expired',
+            error:
+              'Activarea gratuită de 7 zile a expirat. A fost valabilă un an de la crearea contului, până la ' +
+              formatFreePromoExpiry(eligibility.expiresAt) +
+              '.',
+          } as const;
+        }
         return { kind: 'used' } as const;
       }
       if (!lSnap.exists) return { kind: 'missing' } as const;
@@ -121,6 +195,9 @@ export async function POST(req: Request) {
     );
   }
 
+  if (result.kind === 'expired') {
+    return NextResponse.json({ ok: false, code: 'free_promo_expired', error: result.error }, { status: 409 });
+  }
   if (result.kind === 'used') {
     return NextResponse.json({ ok: false, error: ALREADY_USED }, { status: 409 });
   }
