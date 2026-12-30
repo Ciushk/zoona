@@ -1,6 +1,6 @@
 'use client';
 
-import { isNativeAndroidApp, isNativeFacebookLoginCancelled } from '@/lib/capacitor';
+import { isNativeAndroidApp, isNativeAuthCancelled, isNativeFacebookLoginCancelled } from '@/lib/capacitor';
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -178,7 +178,7 @@ export function AuthPanel({
       }
       setMode('options');
     } catch (err) {
-      if (isNativeFacebookLoginCancelled(err)) {
+      if (isNativeFacebookLoginCancelled(err) || isNativeAuthCancelled(err)) {
         setError(null);
         setInfo(null);
         return;

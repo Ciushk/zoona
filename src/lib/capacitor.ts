@@ -470,20 +470,11 @@ export async function signInWithNativeGoogle(): Promise<{
     }
     return { ok: true, idToken, accessToken };
   } catch (err) {
-    const rawMsg = err instanceof Error ? err.message : String(err || '');
-    const lower = rawMsg.toLowerCase();
-    if (
-      lower.includes('cancel') ||
-      lower.includes('user_cancelled') ||
-      lower.includes('dismissed') ||
-      lower.includes('no credentials')
-    ) {
+    if (isNativeAuthCancellation(err) || /no credentials/i.test(nativeErrorText(err))) {
+      console.error('[Native auth]', 'google', nativeErrorText(err) || err);
       return { ok: false, cancelled: true };
     }
-    return {
-      ok: false,
-      error: rawMsg || 'Nu am putut finaliza autentificarea nativă cu Google.',
-    };
+    return { ok: false, error: mapNativeAuthError('google', err) };
   }
 }
 
@@ -607,15 +598,69 @@ async function performNativeFacebookLogin(): Promise<NativeFacebookResult> {
         : typeof err === 'string'
           ? err
           : '';
-    if (code === 'USER_CANCELLED' || /cancel|dismissed/i.test(message)) {
+    if (code === 'USER_CANCELLED' || isNativeAuthCancellation(err)) {
       return { ok: false, cancelled: true };
     }
 
     // Never start a second login after calling the native login method.
-    return {
-      ok: false,
-      error:
-        message || 'Nu am putut finaliza autentificarea nativă cu Facebook. Încearcă din nou.',
-    };
+    return { ok: false, error: mapNativeAuthError('facebook', err) };
   }
+}
+
+export type NativeAuthProvider = 'google' | 'facebook' | 'yahoo';
+
+export class NativeAuthCancelledError extends Error {
+  readonly provider: NativeAuthProvider;
+  constructor(provider: NativeAuthProvider) {
+    super('Autentificarea a fost anulată.');
+    this.name = 'NativeAuthCancelledError';
+    this.provider = provider;
+  }
+}
+
+export function isNativeAuthCancelled(err: unknown): boolean {
+  return (
+    err instanceof NativeAuthCancelledError ||
+    (typeof err === 'object' &&
+      err !== null &&
+      'name' in err &&
+      (err as { name?: unknown }).name === 'NativeAuthCancelledError')
+  );
+}
+
+function nativeErrorText(err: unknown): string {
+  if (typeof err === 'string') return err;
+  const record = asRecord(err);
+  const parts = [
+    record?.code,
+    record?.message,
+    err instanceof Error ? err.message : '',
+  ];
+  return parts.filter((part) => typeof part === 'string' || typeof part === 'number').join(' ');
+}
+
+export function isNativeAuthCancellation(err: unknown): boolean {
+  const text = nativeErrorText(err);
+  if (/user_cancelled|canceled|cancelled|dismissed|closed by user/i.test(text)) return true;
+  // Google Credential Manager / Play Services: 12501 = cancelled, 16 = reauth failed or cancelled.
+  return /(?:^|[^\d])(12501|16)(?:[^\d]|$)/.test(text) && !/developer_error/i.test(text);
+}
+
+export function mapNativeAuthError(provider: NativeAuthProvider, err: unknown): string {
+  const text = nativeErrorText(err);
+  console.error('[Native auth]', provider, text || err);
+  const label = provider === 'google' ? 'Google' : provider === 'facebook' ? 'Facebook' : 'Yahoo';
+  if (isNativeAuthCancellation(err)) {
+    return 'Autentificarea cu ' + label + ' a fost anulată.';
+  }
+  if (/network|timeout|unreachable|offline|failed to connect|unable to resolve/i.test(text)) {
+    return 'Eroare de rețea la conectare. Verifică conexiunea la internet și încearcă din nou.';
+  }
+  if (/(?:^|[^\d])10(?:[^\d]|$)/.test(text) || /developer_error/i.test(text)) {
+    return 'Autentificarea cu ' + label + ' nu este disponibilă în această versiune a aplicației. Folosește altă metodă.';
+  }
+  if (provider === 'yahoo') {
+    return 'Autentificarea cu Yahoo nu a reușit. Încearcă din nou sau folosește altă metodă.';
+  }
+  return 'Autentificarea cu ' + label + ' nu a reușit. Încearcă din nou sau folosește altă metodă.';
 }

@@ -41,6 +41,7 @@ import {
   signInWithNativeFacebook,
   setNativeFacebookAuthActive,
   signInWithNativeGoogle,
+  NativeAuthCancelledError,
 } from '@/lib/capacitor';
 import {
   auth,
@@ -802,11 +803,13 @@ export function MarketplaceProvider({
         const rawProviderId = String(
           errObj.customData?.providerId ?? errObj.providerId ?? savedProvider ?? ''
         ).toLowerCase();
-        const detectedProvider: 'google' | 'facebook' | undefined = rawProviderId.includes('facebook')
+        const detectedProvider: 'google' | 'facebook' | 'yahoo' | undefined = rawProviderId.includes('facebook')
           ? 'facebook'
           : rawProviderId.includes('google')
             ? 'google'
-            : undefined;
+            : rawProviderId.includes('yahoo')
+              ? 'yahoo'
+              : undefined;
         if (
           detectedProvider === 'google' &&
           (isInAppBrowser() || isDisallowedUserAgentError(err))
@@ -1520,7 +1523,7 @@ export function MarketplaceProvider({
         }
       }
       if (nativeRes.cancelled) {
-        throw new Error('Autentificarea cu Google a fost anulată.');
+        throw new NativeAuthCancelledError('google');
       }
       if (!nativeRes.unavailable) {
         throw new Error(

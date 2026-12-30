@@ -109,6 +109,16 @@ export function mapFirebaseAuthError(
   error: unknown,
   provider?: 'email' | 'google' | 'facebook' | 'yahoo'
 ): string {
+  const message =
+    typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as { message?: unknown }).message || '')
+      : typeof error === 'string'
+        ? error
+        : '';
+  if (/missing initial state/i.test(message)) {
+    console.error('[Firebase Auth Error]', 'missing initial state', provider ?? 'unknown', error);
+    return 'Autentificarea cu Yahoo nu a reușit. Încearcă din nou sau folosește altă metodă.';
+  }
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code: unknown }).code)

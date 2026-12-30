@@ -10,6 +10,7 @@ import { OnboardingModal } from '@/components/OnboardingModal';
 import { NotificationOnboardingModal } from '@/components/NotificationOnboardingModal';
 import { PwaInstallProvider } from '@/components/PwaInstallProvider';
 import { PwaRegister } from '@/components/PwaRegister';
+import { ResumeBlankRecovery } from '@/components/ResumeBlankRecovery';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 import { GooglePlayInstallPopup } from '@/components/GooglePlayInstallPopup';
@@ -101,6 +102,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
         <AnalyticsScripts />
         <PwaRegister />
+        <ResumeBlankRecovery />
         <PwaInstallProvider>
           <MarketplaceProvider>
             <SplashScreen />
