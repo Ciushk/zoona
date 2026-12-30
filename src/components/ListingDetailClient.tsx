@@ -920,7 +920,7 @@ export function ListingDetailClient({
     ) : null;
 
   return (
-    <div className="mx-auto max-w-[1240px] px-3 pt-4 pb-[calc(8rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-6 lg:pb-40">
+    <div className="mx-auto max-w-[1240px] px-3 pt-4 pb-[calc(9rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-6 lg:pb-40">
       {/* Top Bar: Back button + Breadcrumbs (single scrollable row on mobile) */}
       <div className="no-scrollbar mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
         <button

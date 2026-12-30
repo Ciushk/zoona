@@ -173,7 +173,7 @@ export function AnalyticsScripts() {
         grantedAcceptPageViewRef.current !== (prefs.updatedAt || 'accepted')
       ) {
         grantedAcceptPageViewRef.current = prefs.updatedAt || 'accepted';
-        window.gtag?.('event', 'page_view', { page_path: window.location.pathname });
+        window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: window.location.pathname + window.location.search });
       }
 
       if (HAS_META_PIXEL && prefs?.marketing) {

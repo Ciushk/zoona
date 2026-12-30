@@ -2667,7 +2667,7 @@ export function PublishWizardClient() {
       </header>
 
       {/* Main Content Area: Single column on mobile, Form (640px) + Sticky Live Preview (316px) on Desktop */}
-      <main className="mx-auto max-w-[1080px] px-4 pb-[112px] pt-5 sm:px-6 lg:grid lg:grid-cols-[minmax(0,640px)_316px] lg:items-start lg:justify-center lg:gap-16 lg:pb-[124px] lg:pt-9">
+      <main className="mx-auto max-w-[1080px] px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-5 sm:px-6 lg:grid lg:grid-cols-[minmax(0,640px)_316px] lg:items-start lg:justify-center lg:gap-16 lg:pb-[124px] lg:pt-9">
         <div className="min-w-0">
           {/* Discrete Draft Restored Notice */}
           {draftRestored && (
@@ -2782,7 +2782,7 @@ export function PublishWizardClient() {
                 <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface-muted)]/80 px-3.5 py-2">
                   <div className="flex min-w-0 items-center gap-2 text-[13px]">
                     <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-                    <span className="truncate font-semibold text-[var(--text)]">
+                    <span className="min-w-0 break-words font-semibold text-[var(--text)]">
                       {activeCategory.name}
                       <span className="mx-1 font-normal text-[var(--text-muted)]">›</span>
                       {activeSubcategory.name}
@@ -4035,7 +4035,7 @@ export function PublishWizardClient() {
 
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
                 Prin publicare confirmi că respecți{' '}
-                <Link href="/reguli-publicare" target="_blank" className="underline hover:text-[var(--text)]">
+                <Link href="/reguli" target="_blank" className="underline hover:text-[var(--text)]">
                   Regulile de publicare
                 </Link>{' '}
                 și{' '}

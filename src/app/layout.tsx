@@ -14,6 +14,7 @@ import { ResumeBlankRecovery } from '@/components/ResumeBlankRecovery';
 import { NativeAppUrlListener } from '@/components/NativeAppUrlListener';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
 import { AdLandingBeacon } from '@/components/AdLandingBeacon';
+import { ReturnToTracker } from '@/components/ReturnToTracker';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 import { GooglePlayInstallPopup } from '@/components/GooglePlayInstallPopup';
 import { ScrollToTop } from '@/components/ScrollToTop';
@@ -109,6 +110,7 @@ export default function RootLayout({
         <NativeAppUrlListener />
         <PwaInstallProvider>
           <MarketplaceProvider>
+            <ReturnToTracker />
             <SplashScreen />
             <ScrollToTop />
             <div className="flex min-h-screen flex-col">

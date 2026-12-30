@@ -1,4 +1,5 @@
 'use client';
+import { readReturnTo } from '@/lib/return-to';
 import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -1485,7 +1486,9 @@ export function MarketplaceProvider({
   const saveOAuthRedirectMeta = (provider: 'google' | 'facebook' | 'yahoo') => {
     if (typeof window === 'undefined') return;
     try {
-      const currentDest = `${window.location.pathname}${window.location.search}` || '/cont';
+      const here = `${window.location.pathname}${window.location.search}` || '/cont';
+      const storedReturn = window.location.pathname.startsWith('/cont') ? readReturnTo() : null;
+      const currentDest = storedReturn || here;
       window.localStorage.setItem(
         'zoona_auth_redirect_v2',
         JSON.stringify({
