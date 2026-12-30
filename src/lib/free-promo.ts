@@ -1,8 +1,14 @@
 /**
  * Every account gets one free 7-day activation during the 365 days after
- * the account was created. A missing flag or creation date does not block it.
+ * the account was created, and only until the campaign ends.
+ * A missing flag or creation date does not block it before the campaign ends.
  */
 export const FREE_PROMO_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
+
+// 31 January 2027, 23:59:59 Europe/Bucharest (UTC+2).
+export const FREE_PROMO_CAMPAIGN_END = Date.parse('2027-01-31T21:59:59Z');
+export const FREE_PROMO_CAMPAIGN_ENDED_MESSAGE =
+  'Oferta de promovare gratuită s-a încheiat pe 31 ianuarie 2027.';
 
 export type FreePromoStatus = 'eligible' | 'used' | 'expired' | 'signed_out';
 
@@ -80,7 +86,10 @@ export function evaluateFreePromo(
 ): FreePromoEvaluation {
   if (!user) return { status: 'signed_out', eligible: false, expiresAt: null };
   const created = getAccountCreatedAt(user, options?.fallbackCreationTime);
-  const expiresAt = created === null ? null : created + FREE_PROMO_WINDOW_MS;
+  const expiresAt =
+    created === null
+      ? FREE_PROMO_CAMPAIGN_END
+      : Math.min(created + FREE_PROMO_WINDOW_MS, FREE_PROMO_CAMPAIGN_END);
   if (
     options?.hasServerClaim ||
     (user as { firstListingPromoUsed?: unknown }).firstListingPromoUsed === true
@@ -88,7 +97,7 @@ export function evaluateFreePromo(
     return { status: 'used', eligible: false, expiresAt };
   }
   const now = options?.now ?? Date.now();
-  if (expiresAt !== null && !(now < expiresAt)) {
+  if (!(now < expiresAt)) {
     return { status: 'expired', eligible: false, expiresAt };
   }
   return { status: 'eligible', eligible: true, expiresAt };

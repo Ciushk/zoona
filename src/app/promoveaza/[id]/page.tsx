@@ -3,6 +3,8 @@ import {
   evaluateFreePromo,
   formatFreePromoExpiry,
   FREE_PROMO_WINDOW_MS,
+  FREE_PROMO_CAMPAIGN_END,
+  FREE_PROMO_CAMPAIGN_ENDED_MESSAGE,
   type FreePromoEvaluation,
 } from '@/lib/free-promo';
 
@@ -167,6 +169,17 @@ export default function PromoteListingPage({
 
   useEffect(() => {
     if (freePromoExpiresAt === null) return;
+    const refresh = () => setPromoNow(Date.now());
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [freePromoExpiresAt]);
+
+  useEffect(() => {
+    if (freePromoExpiresAt === null) return;
     const remaining = freePromoExpiresAt - Date.now();
     const delay = remaining <= 0 ? 0 : Math.min(remaining + 50, 2147483647);
     if (remaining <= 0 && promoNow >= freePromoExpiresAt) return;
@@ -283,6 +296,18 @@ export default function PromoteListingPage({
   const handleClaimFree = async () => {
     if (!currentUser) {
       openAuthModal();
+      return;
+    }
+    const clickTime = Date.now();
+    if (freePromoExpiresAt !== null && clickTime >= freePromoExpiresAt) {
+      setPromoNow(clickTime);
+      showToast(
+        clickTime >= FREE_PROMO_CAMPAIGN_END
+          ? FREE_PROMO_CAMPAIGN_ENDED_MESSAGE
+          : 'Activarea gratuită de 7 zile a expirat. A fost valabilă până la ' +
+              formatFreePromoExpiry(freePromoExpiresAt) +
+              '.'
+      );
       return;
     }
     setLoading(true);

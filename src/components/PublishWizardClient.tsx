@@ -1,5 +1,6 @@
 'use client';
-import { isEligibleForFreePromo } from '@/lib/free-promo';
+import { evaluateFreePromo, formatFreePromoExpiry } from '@/lib/free-promo';
+import { useFreePromoNow } from '@/components/useFreePromoNow';
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
 import Image from 'next/image';
@@ -303,6 +304,9 @@ export function PublishWizardClient() {
     showToast,
   } = useMarketplace();
   const router = useRouter();
+  const freePromoNow = useFreePromoNow(currentUser);
+  const freePromo =
+    freePromoNow === null ? null : evaluateFreePromo(currentUser || {}, { now: freePromoNow });
   const draftKey = `${DRAFT_KEY_PREFIX}${currentUser?.id || 'guest'}`;
   const [activeSection, setActiveSection] = useState<1 | 2 | 3 | 4>(1);
   const [publishedId, setPublishedId] = useState<string | null>(null);
@@ -3848,10 +3852,13 @@ export function PublishWizardClient() {
                 </p>
               </div>
 
-              {(!currentUser || isEligibleForFreePromo(currentUser)) && (
+              {freePromo?.eligible && freePromo.expiresAt !== null && (
                 <div className="flex items-center gap-2.5 rounded-[14px] border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
                   <Sparkles className="h-4 w-4 shrink-0" />
-                  <span>Ai 1 promovare gratuită de 7 zile inclusă — o poți activa oricând din Contul meu.</span>
+                  <span>
+                    Ai 1 promovare gratuită de 7 zile inclusă — o poți activa din Contul meu.
+                    Valabilă până la {formatFreePromoExpiry(freePromo.expiresAt)}.
+                  </span>
                 </div>
               )}
 
@@ -3952,7 +3959,7 @@ export function PublishWizardClient() {
                     onClick={() => setShowFreeSecondaryPromo(true)}
                     className="w-full py-2 text-center text-xs font-semibold text-[var(--primary)] hover:underline"
                   >
-                    Vrei să promovezi acest anunț gratuit? Vezi pachetele opționale
+                    Opțional: vrei mai multă vizibilitate? Vezi pachetele de promovare
                   </button>
                 )}
               </div>

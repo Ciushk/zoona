@@ -1,4 +1,10 @@
-import { evaluateFreePromo, formatFreePromoExpiry } from '@/lib/free-promo';
+import {
+  evaluateFreePromo,
+  formatFreePromoExpiry,
+  getAccountCreatedAt,
+  FREE_PROMO_CAMPAIGN_END,
+  FREE_PROMO_CAMPAIGN_ENDED_MESSAGE,
+} from '@/lib/free-promo';
 import type { Auth } from 'firebase-admin/auth';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
@@ -23,7 +29,7 @@ async function evaluateForAccount(
   hasServerClaim: boolean
 ) {
   let evaluation = evaluateFreePromo(user, { hasServerClaim });
-  if (evaluation.expiresAt === null) {
+  if (getAccountCreatedAt(user) === null) {
     const fallbackCreationTime = await getAuthCreationTime(adminAuth, uid);
     evaluation = evaluateFreePromo(user, { hasServerClaim, fallbackCreationTime });
   }
@@ -129,6 +135,9 @@ export async function POST(req: Request) {
       if (uData.banned === true) return { kind: 'banned' } as const;
       const eligibility = await evaluateForAccount(adminAuth!, uid, uData, cSnap.exists);
       if (!eligibility.eligible) {
+        if (Date.now() >= FREE_PROMO_CAMPAIGN_END) {
+          return { kind: 'expired', error: FREE_PROMO_CAMPAIGN_ENDED_MESSAGE } as const;
+        }
         if (eligibility.status === 'expired' && eligibility.expiresAt !== null) {
           return {
             kind: 'expired',
@@ -146,6 +155,9 @@ export async function POST(req: Request) {
       if (lData.status !== 'active') return { kind: 'inactive' } as const;
 
       const nowMs = Date.now();
+      if (nowMs >= FREE_PROMO_CAMPAIGN_END) {
+        return { kind: 'expired', error: FREE_PROMO_CAMPAIGN_ENDED_MESSAGE } as const;
+      }
       const promotedUntilMs =
         typeof lData.promoted_until === 'string' ? new Date(lData.promoted_until).getTime() : NaN;
       const hasActivePromo =
