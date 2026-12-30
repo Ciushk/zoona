@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -65,7 +66,7 @@ export default async function CategoryListingsPage({
   }
   const initialListings = await getServerInitialListings();
   const activeInCategory = initialListings.filter(
-    (l) => l.status === 'active' && (l.category_id === cat.id || l.category_id === cat.slug)
+    (l) => isListingPubliclyVisible(l) && (l.category_id === cat.id || l.category_id === cat.slug)
   );
   const counts = computeActiveListingSeoCounts(initialListings);
   const activeCityLinks: CatalogActiveCityLink[] = Array.from(

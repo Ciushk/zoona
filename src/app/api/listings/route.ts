@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getServerInitialListings, toFeedListing } from '@/lib/server-listings';
@@ -46,6 +47,7 @@ export async function GET(req: Request) {
         { status: 503, headers: NO_STORE_HEADERS }
       );
     }
+    items = items.filter((item) => isListingPubliclyVisible(item, { allowInactive: true }));
     const lastId = items.length > 0 ? items[items.length - 1].id : null;
     return NextResponse.json(
       {
@@ -113,6 +115,7 @@ export async function GET(req: Request) {
         for (const d of page.docs) {
           after = d;
           const item = { ...(d.data() as Listing), id: d.id };
+          if (!isListingPubliclyVisible(item)) continue;
           const matches =
             phase === 1 ? item.priceType !== 'on_request' : item.priceType === 'on_request';
           if (!matches) continue;
@@ -154,13 +157,11 @@ export async function GET(req: Request) {
     const snap = await queryRef.limit(limitNum + 1).get();
     const hasMore = snap.docs.length > limitNum;
     const pageDocs = hasMore ? snap.docs.slice(0, limitNum) : snap.docs;
-    const listings = pageDocs.map((d) =>
-      toFeedListing({
-        ...(d.data() as Listing),
-        id: d.id,
-      })
-    );
-    const nextCursor = hasMore && listings.length > 0 ? listings[listings.length - 1].id : null;
+    const listings = pageDocs
+      .map((d) => ({ ...(d.data() as Listing), id: d.id }))
+      .filter((item) => isListingPubliclyVisible(item))
+      .map(toFeedListing);
+    const nextCursor = hasMore && pageDocs.length > 0 ? pageDocs[pageDocs.length - 1].id : null;
 
     return NextResponse.json(
       { ok: true, items: listings, listings, nextCursor, hasMore },

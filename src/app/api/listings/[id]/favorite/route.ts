@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { Listing } from '@/lib/types';
@@ -76,7 +77,7 @@ export async function POST(
       const targetFavorited =
         typeof requestedState === 'boolean' ? requestedState : !currentlyFavorited;
 
-      if (targetFavorited && !currentlyFavorited && data?.status !== 'active') {
+      if (targetFavorited && !currentlyFavorited && (data?.status !== 'active' || !isListingPubliclyVisible(data, { allowInactive: true }))) {
         return { skipped: true as const, favorited: false, favorites_count: prevCount };
       }
 

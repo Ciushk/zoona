@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useMemo, useState } from 'react';
@@ -1813,7 +1814,7 @@ export default function AccountPage() {
                 <div className="flex items-center gap-2">
                   <Heart className="h-4 w-4 text-[var(--danger)]" />
                   <h2 className="font-heading text-base font-bold text-[var(--text)]">
-                    Anunțuri salvate ({listings.filter((l) => favorites.includes(l.id)).length})
+                    Anunțuri salvate ({listings.filter((l) => favorites.includes(l.id) && isListingPubliclyVisible(l, { allowInactive: true })).length})
                   </h2>
                 </div>
                 <Link
@@ -1825,7 +1826,7 @@ export default function AccountPage() {
               </div>
 
               {(() => {
-                const favListings = listings.filter((l) => favorites.includes(l.id));
+                const favListings = listings.filter((l) => favorites.includes(l.id) && isListingPubliclyVisible(l, { allowInactive: true }));
                 if (favListings.length === 0) {
                   return (
                     <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/50 p-6 text-center">

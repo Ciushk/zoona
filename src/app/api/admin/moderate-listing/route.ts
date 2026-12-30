@@ -1,3 +1,4 @@
+import { revalidatePublicListings } from '@/lib/revalidate-listings';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
@@ -47,6 +48,7 @@ export async function POST(req: Request) {
   if (action === 'delete') {
     await listingRef.delete();
     await touchListingsMeta(listingId, 'deleted');
+    revalidatePublicListings(listingId, snap.data());
     const openReportsSnap = await adminDb
       .collection('reports')
       .where('listingId', '==', listingId)
@@ -80,6 +82,7 @@ export async function POST(req: Request) {
       updated_at: nowIso,
     });
     await touchListingsMeta(listingId, 'approved');
+    revalidatePublicListings(listingId, snap.data());
     try {
       await notifyUser(listing.user_id, {
         category: 'my_listings',
@@ -112,6 +115,7 @@ export async function POST(req: Request) {
     updated_at: nowIso,
   });
   await touchListingsMeta(null, 'rejected');
+  revalidatePublicListings(listingId, snap.data());
 
   try {
     await notifyUser(listing.user_id, {

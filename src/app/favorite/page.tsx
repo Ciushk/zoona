@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -14,7 +15,7 @@ export default function FavoritesPage() {
   const [tab, setTab] = useState<'listings' | 'searches' | 'alerts'>('listings');
 
   const favListings = listings.filter(
-    (l) => favorites.includes(l.id) && l.status === 'active' && getEffectiveListingStatus(l) === 'active'
+    (l) => favorites.includes(l.id) && isListingPubliclyVisible(l)
   );
 
   const priceDropListings = favListings.filter(

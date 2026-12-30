@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -67,7 +68,7 @@ export default async function CategoryCityListingsPage({
   }
   const initialListings = await getServerInitialListings();
   const activeInCatCity = initialListings.filter((l) => {
-    if (l.status !== 'active') return false;
+    if (!isListingPubliclyVisible(l)) return false;
     if (l.category_id !== cat.id && l.category_id !== cat.slug) return false;
     const resolved = l.city ? findCityByNameOrSlug(l.city) : undefined;
     return resolved?.slug === city.slug;

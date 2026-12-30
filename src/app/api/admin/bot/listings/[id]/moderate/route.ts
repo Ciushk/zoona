@@ -1,3 +1,4 @@
+import { revalidatePublicListings } from '@/lib/revalidate-listings';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
@@ -84,6 +85,8 @@ export async function POST(
     nextStatus === 'active' ? listingId : null,
     nextStatus === 'active' ? 'approved' : nextStatus === 'deleted' ? 'deleted' : 'hidden'
   );
+
+  revalidatePublicListings(listingId, prevData);
 
   const auditLogId = await writeAdminAuditLog(adminDb, {
     actor: 'admin-bot',

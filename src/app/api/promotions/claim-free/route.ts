@@ -1,3 +1,4 @@
+import { hasUsedFreePromo } from '@/lib/free-promo';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
       ]);
       const uData = uSnap.exists ? (uSnap.data() as Record<string, unknown>) : {};
       if (uData.banned === true) return { kind: 'banned' } as const;
-      if (uData.firstListingPromoUsed === true || cSnap.exists) {
+      if (hasUsedFreePromo(uData, cSnap.exists)) {
         return { kind: 'used' } as const;
       }
       if (!lSnap.exists) return { kind: 'missing' } as const;

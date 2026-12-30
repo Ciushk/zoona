@@ -1,3 +1,4 @@
+import { revalidatePublicListings } from '@/lib/revalidate-listings';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { getConfiguredAdminEmails, verifyAdminRequest } from '@/lib/admin-auth';
@@ -135,6 +136,7 @@ export async function POST(req: Request) {
     }
     if (suspendedListingsCount > 0) {
       await touchListingsMeta(null, 'hidden');
+      revalidatePublicListings();
     }
 
     return NextResponse.json({
@@ -201,6 +203,7 @@ export async function POST(req: Request) {
     }
     if (suspendedListingsCount > 0) {
       await touchListingsMeta(null, 'hidden');
+      revalidatePublicListings();
     }
 
     return NextResponse.json({

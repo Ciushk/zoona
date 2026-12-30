@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { filterAndSortListings } from '@/lib/search';
@@ -60,12 +61,14 @@ export async function GET(req: Request) {
         .where('status', '==', 'active')
         .limit(500)
         .get();
-      sourceListings = snap.docs.map((d) => d.data() as Listing);
+      sourceListings = snap.docs
+        .map((d) => ({ ...(d.data() as Listing), id: d.id }))
+        .filter((item) => isListingPubliclyVisible(item));
     } catch {
       sourceListings = [];
     }
   } else {
-    sourceListings = SEED_LISTINGS;
+    sourceListings = SEED_LISTINGS.filter((item) => isListingPubliclyVisible(item));
   }
 
   const result = filterAndSortListings(sourceListings, {

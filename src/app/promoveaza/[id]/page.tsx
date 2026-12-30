@@ -1,4 +1,5 @@
 'use client';
+import { isEligibleForFreePromo } from '@/lib/free-promo';
 
 import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { use, useEffect, useState } from 'react';
@@ -193,7 +194,7 @@ export default function PromoteListingPage({
   const packages = getPromotionPackagesForCategory(listing.category_id);
   const chosen = packages.find((p) => p.id === selectedTier) || packages[2];
 
-  const freePromoAvailable = Boolean(currentUser && !currentUser.firstListingPromoUsed);
+  const freePromoAvailable = isEligibleForFreePromo(currentUser);
   const claimingFree = freePromoAvailable && selectedTier === 'standard_7d';
 
   const handleClaimFree = async () => {

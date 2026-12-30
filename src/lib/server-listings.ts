@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { resolveListingCategory } from './categories';
 import { getAdminDb } from './firebase-admin';
 import { computeActiveListingSeoCounts, type ListingSeoCounts } from './seo-config';
@@ -132,14 +133,18 @@ export async function getServerInitialListings(options?: {
       })
     );
 
+    const visibleItems = items.filter((item) =>
+      isListingPubliclyVisible(item, { allowInactive: true })
+    );
+
     if ((globalThis.__zoonaListingsGeneration ?? 0) === generation) {
       globalThis.__zoonaServerListingsCache = {
-        items,
+        items: visibleItems,
         expiresAt: Date.now() + CACHE_TTL_MS,
         ...(options?.version !== undefined ? { version: options.version } : {}),
       };
     }
-    return items;
+    return visibleItems;
   })();
 
   inflight.set(key, promise);

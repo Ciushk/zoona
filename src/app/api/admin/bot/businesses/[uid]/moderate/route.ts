@@ -1,3 +1,4 @@
+import { revalidatePublicListings } from '@/lib/revalidate-listings';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
@@ -92,6 +93,7 @@ export async function POST(
       if (approvedListingsCount > 0) {
         await batch.commit();
         await touchListingsMeta(pendingSnap.docs[0].id, 'approved');
+        revalidatePublicListings();
       }
     }
 

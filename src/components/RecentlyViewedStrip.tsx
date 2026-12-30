@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
@@ -61,7 +62,7 @@ export function RecentlyViewedStrip({
     if (recentIds.length === 0 || listings.length === 0) return [];
     const byId = new Map<string, Listing>();
     for (const item of listings) {
-      if (item.status === 'active' && getEffectiveListingStatus(item) === 'active') {
+      if (isListingPubliclyVisible(item)) {
         byId.set(item.id, item);
       }
     }

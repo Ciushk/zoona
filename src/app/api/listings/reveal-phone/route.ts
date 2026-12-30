@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { NextResponse } from 'next/server';
 import { ANTI_SPAM_LIMITS } from '@/lib/anti-spam';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
@@ -87,6 +88,14 @@ export async function POST(req: Request) {
   const requesterProfile = requesterSnap.exists ? (requesterSnap.data() as UserProfile) : null;
   const listing = listingSnap.data() as Listing;
   const isOwner = listing.user_id === uid;
+
+  if (
+    !isOwner &&
+    requesterProfile?.role !== 'admin' &&
+    !isListingPubliclyVisible(listing, { allowInactive: true })
+  ) {
+    return NextResponse.json({ error: 'Anunț indisponibil' }, { status: 404 });
+  }
 
   if (requesterProfile?.banned === true || requesterAuth?.disabled) {
     return NextResponse.json(

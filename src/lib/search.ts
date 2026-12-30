@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { convertPrice, normalizeRo } from './diacritics';
 import { getCategoryBySlug, normalizeSubcategorySlug, resolveListingCategory } from './categories';
 import {
@@ -102,7 +103,7 @@ export function filterAndSortListings(
 
   // Step 1: filter by everything EXCEPT productScope so we can compute accurate tab counts
   const baseMatched = allListings.filter((item) => {
-    if (getEffectiveListingStatus(item) !== 'active') return false;
+    if (!isListingPubliclyVisible(item)) return false;
 
     const resolvedCat = resolveListingCategory(
       item.category_id,

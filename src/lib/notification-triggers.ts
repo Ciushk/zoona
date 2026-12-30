@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { formatListingPriceText } from './diacritics';
 import type { SavedSearchEmailListing } from './email';
 import { getAdminDb } from './firebase-admin';
@@ -62,7 +63,7 @@ export async function notifySavedSearchDigestForUser(params: {
 
 export async function notifySavedSearchMatchesForListing(listing: Listing): Promise<void> {
   const adminDb = getAdminDb();
-  if (!adminDb || listing.status !== 'active') return;
+  if (!adminDb || !isListingPubliclyVisible(listing)) return;
 
   try {
     const prefsSnap = await adminDb.collection('user_preferences').get();
@@ -108,7 +109,7 @@ export async function notifyPriceDropForListing(params: {
     const listingSnap = await adminDb.collection('listings').doc(params.listingId).get();
     if (!listingSnap.exists) return;
     const listing = listingSnap.data() as Listing;
-    if (listing.status !== 'active') return;
+    if (!isListingPubliclyVisible(listing)) return;
 
     const prefsSnap = await adminDb
       .collection('user_preferences')

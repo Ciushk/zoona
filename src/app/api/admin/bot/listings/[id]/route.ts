@@ -1,3 +1,4 @@
+import { revalidatePublicListings } from '@/lib/revalidate-listings';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { writeAdminAuditLog } from '@/lib/admin-audit';
@@ -348,6 +349,8 @@ export async function PATCH(
     ...(hasPriceChange ? { updatedAt: nowIso } : {}),
   });
   await touchListingsMeta(prevData.status === 'active' ? listingId : null, 'edited');
+  revalidatePublicListings(listingId, prevData);
+  revalidatePublicListings(listingId, { ...prevData, ...updates });
 
   const auditLogId = await writeAdminAuditLog(adminDb, {
     actor: 'admin-bot',

@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { Listing } from '@/lib/types';
@@ -112,6 +113,10 @@ export async function POST(
   }
 
   const listing = listingSnap.data() as Listing;
+  if (!isListingPubliclyVisible(listing, { allowInactive: true })) {
+    return NextResponse.json({ ok: false, error: 'Anunț indisponibil' }, { status: 404 });
+  }
+
   if (listing.user_id === uid) {
     return NextResponse.json(
       { ok: false, error: 'Nu poți seta alertă de preț la propriul anunț.' },

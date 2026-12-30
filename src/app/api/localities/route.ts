@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import {
@@ -80,7 +81,7 @@ export async function POST(req: Request) {
       return {
         status: 200 as const,
         corrected: Boolean(corrected),
-        publicStatus: ['active', 'sold', 'expired', 'paused'].includes(String(data.status || '')),
+        publicStatus: isListingPubliclyVisible(data, { allowInactive: true }),
         lat: corrected ? corrected.lat : data.lat,
         lng: corrected ? corrected.lng : data.lng,
       };

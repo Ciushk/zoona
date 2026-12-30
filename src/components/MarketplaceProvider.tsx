@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 export type AuthMode = 'options' | 'email-login' | 'email-register' | 'reset';
@@ -1100,6 +1101,10 @@ export function MarketplaceProvider({
           fetchFirestoreListingById(conv.listing_id)
             .then((item) => {
               if (!item) return;
+              if (
+                item.user_id !== uid &&
+                !isListingPubliclyVisible(item, { allowInactive: true })
+              ) return;
               let safeItem = item;
               if (item.hideSellerProfile && item.user_id !== uid) {
                 safeItem = { ...item, user_id: 'private-seller' };

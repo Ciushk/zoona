@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import { Globe as CompanyGlobeIcon } from 'lucide-react';
 import { normalizeListingWebsite, websiteDomain } from '@/lib/listing-website';
@@ -289,7 +290,7 @@ export function ListingDetailClient({
   const msgTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    if (authResolved && listing?.id && listing.status === 'active') {
+    if (authResolved && listing?.id && isListingPubliclyVisible(listing)) {
       recordRecentlyViewed(listing.id, currentUser?.id);
     }
   }, [listing?.id, listing?.status, currentUser?.id, authResolved]);
@@ -440,8 +441,7 @@ export function ListingDetailClient({
       .filter(
         (l) =>
           l.id !== listing.id &&
-          l.status === 'active' &&
-          getEffectiveListingStatus(l) === 'active' &&
+          isListingPubliclyVisible(l) &&
           l.category_id === listing.category_id &&
           l.is_accessory === listing.is_accessory
       )

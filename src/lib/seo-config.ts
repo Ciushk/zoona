@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { getCategoryById, getCategoryBySlug } from '@/lib/categories';
 import { findCityByNameOrSlug } from '@/lib/locations';
 import type { Listing } from '@/lib/types';
@@ -14,7 +15,7 @@ export function computeActiveListingSeoCounts(listings: Listing[]): ListingSeoCo
   const byCategoryCitySlug = new Map<string, number>();
 
   for (const l of listings) {
-    if (l.status !== 'active') continue;
+    if (!isListingPubliclyVisible(l)) continue;
     const cat = getCategoryById(l.category_id) || getCategoryBySlug(l.category_id);
     if (!cat) continue;
     const catSlug = cat.slug;

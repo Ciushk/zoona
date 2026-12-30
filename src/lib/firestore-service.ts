@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import {
   collection,
   deleteDoc,
@@ -162,7 +163,9 @@ export async function fetchFirestoreListings(currentUid?: string): Promise<Listi
     limit(150)
   );
   const publicSnap = await getDocs(publicQuery);
-  const items = publicSnap.docs.map((d) => d.data() as Listing);
+  const items = publicSnap.docs
+    .map((d) => d.data() as Listing)
+    .filter((item) => isListingPubliclyVisible(item, { allowInactive: true }));
 
   if (currentUid) {
     try {

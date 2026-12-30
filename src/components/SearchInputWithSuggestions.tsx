@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Search, TrendingUp, X } from 'lucide-react';
@@ -157,7 +158,7 @@ export function SearchInputWithSuggestions({
 
     // 2. Match active listing titles
     for (const item of listings) {
-      if (item.status !== 'active' || getEffectiveListingStatus(item) !== 'active') continue;
+      if (!isListingPubliclyVisible(item)) continue;
       const titleNorm = normalizeRo(item.title);
       if (!titleNorm.includes(qNorm)) continue;
       const cat = getCategoryById(item.category_id);

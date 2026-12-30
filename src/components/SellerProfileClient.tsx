@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -134,7 +135,7 @@ export function SellerProfileClient({
   const sellerListings = listings.filter(
     (l) =>
       l.user_id === seller.id &&
-      getEffectiveListingStatus(l) === 'active' &&
+      isListingPubliclyVisible(l) &&
       !l.hideSellerProfile
   );
   const effectiveReviews = (() => {

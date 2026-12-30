@@ -1,3 +1,4 @@
+import { revalidatePublicListings } from '@/lib/revalidate-listings';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/admin-auth';
@@ -68,6 +69,7 @@ export async function POST(req: Request) {
     if (listingSnap.exists) {
       await listingRef.delete();
       await touchListingsMeta(deleteListingId, 'deleted');
+      revalidatePublicListings(deleteListingId, listingSnap.data());
       deletedListing = true;
     }
   }

@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import type { MetadataRoute } from 'next';
 import { CATEGORIES } from '@/lib/categories';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -88,12 +89,12 @@ export async function getSitemapEntries(pageId: number): Promise<MetadataRoute.S
           ...(d.data() as Listing),
           id: d.id,
         }))
-        .filter((l) => l.status === 'active');
+        .filter((l) => isListingPubliclyVisible(l));
     } catch {
-      activeListings = pageId === 0 ? SEED_LISTINGS.filter((l) => l.status === 'active') : [];
+      activeListings = pageId === 0 ? SEED_LISTINGS.filter((l) => isListingPubliclyVisible(l)) : [];
     }
   } else {
-    activeListings = pageId === 0 ? SEED_LISTINGS.filter((l) => l.status === 'active') : [];
+    activeListings = pageId === 0 ? SEED_LISTINGS.filter((l) => isListingPubliclyVisible(l)) : [];
   }
 
   const listingRoutes: MetadataRoute.Sitemap = activeListings.map((l) => ({

@@ -1,4 +1,5 @@
 'use client';
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -419,7 +420,7 @@ export function HomeClient({
   // Unified active feed (excluding jobs) with distances & ring-based sorting
   const { sortedFeed, distances } = useMemo(() => {
     const active = listings.filter(
-      (l) => l.category_id !== 'cat-munca' && getEffectiveListingStatus(l) === 'active'
+      (l) => l.category_id !== 'cat-munca' && isListingPubliclyVisible(l)
     );
 
     const distMap: Record<string, number> = {};
@@ -690,7 +691,7 @@ export function HomeClient({
   // Active jobs in user's zone (for "Joburi noi în zona ta" banner)
   const jobsBannerInfo = useMemo(() => {
     const activeJobs = listings.filter(
-      (l) => l.category_id === 'cat-munca' && getEffectiveListingStatus(l) === 'active'
+      (l) => l.category_id === 'cat-munca' && isListingPubliclyVisible(l)
     );
     if (activeJobs.length === 0) return { count: 0, zoneCity: '' };
 

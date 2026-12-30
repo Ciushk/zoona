@@ -1,3 +1,4 @@
+import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -7,9 +8,9 @@ import { findCityByNameOrSlug } from '@/lib/locations';
 import { SEED_LISTINGS } from '@/lib/seed-data';
 import { sanitizePublicListing } from '@/lib/server-listings';
 import type { Listing } from '@/lib/types';
-import { ListingDetailClient } from '@/components/ListingDetailClient';
+import { ListingDetailGate } from '@/components/ListingDetailGate';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 function extractListingId(slugParam: string): string {
   const match = slugParam.match(/(lst-[a-zA-Z0-9-]+)$/);
@@ -47,6 +48,12 @@ export async function generateMetadata({
   if (!listing) {
     return { title: 'Anunț negăsit' };
   }
+  if (!isListingPubliclyVisible(listing, { allowInactive: true })) {
+    return {
+      title: 'Anunț indisponibil',
+      robots: { index: false, follow: false },
+    };
+  }
   const publicOgImages = listing.images
     .map((i) => i.url)
     .filter((url) => /^https?:\/\//i.test(url));
@@ -83,8 +90,11 @@ export default async function ListingDetailPage({
   const { slug } = await params;
   const id = extractListingId(slug);
   const listing = await getCachedListing(id);
-  if (!listing || (listing.status as string) === 'deleted') {
+  if (!listing) {
     notFound();
+  }
+  if (!isListingPubliclyVisible(listing, { allowInactive: true })) {
+    return <ListingDetailGate listingId={id} />;
   }
   const resolvedCat = resolveListingCategory(
     listing.category_id,
@@ -218,7 +228,7 @@ export default async function ListingDetailPage({
           }}
         />
       )}
-      <ListingDetailClient listingId={id} initialListing={sanitizePublicListing(listing)} />
+      <ListingDetailGate listingId={id} initialListing={sanitizePublicListing(listing)} />
     </>
   );
 }

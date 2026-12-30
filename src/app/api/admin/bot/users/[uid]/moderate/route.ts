@@ -1,3 +1,4 @@
+import { revalidatePublicListings } from '@/lib/revalidate-listings';
 import { touchListingsMeta } from '@/lib/listings-meta-server';
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -161,6 +162,7 @@ export async function POST(
         });
         await batch.commit();
         await touchListingsMeta(null, 'hidden');
+        revalidatePublicListings();
       }
     }
 
