@@ -851,7 +851,7 @@ export function HomeClient({
       <h1 className="sr-only">Găsește aproape de tine, pe Zoona</h1>
 
       {/* Modern Glass Floating Search Pill */}
-      <section ref={searchSectionRef} className="relative">
+      <section ref={searchSectionRef} className="relative z-30">
         <div ref={locPopoverRef} className="relative mx-auto max-w-[780px] lg:mt-4">
           <form onSubmit={handleSearch}>
             <div className="flex h-[60px] w-full items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white/90 py-1 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.08)] backdrop-blur-md transition focus-within:border-[var(--primary)]/50 dark:border-[#1F2937] dark:bg-[#111827]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.40)] lg:h-[66px] lg:gap-3 lg:pl-6 lg:pr-2">
