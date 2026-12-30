@@ -60,7 +60,7 @@ export function Footer() {
 
   if (pathname?.startsWith('/mesaje') || pathname?.startsWith('/publica')) {
     return (
-      <footer className="flex justify-center px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-2 lg:pb-4">
+      <footer className="flex justify-center px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-2 lg:pb-28">
         <OpenCookieSettingsButton
           label="Preferințe cookie"
           className="inline-flex min-h-[44px] items-center text-xs font-medium text-[var(--text-muted)] transition hover:underline"
