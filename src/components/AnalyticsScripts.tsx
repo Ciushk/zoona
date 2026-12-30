@@ -150,16 +150,21 @@ export function AnalyticsScripts() {
 
       if (HAS_GOOGLE_TAG) {
         ensureGtagInitialized();
-        updateGoogleConsent(prefs);
+        if (window.__zoonaGoogleConfigured && !googleConfiguredRef.current) {
+          googleConfiguredRef.current = true;
+        }
+        if (fromEvent || !window.__zoonaGoogleConfigured) {
+          updateGoogleConsent(prefs);
+        }
 
         // Configurează GA4/Google Ads întotdeauna cu Consent Mode v2:
         // fără consimțământ trimite doar ping-uri cookieless (gcs=G100) pentru atribuire (ex. trafic fb / paid).
         if (!googleConfiguredRef.current) {
           if (GA_ID) {
-            window.gtag?.('config', GA_ID, { anonymize_ip: true });
+            window.gtag?.('config', GA_ID, { anonymize_ip: true, page_location: window.location.href });
           }
           if (GOOGLE_ADS_ID) {
-            window.gtag?.('config', GOOGLE_ADS_ID);
+            window.gtag?.('config', GOOGLE_ADS_ID, { page_location: window.location.href });
           }
           googleConfiguredRef.current = true;
         }
@@ -208,7 +213,7 @@ export function AnalyticsScripts() {
 
     const prefs = readCookieConsent();
     if (HAS_GOOGLE_TAG && googleConfiguredRef.current) {
-      window.gtag?.('event', 'page_view', { page_path: pathname });
+      window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: pathname });
     }
     if (HAS_META_PIXEL && prefs?.marketing && typeof window.fbq === 'function') {
       window.fbq('track', 'PageView');

@@ -36,6 +36,11 @@ export default function CookiesPage() {
 
       <section id="categorii">
         <h2>2. Categorii de cookies și stocare locală pe Zoona</h2>
+        <ul>
+          <li>
+            <strong>Blocare înainte de acord:</strong> Cookie-urile și scripturile de analitică (Google Analytics 4) și marketing (Google Ads, Meta Pixel, TikTok Pixel) sunt blocate implicit (inclusiv prin Google Consent Mode v2 setat pe <code>denied</code>) până când alegi explicit să le accepți.
+          </li>
+        </ul>
         <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--border)]">
           <table className="w-full min-w-[600px] border-collapse text-left text-xs sm:text-sm">
             <thead className="bg-[var(--surface-muted)] text-[var(--text)]">
@@ -94,8 +99,26 @@ export default function CookiesPage() {
                 </td>
                 <td className="px-4 py-3">Opționale (dezactivate implicit)</td>
               </tr>
+              <tr>
+                <td className="px-4 py-3 font-semibold text-[var(--text)]">
+                  TikTok Pixel „Zoona.ro Web” (TikTok Technology Limited, Irlanda)
+                </td>
+                <td className="px-4 py-3 font-mono text-xs">
+                  <code>_ttp</code>, <code>_tt_enable_cookie</code> (și alte cookie-uri setate de TikTok Pixel)
+                </td>
+                <td className="px-4 py-3">
+                  Măsurarea reclamelor TikTok și a conversiilor (vizualizare pagină, înregistrare cont, publicare anunț); doar pe website, nu în aplicația Android
+                </td>
+                <td className="px-4 py-3">Până la 13 luni</td>
+              </tr>
             </tbody>
           </table>
+        </div>
+        <div id="statistici-anonime-campanie" className="mt-6">
+          <h3 className="mb-2 font-heading text-lg font-bold text-[var(--text)]">E. Statistici anonime de campanie (fără cookie-uri)</h3>
+          <p>
+            Când ajungi pe Zoona dintr-un link de campanie (parametri <code>utm_*</code>, <code>gclid</code>, <code>fbclid</code>, <code>ttclid</code>), serverul nostru adaugă +1 la un total zilnic agregat pe sursă, campanie și pagina de aterizare. Nu se plasează și nu se citesc cookie-uri sau alte informații de pe dispozitivul tău, nu se salvează adresa IP, identificatori de utilizator sau valoarea parametrilor de click. Fiind complet anonim și fără acces la dispozitiv, nu necesită consimțământ.
+          </p>
         </div>
       </section>
 

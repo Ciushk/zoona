@@ -99,6 +99,12 @@ export default function ConfidentialitatePage() {
             înregistrare și jurnalizarea raportărilor DSA. Temei: interes legitim și obligație legală
             (art. 6 alin. 1 lit. c și f).
           </li>
+          <li>
+            <strong>Analitică și marketing (doar cu acord):</strong> Date de navigare, evenimente (ex. vizualizare pagină, creare cont, publicare anunț, contactare vânzător), identificatori cookie/pixel (Google Analytics 4, Google Ads, Meta Pixel, TikTok Pixel), date tehnice ale dispozitivului și browserului (ex. adresa IP, user agent) transmise furnizorului la încărcarea pixelului. Măsurarea performanței site-ului, statistici agregate și măsurarea conversiilor campaniilor publicitare. Temei: consimțământ expres prin bannerul de cookies (art. 6 alin. 1 lit. a) — dezactivate implicit.
+          </li>
+          <li>
+            <strong>Statistici anonime de campanie:</strong> Doar totaluri zilnice agregate pe sursă/campanie/pagină de aterizare; fără IP, cookie-uri, ID-uri sau valori click-id. Măsurarea eficienței campaniilor publicitare. Nu sunt date cu caracter personal (consid. 26 GDPR).
+          </li>
         </ul>
       </section>
 
@@ -167,14 +173,15 @@ export default function ConfidentialitatePage() {
             exclusiv după acordul tău explicit în bannerul de cookies);
           </li>
           <li>
+            <strong>TikTok Technology Limited (Irlanda)</strong> — TikTok Pixel „Zoona.ro Web” (doar pe website, doar după acordul pentru marketing). Pentru colectarea și transmiterea datelor prin pixel, Zoona și TikTok pot acționa ca operatori asociați (art. 26 GDPR); prelucrările ulterioare făcute de TikTok sunt descrise în politica de confidențialitate TikTok.
+          </li>
+          <li>
             <strong>Google reCAPTCHA</strong> (protecția formularelor împotriva traficului automat
             și spam-ului).
           </li>
         </ul>
         <p>
-          Atunci când furnizorii tehnici implică prelucrări în afara Spațiului Economic European
-          (SEE), transferurile sunt acoperite prin mecanisme recunoscute de Comisia Europeană
-          (EU–US Data Privacy Framework și/sau Clauze Contractuale Standard — SCC).
+          <strong>Transferuri în afara Spațiului Economic European (SEE):</strong> Anumiți furnizori din lista de mai sus (ex. Google LLC, Cloudflare, Resend, Meta Platforms, Inc., TikTok — inclusiv acces la date din state terțe în cadrul grupului TikTok) pot implica transferuri tehnice de date către Statele Unite ale Americii. Aceste transferuri sunt acoperite prin DPF, acolo unde furnizorul este certificat, și/sau prin Clauzele Contractuale Standard (SCC) aprobate de Comisia Europeană (art. 45–46 GDPR).
         </p>
       </section>
 

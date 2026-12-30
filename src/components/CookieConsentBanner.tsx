@@ -101,7 +101,7 @@ export function CookieConsentBanner() {
                 <p className="mt-0.5">
                   Folosim stocare strict necesară pentru funcționarea Zoona și, doar cu acordul
                   tău, module funcționale, analiză de trafic (Google Analytics 4) și
-                  marketing/publicitate (Google Ads, Meta Pixel). Vezi{' '}
+                  de marketing/publicitate (Google Ads, Meta Pixel, TikTok Pixel) pentru măsurarea performanței și a campaniilor. Vezi{' '}
                   <Link href="/cookies" className="font-semibold text-[var(--primary)] hover:underline">
                     Politica de cookies
                   </Link>
@@ -244,6 +244,13 @@ export function CookieConsentBanner() {
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
               >
                 Doar necesare
+              </button>
+              <button
+                type="button"
+                onClick={() => savePreferences(true, true, true)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs font-bold text-[var(--text)] transition hover:border-[var(--primary)]"
+              >
+                Acceptă toate
               </button>
               <button
                 type="button"

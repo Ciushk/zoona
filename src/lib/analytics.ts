@@ -21,6 +21,7 @@ export const HAS_ANY_TRACKING = HAS_GOOGLE_TAG || HAS_META_PIXEL || HAS_TIKTOK_P
 declare global {
   interface Window {
     dataLayer?: unknown[];
+    __zoonaGoogleConfigured?: boolean;
     gtag?: (...args: unknown[]) => void;
     fbq?: ((...args: unknown[]) => void) & {
       callMethod?: (...args: unknown[]) => void;

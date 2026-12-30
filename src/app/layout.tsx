@@ -13,6 +13,7 @@ import { PwaRegister } from '@/components/PwaRegister';
 import { ResumeBlankRecovery } from '@/components/ResumeBlankRecovery';
 import { NativeAppUrlListener } from '@/components/NativeAppUrlListener';
 import { AnalyticsScripts } from '@/components/AnalyticsScripts';
+import { GA_ID, GOOGLE_ADS_ID } from '@/lib/analytics';
 import { AdLandingBeacon } from '@/components/AdLandingBeacon';
 import { ReturnToTracker } from '@/components/ReturnToTracker';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
@@ -92,6 +93,8 @@ export const viewport: Viewport = {
 
 const THEME_INIT_SCRIPT = `(function(){try{var u=localStorage.getItem('zoona_ui_prefs');var r=u||localStorage.getItem('zoona_state_v2');var p=r?JSON.parse(r):null;var t=p&&p.theme?p.theme:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var d=document.documentElement;if(t==='dark'){d.classList.add('dark');d.setAttribute('data-theme','dark');d.style.backgroundColor='#0B1120';}else{d.classList.remove('dark');d.setAttribute('data-theme','light');d.style.backgroundColor='#F7F8FA';}if(p&&p.largeText){d.setAttribute('data-zoom','large');}else{d.removeAttribute('data-zoom');}}catch(e){}})();`;
 
+const GOOGLE_INIT_SCRIPT = "(function(){try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform()){var pl=c.getPlatform?c.getPlatform():'';if(!pl||pl==='android')return;}var ga=GA_PLACEHOLDER,aw=AW_PLACEHOLDER;if(!ga&&!aw)return;var p=null;try{p=JSON.parse(localStorage.getItem('zoona_cookie_consent_v1')||'null');}catch(e){}var a=!!(p&&p.analytics),m=!!(p&&p.marketing);window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};var consent={ad_storage:m?'granted':'denied',analytics_storage:a?'granted':'denied',ad_user_data:m?'granted':'denied',ad_personalization:m?'granted':'denied'};var initial=Object.assign({},consent);if(!a&&!m)initial.wait_for_update=500;window.gtag('consent','default',initial);window.gtag('js',new Date());if(p)window.gtag('consent','update',consent);var full=window.location.href;window.gtag('set',{page_location:full,page_path:window.location.pathname+window.location.search});if(ga)window.gtag('config',ga,{anonymize_ip:true,page_location:full});if(aw)window.gtag('config',aw,{page_location:full});window.__zoonaGoogleConfigured=true;var s=document.createElement('script');s.id='zoona-gtag-script';s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(ga||aw);document.head.appendChild(s);}catch(e){}})();".replace('GA_PLACEHOLDER', JSON.stringify(GA_ID)).replace('AW_PLACEHOLDER', JSON.stringify(GOOGLE_ADS_ID));
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -101,6 +104,7 @@ export default function RootLayout({
     <html lang="ro" className={`${inter.variable} ${plusJakarta.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: GOOGLE_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
         <AnalyticsScripts />

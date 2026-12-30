@@ -3,7 +3,13 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useMarketplace } from '@/components/MarketplaceProvider';
-import { clearReturnTo, isSafeInternalPath, readReturnTo, rememberReturnTo } from '@/lib/return-to';
+import {
+  clearReturnTo,
+  isSafeInternalPath,
+  readReturnTo,
+  rememberCampaignLanding,
+  rememberReturnTo,
+} from '@/lib/return-to';
 
 export function ReturnToTracker() {
   const pathname = usePathname();
@@ -12,7 +18,9 @@ export function ReturnToTracker() {
 
   useEffect(() => {
     if (!pathname || pathname.startsWith('/cont')) return;
-    rememberReturnTo(window.location.pathname + window.location.search);
+    const current = window.location.pathname + window.location.search;
+    rememberCampaignLanding(current);
+    rememberReturnTo(current);
   }, [pathname]);
 
   useEffect(() => {
@@ -23,7 +31,9 @@ export function ReturnToTracker() {
       const href = anchor.getAttribute('href') || '';
       if (!href.startsWith('/cont')) return;
       if (window.location.pathname.startsWith('/cont')) return;
-      rememberReturnTo(window.location.pathname + window.location.search);
+      const current = window.location.pathname + window.location.search;
+      rememberCampaignLanding(current);
+      rememberReturnTo(current);
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);

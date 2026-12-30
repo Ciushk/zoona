@@ -59,7 +59,14 @@ export function Footer() {
   }, []);
 
   if (pathname?.startsWith('/mesaje') || pathname?.startsWith('/publica')) {
-    return null;
+    return (
+      <footer className="flex justify-center px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-2 lg:pb-4">
+        <OpenCookieSettingsButton
+          label="Preferințe cookie"
+          className="inline-flex min-h-[44px] items-center text-xs font-medium text-[var(--text-muted)] transition hover:underline"
+        />
+      </footer>
+    );
   }
 
   return (
@@ -172,7 +179,7 @@ export function Footer() {
               ))}
               <li>
                 <OpenCookieSettingsButton
-                  label="Preferințe cookies"
+                  label="Preferințe cookie"
                   className="inline-flex min-h-[44px] items-center gap-1.5 py-2 text-left text-sm font-medium text-[var(--primary)] transition hover:underline"
                 />
               </li>
