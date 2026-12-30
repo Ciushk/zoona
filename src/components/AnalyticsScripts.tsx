@@ -28,12 +28,17 @@ function ensureGtagInitialized(): void {
       // eslint-disable-next-line prefer-rest-params
       window.dataLayer!.push(arguments);
     };
-    // Google Consent Mode v2 — implicit 'denied' până la acceptul utilizatorului
+    // Google Consent Mode v2 — citește consimțământul salvat înainte de default/config,
+    // ca primul session_start/page_view să nu plece denied dacă utilizatorul a acceptat deja.
+    const stored = readCookieConsent();
+    const analyticsGranted = Boolean(stored?.analytics);
+    const marketingGranted = Boolean(stored?.marketing);
     window.gtag('consent', 'default', {
-      ad_storage: 'denied',
-      analytics_storage: 'denied',
-      ad_user_data: 'denied',
-      ad_personalization: 'denied',
+      ad_storage: marketingGranted ? 'granted' : 'denied',
+      analytics_storage: analyticsGranted ? 'granted' : 'denied',
+      ad_user_data: marketingGranted ? 'granted' : 'denied',
+      ad_personalization: marketingGranted ? 'granted' : 'denied',
+      ...(analyticsGranted || marketingGranted ? {} : { wait_for_update: 500 }),
     });
     window.gtag('js', new Date());
   }
@@ -134,11 +139,12 @@ export function AnalyticsScripts() {
   const pathname = usePathname();
   const googleConfiguredRef = useRef(false);
   const lastTrackedPathRef = useRef<string>('');
+  const grantedAcceptPageViewRef = useRef<string>('');
 
   useEffect(() => {
     if (!HAS_ANY_TRACKING || isNativeAndroidApp()) return;
 
-    const applyConsent = () => {
+    const applyConsent = (fromEvent = false) => {
       if (isNativeAndroidApp()) return;
       const prefs = readCookieConsent();
 
@@ -159,6 +165,17 @@ export function AnalyticsScripts() {
         }
       }
 
+      if (
+        fromEvent &&
+        HAS_GOOGLE_TAG &&
+        prefs?.analytics &&
+        googleConfiguredRef.current &&
+        grantedAcceptPageViewRef.current !== (prefs.updatedAt || 'accepted')
+      ) {
+        grantedAcceptPageViewRef.current = prefs.updatedAt || 'accepted';
+        window.gtag?.('event', 'page_view', { page_path: window.location.pathname });
+      }
+
       if (HAS_META_PIXEL && prefs?.marketing) {
         ensureMetaPixelLoaded();
       }
@@ -172,9 +189,10 @@ export function AnalyticsScripts() {
 
     applyConsent();
 
-    window.addEventListener('zoona:cookie-consent-updated', applyConsent);
+    const onConsentUpdated = () => applyConsent(true);
+    window.addEventListener('zoona:cookie-consent-updated', onConsentUpdated);
     return () => {
-      window.removeEventListener('zoona:cookie-consent-updated', applyConsent);
+      window.removeEventListener('zoona:cookie-consent-updated', onConsentUpdated);
     };
   }, []);
 
