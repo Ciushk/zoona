@@ -101,6 +101,7 @@ service cloud.firestore {
     // Anunțuri: citire publică doar dacă nu e pending_review / rejected / suspended (acestea doar pentru proprietar sau admin)
     // Creare/modificare fără auto-promovare, fără falsificare views_count/bumped_at, fără auto-verificare firmă și fără ocolirea moderării
     match /listings/{listingId} {
+      allow get: if isSignedIn() && resource == null;
       allow read: if (
           resource.data.status != 'pending_review' &&
           resource.data.status != 'rejected' &&

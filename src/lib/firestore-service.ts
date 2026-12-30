@@ -5,10 +5,12 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocFromServer,
   increment,
   limit,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -242,18 +244,52 @@ async function commitListingChange(
   }
 }
 
-export async function createFirestoreListing(listing: Listing): Promise<void> {
-  if (!db) return;
-  const ref = doc(db, 'listings', listing.id);
+export async function createFirestoreListing(listing: Listing): Promise<Listing> {
+  if (!db) return listing;
+  const database = db;
+  const ref = doc(database, 'listings', listing.id);
   const data = stripUndefined(listing as unknown as Record<string, unknown>);
-  // New listings awaiting moderation become public through publish-check, which sends the signal.
-  await commitListingChange(
-    listing.id,
-    'published',
-    (batch) => batch.set(ref, data),
-    () => setDoc(ref, data),
-    listing.status !== 'active'
-  );
+
+  const createOnce = (includeSignal: boolean) =>
+    runTransaction(database, async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists()) {
+        const existing = snap.data() as Listing;
+        if (existing.user_id !== listing.user_id) {
+          throw new Error('Listing identifier belongs to another user');
+        }
+        return existing;
+      }
+      tx.set(ref, data);
+      if (includeSignal) {
+        tx.set(doc(database, 'settings', 'listings_meta'), listingSignal(listing.id, 'published'));
+      }
+      return listing;
+    });
+
+  try {
+    // New listings awaiting moderation become public through publish-check, which sends the signal.
+    try {
+      return await createOnce(listing.status === 'active');
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code || '';
+      if (listing.status === 'active' && (code === 'permission-denied' || code === 'firestore/permission-denied')) {
+        return await createOnce(false);
+      }
+      throw err;
+    }
+  } catch (err) {
+    try {
+      const snap = await getDocFromServer(ref);
+      if (snap.exists()) {
+        const existing = snap.data() as Listing;
+        if (existing.user_id === listing.user_id) return existing;
+      }
+    } catch {
+      // Preserve the original write error.
+    }
+    throw err;
+  }
 }
 
 export async function updateFirestoreListing(

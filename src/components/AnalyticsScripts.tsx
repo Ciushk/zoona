@@ -38,7 +38,6 @@ function ensureGtagInitialized(): void {
       analytics_storage: analyticsGranted ? 'granted' : 'denied',
       ad_user_data: marketingGranted ? 'granted' : 'denied',
       ad_personalization: marketingGranted ? 'granted' : 'denied',
-      ...(analyticsGranted || marketingGranted ? {} : { wait_for_update: 500 }),
     });
     window.gtag('js', new Date());
   }
@@ -154,6 +153,7 @@ export function AnalyticsScripts() {
           googleConfiguredRef.current = true;
         }
         if (fromEvent || !window.__zoonaGoogleConfigured) {
+          window.gtag?.('set', { page_location: window.location.href, page_path: window.location.pathname + window.location.search });
           updateGoogleConsent(prefs);
         }
 
@@ -161,7 +161,8 @@ export function AnalyticsScripts() {
         // fără consimțământ trimite doar ping-uri cookieless (gcs=G100) pentru atribuire (ex. trafic fb / paid).
         if (!googleConfiguredRef.current) {
           if (GA_ID) {
-            window.gtag?.('config', GA_ID, { anonymize_ip: true, page_location: window.location.href });
+            window.gtag?.('config', GA_ID, { anonymize_ip: true, send_page_view: true, page_location: window.location.href, transport_type: 'beacon' });
+            window.__zoonaFlushPageView?.();
           }
           if (GOOGLE_ADS_ID) {
             window.gtag?.('config', GOOGLE_ADS_ID, { page_location: window.location.href });
@@ -178,7 +179,8 @@ export function AnalyticsScripts() {
         grantedAcceptPageViewRef.current !== (prefs.updatedAt || 'accepted')
       ) {
         grantedAcceptPageViewRef.current = prefs.updatedAt || 'accepted';
-        window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: window.location.pathname + window.location.search });
+        window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: window.location.pathname + window.location.search, transport_type: 'beacon' });
+        window.__zoonaFlushPageView?.();
       }
 
       if (HAS_META_PIXEL && prefs?.marketing) {
@@ -213,7 +215,9 @@ export function AnalyticsScripts() {
 
     const prefs = readCookieConsent();
     if (HAS_GOOGLE_TAG && googleConfiguredRef.current) {
-      window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: pathname });
+      window.gtag?.('set', { page_location: window.location.href, page_path: pathname });
+      window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: pathname, transport_type: 'beacon' });
+      window.__zoonaFlushPageView?.();
     }
     if (HAS_META_PIXEL && prefs?.marketing && typeof window.fbq === 'function') {
       window.fbq('track', 'PageView');

@@ -56,6 +56,16 @@ import {
   sanitizeProfanity,
 } from '@/lib/content-safety';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
+import {
+  clearPublishId,
+  completedPublishes,
+  newPublishId,
+  publishFlights,
+  rememberPublishId,
+  restorePublishId,
+  setPublishOnboardingHold,
+} from '@/lib/publish-state';
+import { checkPublishStatus } from '@/lib/publish-status-client';
 import { trackListingPublished } from '@/lib/analytics';
 import { compressListingImage } from '@/lib/imageCompression';
 import { deleteUploadedImages, uploadCompressedBlobs, uploadCompressedImage } from '@/lib/imageUpload';
@@ -295,6 +305,7 @@ export function PublishWizardClient() {
     currentUser,
     listings,
     openAuthModal,
+    authModalOpen,
     addListing,
     updateListing,
     updateUserProfile,
@@ -317,13 +328,20 @@ export function PublishWizardClient() {
   const guestPhotoPreviewsRef = useRef<Record<string, string>>({});
   const autoPublishConsumedRef = useRef(false);
   const [createdListing, setCreatedListing] = useState<{ id: string; slug: string } | null>(null);
-  const [draftListingId] = useState<string>(() => {
-    const uuid =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    return `lst-${uuid}`;
-  });
+  const [publishAttempt] = useState(() => restorePublishId());
+  const draftListingIdRef = useRef<string>(publishAttempt.id);
+  const checkPreviousPublishRef = useRef<boolean>(publishAttempt.restored);
+  const publishExecutionRef = useRef<Promise<void> | null>(null);
+  const publishFailureCheckRef = useRef<'missing' | 'unknown'>('unknown');
+  const onboardingHoldOwnerRef = useRef<object>({});
+
+  const holdOnboardingForPublish = () => {
+    setPublishOnboardingHold(onboardingHoldOwnerRef.current, true);
+  };
+  const releaseOnboardingAfterPublish = () => {
+    setPublishOnboardingHold(onboardingHoldOwnerRef.current, false);
+  };
+
   const [selectedPromo, setSelectedPromo] = useState<'none' | ActivePromotionTier>('none');
   const [acceptWaiver, setAcceptWaiver] = useState(false);
   const [billingError, setBillingError] = useState<string | null>(null);
@@ -807,7 +825,11 @@ export function PublishWizardClient() {
   };
 
   const handleResetDraft = () => {
+    if (publishExecutionRef.current) return;
     try {
+      clearPublishId(draftListingIdRef.current);
+      draftListingIdRef.current = newPublishId();
+      checkPreviousPublishRef.current = false;
       localStorage.removeItem(draftKey);
       localStorage.removeItem(`${DRAFT_KEY_PREFIX}guest`);
       clearGuestAutoPublishDraft();
@@ -1226,7 +1248,7 @@ export function PublishWizardClient() {
     return true;
   };
 
-  const ensureListingCreated = async (
+  const createListingInternal = async (
     ownerId: string
   ): Promise<{ id: string; slug: string }> => {
     if (createdListing) {
@@ -1320,7 +1342,7 @@ export function PublishWizardClient() {
       : undefined;
 
     const created = await addListing({
-      id: draftListingId,
+      id: draftListingIdRef.current,
       user_id: ownerId,
       category_id: activeCategory.id,
       subcategory: activeSubcategory.slug,
@@ -1379,7 +1401,7 @@ export function PublishWizardClient() {
         resolvedThumbs && resolvedThumbs.length > 0 ? resolvedThumbs : undefined,
       images: resolvedImages.map((url, i) => ({
         id: `img-new-${Date.now()}-${i}`,
-        listing_id: draftListingId,
+        listing_id: draftListingIdRef.current,
         url,
         ...(resolvedThumbs?.[i] ? { thumbUrl: resolvedThumbs[i] } : {}),
         alt: draft.title,
@@ -1389,6 +1411,7 @@ export function PublishWizardClient() {
 
     // Marchează salvarea ca reușită imediat după scrierea anunțului
     const ref = { id: created.id, slug: created.slug };
+    completedPublishes.set(ownerId + ':' + created.id, ref);
     setCreatedListing(ref);
     setPublishedId(created.id);
     setPublishedSlug(created.slug);
@@ -1396,7 +1419,7 @@ export function PublishWizardClient() {
       localStorage.removeItem(draftKey);
       localStorage.removeItem(`${DRAFT_KEY_PREFIX}guest`);
       clearGuestAutoPublishDraft();
-      void clearGuestPhotos();
+      void clearGuestPhotos().catch(() => {});
     } catch {
       // ignore storage errors
     }
@@ -1576,6 +1599,107 @@ export function PublishWizardClient() {
     return ref;
   };
 
+  const ensureListingCreated = async (
+    ownerId: string
+  ): Promise<{ id: string; slug: string }> => {
+    if (createdListing) return createdListing;
+    const id = draftListingIdRef.current;
+    const key = ownerId + ':' + id;
+    const syncPublishedResult = (listing: { id: string; slug: string }) => {
+      setCreatedListing(listing);
+      setPublishedId(listing.id);
+      setPublishedSlug(listing.slug);
+      return listing;
+    };
+    const completed = completedPublishes.get(key);
+    if (completed) return syncPublishedResult(completed);
+    const running = publishFlights.get(key);
+    if (running) return running.then(syncPublishedResult);
+
+    const recoverAndModerate = async (listing: { id: string; slug: string; status: string }) => {
+      const ref = { id: listing.id, slug: listing.slug };
+      completedPublishes.set(key, ref);
+      setCreatedListing(ref);
+      setPublishedId(ref.id);
+      setPublishedSlug(ref.slug);
+      try {
+        localStorage.removeItem(draftKey);
+        localStorage.removeItem(DRAFT_KEY_PREFIX + 'guest');
+        clearGuestAutoPublishDraft();
+        void clearGuestPhotos().catch(() => {});
+      } catch {
+        // ignore storage errors
+      }
+      if (listing.status === 'pending_review') {
+        setPublishedPendingNote('Anunțul a fost trimis în verificare și va fi publicat în curând.');
+        try {
+          const token = await auth?.currentUser?.getIdToken();
+          if (token) {
+            const res = await fetch('/api/listings/publish-check', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+              body: JSON.stringify({ listingId: listing.id }),
+            });
+            if (res.ok) {
+              const data = (await res.json()) as { status: string; moderationNote?: string };
+              setPublishedPendingNote(
+                data.status === 'pending_review'
+                  ? data.moderationNote || 'Anunțul a fost trimis în verificare și va fi publicat în curând.'
+                  : null
+              );
+            }
+          }
+        } catch (error) {
+          console.warn('Non-critical publish-check failed:', error);
+        }
+      }
+      return ref;
+    };
+
+    const promise = (async () => {
+      try {
+        const previous = checkPreviousPublishRef.current;
+        checkPreviousPublishRef.current = true;
+        rememberPublishId(id);
+
+        if (previous && isFirebaseConfigured) {
+          const status = await checkPublishStatus(id, 1);
+          if (status.state === 'exists') return await recoverAndModerate(status.listing);
+          // The transactional write below still prevents duplicates if this check is unavailable.
+        }
+
+        return await createListingInternal(ownerId);
+      } catch (error) {
+        const saved = completedPublishes.get(key);
+        if (saved) {
+          console.warn('[publish] Non-critical error after saving listing:', error);
+          return saved;
+        }
+        if (isFirebaseConfigured) {
+          const status = await checkPublishStatus(id);
+          if (status.state === 'exists') {
+            console.warn('[publish] Listing exists after interrupted save:', error);
+            return await recoverAndModerate(status.listing);
+          }
+          publishFailureCheckRef.current = status.state === 'missing' ? 'missing' : 'unknown';
+        } else {
+          publishFailureCheckRef.current = 'missing';
+        }
+        throw error;
+      }
+    })();
+
+    publishFlights.set(key, promise);
+    try {
+      const result = await promise;
+      clearPublishId(id);
+      checkPreviousPublishRef.current = false;
+      return result;
+    } finally {
+      if (publishFlights.get(key) === promise) publishFlights.delete(key);
+    }
+  };
+
   const handleUseMyLocation = async () => {
     if (
       typeof navigator === 'undefined' ||
@@ -1622,10 +1746,13 @@ export function PublishWizardClient() {
     }
     const pending = loadGuestAutoPublishDraft<Partial<DraftData>>();
     if (!pending?.pendingAutoPublish) return;
-    autoPublishConsumedRef.current = true;
-    clearGuestAutoPublishDraft();
+    setPublishOnboardingHold(onboardingHoldOwnerRef.current, true);
     const timer = setTimeout(() => {
-      if (pending.selectedPromo && pending.selectedPromo !== 'none') {
+      const current = loadGuestAutoPublishDraft<Partial<DraftData>>();
+      if (!current?.pendingAutoPublish || autoPublishConsumedRef.current) return;
+      autoPublishConsumedRef.current = true;
+      clearGuestAutoPublishDraft();
+      if (current.selectedPromo && current.selectedPromo !== 'none') {
         void executePublishAndPay(currentUser.id);
       } else {
         void executePublishFree(currentUser.id);
@@ -1634,6 +1761,20 @@ export function PublishWizardClient() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, currentUser, publishedDone, isSubmittingStep4]);
+
+  const wasAuthModalOpenRef = useRef(false);
+  useEffect(() => {
+    const wasOpen = wasAuthModalOpenRef.current;
+    wasAuthModalOpenRef.current = authModalOpen;
+    if (wasOpen && !authModalOpen && !currentUser && !auth?.currentUser) {
+      setPublishOnboardingHold(onboardingHoldOwnerRef.current, false);
+    }
+  }, [authModalOpen, currentUser]);
+
+  useEffect(() => {
+    const owner = onboardingHoldOwnerRef.current;
+    return () => setPublishOnboardingHold(owner, false);
+  }, []);
 
   const handlePublishAll = () => {
     if (uploadingFiles.length > 0) {
@@ -1722,14 +1863,18 @@ export function PublishWizardClient() {
     }
   };
 
-  const executePublishFree = async (ownerId: string) => {
+  const executePublishFreeInternal = async (ownerId: string) => {
     if (isSubmittingStep4) return;
     setIsSubmittingStep4(true);
     setCheckoutNotice(null);
     try {
       await ensureListingCreated(ownerId);
       setPublishedDone(true);
-      showToast('Anunțul tău a fost publicat gratuit pe Zoona!');
+      try {
+        showToast('Anunțul tău a fost publicat gratuit pe Zoona!');
+      } catch (toastError) {
+        console.warn('Non-critical publish notification failed:', toastError);
+      }
     } catch (err) {
       console.error('[publish] Failed to save listing:', err);
       const errObj = err as { code?: string; message?: string } | null;
@@ -1738,11 +1883,28 @@ export function PublishWizardClient() {
         message: errObj?.message,
         error: err,
       });
-      setCheckoutNotice('A apărut o eroare la salvarea anunțului. Te rugăm să încerci din nou.');
-      showToast('A apărut o eroare la salvarea anunțului. Încearcă din nou.');
+      const message =
+        publishFailureCheckRef.current === 'missing'
+          ? 'Anunțul nu a fost creat. Te rugăm să încerci din nou.'
+          : 'Nu am putut confirma salvarea anunțului. Verifică anunțurile din cont înainte să încerci din nou; același anunț nu va fi creat de două ori.';
+      setCheckoutNotice(message);
+      showToast(message);
     } finally {
       setIsSubmittingStep4(false);
     }
+  };
+
+  const executePublishFree = (ownerId: string): Promise<void> => {
+    if (publishExecutionRef.current) return publishExecutionRef.current;
+    if (publishedDone) return Promise.resolve();
+    holdOnboardingForPublish();
+    publishFailureCheckRef.current = 'unknown';
+    const promise = executePublishFreeInternal(ownerId).finally(() => {
+      publishExecutionRef.current = null;
+      releaseOnboardingAfterPublish();
+    });
+    publishExecutionRef.current = promise;
+    return promise;
   };
 
   const handlePublishFree = () => {
@@ -1752,6 +1914,8 @@ export function PublishWizardClient() {
         selectedPromo: 'none',
         pendingAutoPublish: true,
       });
+      rememberPublishId(draftListingIdRef.current);
+      holdOnboardingForPublish();
       autoPublishConsumedRef.current = false;
       openAuthModal(
         (user) => {
@@ -1770,7 +1934,7 @@ export function PublishWizardClient() {
     void executePublishFree(currentUser.id);
   };
 
-  const executePublishAndPay = async (ownerId: string) => {
+  const executePublishAndPayInternal = async (ownerId: string) => {
     if (selectedPromo === 'none') {
       await executePublishFree(ownerId);
       return;
@@ -1876,6 +2040,18 @@ export function PublishWizardClient() {
     }
   };
 
+  const executePublishAndPay = (ownerId: string): Promise<void> => {
+    if (selectedPromo === 'none') return executePublishFree(ownerId);
+    if (publishExecutionRef.current) return publishExecutionRef.current;
+    holdOnboardingForPublish();
+    const promise = executePublishAndPayInternal(ownerId).finally(() => {
+      publishExecutionRef.current = null;
+      releaseOnboardingAfterPublish();
+    });
+    publishExecutionRef.current = promise;
+    return promise;
+  };
+
   const handlePublishAndPay = () => {
     if (selectedPromo === 'none') {
       handlePublishFree();
@@ -1904,6 +2080,8 @@ export function PublishWizardClient() {
         selectedPromo,
         pendingAutoPublish: true,
       });
+      rememberPublishId(draftListingIdRef.current);
+      holdOnboardingForPublish();
       autoPublishConsumedRef.current = false;
       openAuthModal(
         (user) => {

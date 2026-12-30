@@ -2677,7 +2677,8 @@ export function MarketplaceProvider({
         updated_at: now,
       };
       if (isFirebaseConfigured) {
-        await createFirestoreListing(created);
+        const savedListing = await createFirestoreListing(created);
+        if (savedListing !== created) Object.assign(created, savedListing);
         if (!exactLocation && auth?.currentUser) {
           void auth.currentUser
             .getIdToken()

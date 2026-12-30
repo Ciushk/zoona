@@ -13,8 +13,14 @@ export function PwaRegister() {
     if (typeof window === 'undefined') return;
 
     let refreshing = false;
+    let hadController = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
     const onControllerChange = () => {
       if (refreshing) return;
+      // The first service worker taking control does not require reloading the current page.
+      if (!hadController) {
+        hadController = true;
+        return;
+      }
       if (new URLSearchParams(window.location.search).has('pwa_handoff')) return;
       if (shouldDeferNativeFacebookReload()) {
         // Keep the current page after returning from native Facebook login.

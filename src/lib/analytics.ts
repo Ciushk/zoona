@@ -22,6 +22,7 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     __zoonaGoogleConfigured?: boolean;
+    __zoonaFlushPageView?: () => void;
     gtag?: (...args: unknown[]) => void;
     fbq?: ((...args: unknown[]) => void) & {
       callMethod?: (...args: unknown[]) => void;

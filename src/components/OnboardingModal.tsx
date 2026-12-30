@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
+import { getPublishOnboardingHold, subscribePublishOnboardingHold } from '@/lib/publish-state';
 import { ArrowLeft, Building2, CheckCircle2, User } from 'lucide-react';
 import { BusinessRegistrationForm } from './BusinessRegistrationForm';
 import { useMarketplace } from './MarketplaceProvider';
@@ -10,7 +11,9 @@ export function OnboardingModal() {
   const [selectedMode, setSelectedMode] = useState<'choice' | 'business'>('choice');
   const [savingIndividual, setSavingIndividual] = useState(false);
 
-  if (!currentUser || !profileLoaded || currentUser.onboardingCompleted === true) {
+  const publishing = useSyncExternalStore(subscribePublishOnboardingHold, getPublishOnboardingHold, () => false);
+
+  if (publishing || !currentUser || !profileLoaded || currentUser.onboardingCompleted === true) {
     return null;
   }
 
