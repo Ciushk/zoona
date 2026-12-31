@@ -170,7 +170,7 @@ jobs:
           import androidx.core.view.WindowInsetsCompat;
           import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
-          import com.getcapacitor.BridgeWebViewClient;
+          import com.getcapacitor.WebViewListener;
 
           public class MainActivity extends BridgeActivity {
               private static final String TAG = "ZoonaMainActivity";
@@ -211,20 +211,18 @@ jobs:
 
               /**
                * If Android kills the WebView renderer (memory pressure while the app is in the
-               * background), the default client returns false and the app crashes or stays blank.
-               * Extend BridgeWebViewClient so Capacitor keeps handling navigation, then recreate
-               * the activity, which builds a fresh WebView that loads https://zoona.ro again.
+               * background), recreate the activity so a fresh WebView loads https://zoona.ro.
+               * Uses Capacitor's WebViewListener hook instead of replacing the bridge's
+               * WebViewClient (replacing the client broke startup in 1.0.20/1.0.21).
                */
               private void installRenderProcessGoneRecovery() {
                   if (getBridge() == null) {
                       return;
                   }
                   final MainActivity activity = this;
-                  getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                  getBridge().addWebViewListener(new WebViewListener() {
                       @Override
                       public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                          // Keep Capacitor's listener notifications.
-                          super.onRenderProcessGone(view, detail);
                           boolean crashed = detail != null && detail.didCrash();
                           Log.w(TAG, "WebView render process gone (crashed=" + crashed + "); recovering.");
 
@@ -364,7 +362,7 @@ jobs:
           app_gradle = Path("android/app/build.gradle")
           gtext = app_gradle.read_text(encoding="utf-8")
           run_num = int(os.environ.get("GH_RUN_NUMBER") or "2")
-          version_code = max(21, run_num)  # 1.0.21 is the minimum for this release (AD_ID fix)
+          version_code = max(22, run_num)  # 1.0.22 minimum (startup fix: no WebViewClient replacement)
           gtext, vcount = re.subn(r'versionCode\s+\d+', f'versionCode {version_code}', gtext, count=1)
           assert vcount > 0, "versionCode not found in android/app/build.gradle"
           gtext = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{version_code}"', gtext, count=1)
