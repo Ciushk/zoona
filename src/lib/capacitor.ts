@@ -149,6 +149,12 @@ export function isNativeAndroidApp(): boolean {
   return !platform || platform === 'android';
 }
 
+export function isAndroidWebViewOrNative(): boolean {
+  if (isNativeAndroidApp()) return true;
+  if (typeof navigator === 'undefined') return false;
+  return /;\s*wv\)/i.test(navigator.userAgent || '');
+}
+
 export async function registerNativePushNotifications(
   getIdToken: () => Promise<string | null>
 ): Promise<{ registered: boolean; token?: string }> {

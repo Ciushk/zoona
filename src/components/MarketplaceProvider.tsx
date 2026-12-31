@@ -37,6 +37,7 @@ import {
 import {
   getCurrentPositionWithFallback,
   isNativeAndroidApp,
+  isAndroidWebViewOrNative,
   registerNativePushNotifications,
   NativeFacebookLoginCancelledError,
   signInWithNativeFacebook,
@@ -762,6 +763,7 @@ export function MarketplaceProvider({
             }
             setAuthModalOpen(false);
             if (
+              !isAndroidWebViewOrNative() &&
               savedNext &&
               savedNext.startsWith('/') &&
               !savedNext.startsWith('//') &&

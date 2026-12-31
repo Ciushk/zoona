@@ -51,6 +51,7 @@ import {
 } from './SearchInputWithSuggestions';
 import { UnifiedLocationSearch } from './UnifiedLocationSearch';
 import { useMarketplace } from './MarketplaceProvider';
+import { isAndroidWebViewOrNative } from '@/lib/capacitor';
 import { detectSearchCategoryIntent } from '@/lib/search-intent';
 
 export interface CatalogActiveCityLink {
@@ -2272,7 +2273,7 @@ export function SearchCatalogClient({
           )}
 
           {/* Toggleable Map View */}
-          {showMap && (
+          {showMap && !isAndroidWebViewOrNative() && (
             <div className="mb-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
               <SearchMap
                 query={mapQuery}

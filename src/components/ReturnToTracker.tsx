@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { isAndroidWebViewOrNative } from '@/lib/capacitor';
 import { useMarketplace } from '@/components/MarketplaceProvider';
 import {
   beginLogin,
@@ -17,6 +18,7 @@ export function ReturnToTracker() {
   const accountNavigationRef = useRef(false);
 
   useEffect(() => {
+    if (isAndroidWebViewOrNative()) return;
     if (!pathname) return;
     const previous = previousPathRef.current;
     previousPathRef.current = pathname;
@@ -37,6 +39,7 @@ export function ReturnToTracker() {
   }, [pathname]);
 
   useEffect(() => {
+    if (isAndroidWebViewOrNative()) return;
     const onClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
       const anchor = target?.closest?.('a');
@@ -77,6 +80,7 @@ export function ReturnToTracker() {
   }, [currentUser]);
 
   useEffect(() => {
+    if (isAndroidWebViewOrNative()) return;
     if (!authResolved) return;
     if (!currentUser) {
       wasLoggedOutRef.current = true;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { isAndroidWebViewOrNative } from '@/lib/capacitor';
 
 const RELOAD_KEY = 'zoona_resume_blank_reload_at';
 const RELOAD_GUARD_MS = 30_000;
@@ -36,6 +37,7 @@ function markReloaded(): void {
 
 export function ResumeBlankRecovery() {
   useEffect(() => {
+    if (isAndroidWebViewOrNative()) return;
     let timer = 0;
 
     const check = () => {

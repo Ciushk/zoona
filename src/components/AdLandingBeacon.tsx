@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { isNativeAndroidApp } from '@/lib/capacitor';
+import { isAndroidWebViewOrNative } from '@/lib/capacitor';
 
 declare global {
   interface Window {
@@ -15,6 +15,7 @@ function clip(value: string | null): string {
 
 export function AdLandingBeacon() {
   useEffect(() => {
+    if (typeof window === 'undefined' || isAndroidWebViewOrNative()) return;
     try {
       countLanding();
     } finally {
@@ -24,7 +25,7 @@ export function AdLandingBeacon() {
     }
 
     function countLanding() {
-    if (typeof window === 'undefined' || isNativeAndroidApp()) return;
+    if (typeof window === 'undefined' || isAndroidWebViewOrNative()) return;
     // Fără stocare pe dispozitiv: URL-ul original de aterizare este păstrat doar în memorie
     // (scriptul din <head> scoate parametrii de campanie din adresă), iar dublurile din
     // aceeași pagină sunt oprite de un flag în memorie.
