@@ -1,4 +1,5 @@
 'use client';
+import { getListingTitleExample } from '@/lib/listing-title-examples';
 import { evaluateFreePromo, formatFreePromoExpiry } from '@/lib/free-promo';
 import { useFreePromoNow } from '@/components/useFreePromoNow';
 
@@ -2954,7 +2955,7 @@ export function PublishWizardClient() {
                     clearFieldError('title');
                     if (stepError) setStepError(null);
                   }}
-                  placeholder="Ex: iPhone 15 Pro 256GB, stare impecabilă"
+                  placeholder={'Ex: ' + getListingTitleExample(draft.categorySlug, draft.subcategorySlug)}
                   aria-invalid={Boolean(fieldErrors.title)}
                   className={`h-[52px] w-full rounded-[14px] border bg-[var(--surface)] px-3.5 text-base font-medium text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 ${
                     fieldErrors.title ? 'border-red-500 ring-2 ring-red-500/20' : 'border-[var(--border)]'

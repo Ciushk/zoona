@@ -1,5 +1,6 @@
 import { getCategoryById, getCategoryBySlug, getSubcategoryBySlug } from './categories';
 import type { InteractionMode } from './types';
+import { getListingTitleExample } from './listing-title-examples';
 
 export interface SafetySectionCopy {
   title: string;
@@ -117,7 +118,7 @@ export function getCategoryUx(
     ? 'Poze'
     : 'Poze produs';
 
-  let titlePlaceholder = 'ex. iPhone 14 Pro 128GB, impecabil';
+  let titlePlaceholder = 'ex. ' + getListingTitleExample(cat?.slug, sub?.slug);
   let descriptionPlaceholder =
     'Descrie starea reală, accesoriile incluse și orice detaliu util pentru cumpărător.';
   let priceSectionTitle = 'Preț și livrare';
