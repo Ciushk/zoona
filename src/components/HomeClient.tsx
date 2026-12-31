@@ -1442,9 +1442,13 @@ export function HomeClient({
         <div className="mb-2 flex flex-col lg:mb-3 lg:flex-row lg:items-baseline lg:justify-between">
           <h2
             id="home-feed-heading"
-            className="font-heading text-[22px] font-bold leading-[44px] tracking-[-0.02em] text-[var(--text)] lg:text-[26px]"
+            className="min-w-0 max-w-full py-2 font-heading text-[22px] font-bold leading-[28px] tracking-[-0.02em] text-[var(--text)] [overflow-wrap:anywhere] lg:py-1.5 lg:text-[26px] lg:leading-[32px]"
           >
-            {selectedCity !== 'Toată țara' ? (
+            {activeSort === 'noi' ? (
+              'Proaspăt publicate'
+            ) : activeSort === 'pret_asc' ? (
+              'Cele mai bune prețuri'
+            ) : selectedCity !== 'Toată țara' ? (
               <>
                 Aproape de tine · <span className="text-[var(--primary)]">{selectedCity}</span>
               </>
