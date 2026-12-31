@@ -191,7 +191,7 @@ export default function AngajatoriPage() {
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] sm:w-auto"
           />
           <Link
-            href="/anunturi/locuri-de-munca"
+            href="/joburi"
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:w-auto"
           >
             <Users className="h-4 w-4 text-[var(--primary)]" />

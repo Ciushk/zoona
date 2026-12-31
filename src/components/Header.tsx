@@ -151,7 +151,7 @@ export function Header() {
     : [];
   const unreadNotifCount = myNotifications.filter((n) => !n.read).length;
 
-  if (pathname?.startsWith('/publica')) {
+  if (pathname?.startsWith('/publica') || pathname?.startsWith('/joburi/publica')) {
     return null;
   }
 
@@ -183,6 +183,15 @@ export function Header() {
                 className="hidden h-[26px] w-auto object-contain object-left lg:h-[30px] dark:block"
               />
             </Link>
+            {pathname?.startsWith('/joburi') && (
+              <Link
+                href="/joburi"
+                id="zoona-joburi-pill"
+                className="ml-2 inline-flex min-h-[28px] items-center rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-bold tracking-tight text-[#2563EB] ring-1 ring-[#2563EB]/20 transition hover:bg-[#DBEAFE] dark:bg-[#1E3A8A]/40 dark:text-[#60A5FA] dark:ring-[#60A5FA]/30"
+              >
+                Joburi
+              </Link>
+            )}
           </div>
 
           {/* Right: Mobile = ONLY lei/€ + Light/Dark; Desktop = Toată țara ▾ + lei/€ + Zoom + Light/Dark + Notifications */}

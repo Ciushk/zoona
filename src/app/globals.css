@@ -530,3 +530,15 @@ main h3,
   word-break: break-word;
 }
 
+
+/* Zoona Joburi contextual dock 200ms crossfade + translateY 4px */
+@keyframes zoonaDockSwap {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.zoona-dock-swap {
+  animation: zoonaDockSwap 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoona-dock-swap { animation: none; }
+}

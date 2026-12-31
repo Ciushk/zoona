@@ -88,6 +88,16 @@ const nextConfig: NextConfig = {
 
     const rules = [
       {
+        source: '/anunturi/locuri-de-munca',
+        destination: '/joburi',
+        permanent: true,
+      },
+      {
+        source: '/anunturi/locuri-de-munca/:path*',
+        destination: '/joburi',
+        permanent: true,
+      },
+      {
         source: '/anunturi/servicii-meseriasi',
         destination: '/anunturi/servicii',
         permanent: true,

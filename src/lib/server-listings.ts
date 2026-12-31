@@ -133,8 +133,11 @@ export async function getServerInitialListings(options?: {
       })
     );
 
-    const visibleItems = items.filter((item) =>
-      isListingPubliclyVisible(item, { allowInactive: true })
+    const visibleItems = items.filter(
+      (item) =>
+        item.category_id !== 'locuri-de-munca' &&
+        item.category_id !== 'cat-munca' &&
+        isListingPubliclyVisible(item, { allowInactive: true })
     );
 
     if ((globalThis.__zoonaListingsGeneration ?? 0) === generation) {

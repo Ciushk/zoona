@@ -724,6 +724,14 @@ export function PublishWizardClient() {
     };
   }, [hydrated, currentUser, listings, draftRestored, draft.postAs, draft.categorySlug, publishedId, websiteResetCount]);
 
+  // Redirecționare la Zoona Joburi când utilizatorul alege categoria Locuri de muncă
+  useEffect(() => {
+    if (!hydrated || publishedId) return;
+    if (draft.categorySlug === 'locuri-de-munca') {
+      router.replace('/joburi/publica?from=publica');
+    }
+  }, [hydrated, publishedId, draft.categorySlug, router]);
+
   // Firmele (inclusiv cele verificate ANAF) publică joburile întotdeauna ca Firmă / PFA.
   useEffect(() => {
     if (!hydrated || !currentUser || publishedId) return;

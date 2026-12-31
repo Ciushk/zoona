@@ -22,12 +22,12 @@ export function EmployerPrimaryCta({
   if (isBusinessUser) {
     return (
       <>
-        <Link href="/cont?tab=angajator" className={className}>
+        <Link href="/joburi/angajator" className={className}>
           <LayoutDashboard className="h-4 w-4 shrink-0" />
           <span>Gestionează joburile tale</span>
         </Link>
         <Link
-          href="/publica?categorie=locuri-de-munca"
+          href="/joburi/publica"
           className={
             secondaryClassName ||
             'inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-5 py-3 text-sm font-bold text-[var(--primary)] transition hover:bg-[var(--primary-soft)] sm:w-auto'
@@ -41,7 +41,7 @@ export function EmployerPrimaryCta({
   }
 
   return (
-    <Link href="/publica?categorie=locuri-de-munca" className={className}>
+    <Link href="/joburi/publica" className={className}>
       <span>{label}</span>
       <ArrowRight className="h-4 w-4 shrink-0" />
     </Link>

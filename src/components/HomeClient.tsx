@@ -367,6 +367,10 @@ export function HomeClient({
 
     if (forcedCategorySlug) {
       if (trimmed) params.set('q', trimmed);
+      if (forcedCategorySlug === 'locuri-de-munca') {
+        router.push(`/joburi${params.toString() ? `?${params.toString()}` : ''}`);
+        return;
+      }
       router.push(
         `/anunturi/${forcedCategorySlug}${params.toString() ? `?${params.toString()}` : ''}`
       );
@@ -376,6 +380,10 @@ export function HomeClient({
     const intent = trimmed ? detectSearchCategoryIntent(trimmed) : null;
     if (intent) {
       params.set('q', trimmed);
+      if (intent.categorySlug === 'locuri-de-munca') {
+        router.push(`/joburi?${params.toString()}`);
+        return;
+      }
       params.set('auto_cat', '1');
       router.push(`/anunturi/${intent.categorySlug}?${params.toString()}`);
       return;
@@ -1158,7 +1166,7 @@ export function HomeClient({
                         className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/35 p-4"
                       >
                         <Link
-                          href={`/anunturi/${cat.slug}`}
+                          href={cat.slug === 'locuri-de-munca' ? (selectedCity && selectedCity !== 'Toată țara' ? `/joburi?loc=${encodeURIComponent(selectedCity)}` : '/joburi') : `/anunturi/${cat.slug}`}
                           onClick={() => setAllCatsModalOpen(false)}
                           className="flex items-center gap-2.5 font-heading text-sm font-extrabold text-[var(--text)] hover:text-[#2563EB]"
                         >
@@ -1185,7 +1193,7 @@ export function HomeClient({
                           ))}
                         </ul>
                         <Link
-                          href={`/anunturi/${cat.slug}`}
+                          href={cat.slug === 'locuri-de-munca' ? (selectedCity && selectedCity !== 'Toată țara' ? `/joburi?loc=${encodeURIComponent(selectedCity)}` : '/joburi') : `/anunturi/${cat.slug}`}
                           onClick={() => setAllCatsModalOpen(false)}
                           className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
                         >
@@ -1335,7 +1343,7 @@ export function HomeClient({
                         <div key={cat.id}>
                           <div className="flex min-h-[56px] items-center justify-between gap-2 px-3.5 py-2">
                             <Link
-                              href={`/anunturi/${cat.slug}`}
+                              href={cat.slug === 'locuri-de-munca' ? (selectedCity && selectedCity !== 'Toată țara' ? `/joburi?loc=${encodeURIComponent(selectedCity)}` : '/joburi') : `/anunturi/${cat.slug}`}
                               onClick={() => setMobileAllCatsOpen(false)}
                               className="flex min-w-0 flex-1 items-center gap-3"
                             >
@@ -1374,7 +1382,7 @@ export function HomeClient({
                           {expanded && (
                             <div className="border-t border-[var(--border)] bg-[var(--surface-muted)]/40 px-4 py-2.5 space-y-1">
                               <Link
-                                href={`/anunturi/${cat.slug}`}
+                                href={cat.slug === 'locuri-de-munca' ? (selectedCity && selectedCity !== 'Toată țara' ? `/joburi?loc=${encodeURIComponent(selectedCity)}` : '/joburi') : `/anunturi/${cat.slug}`}
                                 onClick={() => setMobileAllCatsOpen(false)}
                                 className="flex min-h-[40px] items-center justify-between text-xs font-bold text-[#2563EB] dark:text-[#60A5FA]"
                               >
@@ -1408,9 +1416,9 @@ export function HomeClient({
       {jobsBannerInfo.count > 0 && (
         <section className="mt-4">
           <Link
-            href={`/anunturi?categorie=locuri-de-munca${
+            href={`/joburi${
               jobsBannerInfo.zoneCity
-                ? `&oras=${encodeURIComponent(jobsBannerInfo.zoneCity)}&raza=50`
+                ? `?loc=${encodeURIComponent(jobsBannerInfo.zoneCity)}&raza=50`
                 : ''
             }`}
             className="group flex items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-4 py-2.5 transition hover:border-[var(--primary)] hover:shadow-sm sm:px-5"
