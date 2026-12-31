@@ -75,7 +75,7 @@ interface CapacitorPluginRegistry {
     addListener: (
       event: string,
       cb: (data: { url?: string }) => void
-    ) => Promise<{ remove: () => Promise<void> }>;
+    ) => Promise<{ remove: () => Promise<void> }> | { remove: () => Promise<void> };
   };
   FirebaseAuthentication?: {
     signInWithYahoo: (opts?: {
@@ -428,17 +428,42 @@ export function listenNativeAppUrlOpen(
   if (!isNativeAndroidApp() || !appPlugin?.addListener) {
     return () => {};
   }
-  let handle: { remove: () => Promise<void> } | null = null;
-  void appPlugin
-    .addListener('appUrlOpen', (data) => {
+  let handle: { remove: () => Promise<void> | void } | null = null;
+  let removed = false;
+  try {
+    const res = appPlugin.addListener('appUrlOpen', (data) => {
       if (data?.url) onUrl(data.url);
-    })
-    .then((h) => {
-      handle = h;
-    });
+    }) as
+      | Promise<{ remove?: () => Promise<void> | void }>
+      | { remove?: () => Promise<void> | void }
+      | undefined;
+
+    if (res && typeof (res as Promise<unknown>).then === 'function') {
+      void (res as Promise<{ remove?: () => Promise<void> | void }>)
+        .then((h) => {
+          if (removed) {
+            void h?.remove?.();
+          } else if (h && typeof h.remove === 'function') {
+            handle = { remove: () => h.remove?.() };
+          }
+        })
+        .catch(() => {});
+    } else if (res && typeof (res as { remove?: unknown }).remove === 'function') {
+      handle = {
+        remove: () => (res as { remove: () => Promise<void> | void }).remove(),
+      };
+    }
+  } catch {
+    return () => {};
+  }
 
   return () => {
-    void handle?.remove();
+    removed = true;
+    try {
+      void handle?.remove?.();
+    } catch {
+      // Ignore cleanup errors.
+    }
   };
 }
 
