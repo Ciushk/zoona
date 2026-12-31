@@ -104,6 +104,12 @@ export default function RootLayout({
     <html lang="ro" className={`${inter.variable} ${plusJakarta.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform()){document.documentElement.classList.add('zoona-native');}}catch(e){}})();",
+          }}
+        />
         <script dangerouslySetInnerHTML={{ __html: GOOGLE_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">

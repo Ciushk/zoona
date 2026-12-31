@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
-import { shouldDeferNativeFacebookReload } from '@/lib/capacitor';
+import { isNativeAndroidApp, shouldDeferNativeFacebookReload } from '@/lib/capacitor';
 
 export function PwaRegister() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
@@ -11,6 +11,27 @@ export function PwaRegister() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    // Inside the native Android app (Capacitor WebView loading https://zoona.ro) the
+    // service worker is not needed and can turn navigations/images into WebView error
+    // pages. Remove any existing registration and its caches, and never register one.
+    if (isNativeAndroidApp()) {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => {});
+      }
+      if ('caches' in window) {
+        caches
+          .keys()
+          .then((keys) =>
+            Promise.all(keys.filter((k) => k.startsWith('zoona-')).map((k) => caches.delete(k)))
+          )
+          .catch(() => {});
+      }
+      return;
+    }
 
     let refreshing = false;
     let hadController = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);

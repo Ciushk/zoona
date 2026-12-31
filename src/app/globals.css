@@ -853,3 +853,12 @@ html[data-zoom="large"] .home-switch-search .home-switch-searchbar > :first-chil
     margin-top: 0;
   }
 }
+
+
+/* Native Android app (Capacitor WebView): per-element backdrop blurs on listing cards,
+   badges and overlays exhaust GPU tile memory on many devices ("This page couldn't load",
+   images not rasterized). Keep the glass bottom bar / Glass Dock untouched. */
+html.zoona-native [class*="backdrop-blur"]:not(.zoona-glass-dock):not(.zoona-glass-dock *) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
