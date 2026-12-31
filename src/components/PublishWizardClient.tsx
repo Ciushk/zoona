@@ -2346,7 +2346,7 @@ export function PublishWizardClient() {
     { slug: 'imobiliare', label: 'Imobiliare' },
     { slug: 'electronice-telefoane', label: 'Electronice' },
     { slug: 'casa-gradina', label: 'Casă & Grădină' },
-    { slug: 'servicii-meseriasi', label: 'Servicii' },
+    { slug: 'servicii', label: 'Servicii' },
     { slug: 'locuri-de-munca', label: 'Joburi' },
   ];
 
