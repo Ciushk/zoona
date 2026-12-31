@@ -28,6 +28,7 @@ declare global {
       callMethod?: (...args: unknown[]) => void;
       queue?: unknown[];
       loaded?: boolean;
+      disablePushState?: boolean;
       version?: string;
       push?: (...args: unknown[]) => void;
     };
@@ -37,6 +38,10 @@ declare global {
       track: (...args: unknown[]) => void;
       load?: (id: string) => void;
       disableCookie?: () => void;
+      enableCookie?: () => void;
+      holdConsent?: () => void;
+      revokeConsent?: () => void;
+      grantConsent?: () => void;
     };
     TiktokAnalyticsObject?: string;
   }

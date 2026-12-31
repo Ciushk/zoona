@@ -48,6 +48,49 @@ function withAttributionUrl(run: () => void): void {
   run();
 }
 
+let marketingPixelsRevoked = false;
+
+/** Apply marketing consent changes to pixels that are already loaded. */
+function syncMarketingPixels(marketing: boolean): void {
+  if (typeof window === 'undefined') return;
+  const metaLoaded = typeof window.fbq === 'function';
+  const tiktok = window.ttq;
+
+  if (!marketing) {
+    if ((metaLoaded || tiktok) && !marketingPixelsRevoked) {
+      marketingPixelsRevoked = true;
+      if (metaLoaded) {
+        try { window.fbq!('consent', 'revoke'); } catch { /* ignore */ }
+      }
+      if (tiktok) {
+        try {
+          if (typeof tiktok.revokeConsent === 'function') tiktok.revokeConsent();
+          else if (typeof tiktok.holdConsent === 'function') tiktok.holdConsent();
+        } catch { /* ignore */ }
+        try { tiktok.disableCookie?.(); } catch { /* ignore */ }
+      }
+    }
+    return;
+  }
+
+  if (!marketingPixelsRevoked) return;
+  marketingPixelsRevoked = false;
+  if (metaLoaded) {
+    try {
+      window.fbq!('consent', 'grant');
+      window.fbq!('track', 'PageView');
+    } catch { /* ignore */ }
+  }
+  if (tiktok) {
+    try {
+      tiktok.enableCookie?.();
+      if (typeof tiktok.grantConsent === 'function') tiktok.grantConsent();
+      // The initial TikTok page event is sent by ensureTikTokPixelLoaded if it never loaded.
+      if (document.getElementById('zoona-tiktok-pixel-script')) tiktok.page();
+    } catch { /* ignore */ }
+  }
+}
+
 function setGoogleDisableFlag(id: string, disabled: boolean): void {
   if (!id) return;
   (window as unknown as Record<string, unknown>)['ga-disable-' + id] = disabled;
@@ -153,7 +196,12 @@ function ensureMetaPixelLoaded(): void {
     window._fbq = fbqFn;
   }
 
-  const scriptId = 'zoona-meta-pixel-script';
+  // Zoona sends its own PageView on load and on every route change.
+    // Disable Meta's automatic PageViews, which also fire when campaign
+    // parameters are temporarily restored or removed from the address bar.
+    window.fbq!.disablePushState = true;
+
+    const scriptId = 'zoona-meta-pixel-script';
   if (!document.getElementById(scriptId)) {
     const script = document.createElement('script');
     script.id = scriptId;
@@ -177,7 +225,7 @@ function ensureTikTokPixelLoaded(): void {
     w.TiktokAnalyticsObject = 'ttq';
     const ttq: any = [];
     w.ttq = ttq;
-    ttq.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie'];
+    ttq.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie', 'holdConsent', 'revokeConsent', 'grantConsent'];
     ttq.setAndDefer = function (target: any, method: string) {
       target[method] = function () {
         // eslint-disable-next-line prefer-rest-params
@@ -236,14 +284,14 @@ export function AnalyticsScripts() {
         applyGoogleConsent(prefs);
       }
 
+      syncMarketingPixels(Boolean(prefs?.marketing));
+
       if (HAS_META_PIXEL && prefs?.marketing) {
         ensureMetaPixelLoaded();
       }
 
       if (HAS_TIKTOK_PIXEL && prefs?.marketing) {
         ensureTikTokPixelLoaded();
-      } else if (window.ttq && typeof window.ttq.disableCookie === 'function' && !prefs?.marketing) {
-        window.ttq.disableCookie();
       }
     };
 
@@ -277,10 +325,11 @@ export function AnalyticsScripts() {
       window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: pathname, transport_type: 'beacon' });
       window.__zoonaFlushPageView?.();
     }
-    if (HAS_META_PIXEL && prefs?.marketing && typeof window.fbq === 'function') {
+    const marketingNow = readCookieConsent()?.marketing === true;
+    if (HAS_META_PIXEL && marketingNow && typeof window.fbq === 'function') {
       window.fbq('track', 'PageView');
     }
-    if (canSendTikTok()) {
+    if (marketingNow && canSendTikTok()) {
       window.ttq?.page();
     }
   }, [pathname]);

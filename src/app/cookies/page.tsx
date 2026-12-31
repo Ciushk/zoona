@@ -96,33 +96,31 @@ export default function CookiesPage() {
                   Google Analytics 4 (_ga, _ga_*)
                 </td>
                 <td className="px-4 py-3">
-                  Măsurare statistică agregată a traficului și performanței paginilor (Consent
-                  Mode v2 implicit <code>denied</code> până la acordul tău).
+                  Măsurare statistică agregată a traficului și performanței paginilor (scriptul nu se încarcă înainte de acordul tău).
                 </td>
                 <td className="px-4 py-3">Opționale (dezactivate implicit)</td>
               </tr>
               <tr>
                 <td className="px-4 py-3 font-semibold text-[var(--text)]">Marketing &amp; Publicitate</td>
                 <td className="px-4 py-3 font-mono text-xs">
-                  Google Ads (AW-18567914744), Meta Pixel (_fbp)
+                  Google Ads (AW-18567914744, <code>_gcl_au</code>), Meta Pixel (_fbp)
                 </td>
                 <td className="px-4 py-3">
-                  Măsurarea conversiilor și reclame relevante. Scriptul Meta Pixel nu este
-                  încărcat deloc înainte de acceptul expres al categoriei Marketing.
+                  Măsurarea conversiilor și reclame relevante. Scripturile Google Ads și Meta Pixel nu se încarcă înainte de acceptul expres al categoriei Marketing.
                 </td>
                 <td className="px-4 py-3">Opționale (dezactivate implicit)</td>
               </tr>
               <tr>
                 <td className="px-4 py-3 font-semibold text-[var(--text)]">
-                  TikTok Pixel „Zoona.ro Web” (TikTok Technology Limited, Irlanda)
+                  Marketing &amp; Publicitate
                 </td>
                 <td className="px-4 py-3 font-mono text-xs">
-                  <code>_ttp</code>, <code>_tt_enable_cookie</code> (și alte cookie-uri setate de TikTok Pixel)
+                  TikTok Pixel „Zoona.ro Web” (TikTok Technology Limited, Irlanda): <code>_ttp</code>, <code>_tt_enable_cookie</code> și alte cookie-uri setate de TikTok Pixel
                 </td>
                 <td className="px-4 py-3">
-                  Măsurarea reclamelor TikTok și a conversiilor (vizualizare pagină, înregistrare cont, publicare anunț); doar pe website, nu în aplicația Android
+                  Măsurarea reclamelor TikTok și a conversiilor (vizualizare pagină, înregistrare cont, publicare anunț); doar pe website, nu în aplicația Android. Până la 13 luni.
                 </td>
-                <td className="px-4 py-3">Până la 13 luni</td>
+                <td className="px-4 py-3">Opționale (dezactivate implicit)</td>
               </tr>
             </tbody>
           </table>
