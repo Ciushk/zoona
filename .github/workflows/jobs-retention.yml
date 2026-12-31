@@ -1,0 +1,83 @@
+name: Zoona Joburi retention
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # 02:00 UTC = 04:00 winter / 05:00 summer in Bucharest
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report counts, without changing or deleting data'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zoona-jobs-retention
+  cancel-in-progress: false
+
+jobs:
+  retention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run jobs retention
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          REQUESTED_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          (async () => {
+            const secret = (process.env.CRON_SECRET || '').trim();
+            if (!secret) throw new Error('CRON_SECRET GitHub secret is missing.');
+
+            const event = process.env.GITHUB_EVENT_NAME;
+            let dryRun;
+            if (event === 'schedule') {
+              dryRun = false;
+            } else if (event === 'workflow_dispatch') {
+              dryRun = process.env.REQUESTED_DRY_RUN !== 'false';
+            } else {
+              throw new Error('Unsupported workflow event.');
+            }
+
+            const url = new URL('https://zoona.ro/api/cron/jobs-retention');
+            if (dryRun) url.searchParams.set('dryRun', '1');
+
+            const response = await fetch(url, {
+              method: 'POST',
+              redirect: 'error',
+              headers: {
+                Authorization: 'Bearer ' + secret,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ dryRun }),
+              signal: AbortSignal.timeout(180000),
+            });
+
+            const text = await response.text();
+            let data;
+            try { data = JSON.parse(text); } catch { data = null; }
+
+            if (!response.ok) {
+              throw new Error('Retention request failed with HTTP ' + response.status);
+            }
+            if (!data || data.ok !== true || data.dryRun !== dryRun) {
+              throw new Error('Unexpected retention response.');
+            }
+
+            const output = JSON.stringify(data, null, 2);
+            console.log(output);
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+                '### Zoona Joburi retention\n\n<pre>' + output + '</pre>\n');
+            }
+          })().catch((error) => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
