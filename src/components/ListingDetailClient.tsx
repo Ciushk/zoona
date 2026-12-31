@@ -1381,6 +1381,13 @@ export function ListingDetailClient({
             )}
           </div>
 
+          <AdSlot
+            slot="listing_detail"
+            category={category?.slug || ''}
+            county={listing.county || ''}
+            className="mt-8 lg:hidden"
+          />
+
           {/* 3) Descriere */}
           <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
             <h2 className="mb-2.5 font-heading text-lg font-bold text-[var(--text)]">
@@ -1935,13 +1942,6 @@ export function ListingDetailClient({
           </div>
         </aside>
       </div>
-
-      <AdSlot
-        slot="listing_detail"
-        category={category?.slug || ''}
-        county={listing.county || ''}
-        className="mt-8 lg:hidden"
-      />
 
       {/* Full-width Similar Listings (Photo-first v2 cards) */}
       {similar.length > 0 && (
