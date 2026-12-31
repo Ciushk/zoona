@@ -337,7 +337,13 @@ jobs:
               xml = xml.replace('</manifest>', f'    {fine_remove}\n</manifest>')
           if 'ACCESS_COARSE_LOCATION' not in xml:
               xml = xml.replace('</manifest>', f'    {coarse}\n</manifest>')
+          # Advertising ID: declared in Play Console (analytics + fraud prevention).
+          # Drop any existing/removed AD_ID entry and declare it explicitly.
+          import re as _re
+          xml = _re.sub(r'\s*<uses-permission[^>]*com\.google\.android\.gms\.permission\.AD_ID[^>]*/>', '', xml)
+          xml = xml.replace('</manifest>', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />\n</manifest>')
           manifest.write_text(xml, encoding="utf-8")
+          print("AD_ID permission declared explicitly")
           EOF
 
       - name: Set Android SDK versions (min 24, compile/target 36) and bump versionCode
@@ -358,7 +364,7 @@ jobs:
           app_gradle = Path("android/app/build.gradle")
           gtext = app_gradle.read_text(encoding="utf-8")
           run_num = int(os.environ.get("GH_RUN_NUMBER") or "2")
-          version_code = max(20, run_num)  # 1.0.20 is the minimum for this release
+          version_code = max(21, run_num)  # 1.0.21 is the minimum for this release (AD_ID fix)
           gtext, vcount = re.subn(r'versionCode\s+\d+', f'versionCode {version_code}', gtext, count=1)
           assert vcount > 0, "versionCode not found in android/app/build.gradle"
           gtext = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{version_code}"', gtext, count=1)
