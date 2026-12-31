@@ -143,6 +143,16 @@ send('boot',{
  wv:isWv,
  rs:document.readyState
 });
+window.__zoonaDiagSend=send;
+try{
+ var appP=c&&c.Plugins&&c.Plugins.App;
+ if(appP&&typeof appP.getInfo==='function'){
+  var infoRes=appP.getInfo();
+  var emitInfo=function(i){if(i)send('app_info',{appVer:String(i.version||''),appBuild:String(i.build||'')});};
+  if(infoRes&&typeof infoRes.then==='function'){infoRes.then(emitInfo).catch(function(){});}
+  else{emitInfo(infoRes);}
+ }
+}catch(e){}
 window.addEventListener('error',function(e){
  try{
   if(e&&e.target&&e.target!==window){

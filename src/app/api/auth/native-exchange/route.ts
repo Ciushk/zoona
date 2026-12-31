@@ -31,8 +31,18 @@ function isRateLimited(key: string): boolean {
   return bucket.count > RATE_LIMIT_MAX;
 }
 
-function jsonError(error: string, status: number) {
-  return NextResponse.json({ ok: false, error }, { status, headers: { 'Cache-Control': 'no-store' } });
+function logAuth(step: string, code = '', extra?: Record<string, unknown>) {
+  const payload: Record<string, unknown> = { provider: 'yahoo', step };
+  if (code) payload.code = String(code).slice(0, 80);
+  if (extra) Object.assign(payload, extra);
+  console.log('ZOONA_AUTH_LOG ' + JSON.stringify(payload));
+}
+
+function jsonError(error: string, status: number, code?: string) {
+  return NextResponse.json(
+    code ? { ok: false, error, code } : { ok: false, error },
+    { status, headers: { 'Cache-Control': 'no-store' } }
+  );
 }
 
 function cleanText(value: unknown): string {
@@ -46,42 +56,50 @@ function cleanText(value: unknown): string {
  */
 export async function POST(req: Request) {
   if (isRateLimited(clientIp(req))) {
-    return jsonError('Prea multe încercări. Așteaptă un minut și încearcă din nou.', 429);
+    logAuth('rate_limited', 'rate_limited', { status: 429 });
+    return jsonError('Prea multe încercări. Așteaptă un minut și încearcă din nou.', 429, 'rate_limited');
   }
 
   let body: { idToken?: unknown };
   try {
     body = (await req.json()) as { idToken?: unknown };
   } catch {
-    return jsonError('Cerere invalidă.', 400);
+    logAuth('parse_body', 'invalid_json', { status: 400 });
+    return jsonError('Cerere invalidă.', 400, 'invalid_json');
   }
 
   const idToken = cleanText(body?.idToken);
   if (!idToken || idToken.length < 100 || idToken.length > 8192) {
-    return jsonError('Lipsește tokenul de autentificare.', 400);
+    logAuth('validate_token', 'missing_or_invalid_len', { status: 400, len: idToken.length });
+    return jsonError('Lipsește tokenul de autentificare.', 400, 'missing_id_token');
   }
 
   const adminAuth = getAdminAuth();
   const adminDb = getAdminDb();
   if (!adminAuth || !adminDb) {
-    return jsonError('Serviciul de autentificare nu este disponibil momentan.', 503);
+    logAuth('init_admin', 'admin_unavailable', { status: 503, hasAuth: Boolean(adminAuth), hasDb: Boolean(adminDb) });
+    return jsonError('Serviciul de autentificare nu este disponibil momentan.', 503, 'admin_unavailable');
   }
 
   let decoded;
   try {
     decoded = await adminAuth.verifyIdToken(idToken, true);
-  } catch {
-    return jsonError('Sesiunea de autentificare nu este validă sau a expirat. Încearcă din nou.', 401);
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : 'verify_failed';
+    logAuth('verify_id_token', code, { status: 401 });
+    return jsonError('Sesiunea de autentificare nu este validă sau a expirat. Încearcă din nou.', 401, code);
   }
 
   if (decoded.aud !== EXPECTED_PROJECT_ID || !decoded.uid) {
-    return jsonError('Sesiunea de autentificare nu aparține Zoona.ro.', 401);
+    logAuth('verify_aud', 'aud_mismatch', { status: 401, aud: String(decoded.aud || '').slice(0, 48), hasUid: Boolean(decoded.uid) });
+    return jsonError('Sesiunea de autentificare nu aparține Zoona.ro.', 401, 'aud_mismatch');
   }
 
   try {
     const userRecord = await adminAuth.getUser(decoded.uid);
     if (userRecord.disabled) {
-      return jsonError('Acest cont este dezactivat.', 403);
+      logAuth('get_user', 'user_disabled', { status: 403 });
+      return jsonError('Acest cont este dezactivat.', 403, 'user_disabled');
     }
 
     // Upsert the Firestore profile the same way the web login does, without
@@ -137,6 +155,7 @@ export async function POST(req: Request) {
     });
 
     const customToken = await adminAuth.createCustomToken(decoded.uid);
+    logAuth('success', 'ok', { status: 200, providers: providerIds.slice(0, 5) });
     return NextResponse.json(
       { ok: true, customToken },
       { headers: { 'Cache-Control': 'no-store' } }
@@ -146,7 +165,7 @@ export async function POST(req: Request) {
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code: unknown }).code)
         : 'unknown';
-    console.error('[native-exchange] failed:', code);
-    return jsonError('Autentificarea nu a putut fi finalizată. Încearcă din nou.', 500);
+    logAuth('exchange_exception', code, { status: 500 });
+    return jsonError('Autentificarea nu a putut fi finalizată. Încearcă din nou.', 500, code);
   }
 }

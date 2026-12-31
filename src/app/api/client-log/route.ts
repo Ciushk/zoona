@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 // Temporary diagnostic beacon for Android native WebView debugging.
 // Rate-limited per IP, strips query values, logs zero PII or tokens.
 const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 80;
+const MAX_PER_WINDOW = 100;
 const ipHits = new Map<string, { count: number; resetAt: number }>();
 
 function isRateLimited(ip: string): boolean {
@@ -47,12 +47,17 @@ function sanitizeUrl(raw: unknown): string {
   }
 }
 
-function clipStr(v: unknown, max = 180): string {
-  if (typeof v !== 'string') return '';
-  return v
+function redactSecrets(text: string): string {
+  return text
+    .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '[jwt]')
+    .replace(/ya29\.[A-Za-z0-9._-]{10,}/g, '[oauth_token]')
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
-    .slice(0, max);
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]');
+}
+
+function clipStr(v: unknown, max = 220): string {
+  if (typeof v !== 'string') return '';
+  return redactSecrets(v).slice(0, max);
 }
 
 function clipNum(v: unknown): number | null {
@@ -68,7 +73,7 @@ export async function POST(req: NextRequest) {
   let body: Record<string, unknown>;
   try {
     const text = await req.text();
-    if (text.length > 4096) {
+    if (text.length > 8192) {
       return NextResponse.json({ ok: false, error: 'too_large' }, { status: 413, headers: { 'Cache-Control': 'no-store' } });
     }
     const parsed = JSON.parse(text);
@@ -87,11 +92,11 @@ export async function POST(req: NextRequest) {
     sid: clipStr(body.sid, 24),
     seq: clipNum(body.seq),
     t: clipNum(body.t),
-    ev: clipStr(body.ev, 40),
+    ev: clipStr(body.ev, 48),
     url: sanitizeUrl(body.url),
     target: sanitizeUrl(body.target),
     nav: clipStr(body.nav, 32),
-    msg: clipStr(body.msg, 200),
+    msg: clipStr(body.msg, 400),
     src: sanitizeUrl(body.src),
     line: clipNum(body.line),
     col: clipNum(body.col),
@@ -107,11 +112,21 @@ export async function POST(req: NextRequest) {
     bodyCh: clipNum(body.bodyCh),
     hasHeader: typeof body.hasHeader === 'boolean' ? body.hasHeader : undefined,
     hasMain: typeof body.hasMain === 'boolean' ? body.hasMain : undefined,
+    // Auth & app version diagnostic fields
+    provider: clipStr(body.provider, 24),
+    step: clipStr(body.step, 48),
+    method: clipStr(body.method, 64),
+    opts: clipStr(body.opts, 300),
+    shape: clipStr(body.shape, 300),
+    code: clipStr(body.code, 80),
+    err: clipStr(body.err, 600),
+    httpStatus: clipNum(body.httpStatus),
+    appVer: clipStr(body.appVer, 32),
+    appBuild: clipStr(body.appBuild, 32),
     xrw: xrw || undefined,
     ua,
   };
 
-  // Drop empty / null / undefined fields for compact structured logs
   const compact: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(entry)) {
     if (v !== undefined && v !== null && v !== '') {

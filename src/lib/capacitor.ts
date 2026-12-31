@@ -473,6 +473,123 @@ const GOOGLE_WEB_CLIENT_ID =
 
 let socialLoginGoogleInitialized = false;
 
+
+function redactAuthDiagText(text: string): string {
+  return text
+    .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '[jwt]')
+    .replace(/ya29\.[A-Za-z0-9._-]{10,}/g, '[oauth_token]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]');
+}
+
+function serializeAuthError(err: unknown): { code: string; err: string } {
+  const out: Record<string, unknown> = {};
+  let code = '';
+  try {
+    if (err instanceof Error) {
+      out.name = err.name;
+      out.message = err.message;
+    }
+    if (typeof err === 'object' && err !== null) {
+      for (const k of Object.keys(err as Record<string, unknown>)) {
+        const v = (err as Record<string, unknown>)[k];
+        if (k === 'code' && (typeof v === 'string' || typeof v === 'number')) code = String(v);
+        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v === null) {
+          out[k] = v;
+        } else if (typeof v === 'object') {
+          try {
+            out[k] = JSON.stringify(v).slice(0, 200);
+          } catch {
+            out[k] = String(v);
+          }
+        }
+      }
+      const anyErr = err as { code?: unknown; message?: unknown; name?: unknown };
+      if (!code && (typeof anyErr.code === 'string' || typeof anyErr.code === 'number')) {
+        code = String(anyErr.code);
+      }
+      if (!out.message && typeof anyErr.message === 'string') out.message = anyErr.message;
+      if (!out.name && typeof anyErr.name === 'string') out.name = anyErr.name;
+    } else {
+      out.raw = String(err);
+    }
+  } catch {
+    out.raw = String(err);
+  }
+  return {
+    code: redactAuthDiagText(code).slice(0, 80),
+    err: redactAuthDiagText(JSON.stringify(out)).slice(0, 600),
+  };
+}
+
+function describeObjectShape(obj: unknown): string {
+  if (!obj || typeof obj !== 'object') return typeof obj;
+  const rec = obj as Record<string, unknown>;
+  const parts: string[] = [];
+  for (const k of Object.keys(rec).slice(0, 20)) {
+    const v = rec[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      parts.push(k + ':{' + Object.keys(v as Record<string, unknown>).slice(0, 12).join(',') + '}');
+    } else if (typeof v === 'string') {
+      parts.push(k + ':str(' + v.length + ')');
+    } else {
+      parts.push(k + ':' + typeof v);
+    }
+  }
+  return parts.join(',');
+}
+
+export function sendNativeAuthDiag(data: {
+  provider: 'google' | 'yahoo' | 'facebook';
+  step: string;
+  method?: string;
+  opts?: Record<string, unknown>;
+  shape?: string;
+  code?: string;
+  err?: string;
+  httpStatus?: number;
+  msg?: string;
+}): void {
+  if (typeof window === 'undefined' || !isAndroidWebViewOrNative()) return;
+  try {
+    const payload: Record<string, unknown> = {
+      provider: data.provider,
+      step: data.step,
+    };
+    if (data.method) payload.method = data.method;
+    if (data.opts) payload.opts = redactAuthDiagText(JSON.stringify(data.opts)).slice(0, 300);
+    if (data.shape) payload.shape = data.shape.slice(0, 300);
+    if (data.code) payload.code = redactAuthDiagText(data.code).slice(0, 80);
+    if (data.err) payload.err = redactAuthDiagText(data.err).slice(0, 600);
+    if (typeof data.httpStatus === 'number') payload.httpStatus = data.httpStatus;
+    if (data.msg) payload.msg = redactAuthDiagText(data.msg).slice(0, 300);
+
+    const w = window as unknown as {
+      __zoonaDiagSend?: (ev: string, extra?: Record<string, unknown>) => void;
+    };
+    if (typeof w.__zoonaDiagSend === 'function') {
+      w.__zoonaDiagSend('auth_' + data.step, payload);
+      return;
+    }
+    const body = JSON.stringify({ ev: 'auth_' + data.step, url: window.location.pathname, ...payload });
+    if (navigator.sendBeacon) {
+      if (navigator.sendBeacon('/api/client-log', new Blob([body], { type: 'application/json' }))) return;
+    }
+    void fetch('/api/client-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Ignore diagnostic errors.
+  }
+}
+
+export function serializeNativeAuthError(err: unknown): { code: string; err: string } {
+  return serializeAuthError(err);
+}
+
 export async function signInWithNativeGoogle(): Promise<{
   ok: boolean;
   idToken?: string;
@@ -484,32 +601,65 @@ export async function signInWithNativeGoogle(): Promise<{
   const cap = getCapacitor();
   const social = cap?.Plugins?.SocialLogin;
   if (!isNativeAndroidApp() || !social?.initialize || !social?.login) {
+    sendNativeAuthDiag({
+      provider: 'google',
+      step: 'unavailable',
+      method: 'SocialLogin',
+      opts: { hasCap: Boolean(cap), hasSocial: Boolean(social), hasInit: Boolean(social?.initialize), hasLogin: Boolean(social?.login) },
+    });
     return { ok: false, unavailable: true };
   }
 
   try {
     if (!socialLoginGoogleInitialized) {
-      await social.initialize({
+      const initOpts = {
         google: {
           webClientId: GOOGLE_WEB_CLIENT_ID,
-          mode: 'online',
+          mode: 'online' as const,
         },
+      };
+      sendNativeAuthDiag({
+        provider: 'google',
+        step: 'init_call',
+        method: 'SocialLogin.initialize',
+        opts: initOpts.google,
       });
+      await social.initialize(initOpts);
       socialLoginGoogleInitialized = true;
+      sendNativeAuthDiag({ provider: 'google', step: 'init_ok', method: 'SocialLogin.initialize' });
     }
 
-    const res = await social.login({
+    const loginOpts = { provider: 'google' as const, options: {} };
+    sendNativeAuthDiag({
       provider: 'google',
-      options: {},
+      step: 'plugin_call',
+      method: 'SocialLogin.login',
+      opts: loginOpts,
     });
+    const res = await social.login(loginOpts);
 
     const idToken = res?.result?.idToken || undefined;
     const accessToken = res?.result?.accessToken?.token || undefined;
+    sendNativeAuthDiag({
+      provider: 'google',
+      step: 'plugin_result',
+      method: 'SocialLogin.login',
+      shape: describeObjectShape(res),
+      opts: { hasIdToken: Boolean(idToken), hasAccessToken: Boolean(accessToken) },
+    });
     if (!idToken) {
       return { ok: false, error: 'Google nu a returnat un token valid de autentificare.' };
     }
     return { ok: true, idToken, accessToken };
   } catch (err) {
+    const info = serializeAuthError(err);
+    sendNativeAuthDiag({
+      provider: 'google',
+      step: 'plugin_error',
+      method: 'SocialLogin.login',
+      code: info.code,
+      err: info.err,
+    });
     if (isNativeAuthCancellation(err) || /no credentials/i.test(nativeErrorText(err))) {
       console.error('[Native auth]', 'google', nativeErrorText(err) || err);
       return { ok: false, cancelled: true };
@@ -722,17 +872,45 @@ export interface NativeYahooResult {
  * plugin and report `unavailable`.
  */
 export async function signInWithNativeYahoo(): Promise<NativeYahooResult> {
-  const plugin = getCapacitor()?.Plugins?.FirebaseAuthentication;
+  const cap = getCapacitor();
+  const plugin = cap?.Plugins?.FirebaseAuthentication;
   if (!isNativeAndroidApp() || !plugin?.signInWithYahoo || !plugin?.getIdToken) {
+    sendNativeAuthDiag({
+      provider: 'yahoo',
+      step: 'unavailable',
+      method: 'FirebaseAuthentication',
+      opts: { hasCap: Boolean(cap), hasPlugin: Boolean(plugin), hasSignIn: Boolean(plugin?.signInWithYahoo), hasGetIdToken: Boolean(plugin?.getIdToken) },
+    });
     return { ok: false, unavailable: true };
   }
 
+  const signInOpts = {
+    skipNativeAuth: false,
+    scopes: ['email', 'profile'],
+  };
   try {
-    await plugin.signInWithYahoo({
-      skipNativeAuth: false,
-      scopes: ['email', 'profile'],
+    sendNativeAuthDiag({
+      provider: 'yahoo',
+      step: 'plugin_call',
+      method: 'FirebaseAuthentication.signInWithYahoo',
+      opts: signInOpts,
+    });
+    const signInRes = await plugin.signInWithYahoo(signInOpts);
+    sendNativeAuthDiag({
+      provider: 'yahoo',
+      step: 'plugin_result',
+      method: 'FirebaseAuthentication.signInWithYahoo',
+      shape: describeObjectShape(signInRes),
     });
   } catch (err) {
+    const info = serializeAuthError(err);
+    sendNativeAuthDiag({
+      provider: 'yahoo',
+      step: 'plugin_error',
+      method: 'FirebaseAuthentication.signInWithYahoo',
+      code: info.code,
+      err: info.err,
+    });
     if (isNativeAuthCancellation(err)) {
       console.error('[Native auth]', 'yahoo', 'cancelled');
       return { ok: false, cancelled: true };
@@ -741,8 +919,22 @@ export async function signInWithNativeYahoo(): Promise<NativeYahooResult> {
   }
 
   try {
-    const res = await plugin.getIdToken({ forceRefresh: false });
+    const tokenOpts = { forceRefresh: false };
+    sendNativeAuthDiag({
+      provider: 'yahoo',
+      step: 'get_id_token_call',
+      method: 'FirebaseAuthentication.getIdToken',
+      opts: tokenOpts,
+    });
+    const res = await plugin.getIdToken(tokenOpts);
     const idToken = typeof res?.token === 'string' ? res.token : '';
+    sendNativeAuthDiag({
+      provider: 'yahoo',
+      step: 'get_id_token_result',
+      method: 'FirebaseAuthentication.getIdToken',
+      shape: describeObjectShape(res),
+      opts: { hasToken: Boolean(idToken), tokenLen: idToken.length },
+    });
     if (!idToken) {
       return {
         ok: false,
@@ -751,6 +943,14 @@ export async function signInWithNativeYahoo(): Promise<NativeYahooResult> {
     }
     return { ok: true, idToken };
   } catch (err) {
+    const info = serializeAuthError(err);
+    sendNativeAuthDiag({
+      provider: 'yahoo',
+      step: 'get_id_token_error',
+      method: 'FirebaseAuthentication.getIdToken',
+      code: info.code,
+      err: info.err,
+    });
     return { ok: false, error: mapNativeAuthError('yahoo', err) };
   }
 }

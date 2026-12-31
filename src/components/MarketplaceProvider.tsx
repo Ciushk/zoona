@@ -45,6 +45,8 @@ import {
   signInWithNativeGoogle,
   signInWithNativeYahoo,
   NativeAuthCancelledError,
+  sendNativeAuthDiag,
+  serializeNativeAuthError,
 } from '@/lib/capacitor';
 import {
   auth,
@@ -1521,14 +1523,33 @@ export function MarketplaceProvider({
     if (isNativeAndroidApp()) {
       const nativeRes = await signInWithNativeGoogle();
       if (nativeRes.ok && nativeRes.idToken) {
+        sendNativeAuthDiag({
+          provider: 'google',
+          step: 'firebase_signin_start',
+          method: 'signInWithCredential',
+          opts: { hasIdToken: true, hasAccessToken: Boolean(nativeRes.accessToken) },
+        });
         try {
           const credential = GoogleAuthProvider.credential(
             nativeRes.idToken,
             nativeRes.accessToken
           );
           const cred = await signInWithCredential(auth, credential);
+          sendNativeAuthDiag({
+            provider: 'google',
+            step: 'firebase_signin_ok',
+            method: 'signInWithCredential',
+          });
           return await syncFirebaseUser(cred.user);
         } catch (err) {
+          const info = serializeNativeAuthError(err);
+          sendNativeAuthDiag({
+            provider: 'google',
+            step: 'firebase_signin_error',
+            method: 'signInWithCredential',
+            code: info.code,
+            err: info.err,
+          });
           throw new Error(mapFirebaseAuthError(err, 'google'));
         }
       }
@@ -1732,6 +1753,11 @@ export function MarketplaceProvider({
         throw new Error(nativeRes.error || yahooFailed);
       }
       try {
+        sendNativeAuthDiag({
+          provider: 'yahoo',
+          step: 'exchange_start',
+          method: 'POST /api/auth/native-exchange',
+        });
         const exchange = await fetch('/api/auth/native-exchange', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1741,11 +1767,44 @@ export function MarketplaceProvider({
           ok?: boolean;
           customToken?: string;
           error?: string;
+          code?: string;
         };
+        sendNativeAuthDiag({
+          provider: 'yahoo',
+          step: 'exchange_result',
+          method: 'POST /api/auth/native-exchange',
+          httpStatus: exchange.status,
+          code: data.code || '',
+          msg: data.error || '',
+          opts: { ok: Boolean(data.ok), hasCustomToken: Boolean(data.customToken) },
+        });
         if (!exchange.ok || !data.customToken) {
           throw new Error(data.error || yahooFailed);
         }
-        const cred = await signInWithCustomToken(auth, data.customToken);
+        sendNativeAuthDiag({
+          provider: 'yahoo',
+          step: 'firebase_signin_start',
+          method: 'signInWithCustomToken',
+        });
+        let cred;
+        try {
+          cred = await signInWithCustomToken(auth, data.customToken);
+          sendNativeAuthDiag({
+            provider: 'yahoo',
+            step: 'firebase_signin_ok',
+            method: 'signInWithCustomToken',
+          });
+        } catch (signinErr) {
+          const info = serializeNativeAuthError(signinErr);
+          sendNativeAuthDiag({
+            provider: 'yahoo',
+            step: 'firebase_signin_error',
+            method: 'signInWithCustomToken',
+            code: info.code,
+            err: info.err,
+          });
+          throw signinErr;
+        }
         return await syncFirebaseUser(cred.user);
       } catch (err) {
         const msg = err instanceof Error ? err.message : '';
