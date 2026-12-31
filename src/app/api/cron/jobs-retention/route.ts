@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { JOBS_RETENTION_CONFIG } from '@/lib/jobs-retention-config';
-import { createR2Client, getR2Config } from '@/lib/r2';
+import { createR2Client, getR2Config, getR2OwnerPrefix } from '@/lib/r2';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH_LIMIT = 200;
@@ -42,8 +42,8 @@ export async function POST(req: Request) {
   let dryRun = url.searchParams.get('dryRun') === '1' || url.searchParams.get('dryRun') === 'true';
   try {
     const body = (await req.json().catch(() => null)) as { dryRun?: boolean } | null;
-    if (body && typeof body.dryRun === 'boolean') {
-      dryRun = body.dryRun;
+    if (body && body.dryRun === true) {
+      dryRun = true;
     }
   } catch {
     // ignore empty body
@@ -128,10 +128,17 @@ export async function POST(req: Request) {
       const msgsSnap = await tDoc.ref.collection('messages').limit(500).get();
       d1MessagesCount += msgsSnap.size;
       if (!dryRun) {
-        const batch = db.batch();
-        for (const m of msgsSnap.docs) batch.delete(m.ref);
-        batch.delete(tDoc.ref);
-        await batch.commit();
+        if (msgsSnap.size > 0) {
+          const messageBatch = db.batch();
+          for (const m of msgsSnap.docs) messageBatch.delete(m.ref);
+          await messageBatch.commit();
+        }
+        if (msgsSnap.size < 500) {
+          await tDoc.ref.delete();
+        } else {
+          const remaining = await tDoc.ref.collection('messages').limit(1).get();
+          if (remaining.empty) await tDoc.ref.delete();
+        }
       }
     }
 
@@ -144,7 +151,11 @@ export async function POST(req: Request) {
           const candUid = aDoc.data()?.candidateUid as string | undefined;
           const cvDoc = candUid ? await db.collection('job_cvs').doc(candUid).get() : null;
           const stillInProfile = cvDoc?.exists && cvDoc.data()?.pdfKey === pdfKey;
-          if (!stillInProfile) {
+          const ownedByCandidate = Boolean(
+            candUid && !pdfKey.includes('..') &&
+            pdfKey.startsWith('cvs/' + getR2OwnerPrefix(candUid) + '/')
+          );
+          if (!stillInProfile && ownedByCandidate) {
             await r2Client
               .send(new DeleteObjectCommand({ Bucket: r2Cfg.bucketName, Key: pdfKey }))
               .then(() => {

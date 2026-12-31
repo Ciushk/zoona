@@ -13,7 +13,7 @@ import {
   writeBatch,
   increment,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { JOBS_RETENTION_CONFIG } from './jobs-retention-config';
 import {
   computeCvCompletion,
@@ -189,9 +189,41 @@ function convertLegacyProfileToCandidateCv(legacy: JobProfile): CandidateCV {
   return base;
 }
 
+/** Descoperire CV-uri: mascarea datelor de contact se face exclusiv pe server. */
+export async function fetchDiscoverableCvs(options?: {
+  uid?: string;
+  cursor?: string | null;
+  limit?: number;
+}): Promise<{ candidates: CandidateCV[]; nextCursor: string | null }> {
+  const user = auth?.currentUser;
+  if (!user) throw new Error('Autentificare necesară.');
+  const params = new URLSearchParams();
+  if (options?.uid) params.set('uid', options.uid);
+  if (options?.cursor) params.set('cursor', options.cursor);
+  if (options?.limit) params.set('limit', String(options.limit));
+  const token = await user.getIdToken();
+  const response = await fetch('/api/jobs/candidates?' + params.toString(), {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Nu am putut încărca CV-urile candidaților.');
+  return (await response.json()) as { candidates: CandidateCV[]; nextCursor: string | null };
+}
+
 export async function fetchCandidateCv(uid: string): Promise<CandidateCV | null> {
   if (!db || !uid) return null;
   try {
+    const currentUid = auth?.currentUser?.uid;
+    if (currentUid && currentUid !== uid) {
+      try {
+        const result = await fetchDiscoverableCvs({ uid });
+        return result.candidates[0] || null;
+      } catch {
+        // Adminul păstrează accesul existent; regulile Firestore resping orice alt utilizator.
+        const user = await getDoc(doc(db, 'users', currentUid));
+        if (user.data()?.role !== 'admin') return null;
+      }
+    }
     const snap = await getDoc(doc(db, 'job_cvs', uid));
     if (snap.exists()) {
       const data = snap.data() as CandidateCV;

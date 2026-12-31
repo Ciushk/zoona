@@ -381,11 +381,9 @@ service cloud.firestore {
       allow delete: if isOwner(companyId) || isAdmin();
     }
 
-    // CV-uri în profil (/cont/cv): private; firmele verificate CUI pot citi doar dacă visibleToEmployers == true
+    // CV-uri în profil (/cont/cv): private. Firmele primesc doar CV-uri mascate prin /api/jobs/candidates.
     match /job_cvs/{userId} {
-      allow read: if isOwner(userId)
-        || isAdmin()
-        || (isVerifiedEmployer() && resource.data.visibleToEmployers == true);
+      allow read: if isOwner(userId) || isAdmin();
       allow create, update, delete: if isOwner(userId) || isAdmin();
     }
 
@@ -394,7 +392,6 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         resource.data.candidateUid == request.auth.uid
         || resource.data.companyId == request.auth.uid
-        || isAdmin()
       );
       allow create: if isSignedIn()
         && isNotSuspendedOrBanned()
@@ -403,7 +400,10 @@ service cloud.firestore {
         && request.resource.data.status == 'trimisa'
         && exists(/databases/$(database)/documents/jobs/$(request.resource.data.jobId))
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status == 'active'
-        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.applyMethod in ['zoona', 'both'];
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.applyMethod in ['zoona', 'both']
+        && request.resource.data.companyId == get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.companyId
+        && request.resource.data.cvSnapshot is map
+        && request.resource.data.cvSnapshot.uid == request.auth.uid;
       allow update: if isSignedIn()
         && resource.data.companyId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
@@ -420,13 +420,18 @@ service cloud.firestore {
       );
       allow create: if isSignedIn()
         && isNotSuspendedOrBanned()
-        && (request.resource.data.candidateUid == request.auth.uid || request.resource.data.companyId == request.auth.uid);
+        && (request.resource.data.candidateUid == request.auth.uid || request.resource.data.companyId == request.auth.uid)
+        && (request.resource.data.candidateUid == request.auth.uid
+          || request.resource.data.get('candidateReplied', false) == false);
       allow update: if isSignedIn() && (
         resource.data.candidateUid == request.auth.uid
         || resource.data.companyId == request.auth.uid
         || isAdmin()
       ) && request.resource.data.candidateUid == resource.data.candidateUid
-        && request.resource.data.companyId == resource.data.companyId;
+        && request.resource.data.companyId == resource.data.companyId
+        && (resource.data.candidateUid == request.auth.uid
+          || isAdmin()
+          || request.resource.data.get('candidateReplied', false) == resource.data.get('candidateReplied', false));
       allow delete: if isAdmin();
 
       match /messages/{msgId} {
