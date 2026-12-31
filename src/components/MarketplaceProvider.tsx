@@ -131,7 +131,7 @@ interface MarketplaceState {
   currency: Currency;
   setCurrency: (c: Currency) => void;
   selectedCity: string;
-  setSelectedCity: (city: string, location?: ResolvedLocality) => void;
+  setSelectedCity: (city: string, location?: ResolvedLocality, options?: { silent?: boolean }) => void;
   selectedLocation: ResolvedLocality | null;
   gpsCity: string | null;
   gpsCoords: { lat: number; lng: number } | null;
@@ -1366,7 +1366,7 @@ export function MarketplaceProvider({
   );
 
   const setSelectedCity = useCallback(
-    (city: string, location?: ResolvedLocality) => {
+    (city: string, location?: ResolvedLocality, options?: { silent?: boolean }) => {
       setSelectedCityState(city);
       if (location && location.name === city) {
         rememberLocality(location);
@@ -1375,7 +1375,7 @@ export function MarketplaceProvider({
         setSelectedLocationState((prev) => (prev && prev.name === city ? prev : null));
       }
       setCityManuallySelected(true);
-      showToast(`Locație Zoona: ${city}`);
+      if (!options?.silent) showToast(`Locație Zoona: ${city}`);
     },
     [showToast]
   );

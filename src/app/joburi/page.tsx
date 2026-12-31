@@ -41,7 +41,9 @@ export default async function JoburiPage({
       : typeof sp.oras === 'string'
       ? sp.oras
       : '';
-  const initialRadius = Number(sp.raza || sp.radiusKm || '25') || 25;
+  const rawRadius = sp.raza ?? sp.radiusKm;
+  const parsedRadius = typeof rawRadius === 'string' && rawRadius.trim() !== '' ? Number(rawRadius) : 25;
+  const initialRadius = Number.isFinite(parsedRadius) ? parsedRadius : 25;
   const initialDomain = typeof sp.domain === 'string' ? sp.domain : '';
 
   return (

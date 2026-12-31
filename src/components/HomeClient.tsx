@@ -3,7 +3,7 @@ import { isListingPubliclyVisible } from '@/lib/listing-visibility';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,6 +32,7 @@ import { CategoryIcon } from './CategoryIcon';
 import { ListingCard } from './ListingCard';
 import { ListingMotionItem, useListingReflow } from './ListingMotion';
 import { useMarketplace } from './MarketplaceProvider';
+import { ProductSwitch } from './ProductSwitch';
 import { SavedSearchStories } from './SavedSearchStories';
 import { RecentlyViewedStrip } from './RecentlyViewedStrip';
 import {
@@ -102,6 +103,7 @@ export function HomeClient({
     listings: contextListings,
     listingsLoaded,
     hydrateInitialListings,
+    ready: marketplaceReady,
     selectedCity,
     setSelectedCity,
     selectedLocation,
@@ -320,6 +322,48 @@ export function HomeClient({
     }
   }, [selectedCity]);
 
+  // Locația transmisă prin URL; pagina principală rămâne întotdeauna pe Anunțuri.
+  const appliedLocationUrl = useRef<string | null>(null);
+  const homeUrlKey = usePathname();
+  useEffect(() => {
+    if (!marketplaceReady) return;
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const urlCity = (params.get('loc') || params.get('oras') || '').trim();
+      if (!urlCity) {
+        appliedLocationUrl.current = null;
+        return;
+      }
+      const urlRadius = params.get('raza');
+      const key = urlCity + '|' + (urlRadius ?? '');
+      if (appliedLocationUrl.current === key) return;
+      appliedLocationUrl.current = key;
+      const nextRadius =
+        urlRadius !== null && ['-1', '0', '10', '25', '50', '100'].includes(urlRadius)
+          ? urlRadius
+          : urlCity === 'Toată țara' ? '-1' : '25';
+      const matched = urlCity === 'Toată țara' ? undefined : findCityByNameOrSlug(urlCity);
+      const city = matched?.name || urlCity;
+      previousSelectedCityRef.current = city;
+      if (city === 'Toată țara') {
+        setCountyChoice('Toată țara');
+        setCityChoice('');
+      } else {
+        setCountyChoice(matched?.county || city);
+        setCityChoice(city);
+      }
+      setRadius(city === 'Toată țara' ? '-1' : nextRadius);
+      setNearRadiusKm(Number(nextRadius));
+      if (selectedCity !== city) {
+        setSelectedCity(city, matched ? {
+          name: matched.name, slug: matched.slug, county: matched.county,
+          lat: matched.lat, lng: matched.lng
+        } : undefined, { silent: true });
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marketplaceReady, homeUrlKey]);
   const handleHomeUseGps = async () => {
     const detected = await requestGpsLocation(false);
     if (detected) {
@@ -844,7 +888,7 @@ export function HomeClient({
   ]);
 
   return (
-    <div ref={feedMotionRef} className="mx-auto max-w-7xl px-3 pb-6 pt-3 sm:px-6 sm:pt-4">
+    <div ref={feedMotionRef} className="mx-auto max-w-7xl px-4 pb-6 pt-3 sm:px-6 sm:pt-4">
       {newArrivalsCount > 0 && (
         <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4.75rem)] z-50 flex justify-center">
         <button
@@ -860,9 +904,11 @@ export function HomeClient({
 
       {/* Modern Glass Floating Search Pill */}
       <section ref={searchSectionRef} className="relative z-30">
-        <div ref={locPopoverRef} className="relative mx-auto max-w-[780px] lg:mt-4">
+        <div className="product-switch-container product-switch-home">
+        <div className="product-switch-row">
+        <div ref={locPopoverRef} className="product-switch-search home-switch-search relative">
           <form onSubmit={handleSearch}>
-            <div className="flex h-[60px] w-full items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white/90 py-1 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.08)] backdrop-blur-md transition focus-within:border-[var(--primary)]/50 dark:border-[#1F2937] dark:bg-[#111827]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.40)] lg:h-[66px] lg:gap-3 lg:pl-6 lg:pr-2">
+            <div className="home-switch-searchbar flex h-[60px] w-full items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white/90 py-1 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.08)] backdrop-blur-md transition focus-within:border-[var(--primary)]/50 dark:border-[#1F2937] dark:bg-[#111827]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.40)] lg:h-[66px] lg:gap-3 lg:pl-6 lg:pr-2">
               <SearchInputWithSuggestions
                 id="home-search-input"
                 value={query}
@@ -984,6 +1030,9 @@ export function HomeClient({
             </div>
           )}
         </div>
+        <ProductSwitch active="listings" city={resolvedCity || 'Toată țara'} radius={radius} query={query} />
+        </div>
+        </div>
 
         <AdvancedSearchModal
           inline
@@ -1007,7 +1056,7 @@ export function HomeClient({
           id="home-categories-grid"
           role="tablist"
           aria-label="Categorii anunțuri"
-          className="no-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 py-0.5 lg:mx-0 lg:gap-1.5 lg:px-0"
+          className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:gap-1.5 lg:px-0"
         >
           <button
             type="button"
@@ -1031,7 +1080,7 @@ export function HomeClient({
             Toate
           </button>
 
-          {CATEGORIES.map((cat) => {
+          {CATEGORIES.filter((cat) => cat.slug !== 'locuri-de-munca').map((cat) => {
             const isOpen = openDesktopCatSlug === cat.slug;
             return (
               <button

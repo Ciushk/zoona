@@ -542,3 +542,314 @@ main h3,
 @media (prefers-reduced-motion: reduce) {
   .zoona-dock-swap { animation: none; }
 }
+
+/* Comutator Anunțuri | Joburi */
+.product-switch-container {
+  container-type: inline-size;
+  container-name: product-switch;
+  width: 100%;
+  min-width: 0;
+}
+.product-switch-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: 1112px;
+  min-width: 0;
+  margin-inline: auto;
+}
+.product-switch-search {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.product-switch-row {
+}
+.product-switch-container .product-switch {
+  order: -1;
+  width: 100%;
+}
+.product-switch {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  min-height: 44px;
+  background: #F1F5F9;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .08);
+  box-sizing: border-box;
+}
+.dark .product-switch {
+  background: #1E293B;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.product-switch-track {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  z-index: 0;
+}
+.product-switch-thumb {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .12), 0 2px 6px rgba(15, 23, 42, .06);
+  transform: translateX(0);
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1);
+}
+.product-switch[data-active="jobs"] .product-switch-thumb {
+  transform: translateX(100%);
+}
+.product-switch-link {
+  position: relative;
+  z-index: 1;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: #475569;
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+.product-switch-link span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.product-switch-link svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.product-switch-link[aria-current="page"] {
+  color: #0F172A;
+}
+.product-switch-link[aria-current="page"] svg {
+  color: #2563EB;
+}
+.product-switch-link:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: -5px;
+}
+.product-switch-link:active {
+  opacity: .85;
+}
+.dark .product-switch-thumb {
+  background: #111827;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .4), inset 0 0 0 1px #475569;
+}
+.dark .product-switch-link {
+  color: #CBD5E1;
+}
+.dark .product-switch-link[aria-current="page"] {
+  color: #F8FAFC;
+}
+.dark .product-switch-link[aria-current="page"] svg {
+  color: #60A5FA;
+}
+.dark .product-switch-link:focus-visible {
+  outline-color: #60A5FA;
+}
+@media (hover: hover) {
+  .product-switch-link:not([aria-current="page"]):hover {
+    color: #0F172A;
+    background: rgba(148, 163, 184, .15);
+  }
+  .dark .product-switch-link:not([aria-current="page"]):hover {
+    color: #F8FAFC;
+  }
+}
+
+.product-switch-jobs-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@container product-switch (width < 43.25rem) {
+  .product-switch-jobs-layout .product-switch-row {
+    display: contents;
+  }
+  .product-switch-jobs-layout .jobs-switch-title {
+    order: 0;
+  }
+  .product-switch-jobs-layout .jobs-switch-search {
+    order: 1;
+  }
+  .product-switch-home .home-switch-search {
+    min-height: 60px;
+  }
+}
+@container product-switch (width >= 43.25rem) {
+  .product-switch-row {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .product-switch-search {
+    flex: 1 1 0;
+    width: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .product-switch-search > form:not(.jobs-search-form) {
+    flex: 1;
+    display: flex;
+  }
+  .product-switch-container .product-switch,
+  .dark .product-switch-container .product-switch {
+    order: 0;
+    flex: 0 0 320px;
+    width: 320px;
+    min-height: 48px;
+    align-self: stretch;
+    border: 1px solid #E5E7EB;
+    border-radius: 32px;
+    background: rgba(255, 255, 255, .86);
+    backdrop-filter: blur(18px) saturate(1.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, .045);
+  }
+  .dark .product-switch-container .product-switch {
+    border-color: #263244;
+    background: rgba(17, 24, 39, .86);
+  }
+  .product-switch::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border-radius: 25px;
+    background: #F1F5F9;
+    pointer-events: none;
+  }
+  .dark .product-switch::before {
+    background: #1E293B;
+  }
+  .product-switch-track {
+    inset: 8px;
+  }
+  .product-switch-link {
+    font-size: 1rem;
+  }
+  .product-switch-search.home-switch-search > form,
+  .product-switch-search.home-switch-search > form > div:first-child {
+    width: 100%;
+  }
+  .product-switch-home {
+    margin-top: 16px;
+  }
+}
+.home-switch-search .home-switch-searchbar {
+  width: 100%;
+}
+.product-switch-jobs-layout .jobs-search-form {
+  margin-top: 0;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+.jobs-search-form .jobs-search-field,
+.jobs-search-form .jobs-search-submit {
+  border-radius: 999px;
+}
+.jobs-search-form .jobs-search-field {
+  min-width: 0;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, .045);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+.jobs-search-form input[type="search"] {
+  min-width: 0;
+}
+
+/* Catalog: căutarea desktop are mai multe controale. */
+.product-switch-catalog-desktop .product-switch-row,
+.product-switch-catalog-desktop .product-switch-row form {
+  max-width: none;
+}
+@container product-switch (43.25rem <= width < 54rem) {
+  /* Căutarea din catalog are nevoie de puțin mai mult spațiu. */
+  .product-switch-catalog-desktop .product-switch-row {
+    flex-direction: column;
+  }
+  .product-switch-catalog-desktop .product-switch-search {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .product-switch-container.product-switch-catalog-desktop .product-switch {
+    order: -1;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+@container product-switch (width < 19.5rem) {
+  .product-switch-link svg {
+    display: none;
+  }
+  .home-switch-search .home-switch-searchbar {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+    border-radius: 24px;
+    padding: 6px 10px;
+  }
+  .home-switch-search .home-switch-searchbar > :first-child {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .home-switch-search #home-location-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+html[data-zoom="large"] .product-switch,
+html[data-zoom="large"] .product-switch-link {
+  border-radius: 24px;
+}
+html[data-zoom="large"] .product-switch-link {
+  font-size: 1.0625rem;
+  white-space: normal;
+}
+html[data-zoom="large"] .product-switch-link svg {
+  display: none;
+}
+html[data-zoom="large"] .home-switch-search .home-switch-searchbar {
+  height: auto;
+  min-height: 60px;
+  flex-wrap: wrap;
+  border-radius: 24px;
+  padding: 6px 10px;
+}
+html[data-zoom="large"] .home-switch-search .home-switch-searchbar > :first-child {
+  flex: 1 1 180px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-switch-thumb,
+  .product-switch-link {
+    transition: none;
+    animation: none;
+  }
+}
+
+.product-switch-catalog-desktop .product-switch-row {
+  max-width: none;
+}
+.product-switch-catalog-desktop .home-switch-searchbar {
+  width: 100%;
+}
+@media (max-width: 1023px) {
+  .product-switch-home {
+    margin-top: 0;
+  }
+}

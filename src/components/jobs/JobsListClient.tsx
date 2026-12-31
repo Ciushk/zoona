@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ProductSwitch } from '@/components/ProductSwitch';
 import {
   Bell,
   Briefcase,
@@ -59,7 +60,7 @@ export function JobsListClient({
 
   const [q, setQ] = useState(initialQuery);
   const [city, setCity] = useState(
-    initialCity || (selectedCity && selectedCity !== 'Toată țara' ? selectedCity : '')
+    initialCity === 'Toată țara' ? '' : initialCity || (selectedCity && selectedCity !== 'Toată țara' ? selectedCity : '')
   );
   const [radiusKm, setRadiusKm] = useState<number>(initialRadius);
   const [domain, setDomain] = useState(initialDomain);
@@ -518,7 +519,7 @@ export function JobsListClient({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-4 sm:px-6 lg:pt-6">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-3 sm:px-6 lg:pt-6">
       {/* Toast alertă salvată */}
       {alertSavedToast && (
         <div
@@ -531,8 +532,9 @@ export function JobsListClient({
       )}
 
       {/* Title & Search Bar */}
-      <div className="mb-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="product-switch-container mb-5">
+      <div className="product-switch-jobs-layout">
+        <div className="jobs-switch-title flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-tight text-[var(--text)] lg:text-[32px]">
               Locuri de muncă{city ? ' în ' + city : ''}
@@ -565,14 +567,16 @@ export function JobsListClient({
         </div>
 
         {/* Full-width glass search + filter button */}
+        <div className="product-switch-row product-switch-jobs-row">
+        <div className="product-switch-search jobs-switch-search">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             runSearch();
           }}
-          className="mt-4 flex items-center gap-2"
+          className="jobs-search-form flex items-center gap-2"
         >
-          <div className="flex min-h-[48px] flex-1 items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/90 px-3.5 shadow-xs backdrop-blur-md focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20">
+          <div className="jobs-search-field flex min-h-[48px] flex-1 items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/90 px-3.5 shadow-xs backdrop-blur-md focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20">
             <Search className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
             <input
               type="search"
@@ -613,14 +617,20 @@ export function JobsListClient({
 
           <button
             type="submit"
-            className="hidden h-12 min-h-[44px] shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] sm:inline-flex"
+            className="jobs-search-submit hidden h-12 min-h-[44px] shrink-0 items-center justify-center rounded-full bg-[#2563EB] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] sm:inline-flex"
           >
             Caută
           </button>
         </form>
+        </div>
+        <ProductSwitch active="jobs" city={city || 'Toată țara'} radius={radiusKm} />
+        </div>
+      </div>
+      </div>
 
+      <div className="mb-5">
         {/* Chips row: Localitate, Rază km, Alertă + Sort */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3">
             <MapPin className="h-4 w-4 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
             <input
@@ -663,7 +673,7 @@ export function JobsListClient({
             }}
             className="min-h-[40px] rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--text)] focus:border-[#2563EB] focus:outline-none"
           >
-            {RADIUS_OPTIONS.map((r) => (
+            {Array.from(new Set([...RADIUS_OPTIONS, ...(radiusKm >= 0 ? [radiusKm] : [])])).sort((a, b) => a - b).map((r) => (
               <option key={r} value={r}>
                 + {r} km
               </option>

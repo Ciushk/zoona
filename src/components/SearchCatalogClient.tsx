@@ -7,6 +7,7 @@ const SearchMap = dynamic(() => import('@/components/SearchMap'), { ssr: false }
 import { PriceDisplay } from '@/components/PriceDisplay';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { ProductSwitch } from './ProductSwitch';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Bookmark,
@@ -1709,6 +1710,8 @@ export function SearchCatalogClient({
     layout,
   ]);
 
+  const showProductSwitch = /^\/anunturi(?:\/[^/]+)?\/?$/.test(pathname || '');
+
   return (
     <div ref={catalogMotionRef} className="mx-auto max-w-[1240px] px-3 pt-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-5">
       <Suspense fallback={null}>
@@ -1742,6 +1745,9 @@ export function SearchCatalogClient({
 
       {/* DESKTOP (>= 1024px): Unified Search Bar + Quick Radius Pills & Detachable Active Chips */}
       <div className="hidden lg:block">
+        <div className={showProductSwitch ? 'product-switch-container product-switch-catalog-desktop' : undefined}>
+        <div className={showProductSwitch ? 'product-switch-row' : undefined}>
+        <div className={showProductSwitch ? 'product-switch-search' : undefined}>
         <form
           onSubmit={handleSearchSubmit}
           className="rounded-full border border-[#E5E7EB] bg-white/90 py-1.5 pl-4 pr-2 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.08)] backdrop-blur-md transition focus-within:border-[var(--primary)]/50 dark:border-[#1F2937] dark:bg-[#111827]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.40)]"
@@ -1816,6 +1822,17 @@ export function SearchCatalogClient({
             </button>
           </div>
         </form>
+        </div>
+        {showProductSwitch && (
+            <ProductSwitch
+              active="listings"
+              city={city && city !== 'Toată țara' ? city : county && county !== 'Toată țara' ? county : 'Toată țara'}
+              radius={radiusKm}
+              query={q}
+            />
+        )}
+        </div>
+        </div>
 
         {/* Single row below bar: Quick radius pills (left) + Detachable active filter chips (right) */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -1881,6 +1898,14 @@ export function SearchCatalogClient({
 
       {/* MOBILE (< 1024px): Compact Above-the-Fold Header (~120px) */}
       <div className="space-y-2 lg:hidden">
+        {showProductSwitch && (
+            <ProductSwitch
+              active="listings"
+              city={city && city !== 'Toată țara' ? city : county && county !== 'Toată țara' ? county : 'Toată țara'}
+              radius={radiusKm}
+              query={q}
+            />
+        )}
         {/* Row 1: Modern Glass Floating Search Pill */}
         <form
           onSubmit={handleSearchSubmit}
