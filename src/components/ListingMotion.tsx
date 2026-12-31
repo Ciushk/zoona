@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useLayoutEffect, useRef } from 'react';
+import { isAndroidWebViewOrNative } from '@/lib/capacitor';
 
 type Pos = { x: number; y: number };
 
@@ -33,7 +34,7 @@ export function useListingReflow(deps: React.DependencyList) {
 
   useLayoutEffect(() => {
     const root = containerRef.current;
-    if (!root) return;
+    if (!root || isAndroidWebViewOrNative()) return;
     const reduce =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

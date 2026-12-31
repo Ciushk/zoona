@@ -862,3 +862,23 @@ html.zoona-native [class*="backdrop-blur"]:not(.zoona-glass-dock):not(.zoona-gla
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+html.zoona-native *:not(.zoona-glass-dock) {
+  will-change: auto !important;
+}
+html.zoona-native [class*="blur-"]:not(.zoona-glass-dock):not(.zoona-glass-dock *) {
+  filter: none !important;
+}
+html.zoona-native .zoona-card-pop,
+html.zoona-native .zoona-card-exit,
+html.zoona-native .zoona-card-entering,
+html.zoona-native .zoona-card-exiting,
+html.zoona-native .zoona-vinde-float,
+html.zoona-native .zoona-vinde-ripple,
+html.zoona-native .zoona-xmas-light-a,
+html.zoona-native .zoona-xmas-light-b,
+html.zoona-native .zoona-xmas-light-c,
+html.zoona-native .zoona-dock-swap,
+html.zoona-native .zoona-new-arrivals-pill {
+  animation: none !important;
+  filter: none !important;
+}

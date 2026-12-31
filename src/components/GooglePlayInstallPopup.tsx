@@ -67,6 +67,7 @@ interface CapacitorBridge {
 function isEligibleBrowser(): boolean {
   const ua = navigator.userAgent || '';
   if (!/Android/i.test(ua) || /iPhone|iPad|iPod/i.test(ua)) return false;
+  if (ua.includes('; wv)') || /\bwv\)/i.test(ua)) return false;
   try {
     const w = window as Window & { Capacitor?: CapacitorBridge; androidBridge?: unknown };
     const cap = w.Capacitor;

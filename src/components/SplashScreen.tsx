@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { Car, Home, Smartphone, Wrench } from 'lucide-react';
 import { useMarketplace } from './MarketplaceProvider';
+import { isAndroidWebViewOrNative } from '@/lib/capacitor';
 
 const SPLASH_STORAGE_KEY = 'zoona_splash_shown';
 const MIN_DURATION_MS = 1550;
@@ -54,7 +55,7 @@ export function SplashScreen() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (splashAlreadyTriggered) return;
-    if (navigator.webdriver || BOT_UA_REGEX.test(navigator.userAgent)) return;
+    if (navigator.webdriver || BOT_UA_REGEX.test(navigator.userAgent) || isAndroidWebViewOrNative()) return;
     let alreadyShown = false;
     try {
       alreadyShown = window.sessionStorage.getItem(SPLASH_STORAGE_KEY) === '1';
