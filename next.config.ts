@@ -86,16 +86,16 @@ const nextConfig: NextConfig = {
       { oldCat: 'agro-industrie', oldSub: 'scule', newCat: 'casa-gradina', newSub: 'scule' },
     ];
 
-    const rules = [
+    const rules: Array<Record<string, unknown>> = [
       {
         source: '/anunturi/locuri-de-munca',
         destination: '/joburi',
-        permanent: true,
+        statusCode: 301,
       },
       {
         source: '/anunturi/locuri-de-munca/:path*',
         destination: '/joburi',
-        permanent: true,
+        statusCode: 301,
       },
       {
         source: '/anunturi/servicii-meseriasi',
@@ -126,7 +126,7 @@ const nextConfig: NextConfig = {
       }
     }
 
-    return rules;
+    return rules as unknown as Awaited<ReturnType<NonNullable<NextConfig['redirects']>>>;
   },
   images: {
     unoptimized: true,
