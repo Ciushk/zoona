@@ -1,6 +1,5 @@
 const RETURN_KEY = 'zoona_publish_login_return';
 const LEGACY_RETURN_KEY = 'zoona_return_to';
-const CAMPAIGN_KEY = 'zoona_campaign_landing';
 
 function isPublishPath(pathname: string): boolean {
   return pathname === '/publica' || pathname === '/publica/' || pathname.startsWith('/publica/');
@@ -28,25 +27,6 @@ export function clearReturnTo(): void {
   try {
     window.sessionStorage.removeItem(RETURN_KEY);
     window.sessionStorage.removeItem(LEGACY_RETURN_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-// Attribution only. This value must never determine a post-login redirect.
-export function rememberCampaignLanding(value: string): void {
-  if (typeof window === 'undefined' || !isSafeInternalPath(value)) return;
-  try {
-    const existing = window.sessionStorage.getItem(CAMPAIGN_KEY);
-    if (isSafeInternalPath(existing)) return;
-    const params = new URL(value, window.location.origin).searchParams;
-    let campaign = false;
-    params.forEach((v, k) => {
-      if (v && (k.startsWith('utm_') || k === 'ttclid' || k === 'gclid' || k === 'fbclid')) {
-        campaign = true;
-      }
-    });
-    if (campaign) window.sessionStorage.setItem(CAMPAIGN_KEY, value);
   } catch {
     // ignore
   }

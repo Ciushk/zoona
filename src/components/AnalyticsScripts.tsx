@@ -14,11 +14,65 @@ import {
   canSendTikTok,
   readCookieConsent,
   updateGoogleConsent,
+  type CookiePreferences,
 } from '@/lib/analytics';
 import { isNativeAndroidApp } from '@/lib/capacitor';
 
-function ensureGtagInitialized(): void {
+declare global {
+  interface Window {
+    __zoonaLandingHref?: string;
+    __zoonaAttributionLocation?: () => string;
+    __zoonaGoogleGaConfigured?: boolean;
+    __zoonaGoogleAdsConfigured?: boolean;
+    __zoonaGaActive?: boolean;
+    __zoonaCampaignHold?: boolean;
+    __zoonaBeginCampaignHold?: (names: string[]) => void;
+    __zoonaLeftLanding?: boolean;
+    __zoonaStripCampaignParams?: () => void;
+  }
+}
+
+/** URL-ul original de aterizare (cu parametrii de campanie), păstrat doar în memorie. */
+function attributionLocation(): string {
+  if (typeof window.__zoonaAttributionLocation === 'function') {
+    try {
+      return window.__zoonaAttributionLocation();
+    } catch {
+      // fall through
+    }
+  }
+  return window.location.href;
+}
+
+function withAttributionUrl(run: () => void): void {
+  run();
+}
+
+function setGoogleDisableFlag(id: string, disabled: boolean): void {
+  if (!id) return;
+  (window as unknown as Record<string, unknown>)['ga-disable-' + id] = disabled;
+}
+
+/**
+ * Google Consent Mode v2 — modul „basic”: gtag.js nu se încarcă deloc înainte de acord.
+ * GA4 se configurează doar cu acord pentru analitice, Google Ads doar cu acord pentru marketing.
+ */
+function applyGoogleConsent(prefs: CookiePreferences | null): void {
   if (typeof window === 'undefined' || !HAS_GOOGLE_TAG || isNativeAndroidApp()) return;
+  const analyticsGranted = Boolean(prefs?.analytics) && Boolean(GA_ID);
+  const marketingGranted = Boolean(prefs?.marketing) && Boolean(GOOGLE_ADS_ID);
+
+  setGoogleDisableFlag(GA_ID, !analyticsGranted);
+  setGoogleDisableFlag(GOOGLE_ADS_ID, !marketingGranted);
+
+  if (!analyticsGranted && !marketingGranted) {
+    // Nimic încărcat încă: nu inițializăm nimic. Dacă gtag era deja încărcat, trecem pe denied.
+    if (window.__zoonaGoogleGaConfigured) window.__zoonaGaActive = false;
+    if (typeof window.gtag === 'function' && window.__zoonaGoogleConfigured) {
+      updateGoogleConsent(prefs);
+    }
+    return;
+  }
 
   if (!window.dataLayer) {
     window.dataLayer = [];
@@ -28,11 +82,6 @@ function ensureGtagInitialized(): void {
       // eslint-disable-next-line prefer-rest-params
       window.dataLayer!.push(arguments);
     };
-    // Google Consent Mode v2 — citește consimțământul salvat înainte de default/config,
-    // ca primul session_start/page_view să nu plece denied dacă utilizatorul a acceptat deja.
-    const stored = readCookieConsent();
-    const analyticsGranted = Boolean(stored?.analytics);
-    const marketingGranted = Boolean(stored?.marketing);
     window.gtag('consent', 'default', {
       ad_storage: marketingGranted ? 'granted' : 'denied',
       analytics_storage: analyticsGranted ? 'granted' : 'denied',
@@ -40,10 +89,35 @@ function ensureGtagInitialized(): void {
       ad_personalization: marketingGranted ? 'granted' : 'denied',
     });
     window.gtag('js', new Date());
+  } else {
+    updateGoogleConsent(prefs);
   }
 
-  const primaryId = GA_ID || GOOGLE_ADS_ID;
+  const full = attributionLocation();
+  const pagePath = window.location.pathname + window.location.search;
+  window.gtag('set', { page_location: full, page_path: pagePath });
+
+  if (analyticsGranted && !window.__zoonaGoogleGaConfigured) {
+    window.gtag('config', GA_ID, { anonymize_ip: true, send_page_view: true, page_location: full, transport_type: 'beacon' });
+    window.__zoonaGoogleGaConfigured = true;
+    window.__zoonaFlushPageView?.();
+  } else if (analyticsGranted && window.__zoonaGoogleGaConfigured && window.__zoonaGaActive === false) {
+    // Re-acordare după retragere în aceeași pagină.
+    window.gtag('event', 'page_view', { page_location: full, page_path: pagePath, transport_type: 'beacon' });
+    window.__zoonaFlushPageView?.();
+  }
+  if (analyticsGranted) window.__zoonaGaActive = true;
+  else if (window.__zoonaGoogleGaConfigured) window.__zoonaGaActive = false;
+
+  if (marketingGranted && !window.__zoonaGoogleAdsConfigured) {
+    window.gtag('config', GOOGLE_ADS_ID, { page_location: full });
+    window.__zoonaGoogleAdsConfigured = true;
+  }
+
+  window.__zoonaGoogleConfigured = Boolean(window.__zoonaGoogleGaConfigured || window.__zoonaGoogleAdsConfigured);
+
   const scriptId = 'zoona-gtag-script';
+  const primaryId = analyticsGranted ? GA_ID : GOOGLE_ADS_ID;
   if (primaryId && !document.getElementById(scriptId)) {
     const script = document.createElement('script');
     script.id = scriptId;
@@ -86,8 +160,10 @@ function ensureMetaPixelLoaded(): void {
     script.async = true;
     script.src = 'https://connect.facebook.net/en_US/fbevents.js';
     document.head.appendChild(script);
-    window.fbq('init', META_PIXEL_ID);
-    window.fbq('track', 'PageView');
+    withAttributionUrl(() => {
+      window.fbq!('init', META_PIXEL_ID);
+      window.fbq!('track', 'PageView', {}, { event_source_url: attributionLocation(), referrer: document.referrer });
+    });
   }
 }
 
@@ -129,58 +205,35 @@ function ensureTikTokPixelLoaded(): void {
   }
 
   if (!document.getElementById('zoona-tiktok-pixel-script')) {
-    window.ttq!.load?.(TIKTOK_PIXEL_ID);
-    window.ttq!.page();
+    withAttributionUrl(() => {
+      window.ttq!.load?.(TIKTOK_PIXEL_ID);
+      window.ttq!.page({ url: attributionLocation(), referrer: document.referrer });
+    });
   }
 }
 
 export function AnalyticsScripts() {
   const pathname = usePathname();
-  const googleConfiguredRef = useRef(false);
   const lastTrackedPathRef = useRef<string>('');
-  const grantedAcceptPageViewRef = useRef<string>('');
 
   useEffect(() => {
     if (!HAS_ANY_TRACKING || isNativeAndroidApp()) return;
 
-    const applyConsent = (fromEvent = false) => {
+    const applyConsent = () => {
       if (isNativeAndroidApp()) return;
       const prefs = readCookieConsent();
+      // Let the tracking scripts read native click IDs (gclid, fbclid) from the address bar.
+      const starting: string[] = [];
+      if (HAS_GOOGLE_TAG && GA_ID && prefs?.analytics &&
+          (!window.__zoonaGoogleGaConfigured || window.__zoonaGaActive === false)) starting.push('ga');
+      if (HAS_GOOGLE_TAG && GOOGLE_ADS_ID && prefs?.marketing &&
+          !window.__zoonaGoogleAdsConfigured) starting.push('ads');
+      if (HAS_META_PIXEL && prefs?.marketing && !document.getElementById('zoona-meta-pixel-script')) starting.push('meta');
+      if (starting.length) window.__zoonaBeginCampaignHold?.(starting);
+      else if (!prefs?.analytics && !prefs?.marketing && window.__zoonaCampaignHold) window.__zoonaStripCampaignParams?.();
 
       if (HAS_GOOGLE_TAG) {
-        ensureGtagInitialized();
-        if (window.__zoonaGoogleConfigured && !googleConfiguredRef.current) {
-          googleConfiguredRef.current = true;
-        }
-        if (fromEvent || !window.__zoonaGoogleConfigured) {
-          window.gtag?.('set', { page_location: window.location.href, page_path: window.location.pathname + window.location.search });
-          updateGoogleConsent(prefs);
-        }
-
-        // Configurează GA4/Google Ads întotdeauna cu Consent Mode v2:
-        // fără consimțământ trimite doar ping-uri cookieless (gcs=G100) pentru atribuire (ex. trafic fb / paid).
-        if (!googleConfiguredRef.current) {
-          if (GA_ID) {
-            window.gtag?.('config', GA_ID, { anonymize_ip: true, send_page_view: true, page_location: window.location.href, transport_type: 'beacon' });
-            window.__zoonaFlushPageView?.();
-          }
-          if (GOOGLE_ADS_ID) {
-            window.gtag?.('config', GOOGLE_ADS_ID, { page_location: window.location.href });
-          }
-          googleConfiguredRef.current = true;
-        }
-      }
-
-      if (
-        fromEvent &&
-        HAS_GOOGLE_TAG &&
-        prefs?.analytics &&
-        googleConfiguredRef.current &&
-        grantedAcceptPageViewRef.current !== (prefs.updatedAt || 'accepted')
-      ) {
-        grantedAcceptPageViewRef.current = prefs.updatedAt || 'accepted';
-        window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: window.location.pathname + window.location.search, transport_type: 'beacon' });
-        window.__zoonaFlushPageView?.();
+        applyGoogleConsent(prefs);
       }
 
       if (HAS_META_PIXEL && prefs?.marketing) {
@@ -196,7 +249,7 @@ export function AnalyticsScripts() {
 
     applyConsent();
 
-    const onConsentUpdated = () => applyConsent(true);
+    const onConsentUpdated = () => applyConsent();
     window.addEventListener('zoona:cookie-consent-updated', onConsentUpdated);
     return () => {
       window.removeEventListener('zoona:cookie-consent-updated', onConsentUpdated);
@@ -212,9 +265,14 @@ export function AnalyticsScripts() {
     }
     if (lastTrackedPathRef.current === pathname) return;
     lastTrackedPathRef.current = pathname;
+    window.__zoonaLeftLanding = true;
+    if (window.__zoonaCampaignHold) window.__zoonaStripCampaignParams?.();
 
     const prefs = readCookieConsent();
-    if (HAS_GOOGLE_TAG && googleConfiguredRef.current) {
+    const googleAllowed =
+      (Boolean(prefs?.analytics) && window.__zoonaGoogleGaConfigured) ||
+      (Boolean(prefs?.marketing) && window.__zoonaGoogleAdsConfigured);
+    if (HAS_GOOGLE_TAG && googleAllowed) {
       window.gtag?.('set', { page_location: window.location.href, page_path: pathname });
       window.gtag?.('event', 'page_view', { page_location: window.location.href, page_path: pathname, transport_type: 'beacon' });
       window.__zoonaFlushPageView?.();

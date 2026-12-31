@@ -38,7 +38,7 @@ export default function CookiesPage() {
         <h2>2. Categorii de cookies și stocare locală pe Zoona</h2>
         <ul>
           <li>
-            <strong>Blocare înainte de acord:</strong> Cookie-urile și scripturile de analitică (Google Analytics 4) și marketing (Google Ads, Meta Pixel, TikTok Pixel) sunt blocate implicit (inclusiv prin Google Consent Mode v2 setat pe <code>denied</code>) până când alegi explicit să le accepți.
+            <strong>Blocare înainte de acord:</strong> Scripturile de analitică (Google Analytics 4) și de marketing (Google Ads, Meta Pixel, TikTok Pixel) nu se încarcă până când alegi explicit să le accepți.
           </li>
         </ul>
         <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--border)]">
@@ -61,6 +61,19 @@ export default function CookiesPage() {
                   Cookie-ul de sesiune <code>HttpOnly</code> (14 zile, reînnoit la vizite active)
                   pentru menținerea autentificării, tema Light/Dark, protecția anti-bot și
                   salvarea opțiunilor de consimțământ.
+                </td>
+                <td className="px-4 py-3 font-semibold text-[#047857] dark:text-[var(--success)]">
+                  Întotdeauna active
+                </td>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-semibold text-[var(--text)]">Strict necesare</td>
+                <td className="px-4 py-3 font-mono text-xs">
+                  Pagina de revenire după autentificare (<code>sessionStorage</code>)
+                </td>
+                <td className="px-4 py-3">
+                  Zoona — Te readuce pe pagina de publicare a anunțului după ce te autentifici. Până la
+                  închiderea tab-ului.
                 </td>
                 <td className="px-4 py-3 font-semibold text-[#047857] dark:text-[var(--success)]">
                   Întotdeauna active
@@ -117,7 +130,7 @@ export default function CookiesPage() {
         <div id="statistici-anonime-campanie" className="mt-6">
           <h3 className="mb-2 font-heading text-lg font-bold text-[var(--text)]">E. Statistici anonime de campanie (fără cookie-uri)</h3>
           <p>
-            Când ajungi pe Zoona dintr-un link de campanie (parametri <code>utm_*</code>, <code>gclid</code>, <code>fbclid</code>, <code>ttclid</code>), serverul nostru adaugă +1 la un total zilnic agregat pe sursă, campanie și pagina de aterizare. Nu se plasează și nu se citesc cookie-uri sau alte informații de pe dispozitivul tău, nu se salvează adresa IP, identificatori de utilizator sau valoarea parametrilor de click. Fiind complet anonim și fără acces la dispozitiv, nu necesită consimțământ.
+            Când ajungi pe Zoona dintr-un link de campanie (parametri <code>utm_*</code>, <code>gclid</code>, <code>fbclid</code>, <code>ttclid</code>), serverul nostru adaugă +1 la un total zilnic agregat pe sursă, campanie și pagina de aterizare, apoi elimină acești parametri din adresa paginii. Nu se plasează și nu se citesc cookie-uri sau alte informații de pe dispozitivul tău și nu se salvează adresa IP, identificatori de utilizator sau valoarea parametrilor de click. Fiind complet anonim și fără acces la dispozitiv, nu necesită consimțământ.
           </p>
         </div>
       </section>

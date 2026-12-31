@@ -42,7 +42,9 @@ export function LegalPageLayout({
         <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
           <Scale className="h-3.5 w-3.5" />
           <span>
-            {currentPath === '/cookies' || currentPath === '/confidentialitate'
+            {currentPath === '/cookies'
+              ? 'Ultima actualizare: 31 decembrie 2026 · Versiunea 2.2 (v2.2)'
+              : currentPath === '/confidentialitate'
               ? 'Ultima actualizare: 31 decembrie 2026 · Versiunea 2.1 (v2.1)'
               : 'Ultima actualizare: ' + LEGAL_CONFIG.lastUpdated + ' · Versiunea ' + LEGAL_CONFIG.version}
           </span>

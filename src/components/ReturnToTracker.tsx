@@ -7,7 +7,6 @@ import {
   beginLogin,
   clearReturnTo,
   readReturnTo,
-  rememberCampaignLanding,
 } from '@/lib/return-to';
 
 export function ReturnToTracker() {
@@ -19,7 +18,6 @@ export function ReturnToTracker() {
 
   useEffect(() => {
     if (!pathname) return;
-    rememberCampaignLanding(window.location.pathname + window.location.search);
     const previous = previousPathRef.current;
     previousPathRef.current = pathname;
 

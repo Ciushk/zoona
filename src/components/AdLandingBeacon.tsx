@@ -3,7 +3,11 @@
 import { useEffect } from 'react';
 import { isNativeAndroidApp } from '@/lib/capacitor';
 
-const SESSION_KEY = 'zoona_landing_seen';
+declare global {
+  interface Window {
+    __zoonaLandingCounted?: boolean;
+  }
+}
 
 function clip(value: string | null): string {
   return (value || '').trim().toLowerCase().slice(0, 64);
@@ -11,15 +15,36 @@ function clip(value: string | null): string {
 
 export function AdLandingBeacon() {
   useEffect(() => {
-    if (typeof window === 'undefined' || isNativeAndroidApp()) return;
     try {
-      if (sessionStorage.getItem(SESSION_KEY)) return;
-      sessionStorage.setItem(SESSION_KEY, '1');
-    } catch {
-      return;
+      countLanding();
+    } finally {
+      if (typeof window !== 'undefined' && !window.__zoonaCampaignHold) {
+        window.__zoonaStripCampaignParams?.();
+      }
     }
 
-    const params = new URLSearchParams(window.location.search);
+    function countLanding() {
+    if (typeof window === 'undefined' || isNativeAndroidApp()) return;
+    // Fără stocare pe dispozitiv: URL-ul original de aterizare este păstrat doar în memorie
+    // (scriptul din <head> scoate parametrii de campanie din adresă), iar dublurile din
+    // aceeași pagină sunt oprite de un flag în memorie.
+    if (window.__zoonaLandingCounted) return;
+
+    let landingHref = window.location.href;
+    try {
+      if (window.__zoonaLandingHref) landingHref = window.__zoonaLandingHref;
+    } catch {
+      // ignore
+    }
+    let params: URLSearchParams;
+    let landingPath = window.location.pathname || '/';
+    try {
+      const landingUrl = new URL(landingHref, window.location.origin);
+      params = landingUrl.searchParams;
+      landingPath = landingUrl.pathname || '/';
+    } catch {
+      params = new URLSearchParams(window.location.search);
+    }
     const utmSource = clip(params.get('utm_source'));
     const utmMedium = clip(params.get('utm_medium'));
     const utmCampaign = clip(params.get('utm_campaign'));
@@ -27,6 +52,14 @@ export function AdLandingBeacon() {
     const hasGclid = Boolean(params.get('gclid'));
     const hasFbclid = Boolean(params.get('fbclid'));
     if (!utmSource && !utmMedium && !utmCampaign && !hasTtclid && !hasGclid && !hasFbclid) return;
+    window.__zoonaLandingCounted = true;
+    // If the browser reloads while the campaign URL is briefly visible, don't count it again.
+    try {
+      const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      if (navigation?.type === 'reload') return;
+    } catch {
+      // Navigation timing is optional.
+    }
 
     const ua = navigator.userAgent || '';
     const payload = JSON.stringify({
@@ -36,7 +69,7 @@ export function AdLandingBeacon() {
       hasTtclid,
       hasGclid,
       hasFbclid,
-      path: window.location.pathname || '/',
+      path: landingPath,
       isTikTokInApp: /tiktok|musical_ly|bytedance/i.test(ua),
       isFbInApp: /FBAN|FBAV|FB_IAB|Instagram/i.test(ua),
     });
@@ -53,6 +86,7 @@ export function AdLandingBeacon() {
       body: payload,
       keepalive: true,
     }).catch(() => {});
+    }
   }, []);
 
   return null;

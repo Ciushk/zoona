@@ -73,8 +73,9 @@ export function updateGoogleConsent(prefs: CookiePreferences | null): void {
 }
 
 function canSendGoogle(): boolean {
-  // Google Consent Mode v2: gtag respectă automat analytics_storage/ad_storage ('denied' = cookieless pings).
-  return typeof window !== 'undefined' && HAS_GOOGLE_TAG && typeof window.gtag === 'function';
+  // Google Consent Mode v2 „basic”: gtag există doar după acord; evenimentele GA4 cer acordul pentru analitice.
+  if (typeof window === 'undefined' || !HAS_GOOGLE_TAG || typeof window.gtag !== 'function') return false;
+  return Boolean(readCookieConsent()?.analytics);
 }
 
 function canSendGoogleAdsConversion(): boolean {
