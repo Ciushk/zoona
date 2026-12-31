@@ -831,9 +831,11 @@ function nativeErrorText(err: unknown): string {
 
 export function isNativeAuthCancellation(err: unknown): boolean {
   const text = nativeErrorText(err);
+  // "[16] Account reauth failed" is a real Google Credential Manager failure, not a cancel.
+  if (/account reauth failed/i.test(text)) return false;
   if (/user_cancelled|canceled|cancelled|dismissed|closed by user/i.test(text)) return true;
-  // Google Credential Manager / Play Services: 12501 = cancelled, 16 = reauth failed or cancelled.
-  return /(?:^|[^\d])(12501|16)(?:[^\d]|$)/.test(text) && !/developer_error/i.test(text);
+  // Google Play Services: 12501 = cancelled.
+  return /(?:^|[^\d])12501(?:[^\d]|$)/.test(text) && !/developer_error/i.test(text);
 }
 
 export function mapNativeAuthError(provider: NativeAuthProvider, err: unknown): string {
