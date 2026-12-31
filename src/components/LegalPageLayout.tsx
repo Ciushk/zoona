@@ -45,7 +45,7 @@ export function LegalPageLayout({
             {currentPath === '/cookies'
               ? 'Ultima actualizare: 31 decembrie 2026 · Versiunea 2.2 (v2.2)'
               : currentPath === '/confidentialitate'
-              ? 'Ultima actualizare: 31 decembrie 2026 · Versiunea 2.1 (v2.1)'
+              ? 'Ultima actualizare: 31 decembrie 2026 · Versiunea 2.3 (v2.3)'
               : 'Ultima actualizare: ' + LEGAL_CONFIG.lastUpdated + ' · Versiunea ' + LEGAL_CONFIG.version}
           </span>
         </div>

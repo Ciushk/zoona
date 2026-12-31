@@ -164,8 +164,9 @@ export default function ConfidentialitatePage() {
       <section id="imputerniciti">
         <h2>4. Împuterniciți, sub-procesatori și transferuri SEE</h2>
         <p>
-          Nu vindem datele tale personale și nu le cedăm către terți în scopuri de marketing.
-          Folosim exclusiv următorii furnizori și sub-procesatori tehnici:
+          Nu vindem datele tale personale. Pentru funcționarea tehnică a platformei și, doar cu
+          acordul tău, pentru analitică/publicitate, datele pot fi prelucrate de următorii parteneri
+          de încredere:
         </p>
         <ul>
           <li>
