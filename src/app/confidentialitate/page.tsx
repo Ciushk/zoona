@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const SECTIONS = [
   { id: 'operator-gdpr', title: '1. Operatorul de date' },
   { id: 'date-colectate', title: '2. Ce date colectăm și temeiul legal' },
-  { id: 'cv-angajatori', title: '3. GDPR pentru CV-urile PDF (/angajatori)' },
+  { id: 'cv', title: '3. CV-uri și aplicări la joburi (Zoona Joburi)' },
   { id: 'imputerniciti', title: '4. Împuterniciți, sub-procesatori și SEE' },
   { id: 'stocare', title: '5. Durata de stocare' },
   { id: 'drepturi', title: '6. Drepturile tale (GDPR)' },
@@ -105,28 +105,60 @@ export default function ConfidentialitatePage() {
           <li>
             <strong>Statistici anonime de campanie:</strong> Doar totaluri zilnice agregate pe sursă/campanie/pagină de aterizare; fără IP, cookie-uri, ID-uri sau valori click-id. Măsurarea eficienței campaniilor publicitare. Nu sunt date cu caracter personal (consid. 26 GDPR).
           </li>
+          <li>
+            <strong>Candidați: CV în profil și aplicări:</strong> Datele din CV (nume, titlu profesional, telefon, email, oraș, disponibilitate, experiență, studii, competențe, limbi, permis de conducere), CV PDF opțional, mesajul de aplicare, statusul aplicării și mesajele cu firma. Scop: Crearea CV-ului, trimiterea aplicării către firma aleasă (o copie a CV-ului din momentul aplicării), afișarea statusului și conversația în Mesaje. Temei: Demersuri făcute la cererea candidatului înainte de un eventual contract și executarea contractului cu Zoona (art. 6 alin. 1 lit. b).
+          </li>
+          <li>
+            <strong>Candidați: CV vizibil pentru angajatori (opțional):</strong> Datele din CV, fără telefon, email și CV PDF până când candidatul răspunde unei firme. Scop: Găsirea candidatului de către firme cu CUI verificat. Temei: Consimțământ, retras oricând din /cont/cv (art. 6 alin. 1 lit. a).
+          </li>
+          <li>
+            <strong>Angajatori:</strong> Denumire, CUI, date de contact ale firmei și ale persoanei care gestionează contul, joburile publicate. Scop: Verificarea firmei (CUI, prin datele publice ANAF), publicarea joburilor și primirea aplicărilor. Temei: Executarea contractului (art. 6 alin. 1 lit. b) și interesul legitim de a preveni joburile false (art. 6 alin. 1 lit. f).
+          </li>
         </ul>
       </section>
 
-      <section id="cv-angajatori">
-        <h2>3. GDPR pentru CV-urile PDF (/angajatori)</h2>
+      <section id="cv">
+        <h2>3. CV-uri și aplicări la joburi (Zoona Joburi)</h2>
         <p>
-          Atunci când aplici la un anunț din categoria <strong>Locuri de muncă</strong> și
-          încarci sau atașezi un CV PDF:
+          <strong>3.1. CV-ul din profil.</strong> Îți completezi CV-ul o singură dată în{' '}
+          <Link href="/cont/cv" className="font-semibold text-[var(--primary)] hover:underline">
+            /cont/cv
+          </Link>{' '}
+          și poți adăuga un CV PDF. Îl poți modifica sau șterge oricând.
         </p>
-        <ul>
-          <li>
-            <strong>Firma angajatoare este operator independent GDPR</strong> pentru datele din
-            CV-ul primit și poartă întreaga responsabilitate pentru prelucrarea lor în scop de
-            recrutare.
-          </li>
-          <li>
-            <strong>Retenție pe Zoona:</strong> CV-urile PDF încărcate pe Zoona sunt păstrate
-            maximum <strong>90 de zile</strong> de la închiderea sau expirarea anunțului de
-            angajare, după care sunt șterse automat din stocarea Cloudflare R2 (cu excepția
-            cazului în care le ștergi tu mai devreme din <em>Contul meu</em>).
-          </li>
-        </ul>
+        <p>
+          <strong>3.2. Când aplici prin Zoona,</strong> firma aleasă primește în Mesaje o copie a
+          CV-ului tău din acel moment (inclusiv datele de contact și PDF-ul, dacă l-ai adăugat) și
+          mesajul tău. Modificările ulterioare ale CV-ului nu schimbă aplicările deja trimise. Vei
+          vedea când firma a deschis aplicarea și statusul pe care i-l dă.
+        </p>
+        <p>
+          <strong>3.3. Firma care primește aplicarea</strong> devine operator separat pentru datele
+          tale (art. 4 pct. 7 GDPR) și răspunde pentru felul în care le folosește în recrutare,
+          inclusiv pentru copiile pe care le descarcă. Firmelor le este interzis să folosească
+          criterii discriminatorii (OG nr. 137/2000), conform{' '}
+          <Link href="/reguli" className="font-semibold text-[var(--primary)] hover:underline">
+            Regulilor de publicare
+          </Link>
+          .
+        </p>
+        <p>
+          <strong>3.4. CV vizibil pentru angajatori</strong> este opțional și dezactivat implicit.
+          Dacă îl activezi, firmele cu CUI verificat îți pot găsi CV-ul și îți pot scrie. Telefonul,
+          emailul și PDF-ul apar doar după ce răspunzi unei firme. Îl poți opri oricând din{' '}
+          <Link href="/cont/cv" className="font-semibold text-[var(--primary)] hover:underline">
+            /cont/cv
+          </Link>
+          .
+        </p>
+        <p>
+          <strong>3.5. Ce să nu pui în CV:</strong> CNP, serie de buletin, date despre sănătate,
+          religie, apartenență politică sau sindicală ori alte date care nu sunt necesare jobului.
+        </p>
+        <p>
+          <strong>3.6. Aplicarea pe site-ul firmei:</strong> dacă alegi „Aplică pe site-ul firmei”,
+          pleci de pe Zoona și nu trimitem niciun CV; se aplică politica firmei respective.
+        </p>
       </section>
 
       <section id="imputerniciti">
@@ -197,8 +229,15 @@ export default function ConfidentialitatePage() {
             definitivă a contului.
           </li>
           <li>
-            <strong>CV-uri PDF (/angajatori):</strong> maximum <strong>90 de zile</strong> de la
-            închiderea anunțului de angajare, apoi ștergere automată.
+            <strong>CV-ul din profil și CV-ul PDF:</strong> cât timp ai contul; le poți șterge
+            oricând din /cont/cv și se șterg odată cu contul. Dacă CV-ul e vizibil pentru angajatori
+            și nu intri în cont 12 luni, vizibilitatea se oprește automat.
+          </li>
+          <li>
+            <strong>Aplicări (copia CV-ului, PDF-ul și mesajele cu firma):</strong> se șterg
+            automat la 90 de zile după ce jobul expiră sau este închis; la ștergerea contului
+            candidatului, în cel mult 30 de zile. Copiile deja descărcate de firmă rămân în
+            răspunderea firmei.
           </li>
           <li>
             <strong>Jurnale DSA și raportări abuz:</strong> păstrate <strong>3 ani</strong> pentru

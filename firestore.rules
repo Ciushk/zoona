@@ -60,6 +60,14 @@ service cloud.firestore {
         allow read, write, delete: if isOwner(userId);
       }
 
+      match /saved_jobs/{jobId} {
+        allow read, write, delete: if isOwner(userId);
+      }
+
+      match /job_alerts/{alertId} {
+        allow read, write, delete: if isOwner(userId);
+      }
+
       match /notifications/{notificationId} {
         allow read, update, delete: if isOwner(userId);
         allow create: if false;
@@ -329,6 +337,113 @@ service cloud.firestore {
     match /metrics_landing_daily/{day} {
       allow read: if isAdmin();
       allow write: if false;
+    }
+
+    // ================= ZOONA JOBURI =================
+    function isVerifiedEmployer() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountType == 'business' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.businessProfile != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.businessProfile.verificationStatus == 'verified';
+    }
+
+    // Joburi: citire publică doar când status == 'active'; proprietarul sau adminul pot citi orice status
+    match /jobs/{jobId} {
+      allow read: if resource.data.status == 'active'
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid)
+        || isAdmin();
+      allow create: if isSignedIn()
+        && isNotSuspendedOrBanned()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.companyId == request.auth.uid
+        && request.resource.data.status in ['draft', 'active']
+        && (request.resource.data.status == 'draft' || isVerifiedEmployer() || isAdmin());
+      allow update: if isSignedIn()
+        && (
+          (resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.companyId == resource.data.companyId
+            && (request.resource.data.status != 'active' || isVerifiedEmployer() || isAdmin()))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applicationsCount'])
+            && resource.data.status == 'active')
+          || isAdmin()
+        );
+      allow delete: if (isSignedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+    }
+
+    // Profile de firmă pentru Zoona Joburi
+    match /job_companies/{companyId} {
+      allow read: if true;
+      allow create, update: if isOwner(companyId)
+        && request.resource.data.ownerUid == request.auth.uid
+        && (!request.resource.data.verifiedCui || isVerifiedEmployer() || isAdmin());
+      allow delete: if isOwner(companyId) || isAdmin();
+    }
+
+    // CV-uri în profil (/cont/cv): private; firmele verificate CUI pot citi doar dacă visibleToEmployers == true
+    match /job_cvs/{userId} {
+      allow read: if isOwner(userId)
+        || isAdmin()
+        || (isVerifiedEmployer() && resource.data.visibleToEmployers == true);
+      allow create, update, delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Aplicări Zoona Joburi: id determinist jobId_uid; cvSnapshot imutabil după creare; doar firma schimbă statusul
+    match /job_applications/{appId} {
+      allow read: if isSignedIn() && (
+        resource.data.candidateUid == request.auth.uid
+        || resource.data.companyId == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if isSignedIn()
+        && isNotSuspendedOrBanned()
+        && request.resource.data.candidateUid == request.auth.uid
+        && appId == (request.resource.data.jobId + '_' + request.auth.uid)
+        && request.resource.data.status == 'trimisa'
+        && exists(/databases/$(database)/documents/jobs/$(request.resource.data.jobId))
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status == 'active'
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.applyMethod in ['zoona', 'both'];
+      allow update: if isSignedIn()
+        && resource.data.companyId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['trimisa', 'vazuta', 'in_discutie', 'respinsa', 'angajat'];
+      allow delete: if (isSignedIn() && resource.data.candidateUid == request.auth.uid) || isAdmin();
+    }
+
+    // Conversații de joburi: accesibile exclusiv participanților (candidat sau firmă)
+    match /job_threads/{threadId} {
+      allow read: if isSignedIn() && (
+        resource.data.candidateUid == request.auth.uid
+        || resource.data.companyId == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if isSignedIn()
+        && isNotSuspendedOrBanned()
+        && (request.resource.data.candidateUid == request.auth.uid || request.resource.data.companyId == request.auth.uid);
+      allow update: if isSignedIn() && (
+        resource.data.candidateUid == request.auth.uid
+        || resource.data.companyId == request.auth.uid
+        || isAdmin()
+      ) && request.resource.data.candidateUid == resource.data.candidateUid
+        && request.resource.data.companyId == resource.data.companyId;
+      allow delete: if isAdmin();
+
+      match /messages/{msgId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/job_threads/$(threadId)).data.candidateUid == request.auth.uid
+          || get(/databases/$(database)/documents/job_threads/$(threadId)).data.companyId == request.auth.uid
+          || isAdmin()
+        );
+        allow create: if isSignedIn()
+          && isNotSuspendedOrBanned()
+          && request.resource.data.senderUid == request.auth.uid
+          && (
+            get(/databases/$(database)/documents/job_threads/$(threadId)).data.candidateUid == request.auth.uid
+            || get(/databases/$(database)/documents/job_threads/$(threadId)).data.companyId == request.auth.uid
+          );
+        allow update, delete: if isAdmin();
+      }
     }
   }
 }
