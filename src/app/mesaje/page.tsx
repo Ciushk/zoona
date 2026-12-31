@@ -39,6 +39,7 @@ import { useMarketplace } from '@/components/MarketplaceProvider';
 import { MarkSoldModal } from '@/components/MarkSoldModal';
 import { setGooglePlayPopupChatOpen } from '@/components/GooglePlayInstallPopup';
 import { RatingModal } from '@/components/RatingModal';
+import { JobMessagesTab } from '@/components/jobs/JobMessagesTab';
 
 const NON_RETRYABLE_CHAT_CODES = new Set([
   'chat_suspended',
@@ -1923,6 +1924,75 @@ function MessagesContent() {
   );
 }
 
+function MessagesHub() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { unreadMessagesCount } = useMarketplace();
+  const activeTab = searchParams.get('tab') === 'joburi' ? 'joburi' : 'anunturi';
+  const [jobsUnread, setJobsUnread] = useState(0);
+
+  const switchTab = (next: 'anunturi' | 'joburi') => {
+    if (next === 'joburi') {
+      router.replace('/mesaje?tab=joburi');
+    } else {
+      router.replace('/mesaje');
+    }
+  };
+
+  return (
+    <div>
+      <div className="mx-auto max-w-[1360px] px-4 pt-3 sm:px-6">
+        <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] p-1 shadow-2xs" role="tablist" aria-label="Tip mesaje">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'anunturi'}
+            onClick={() => switchTab('anunturi')}
+            className={
+              'inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-bold transition ' +
+              (activeTab === 'anunturi'
+                ? 'bg-[#2563EB] text-white'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]')
+            }
+          >
+            <span>Anunțuri</span>
+            {unreadMessagesCount > 0 && (
+              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold">
+                {unreadMessagesCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'joburi'}
+            onClick={() => switchTab('joburi')}
+            className={
+              'inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-bold transition ' +
+              (activeTab === 'joburi'
+                ? 'bg-[#6D28D9] text-white'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]')
+            }
+          >
+            <span>Joburi</span>
+            {jobsUnread > 0 && (
+              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold">
+                {jobsUnread}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'joburi' ? (
+        <JobMessagesTab onUnreadChange={setJobsUnread} />
+      ) : (
+        <MessagesContent />
+      )}
+    </div>
+  );
+}
+
 export default function MessagesPage() {
   return (
     <Suspense
@@ -1932,7 +2002,7 @@ export default function MessagesPage() {
         </div>
       }
     >
-      <MessagesContent />
+      <MessagesHub />
     </Suspense>
   );
 }
