@@ -882,3 +882,170 @@ html.zoona-native .zoona-new-arrivals-pill {
   animation: none !important;
   filter: none !important;
 }
+
+
+/* ===== Fullscreen listing gallery with direct contact ===== */
+.zoona-listing-gallery {
+  height: 100vh;
+  height: 100dvh;
+  animation: zoona-gallery-in 200ms ease-out;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+@keyframes zoona-gallery-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.zoona-gallery-chrome {
+  transition: opacity 200ms ease;
+}
+.zoona-gallery-chrome-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Photo area sits between the overlaid controls and the contact bar. */
+.zoona-gallery-photo {
+  top: calc(68px + env(safe-area-inset-top, 0px));
+  bottom: 64px; /* thumbnails 44 + 12 gap + 8 */
+  transition: top 200ms ease, bottom 200ms ease;
+}
+.zoona-gallery-photo[data-thumbs="false"] {
+  bottom: 8px;
+}
+.zoona-gallery-photo[data-chrome="hidden"] {
+  top: 0;
+  bottom: 8px;
+}
+.zoona-gallery-thumbs {
+  padding-bottom: 12px;
+}
+.zoona-gallery-thumb {
+  width: 64px;
+  height: 44px;
+}
+.zoona-gallery-contact-space {
+  height: calc(82px + env(safe-area-inset-bottom, 0px));
+}
+.zoona-listing-gallery :focus-visible {
+  outline: 3px solid #93C5FD;
+  outline-offset: 2px;
+}
+.zoona-gallery-desktop-wrap {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.zoona-gallery-desktop-bar {
+  position: relative;
+  min-height: 88px;
+  padding: 16px 20px 16px 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #0F172A;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.4);
+}
+.dark .zoona-gallery-desktop-bar {
+  background: rgba(17, 24, 39, 0.92);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F8FAFC;
+}
+.zoona-gallery-locality {
+  color: #475569;
+}
+.dark .zoona-gallery-locality {
+  color: #CBD5E1;
+}
+.zoona-gallery-btn-secondary,
+.zoona-gallery-phone {
+  border: 1px solid #E5E7EB;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0F172A;
+  transition: border-color 150ms ease;
+}
+.zoona-gallery-btn-secondary svg,
+.zoona-gallery-phone svg {
+  color: #2563EB;
+}
+.zoona-gallery-btn-secondary .fill-\[\#EF4444\] {
+  color: #EF4444;
+}
+.dark .zoona-gallery-btn-secondary,
+.dark .zoona-gallery-phone {
+  border-color: #1F2937;
+  background: rgba(17, 24, 39, 0.85);
+  color: #F8FAFC;
+}
+.dark .zoona-gallery-btn-secondary svg,
+.dark .zoona-gallery-phone svg {
+  color: #60A5FA;
+}
+.dark .zoona-gallery-btn-secondary .fill-\[\#EF4444\] {
+  color: #EF4444;
+}
+.zoona-gallery-desktop-bar :focus-visible {
+  outline-color: #2563EB;
+}
+.dark .zoona-gallery-desktop-bar :focus-visible {
+  outline-color: #60A5FA;
+}
+.zoona-gallery-auth {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.4);
+}
+.dark .zoona-gallery-auth {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #111827;
+  color: #F8FAFC;
+}
+@media (min-width: 1024px) {
+  .zoona-gallery-photo {
+    top: 72px;
+    bottom: 76px; /* thumbnails 56 + 12 + 8 */
+    left: 88px;
+    right: 88px;
+  }
+  .zoona-gallery-photo[data-thumbs="false"] {
+    bottom: 8px;
+  }
+  .zoona-gallery-photo[data-chrome="hidden"] {
+    top: 0;
+    bottom: 8px;
+  }
+  .zoona-gallery-thumb {
+    width: 80px;
+    height: 56px;
+  }
+  .zoona-gallery-contact-space {
+    height: calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .zoona-gallery-desktop-bar { background: #FFFFFF; }
+  .dark .zoona-gallery-desktop-bar { background: #111827; }
+}
+/* Android app: blur is disabled, keep the desktop gallery bar solid. */
+html.zoona-native .zoona-gallery-desktop-bar {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: #FFFFFF;
+}
+html.zoona-native.dark .zoona-gallery-desktop-bar,
+html.zoona-native .dark .zoona-gallery-desktop-bar {
+  background: #111827;
+}
+/* Auth dialog opened from the gallery must appear above it. */
+html.zoona-gallery-open [role="dialog"][aria-labelledby="auth-modal-title"] {
+  z-index: 160;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoona-listing-gallery,
+  .zoona-gallery-chrome,
+  .zoona-gallery-photo,
+  .zoona-listing-gallery * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
