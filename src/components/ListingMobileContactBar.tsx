@@ -66,16 +66,27 @@ export function ListingMobileContactBar(props: ListingMobileContactBarProps) {
       {/* Glass Blur Backdrop for Mobile Call/WhatsApp Bubbles */}
       {callMenuOpen && (
         <div
-          onClick={() => setCallMenuOpen(false)}
+          onClick={(e) => {
+            if (inGallery) e.stopPropagation();
+            setCallMenuOpen(false);
+          }}
           aria-hidden="true"
-          className={` + (inGallery ? 'absolute' : 'fixed') + ' inset-0 ' + (inGallery ? 'z-[5]' : 'z-40') + ' bg-black/15 backdrop-blur-[4px] transition-opacity duration-[180ms] motion-reduce:transition-none dark:bg-black/35 lg:hidden' + `}
+          className={inGallery ? 'absolute inset-0 z-[29] bg-[rgba(0,0,0,0.35)] backdrop-blur-[4px] transition-opacity duration-[180ms] motion-reduce:transition-none lg:hidden' : 'fixed inset-0 z-40 bg-black/15 backdrop-blur-[4px] transition-opacity duration-[180ms] motion-reduce:transition-none dark:bg-black/35 lg:hidden'}
         />
       )}
 
       <div
         data-zoona-bottom-bar="true"
         data-zoona-gallery-contact={inGallery ? 'true' : undefined}
-        className={`${inGallery ? 'absolute z-[6]' : 'fixed z-50'} left-[calc(0.75rem+env(safe-area-inset-left,0px))] right-[calc(0.75rem+env(safe-area-inset-right,0px))] bottom-[calc(12px+env(safe-area-inset-bottom,0px))] lg:hidden`}>
+        onClick={(e) => {
+          if (!inGallery || !callMenuOpen) return;
+          const target = e.target as HTMLElement;
+          if (target === e.currentTarget || target.getAttribute('role') === 'menu') {
+            e.stopPropagation();
+            setCallMenuOpen(false);
+          }
+        }}
+        className={`${inGallery ? 'absolute z-[30]' : 'fixed z-50'} left-[calc(0.75rem+env(safe-area-inset-left,0px))] right-[calc(0.75rem+env(safe-area-inset-right,0px))] bottom-[calc(12px+env(safe-area-inset-bottom,0px))] lg:hidden`}>
         {phoneAuthPrompt && !currentUser && (
           <div className="mx-auto mb-2 flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)]/95 px-3.5 py-2.5 text-xs text-[var(--text)] shadow-lg backdrop-blur-md">
             <span className="font-semibold">Autentifică-te pentru a vedea numărul de telefon</span>
